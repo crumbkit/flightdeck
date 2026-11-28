@@ -1,7 +1,7 @@
 {
   "$type": "rules/report/v2",
   "board": {
-    "rules_commit": "0d948792c449d52710dd041c6f95b88c8fa80abf",
+    "rules_commit": "5a1823e5191c3322c92f2656886a6559db38ab70",
     "rules_from": "owner/controls",
     "version": "0.1.7"
   },
@@ -13,7 +13,7 @@
       "/rules/payments/v1-signer-owed"
     ]
   },
-  "generated": "2026-11-28T18:52:04Z",
+  "generated": "2026-11-28T19:23:38Z",
   "groups": [
     {
       "counts": {
@@ -120,11 +120,11 @@
       ],
       "used": null,
       "zero": {
-        "age_s": 377224,
+        "age_s": 378002,
         "measures": {
           "remaining": 2
         },
-        "run": "/suites/signer-callers/runs/20261124T1000Z",
+        "run": "/suites/signer-callers/runs/20261124T1018Z",
         "suite": "/suites/signer-callers"
       }
     },

@@ -14,10 +14,12 @@
 //! the code `flightdeck::compliance::no_report`. A fetch record that found
 //! no report leaves a report beside it unread.
 //!
-//! A rule's `targets`, `judged_by` and `owed_by` come from the first report
-//! by repository name that gives them. When a later report gives one of them
-//! another value, the first still decides, and the document's `warnings`
-//! name the rule, the field and both reports. The build still succeeds.
+//! A rule's `targets`, `judged_by` and `owed_by` come from the first read
+//! report by repository name that holds them. A superseded report takes no
+//! part, and a v2 report's null decides as a value does. When a later report
+//! gives one of them another value, the first still decides, and the
+//! document's `warnings` name the rule, the field and both reports. The
+//! build still succeeds.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -596,8 +598,9 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
         _ => None,
     });
     let mut rows: BTreeMap<RowKey, Row> = BTreeMap::new();
+    // Only the reports whose cells the columns draw describe a rule's
+    // targets, judged_by and owed_by; a superseded report takes no part.
     let mut by_name: Vec<&Report> = readable.iter().flatten().copied().collect();
-    by_name.extend(superseded.clone());
     by_name.sort_by_key(|report| report.repository.name.to_ascii_lowercase());
     for report in current.into_iter().chain(others).chain(superseded) {
         for rule in &report.rules {
@@ -711,7 +714,8 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
     }
 }
 
-/// Which report gave each of a row's `targets`, `judged_by` and `owed_by`.
+/// Which report decided each of a row's `targets`, `judged_by` and
+/// `owed_by`.
 #[derive(Default)]
 struct DescribedBy<'a> {
     targets: Option<&'a str>,
@@ -720,23 +724,25 @@ struct DescribedBy<'a> {
 }
 
 /// Sets each row's `targets`, `judged_by` and `owed_by` from the first of
-/// `by_name`, the reports sorted by repository name, that gives each, and
-/// returns a warning for each later report that gives another value.
+/// `by_name`, the read reports sorted by repository name, that holds each
+/// field, and returns a warning for each later report that holds another
+/// value. A v2 report's null holds the field and decides; a v1 report, which
+/// has no such field, does not.
 fn described(rows: &mut BTreeMap<RowKey, Row>, by_name: &[&Report]) -> Vec<BuildWarning> {
-    /// Keeps `value` from `name` in `slot` when it is the first, and returns
-    /// the repository that decided when `value` differs from it.
+    /// Keeps `value` from `name` in `slot` when no report decided yet, and
+    /// returns the repository that decided when `value` differs from what it
+    /// kept. `value` is `None` when the report lacks the field.
     fn first<'a, T: PartialEq + Clone>(
         slot: &mut Option<T>,
         from: &mut Option<&'a str>,
-        value: Option<&T>,
+        value: Option<Option<&T>>,
         name: &'a str,
     ) -> Option<&'a str> {
         let value = value?;
-        match (slot.as_ref(), *from) {
-            (Some(kept), Some(decided)) if kept != value => Some(decided),
-            (Some(_), _) => None,
-            (None, _) => {
-                *slot = Some(value.clone());
+        match *from {
+            Some(decided) => (slot.as_ref() != value).then_some(decided),
+            None => {
+                *slot = value.cloned();
                 *from = Some(name);
                 None
             }
@@ -758,7 +764,7 @@ fn described(rows: &mut BTreeMap<RowKey, Row>, by_name: &[&Report]) -> Vec<Build
                     first(
                         &mut row.targets,
                         &mut from.targets,
-                        rule.targets.as_ref(),
+                        rule.targets.as_ref().map(Some),
                         name,
                     ),
                 ),
@@ -767,7 +773,7 @@ fn described(rows: &mut BTreeMap<RowKey, Row>, by_name: &[&Report]) -> Vec<Build
                     first(
                         &mut row.judged_by,
                         &mut from.judged_by,
-                        rule.judged_by.as_ref(),
+                        rule.judged_by.as_ref().map(Option::as_ref),
                         name,
                     ),
                 ),
@@ -776,7 +782,7 @@ fn described(rows: &mut BTreeMap<RowKey, Row>, by_name: &[&Report]) -> Vec<Build
                     first(
                         &mut row.owed_by,
                         &mut from.owed_by,
-                        rule.owed_by.as_ref(),
+                        rule.owed_by.as_ref().map(Option::as_ref),
                         name,
                     ),
                 ),

@@ -127,14 +127,17 @@ pub(crate) struct RuleRow {
     /// What the rule applies to, from a v2 report; `None` from a v1 report.
     #[serde(default)]
     pub(crate) targets: Option<Vec<Target>>,
-    /// The suite whose audit judges the rule, from a v2 report; `None` when
-    /// the rule names none or the report is v1.
-    #[serde(default)]
-    pub(crate) judged_by: Option<String>,
-    /// The record that left an obligation owed, from a v2 report; `None`
-    /// for a standing rule, one that names none, or a v1 report.
-    #[serde(default)]
-    pub(crate) owed_by: Option<OwedBy>,
+    /// The suite whose audit judges the rule: `None` from a v1 report,
+    /// which has no such field, and `Some(None)` from a v2 report whose
+    /// rule names none, so a v2 null can decide a row and a v1 report
+    /// cannot.
+    #[serde(default, deserialize_with = "present")]
+    pub(crate) judged_by: Option<Option<String>>,
+    /// The record that left an obligation owed: `None` from a v1 report, and
+    /// `Some(None)` from a v2 report for a standing rule or one that names
+    /// none.
+    #[serde(default, deserialize_with = "present")]
+    pub(crate) owed_by: Option<Option<OwedBy>>,
     /// Every pin a version rule found, from a v2 report; `None` from a v1
     /// report. It is read here, outside the flattened facts, so a pin of the
     /// wrong type is named by its path; the cell's facts copy it.
@@ -156,6 +159,17 @@ pub enum RuleSource {
     Imposed,
     /// A rule of the repository's own.
     Repository,
+}
+
+/// Reads a field that is present, null or not, as `Some`, so that with
+/// `#[serde(default)]` an absent field reads `None` and a null one
+/// `Some(None)`.
+fn present<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer).map(Some)
 }
 
 /// What a rule applies to. Board's schema allows `file` and `body`; the

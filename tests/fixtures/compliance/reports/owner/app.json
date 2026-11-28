@@ -1,7 +1,7 @@
 {
   "$type": "rules/report/v2",
   "board": {
-    "rules_commit": "0d948792c449d52710dd041c6f95b88c8fa80abf",
+    "rules_commit": "5a1823e5191c3322c92f2656886a6559db38ab70",
     "rules_from": "owner/controls",
     "version": "0.1.7"
   },
@@ -21,7 +21,7 @@
       "/rules/go/vet"
     ]
   },
-  "generated": "2026-11-28T18:52:04Z",
+  "generated": "2026-11-28T19:23:37Z",
   "groups": [
     {
       "counts": {
@@ -128,11 +128,11 @@
       ],
       "used": null,
       "zero": {
-        "age_s": 377224,
+        "age_s": 378001,
         "measures": {
           "remaining": 2
         },
-        "run": "/suites/signer-callers/runs/20261124T1000Z",
+        "run": "/suites/signer-callers/runs/20261124T1018Z",
         "suite": "/suites/signer-callers"
       }
     },
@@ -497,8 +497,8 @@
         "commits_since": 1,
         "commits_since_code": null,
         "failed": [],
-        "finished": "2026-11-25T09:30:00Z",
-        "id": "/suites/app-rust-standard/runs/20261125T0900Z",
+        "finished": "2026-11-25T10:23:36Z",
+        "id": "/suites/app-rust-standard/runs/20261125T0953Z",
         "outcome": "pass"
       }
     }

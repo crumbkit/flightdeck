@@ -4,6 +4,7 @@ import {
   branchRun,
   fixtureDocument,
   withColumn,
+  withFacts,
   withoutRepository,
   withPassing,
   withPins,
@@ -96,7 +97,7 @@ describe("rulesView of the fixture (artboards 52 and 53)", () => {
     expect(view.reports[2]).toMatchObject({
       run: "run #7",
       commit: "c888e03",
-      age: "1 h",
+      age: "59 min",
       rules: 8,
     });
     expect(view.reports[3]?.note).toBe("No report, so its drift is unknown.");
@@ -267,6 +268,26 @@ describe("rulesView's captions from a rules/report/v2 report (artboard 52)", () 
     expect(captionOf(passing, rust)).toBe("pins 1.90.0 and 1 more");
     const three = withPins("owner/ci", rust, ["1.99.1", "1.100.0"], passing);
     expect(captionOf(three, rust)).toBe("pins 1.90.0 and 2 more");
+  });
+
+  it("gives a current version rule no caption when a repository's v1 report lists no pins, beside a twin whose reports all list them", () => {
+    const passing = withPassing("owner/api", rust);
+    expect(captionOf(passing, rust)).toBe("pins 1.90.0 and 1 more");
+    const v1 = withFacts("owner/ci", rust, ({ pins: _, ...facts }) => facts, passing);
+    expect(captionOf(v1, rust)).toBeNull();
+  });
+
+  it("gives a current version rule no caption when a report left pins out of its list, beside a twin that left none out", () => {
+    const passing = withPassing("owner/api", rust);
+    const omitted = (count: number) =>
+      withFacts(
+        "owner/app",
+        rust,
+        (facts) => ({ ...facts, omitted: { ...facts.omitted, pins: count } }),
+        passing,
+      );
+    expect(captionOf(omitted(0), rust)).toBe("pins 1.90.0 and 1 more");
+    expect(captionOf(omitted(3), rust)).toBeNull();
   });
 
   it("gives a current version rule no caption when no report lists its pins", () => {

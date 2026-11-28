@@ -233,8 +233,9 @@ function caption(row: Row, cell: Cell, column: RepositoryColumn): string | null 
  * a rule with nothing measured. A budget gives the most that one of its
  * repositories uses, such as "largest 212". A version rule gives the version
  * its repositories pin, such as "pins 1.9.8", or the oldest of several and how
- * many more, such as "pins 1.9.8 and 2 more"; a rules/report/v1 report lists
- * no passing pin, so its version rule has no caption.
+ * many more, such as "pins 1.9.8 and 2 more". It has no caption when any
+ * repository's list is incomplete: a rules/report/v1 report lists no passing
+ * pin, and a v2 report that left pins out counts them in `omitted.pins`.
  */
 function currentCaption(row: Row, cells: readonly { readonly cell: Cell }[]): string | null {
   switch (checkKind(row.checker)) {
@@ -246,6 +247,12 @@ function currentCaption(row: Row, cells: readonly { readonly cell: Cell }[]): st
       return used.length === 0 ? null : `largest ${numberWord(Math.max(...used))}`;
     }
     case "version": {
+      // A v1 report lists no passing pin, and a v2 report cuts its list at
+      // 20, so with either the oldest version may be one no report names.
+      const incomplete = cells.some(
+        ({ cell }) => cell.facts?.pins == null || (cell.facts.omitted.pins ?? 0) > 0,
+      );
+      if (incomplete) return null;
       const found = new Set(
         cells.flatMap(({ cell }) => (cell.facts?.pins ?? []).map((pin) => pin.found)),
       );

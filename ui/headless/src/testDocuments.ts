@@ -9,6 +9,7 @@ import {
   parseDocument,
   type RepositoryColumn,
   type Row,
+  type RuleFacts,
 } from "./document.ts";
 
 /** Returns a fresh copy of the fixture, parsed. */
@@ -150,6 +151,28 @@ export function withRow(
   return { ...document, rows };
 }
 
+/** Returns `document` with `change` applied to the facts of `repository`'s cell of the rule `rule`. */
+export function withFacts(
+  repository: string,
+  rule: string,
+  change: (facts: RuleFacts) => RuleFacts,
+  document: ComplianceDocument = fixtureDocument(),
+): ComplianceDocument {
+  const rows = document.rows.map((row) =>
+    row.id === rule
+      ? {
+          ...row,
+          cells: row.cells.map((cell) =>
+            cell.repository === repository && cell.facts !== null
+              ? { ...cell, facts: change(cell.facts) }
+              : cell,
+          ),
+        }
+      : row,
+  );
+  return { ...document, rows };
+}
+
 /** Returns `document` with `repository`'s cell of the rule `rule` pinning each of `versions`. */
 export function withPins(
   repository: string,
@@ -158,19 +181,7 @@ export function withPins(
   document: ComplianceDocument = fixtureDocument(),
 ): ComplianceDocument {
   const pins = versions.map((found) => ({ file: "/rust-toolchain.toml", line: 1, found }));
-  const rows = document.rows.map((row) =>
-    row.id === rule
-      ? {
-          ...row,
-          cells: row.cells.map((cell) =>
-            cell.repository === repository && cell.facts !== null
-              ? { ...cell, facts: { ...cell.facts, pins } }
-              : cell,
-          ),
-        }
-      : row,
-  );
-  return { ...document, rows };
+  return withFacts(repository, rule, (facts) => ({ ...facts, pins }), document);
 }
 
 /** Returns `document` with `repository`'s cell of the rule `rule` current, as a report within its limit gives it. */

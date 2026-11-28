@@ -870,7 +870,7 @@ fn with_record(report: Result<Report, Unread>, record: FetchRecord) -> Read {
 }
 
 /// owner/ci's commit, which its report and its GitHub run name.
-const CI_COMMIT: &str = "84016e5e4606dc0aace8eeebd07e2b7b0282c742";
+const CI_COMMIT: &str = "c888e037560ba6018c8b1c4ed1cd6b540eb5a28d";
 
 #[test]
 fn a_fetch_record_gives_its_column_the_newest_run_the_report_run_and_the_commits_since() {
@@ -1459,4 +1459,120 @@ fn a_v1_report_beside_a_v2_report_leaves_the_v2_reports_targets_with_no_warning(
         Some(vec![Target::File])
     );
     assert!(document.warnings.is_empty(), "{:?}", document.warnings);
+}
+
+/// The reports of owner/app and owner/api, with `change` applied to the
+/// rule `id` in owner/api's, built with no fetch record.
+fn with_api_rule(id: &str, change: impl Fn(&mut Value)) -> ComplianceDocument {
+    let mut api = value(API);
+    let at = rule_at(&api, id);
+    change(&mut api["rules"][at]);
+    built(
+        [read(&value(APP)), read(&api), missing(), missing()],
+        &at_hours(1),
+    )
+}
+
+#[test]
+fn a_v2_reports_null_judging_suite_decides_and_a_later_report_that_names_one_warns() {
+    // owner/api comes first by name and says no suite judges the rule.
+    let document = with_api_rule("/rules/rust/docs", |rule| {
+        rule["judged_by"] = Value::Null;
+    });
+    assert_eq!(imposed(&document, "/rules/rust/docs").judged_by, None);
+    let fields: Vec<(&str, &[String])> = document
+        .warnings
+        .iter()
+        .map(|warning| (warning.field.as_str(), warning.reports.as_slice()))
+        .collect();
+    assert_eq!(
+        fields,
+        [(
+            "judged_by",
+            &["owner/api".to_owned(), "owner/app".to_owned()][..]
+        )]
+    );
+}
+
+#[test]
+fn a_v2_reports_null_owing_record_decides_and_a_later_report_that_names_one_warns() {
+    let mut app = value(APP);
+    let at = rule_at(&app, "/rules/rust/server");
+    app["rules"][at]["owed_by"] = json!({
+        "ref": "/github/owner/app/pulls/1",
+        "type": "github/pull/v1",
+        "number": 1,
+        "url": "https://github.com/owner/app/pull/1",
+    });
+    let document = built(
+        [read(&app), read(&value(API)), missing(), missing()],
+        &at_hours(1),
+    );
+    assert_eq!(imposed(&document, "/rules/rust/server").owed_by, None);
+    let [warning] = document.warnings.as_slice() else {
+        panic!("one warning: {:?}", document.warnings)
+    };
+    assert_eq!(warning.field, "owed_by");
+    assert_eq!(warning.reports, ["owner/api", "owner/app"]);
+}
+
+#[test]
+fn a_report_without_a_judging_suite_field_leaves_the_next_report_to_decide_with_no_warning() {
+    let document = with_api_rule("/rules/rust/docs", |rule| {
+        rule.as_object_mut().unwrap().remove("judged_by");
+    });
+    assert_eq!(
+        imposed(&document, "/rules/rust/docs").judged_by.as_deref(),
+        Some("/suites/review")
+    );
+    assert!(document.warnings.is_empty(), "{:?}", document.warnings);
+}
+
+/// owner/app's report, with `/rules/rust/server` targeting a body, beside
+/// owner/api's; owner/app's newest run uploaded no report when `superseded`.
+fn app_targets_body(superseded: bool) -> ComplianceDocument {
+    let mut app = value(APP);
+    let at = rule_at(&app, "/rules/rust/server");
+    app["rules"][at]["targets"] = json!(["body"]);
+    let report_run = run("owner/app", 9101, 11, &"d".repeat(40), true);
+    let newest = if superseded {
+        run("owner/app", 9102, 12, &"e".repeat(40), false)
+    } else {
+        report_run.clone()
+    };
+    let record = fetched("owner/app", Some(newest), Some(report_run), Some(0));
+    // owner/api's rule comes second by name here, so owner/app would decide.
+    let mut api = value(API);
+    api["repository"]["name"] = json!("owner/zz-api");
+    let config = CONFIG.replace("name = \"owner/api\"", "name = \"owner/zz-api\"");
+    document::build(
+        &Config::parse(&config).unwrap(),
+        &[
+            with_record(read(&app), record),
+            read(&api).into(),
+            missing().into(),
+            missing().into(),
+        ],
+        &at_hours(1),
+    )
+}
+
+#[test]
+fn a_superseded_report_takes_no_part_in_deciding_a_rules_targets() {
+    let document = app_targets_body(true);
+    assert_eq!(
+        imposed(&document, "/rules/rust/server").targets,
+        Some(vec![Target::File])
+    );
+    assert!(document.warnings.is_empty(), "{:?}", document.warnings);
+}
+
+#[test]
+fn a_read_report_first_by_name_decides_a_rules_targets_over_a_later_one() {
+    let document = app_targets_body(false);
+    assert_eq!(
+        imposed(&document, "/rules/rust/server").targets,
+        Some(vec![Target::Body])
+    );
+    assert_eq!(document.warnings.len(), 1, "{:?}", document.warnings);
 }

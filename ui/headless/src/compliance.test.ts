@@ -34,7 +34,7 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
     expect(view.columns.map((column) => column.caption)).toEqual([
       "report 1 h",
       "report 1 h",
-      "report 1 h",
+      "report 59 min",
       "no report",
     ]);
     expect(view.columns[3]?.spoken).toBe("owner/gone, no report");
@@ -124,7 +124,7 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
 
   it("says when the snapshot was built and when the next build runs", () => {
     expect(view.snapshot.sentence).toBe(
-      "This page is a snapshot built at 19:52 UTC on 28 November 2026. It shows each repository's newest report at that time, and the next build is at 19:52 UTC tomorrow.",
+      "This page is a snapshot built at 20:23 UTC on 28 November 2026. It shows each repository's newest report at that time, and the next build is at 20:23 UTC tomorrow.",
     );
     expect(view.snapshot.buildRun).toEqual({ label: "Build run #412", url: null });
   });
@@ -135,7 +135,7 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
     ).toEqual([
       ["owner/app", "1 failing · report 1 h", "failing"],
       ["owner/api", "4 failing · report 1 h", "failing"],
-      ["owner/ci", "1 failing · report 1 h", "failing"],
+      ["owner/ci", "1 failing · report 59 min", "failing"],
       ["owner/gone", "no report", "no report"],
     ]);
   });
@@ -221,12 +221,11 @@ describe("complianceView with stale and missing reports", () => {
 });
 
 describe("complianceView's failing zero rules", () => {
-  /** Returns the fixture with the zero rule's cell in `repository` reading `measures` from `run`. */
-  function withZeroRead(
-    repository: string,
-    measures: Record<string, number>,
-    run = "/suites/signer-callers/runs/20261124T1000Z",
-  ) {
+  /**
+   * Returns the fixture with the zero rule's cell in `repository` reading
+   * `measures` from `run`, by default the run every fixture report read.
+   */
+  function withZeroRead(repository: string, measures: Record<string, number>, run?: string) {
     const document = fixtureDocument();
     const rows = document.rows.map((row) =>
       row.section !== "zero"
@@ -236,7 +235,8 @@ describe("complianceView's failing zero rules", () => {
             cells: row.cells.map((cell) => {
               const zero = cell.facts?.zero;
               if (cell.repository !== repository || cell.facts == null || zero == null) return cell;
-              return { ...cell, facts: { ...cell.facts, zero: { ...zero, run, measures } } };
+              const read = run ?? zero.run;
+              return { ...cell, facts: { ...cell.facts, zero: { ...zero, run: read, measures } } };
             }),
           },
     );

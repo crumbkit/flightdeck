@@ -18,7 +18,7 @@ describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
     expect(view?.headline).toBe("owner/api fails 3 rules and 1 audit");
     expect(view?.subtitle).toBe("Report at 6102ee3, 1 h before the snapshot");
     expect(repositoryView(fixtureDocument(), "owner/ci", none)?.subtitle).toBe(
-      "Report from run #7 at c888e03, 1 h before the snapshot",
+      "Report from run #7 at c888e03, 59 min before the snapshot",
     );
   });
 

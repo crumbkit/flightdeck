@@ -38,10 +38,10 @@
 # - owner/ci is reported as GitHub Actions run 7 would report it.
 #
 # Board writes each report's `generated` time when the script runs, so the
-# tests pass the build a `--built-at` relative to it. The suites' runs have
-# fixed times, and the tests need owner/app's run within 7 days of the
-# report, so move the runs' times forward when you run the script more than
-# a few days after 2026-11-28.
+# tests pass the build a `--built-at` relative to it. The suites' runs are
+# timed back from when the script runs, so each run is as old at the report
+# whenever the script runs: the signer-callers run 4 days 9 hours, owner/app's
+# 3 days 9 hours, and owner/api's 1 day 9 hours. Their paths name their times.
 set -eu
 
 BOARD=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
@@ -79,6 +79,25 @@ repository() {
   git -C "$dir" add -A
   git -C "$dir" commit -q -m second
 }
+
+NOW=$(date -u +%s)
+# ago SECONDS FORMAT: the time SECONDS before the script started, in UTC, as
+# date's FORMAT. GNU date takes -d @EPOCH, and BSD date takes -r EPOCH.
+ago() {
+  at=$((NOW - $1))
+  date -u -d "@$at" "+$2" 2>/dev/null || date -u -r "$at" "+$2"
+}
+# run_times NAME SECONDS LENGTH: sets NAME_id, NAME_started and NAME_finished
+# for a run that finished SECONDS ago and took LENGTH seconds.
+run_times() {
+  eval "$1_id=$(ago $(($2 + $3)) %Y%m%dT%H%MZ)"
+  eval "$1_started=$(ago $(($2 + $3)) %Y-%m-%dT%H:%M:%SZ)"
+  eval "$1_finished=$(ago "$2" %Y-%m-%dT%H:%M:%SZ)"
+}
+DAY=86400 HOUR=3600
+run_times signer $((4 * DAY + 9 * HOUR)) 300
+run_times app $((3 * DAY + 9 * HOUR)) 1800
+run_times api $((1 * DAY + 9 * HOUR)) 1800
 
 # first NAME: the first commit of repository NAME.
 first() { git -C "$WORK/repos/$1" rev-list --max-parents=0 HEAD; }
@@ -140,11 +159,11 @@ write rules/groups/rust.json '{"$type": "rules/group/v1", "title": "Rust", "purp
 write rules/groups/server.json '{"$type": "rules/group/v1", "title": "Server", "purpose": "The rules of every server.", "members": ["/rules/rust/server", "/rules/payments/*"]}'
 
 write suites/signer-callers.json '{"$type": "runs/suite/v1", "subjects": ["owner/app", "owner/api", "owner/ci"], "method": "Count the callers of the v1 signer."}'
-write suites/signer-callers/runs/20261124T1000Z.json '{"$type": "runs/run/v1", "suite": "/suites/signer-callers", "started": "2026-11-24T10:00:00Z", "finished": "2026-11-24T10:05:00Z", "scope": "full", "dirty": false, "measures": {"remaining": 2}, "results": []}'
+write "suites/signer-callers/runs/$signer_id.json" "{\"\$type\": \"runs/run/v1\", \"suite\": \"/suites/signer-callers\", \"started\": \"$signer_started\", \"finished\": \"$signer_finished\", \"scope\": \"full\", \"dirty\": false, \"measures\": {\"remaining\": 2}, \"results\": []}"
 write suites/app-rust-standard.json '{"$type": "runs/suite/v1", "subjects": ["owner/app"], "kind": "compliance", "method": "Audit the repository against the Rust standard.", "cases": [{"id": "RUST-1"}, {"id": "RUST-2"}]}'
-write suites/app-rust-standard/runs/20261125T0900Z.json "{\"\$type\": \"runs/run/v1\", \"suite\": \"/suites/app-rust-standard\", \"started\": \"2026-11-25T09:00:00Z\", \"finished\": \"2026-11-25T09:30:00Z\", \"scope\": \"full\", \"dirty\": false, \"versions\": {\"commit\": \"$(first app)\"}, \"results\": [{\"case\": \"RUST-1\", \"outcome\": \"pass\"}, {\"case\": \"RUST-2\", \"outcome\": \"pass\"}]}"
+write "suites/app-rust-standard/runs/$app_id.json" "{\"\$type\": \"runs/run/v1\", \"suite\": \"/suites/app-rust-standard\", \"started\": \"$app_started\", \"finished\": \"$app_finished\", \"scope\": \"full\", \"dirty\": false, \"versions\": {\"commit\": \"$(first app)\"}, \"results\": [{\"case\": \"RUST-1\", \"outcome\": \"pass\"}, {\"case\": \"RUST-2\", \"outcome\": \"pass\"}]}"
 write suites/api-rust-standard.json '{"$type": "runs/suite/v1", "subjects": ["owner/api"], "kind": "compliance", "method": "Audit the repository against the Rust standard."}'
-write suites/api-rust-standard/runs/20261127T0900Z.json "{\"\$type\": \"runs/run/v1\", \"suite\": \"/suites/api-rust-standard\", \"started\": \"2026-11-27T09:00:00Z\", \"finished\": \"2026-11-27T09:30:00Z\", \"scope\": \"full\", \"dirty\": false, \"versions\": {\"commit\": \"$(first api)\"}, \"results\": [{\"case\": \"RUST-1\", \"outcome\": \"pass\"}, {\"case\": \"RUST-7\", \"outcome\": \"fail\", \"note\": \"src/main.rs holds two handlers.\"}]}"
+write "suites/api-rust-standard/runs/$api_id.json" "{\"\$type\": \"runs/run/v1\", \"suite\": \"/suites/api-rust-standard\", \"started\": \"$api_started\", \"finished\": \"$api_finished\", \"scope\": \"full\", \"dirty\": false, \"versions\": {\"commit\": \"$(first api)\"}, \"results\": [{\"case\": \"RUST-1\", \"outcome\": \"pass\"}, {\"case\": \"RUST-7\", \"outcome\": \"fail\", \"note\": \"src/main.rs holds two handlers.\"}]}"
 
 for name in app api ci; do
   write "repos/$name.json" "{\"\$type\": \"board/mount/v1\", \"repo\": \"$WORK/repos/$name\", \"follow\": \"main\", \"commit\": \"$(head_of $name)\"}"

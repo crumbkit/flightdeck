@@ -69,14 +69,21 @@
   document has none of these fields.
 - Two reports can give one rule different `targets`, `judged_by` or
   `owed_by`, such as reports made on different commits of the imposed set.
-  The report of the first repository by name decides. The build still
-  succeeds, and writes a `flightdeck::compliance::reports_disagree` entry
+  The report of the first repository by name decides. Only a report whose
+  cells the page draws takes part, so a report from a run older than the
+  newest run does not. A v2 report's null decides like any value, so a
+  later report that names a suite or a record raises the warning; a v1
+  report, which has no such field, leaves the next report to decide. A
+  rule that only an older run's report holds keeps the captions of a v1
+  report. The build still succeeds, and writes a `flightdeck::compliance::reports_disagree` entry
   in the document's `warnings`, naming the rule, the field and both
   reports. The text output prints each one as a `Warning` line on standard
   error.
 - The Rules page captions each rule from these fields: "pins 1.9.8" under
   a current version rule, or "pins 1.9.8 and 2 more" when its repositories
-  pin several versions; "applied when a body is evaluated" and "a model
+  pin several versions, and no caption when a report's list of pins is
+  incomplete, as a v1 report's is or a v2 report's with `omitted.pins`
+  above 0; "applied when a body is evaluated" and "a model
   reads the body against the rubric" under a pattern or judged rule whose
   only target is `body`; "judged by the review audit" under a written rule
   that `/suites/review` judges; and "owed by pull request #1460", "owed by a
