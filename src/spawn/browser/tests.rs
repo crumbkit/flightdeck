@@ -3,7 +3,8 @@ use std::time::Duration;
 
 use tempfile::TempDir;
 
-use super::{Exit, open_with};
+use super::{Exit, open_checkout, open_with};
+use crate::spawn::SpawnError;
 
 /// Writes a shell script named `opener` that runs `body`, and returns its
 /// directory and path.
@@ -41,4 +42,27 @@ fn an_opener_that_never_exits_is_stopped_at_the_time_limit() {
     .unwrap();
 
     assert_eq!(exit, Exit::TimedOut);
+}
+
+#[test]
+fn opening_a_checkout_refuses_an_application_or_a_folder_without_git_before_any_process_starts() {
+    let directory = tempfile::tempdir().unwrap();
+    let bundle = directory.path().join("Tool.app");
+    std::fs::create_dir_all(bundle.join(".git")).unwrap();
+    let plain = directory.path().join("plain");
+    std::fs::create_dir_all(&plain).unwrap();
+
+    for refused in [
+        bundle.as_path(),
+        plain.as_path(),
+        Path::new("relative/checkout"),
+    ] {
+        let error = open_checkout(refused).unwrap_err();
+
+        assert!(
+            matches!(&error, SpawnError::Start(error) if error.kind() == std::io::ErrorKind::InvalidInput),
+            "{}: {error:?}",
+            refused.display()
+        );
+    }
 }

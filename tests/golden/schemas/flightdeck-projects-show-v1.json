@@ -1,0 +1,1592 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "flightdeck/projects-show/v1",
+  "description": "One project with its repositories, task tree, questions, decisions, answers, changes and child projects as Board sends them, and the headline that says what waits on the owner.",
+  "type": "object",
+  "properties": {
+    "data": {
+      "$ref": "#/$defs/ProjectShow"
+    },
+    "dry_run": {
+      "description": "Present, and true, when the run was a dry run that changed nothing.",
+      "const": true
+    },
+    "failures": {
+      "description": "The failures that the answer leaves out. It is empty when nothing failed.",
+      "type": "array",
+      "items": {
+        "description": "A failure of some of the ids: the fields of the failure document without schema.",
+        "type": "object",
+        "properties": {
+          "alternatives": {
+            "description": "Other repairs the caller can try, in order of preference, each in the shape of recovery. It is present only when the failure offers at least one.",
+            "type": "array",
+            "items": {
+              "description": "A repair the caller can try instead, tagged by kind.",
+              "oneOf": [
+                {
+                  "description": "Run this command. With `all`, run it once with every value of the failure's field that `all` names in place of the argument's placeholder, such as `<ID>...`.",
+                  "type": "object",
+                  "properties": {
+                    "all": {
+                      "type": "string"
+                    },
+                    "call": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "const": "run"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "call"
+                  ]
+                },
+                {
+                  "description": "A person must run this command in a terminal, so a program should hand the step to a person.",
+                  "type": "object",
+                  "properties": {
+                    "call": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "const": "terminal"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "call"
+                  ]
+                },
+                {
+                  "description": "Run this command of another program. `run` is the quoted command line that the text output prints.",
+                  "type": "object",
+                  "properties": {
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "kind": {
+                      "const": "program"
+                    },
+                    "program": {
+                      "type": "string"
+                    },
+                    "run": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "program",
+                    "args",
+                    "run"
+                  ]
+                },
+                {
+                  "description": "Run the same command again later.",
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "retry"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "description": "Make this repair, then take the step `then`.",
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "after"
+                    },
+                    "repair": {
+                      "type": "string"
+                    },
+                    "then": {
+                      "description": "The step that follows the repair.",
+                      "oneOf": [
+                        {
+                          "description": "Run this command. With `all`, run it once with every value of the failure's field that `all` names in place of the argument's placeholder, such as `<ID>...`.",
+                          "type": "object",
+                          "properties": {
+                            "all": {
+                              "type": "string"
+                            },
+                            "call": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "const": "run"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "call"
+                          ]
+                        },
+                        {
+                          "description": "A person must run this command in a terminal, so a program should hand the step to a person.",
+                          "type": "object",
+                          "properties": {
+                            "call": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "const": "terminal"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "call"
+                          ]
+                        },
+                        {
+                          "description": "Run the same command again later.",
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "retry"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "repair",
+                    "then"
+                  ]
+                },
+                {
+                  "description": "Follow this advice.",
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "hint"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "text"
+                  ]
+                },
+                {
+                  "description": "There is no next step, for this reason.",
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "none"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "reason"
+                  ]
+                }
+              ]
+            }
+          },
+          "cause": {
+            "description": "The errors that led to the failure, joined with \": \". It is present only when the failure has a cause.",
+            "type": "string"
+          },
+          "causes": {
+            "description": "The reasons the failure lists side by side, in order, one sentence each. It is present only when the failure lists at least one.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "code": {
+            "description": "The failure's stable code, such as shelf::books::not_found. It is one or more printable ASCII characters without spaces, from ! to ~.",
+            "type": "string",
+            "pattern": "^[!-~]+$"
+          },
+          "fields": {
+            "description": "The values at fault, in the order the failure gives them, each under a name of one or more lowercase ASCII letters, digits and underscores. A value is a string, an integer, a boolean, null, or an array or object of such values, and an object holds each key once. It is present only when the failure names at least one.",
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "integer",
+                "boolean",
+                "null",
+                "array",
+                "object"
+              ],
+              "$anchor": "field_value",
+              "additionalProperties": {
+                "$ref": "#field_value"
+              },
+              "items": {
+                "$ref": "#field_value"
+              }
+            },
+            "propertyNames": {
+              "pattern": "^[a-z0-9_]+$"
+            }
+          },
+          "index": {
+            "description": "The position of key among the keys that the caller gave, counted from 0, so two failures of the same key differ. It is present only with key.",
+            "type": "integer",
+            "minimum": 0
+          },
+          "key": {
+            "description": "The key that the caller gave for the answer that failed, when the failure is one answer of a batch.",
+            "type": "string"
+          },
+          "labels": {
+            "description": "The places in a source, such as a file, that the failure points at, in the order the failure gives them. It is present only when the failure has at least one label.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "column": {
+                  "description": "The 1-based column of the start of the span, counted in characters of its line. It is present only when the span could be read.",
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "excerpt": {
+                  "description": "The lines of the source that the span covers, with one line before and one after where the source has them. It is present only when the span could be read.",
+                  "type": "object",
+                  "properties": {
+                    "line": {
+                      "description": "The 1-based number of the first line of the excerpt.",
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "text": {
+                      "description": "The lines, joined by the line breaks of the source, without a line break at the end.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "line",
+                    "text"
+                  ]
+                },
+                "length": {
+                  "description": "The length of the span in bytes.",
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "line": {
+                  "description": "The 1-based line that holds the start of the span. It is present only when the span could be read.",
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "name": {
+                  "description": "The name of the source, such as a file name. It is present only when the span could be read and the source has a name.",
+                  "type": "string"
+                },
+                "offset": {
+                  "description": "The byte offset of the start of the span from the start of the source.",
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "text": {
+                  "description": "What the label says about the span. It is present only when the label has text.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "offset",
+                "length"
+              ]
+            }
+          },
+          "message": {
+            "description": "What went wrong.",
+            "type": "string"
+          },
+          "recovery": {
+            "description": "What the caller can do next, tagged by kind.",
+            "oneOf": [
+              {
+                "description": "Run this command. With `all`, run it once with every value of the failure's field that `all` names in place of the argument's placeholder, such as `<ID>...`.",
+                "type": "object",
+                "properties": {
+                  "all": {
+                    "type": "string"
+                  },
+                  "call": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "run"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "call"
+                ]
+              },
+              {
+                "description": "A person must run this command in a terminal, so a program should hand the step to a person.",
+                "type": "object",
+                "properties": {
+                  "call": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "terminal"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "call"
+                ]
+              },
+              {
+                "description": "Run this command of another program. `run` is the quoted command line that the text output prints.",
+                "type": "object",
+                "properties": {
+                  "args": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "kind": {
+                    "const": "program"
+                  },
+                  "program": {
+                    "type": "string"
+                  },
+                  "run": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "program",
+                  "args",
+                  "run"
+                ]
+              },
+              {
+                "description": "Run the same command again later.",
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "retry"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "description": "Make this repair, then take the step `then`.",
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "after"
+                  },
+                  "repair": {
+                    "type": "string"
+                  },
+                  "then": {
+                    "description": "The step that follows the repair.",
+                    "oneOf": [
+                      {
+                        "description": "Run this command. With `all`, run it once with every value of the failure's field that `all` names in place of the argument's placeholder, such as `<ID>...`.",
+                        "type": "object",
+                        "properties": {
+                          "all": {
+                            "type": "string"
+                          },
+                          "call": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "const": "run"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "call"
+                        ]
+                      },
+                      {
+                        "description": "A person must run this command in a terminal, so a program should hand the step to a person.",
+                        "type": "object",
+                        "properties": {
+                          "call": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "const": "terminal"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "call"
+                        ]
+                      },
+                      {
+                        "description": "Run the same command again later.",
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "retry"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "repair",
+                  "then"
+                ]
+              },
+              {
+                "description": "Follow this advice.",
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "hint"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "text"
+                ]
+              },
+              {
+                "description": "There is no next step, for this reason.",
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "none"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "reason"
+                ]
+              }
+            ]
+          },
+          "related": {
+            "description": "The diagnostics that the failure's diagnostic relates to it, in the order it gives them. It is present only when there is at least one.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "cause": {
+                  "description": "The errors below the related diagnostic, joined with \": \". It is present only when there is one.",
+                  "type": "string"
+                },
+                "code": {
+                  "description": "The related diagnostic's own code, which is free text. It is present only when the diagnostic has one.",
+                  "type": "string"
+                },
+                "help": {
+                  "description": "The related diagnostic's advice. It is present only when it gives some.",
+                  "type": "string"
+                },
+                "labels": {
+                  "description": "The places in a source, such as a file, that the failure points at, in the order the failure gives them. It is present only when the failure has at least one label.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "column": {
+                        "description": "The 1-based column of the start of the span, counted in characters of its line. It is present only when the span could be read.",
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "excerpt": {
+                        "description": "The lines of the source that the span covers, with one line before and one after where the source has them. It is present only when the span could be read.",
+                        "type": "object",
+                        "properties": {
+                          "line": {
+                            "description": "The 1-based number of the first line of the excerpt.",
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "text": {
+                            "description": "The lines, joined by the line breaks of the source, without a line break at the end.",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "line",
+                          "text"
+                        ]
+                      },
+                      "length": {
+                        "description": "The length of the span in bytes.",
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "line": {
+                        "description": "The 1-based line that holds the start of the span. It is present only when the span could be read.",
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "name": {
+                        "description": "The name of the source, such as a file name. It is present only when the span could be read and the source has a name.",
+                        "type": "string"
+                      },
+                      "offset": {
+                        "description": "The byte offset of the start of the span from the start of the source.",
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "text": {
+                        "description": "What the label says about the span. It is present only when the label has text.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "offset",
+                      "length"
+                    ]
+                  }
+                },
+                "message": {
+                  "description": "What the related diagnostic says.",
+                  "type": "string"
+                },
+                "related": {
+                  "description": "The diagnostics related to this one, in the same shape, to at most eight levels below the failure.",
+                  "type": "array",
+                  "items": {
+                    "$ref": "#related"
+                  }
+                },
+                "severity": {
+                  "description": "How severe the related diagnostic is. A diagnostic that gives no severity is an error.",
+                  "enum": [
+                    "error",
+                    "warning",
+                    "advice"
+                  ]
+                },
+                "url": {
+                  "description": "A page that explains the related diagnostic. It is present only when it has one.",
+                  "type": "string"
+                }
+              },
+              "$anchor": "related",
+              "required": [
+                "message",
+                "severity"
+              ]
+            }
+          },
+          "sentence": {
+            "description": "A fixed sentence that a person reviewed, safe to show to anyone. It is present only when the failure has one.",
+            "type": "string"
+          },
+          "url": {
+            "description": "A page that explains the failure. It is present only when the failure has one.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "recovery"
+        ]
+      }
+    },
+    "schema": {
+      "description": "The id of this document.",
+      "const": "flightdeck/projects-show/v1"
+    }
+  },
+  "required": [
+    "schema",
+    "data",
+    "failures"
+  ],
+  "$defs": {
+    "Answered": {
+      "description": "One answer in the project's folder.",
+      "type": "object",
+      "properties": {
+        "answered": {
+          "description": "When it was answered.",
+          "type": "string"
+        },
+        "option": {
+          "description": "The chosen option's id, or null.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "path": {
+          "description": "The answer's path.",
+          "type": "string"
+        },
+        "question": {
+          "description": "The question it answers.",
+          "type": "string"
+        },
+        "text": {
+          "description": "The chosen option's text or the owner's words.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "path",
+        "question",
+        "option",
+        "text",
+        "answered"
+      ]
+    },
+    "Change": {
+      "description": "One change that names the project.",
+      "type": "object",
+      "properties": {
+        "owner": {
+          "description": "Whether that check waits on the owner.",
+          "type": "boolean",
+          "default": false
+        },
+        "path": {
+          "description": "The change's path.",
+          "type": "string"
+        },
+        "phase": {
+          "description": "The change's phase, such as `plan`, `build`, `review`, `land` or\n`done`.",
+          "type": "string"
+        },
+        "pull_request": {
+          "description": "The pull request's number, or null.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "default": null,
+          "minimum": 0
+        },
+        "repository": {
+          "description": "The repository record's path.",
+          "type": "string"
+        },
+        "title": {
+          "description": "The change's title.",
+          "type": "string"
+        },
+        "touched": {
+          "description": "When the change last moved.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "waits_on": {
+          "description": "The first check that `changes next` finds missing, or null when\nnothing is missing.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "workspace": {
+          "description": "The mxv workspace that builds it, or null.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "path",
+        "title",
+        "phase",
+        "repository",
+        "pull_request",
+        "waits_on",
+        "owner",
+        "workspace",
+        "touched"
+      ]
+    },
+    "ChangeCounts": {
+      "description": "The counts of changes that name a project.",
+      "type": "object",
+      "properties": {
+        "landing": {
+          "description": "The open changes whose every gate passes, so they are ready to land.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "open": {
+          "description": "The changes not yet merged.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "open",
+        "landing"
+      ]
+    },
+    "Child": {
+      "description": "One child project.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The child's name, or null when Board sends none.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "path": {
+          "description": "The child's path.",
+          "type": "string"
+        },
+        "questions": {
+          "description": "The child's questions waiting on the owner, or null.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "default": null,
+          "minimum": 0
+        },
+        "status": {
+          "description": "The child's status.",
+          "$ref": "#/$defs/Status"
+        },
+        "tasks_open": {
+          "description": "The child's open tasks, or null.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "default": null,
+          "minimum": 0
+        },
+        "title": {
+          "description": "The child's title.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "name",
+        "title",
+        "status",
+        "tasks_open",
+        "questions"
+      ]
+    },
+    "Choice": {
+      "description": "One option of a question.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The option's id, which `board plans answer --option` takes.",
+          "type": "string"
+        },
+        "text": {
+          "description": "What the option says.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ]
+    },
+    "Decision": {
+      "description": "One decision in the project's folder.",
+      "type": "object",
+      "properties": {
+        "by": {
+          "description": "Who decided, such as `owner`, or null.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "decided": {
+          "description": "When.",
+          "type": "string"
+        },
+        "decision": {
+          "description": "What was decided.",
+          "type": "string"
+        },
+        "path": {
+          "description": "The decision's path.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "decision",
+        "decided",
+        "by"
+      ]
+    },
+    "Member": {
+      "description": "Another record in the project's folder.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "The record's path.",
+          "type": "string"
+        },
+        "type": {
+          "description": "The record's type.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "type"
+      ]
+    },
+    "Mount": {
+      "description": "One mount in this board that names a repository.",
+      "type": "object",
+      "properties": {
+        "checkout": {
+          "description": "The directory of the clone on this machine, or null.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "follow": {
+          "description": "The ref the mount follows, such as `origin/main`, or null.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "path": {
+          "description": "The mount's path, such as `/repos/board`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "checkout",
+        "follow"
+      ]
+    },
+    "Named": {
+      "description": "A project that the shown project names, such as an ancestor.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The project's name, the last part of its path without `.md`.",
+          "type": "string"
+        },
+        "path": {
+          "description": "The project record's path.",
+          "type": "string"
+        },
+        "title": {
+          "description": "The project's title.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "path",
+        "name",
+        "title"
+      ]
+    },
+    "Project": {
+      "description": "The `project` part of `projects.show`: the stored fields plus what\nBoard derives from the path and the `parent` chain.",
+      "type": "object",
+      "properties": {
+        "ancestors": {
+          "description": "The enclosing projects, the realm first.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Named"
+          }
+        },
+        "board": {
+          "description": "The mount of the board that holds the project, `/` for the board\nitself.",
+          "type": "string"
+        },
+        "body": {
+          "description": "The record's body, the brief and its steps, or null when Board sends\nnone.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "name": {
+          "description": "The project's name.",
+          "type": "string"
+        },
+        "parent": {
+          "description": "The enclosing project's path, or null for a realm.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "path": {
+          "description": "The project record's path, such as `/projects/board.md`.",
+          "type": "string"
+        },
+        "paused_reason": {
+          "description": "Why the project is paused or dropped, or null.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "realm": {
+          "description": "The realm's path: the root of the `parent` chain.",
+          "type": "string"
+        },
+        "status": {
+          "description": "the owner's intent.",
+          "$ref": "#/$defs/Status"
+        },
+        "title": {
+          "description": "What the project is for, in one line.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "name",
+        "title",
+        "status",
+        "paused_reason",
+        "parent",
+        "board",
+        "realm",
+        "ancestors",
+        "body"
+      ]
+    },
+    "ProjectShow": {
+      "description": "The document of the One project page and its section pages.",
+      "type": "object",
+      "properties": {
+        "answers": {
+          "description": "The answers in the project's folder, the newest first.",
+          "$ref": "#/$defs/Section6"
+        },
+        "changes": {
+          "description": "The changes that name the project.",
+          "$ref": "#/$defs/Section8"
+        },
+        "children": {
+          "description": "The child projects.",
+          "$ref": "#/$defs/Section2"
+        },
+        "counts": {
+          "description": "Board's counts.",
+          "$ref": "#/$defs/ShowCounts"
+        },
+        "decisions": {
+          "description": "The decisions in the project's folder, the newest first.",
+          "$ref": "#/$defs/Section5"
+        },
+        "evals": {
+          "description": "The evals that name the project.",
+          "$ref": "#/$defs/Section9"
+        },
+        "headline": {
+          "description": "The sentence that says what waits on the owner, such as `board has 2\nquestions for you, 1 change ready to land and 14 open tasks`.",
+          "type": "string"
+        },
+        "last_activity": {
+          "description": "When something in the project last changed, or null.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "project": {
+          "description": "The project.",
+          "$ref": "#/$defs/Project"
+        },
+        "questions": {
+          "description": "The questions waiting on the owner, the oldest first.",
+          "$ref": "#/$defs/Section4"
+        },
+        "records": {
+          "description": "The folder's other records.",
+          "$ref": "#/$defs/Section7"
+        },
+        "repos": {
+          "description": "The repositories the project changes.",
+          "$ref": "#/$defs/Section"
+        },
+        "tasks": {
+          "description": "Every task of the project's task trees, in tree order.",
+          "$ref": "#/$defs/Section3"
+        },
+        "workspaces": {
+          "description": "The workspaces that build the project.",
+          "$ref": "#/$defs/Section9"
+        }
+      },
+      "required": [
+        "project",
+        "headline",
+        "repos",
+        "children",
+        "tasks",
+        "questions",
+        "decisions",
+        "answers",
+        "records",
+        "changes",
+        "evals",
+        "workspaces",
+        "counts",
+        "last_activity"
+      ]
+    },
+    "Question": {
+      "description": "One question waiting on the owner.",
+      "type": "object",
+      "properties": {
+        "asked": {
+          "description": "When it was asked.",
+          "type": "string"
+        },
+        "blocks": {
+          "description": "The record it blocks, or null.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "options": {
+          "description": "The options, in their order.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Choice"
+          }
+        },
+        "path": {
+          "description": "The question's path.",
+          "type": "string"
+        },
+        "question": {
+          "description": "The question.",
+          "type": "string"
+        },
+        "recommendation": {
+          "description": "The id of the recommended option, or null.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "session": {
+          "description": "The session that asked it, or null.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "why": {
+          "description": "Why, or null.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "path",
+        "question",
+        "asked",
+        "blocks",
+        "session",
+        "options",
+        "recommendation",
+        "why"
+      ]
+    },
+    "RepositoryState": {
+      "description": "One repository of the shown project, with the count of its open\nchanges.",
+      "type": "object",
+      "properties": {
+        "mounts": {
+          "description": "The mounts in this board that name it, none when this machine has no\ncheckout.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Mount"
+          }
+        },
+        "open_changes": {
+          "description": "The open changes that name the project and this repository, or null\nuntil changes name their project.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "path": {
+          "description": "The repository record's path, such as\n`/repositories/crumbkit/board`.",
+          "type": "string"
+        },
+        "remote": {
+          "description": "The repository's remote, such as `crumbkit/board`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "remote",
+        "mounts",
+        "open_changes"
+      ]
+    },
+    "Section": {
+      "description": "A section of `projects.show`: its items, or the code of why Board could\nnot fill it, as `{\"unavailable\": \"<code>\"}`.",
+      "anyOf": [
+        {
+          "description": "Board filled the section.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RepositoryState"
+          }
+        },
+        {
+          "description": "Board could not fill the section, for the reason the code names.",
+          "type": "object",
+          "properties": {
+            "unavailable": {
+              "description": "Board's code, such as `projects::changes::unlinked`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "unavailable"
+          ]
+        }
+      ]
+    },
+    "Section2": {
+      "description": "A section of `projects.show`: its items, or the code of why Board could\nnot fill it, as `{\"unavailable\": \"<code>\"}`.",
+      "anyOf": [
+        {
+          "description": "Board filled the section.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Child"
+          }
+        },
+        {
+          "description": "Board could not fill the section, for the reason the code names.",
+          "type": "object",
+          "properties": {
+            "unavailable": {
+              "description": "Board's code, such as `projects::changes::unlinked`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "unavailable"
+          ]
+        }
+      ]
+    },
+    "Section3": {
+      "description": "A section of `projects.show`: its items, or the code of why Board could\nnot fill it, as `{\"unavailable\": \"<code>\"}`.",
+      "anyOf": [
+        {
+          "description": "Board filled the section.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Task"
+          }
+        },
+        {
+          "description": "Board could not fill the section, for the reason the code names.",
+          "type": "object",
+          "properties": {
+            "unavailable": {
+              "description": "Board's code, such as `projects::changes::unlinked`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "unavailable"
+          ]
+        }
+      ]
+    },
+    "Section4": {
+      "description": "A section of `projects.show`: its items, or the code of why Board could\nnot fill it, as `{\"unavailable\": \"<code>\"}`.",
+      "anyOf": [
+        {
+          "description": "Board filled the section.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Question"
+          }
+        },
+        {
+          "description": "Board could not fill the section, for the reason the code names.",
+          "type": "object",
+          "properties": {
+            "unavailable": {
+              "description": "Board's code, such as `projects::changes::unlinked`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "unavailable"
+          ]
+        }
+      ]
+    },
+    "Section5": {
+      "description": "A section of `projects.show`: its items, or the code of why Board could\nnot fill it, as `{\"unavailable\": \"<code>\"}`.",
+      "anyOf": [
+        {
+          "description": "Board filled the section.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Decision"
+          }
+        },
+        {
+          "description": "Board could not fill the section, for the reason the code names.",
+          "type": "object",
+          "properties": {
+            "unavailable": {
+              "description": "Board's code, such as `projects::changes::unlinked`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "unavailable"
+          ]
+        }
+      ]
+    },
+    "Section6": {
+      "description": "A section of `projects.show`: its items, or the code of why Board could\nnot fill it, as `{\"unavailable\": \"<code>\"}`.",
+      "anyOf": [
+        {
+          "description": "Board filled the section.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Answered"
+          }
+        },
+        {
+          "description": "Board could not fill the section, for the reason the code names.",
+          "type": "object",
+          "properties": {
+            "unavailable": {
+              "description": "Board's code, such as `projects::changes::unlinked`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "unavailable"
+          ]
+        }
+      ]
+    },
+    "Section7": {
+      "description": "A section of `projects.show`: its items, or the code of why Board could\nnot fill it, as `{\"unavailable\": \"<code>\"}`.",
+      "anyOf": [
+        {
+          "description": "Board filled the section.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Member"
+          }
+        },
+        {
+          "description": "Board could not fill the section, for the reason the code names.",
+          "type": "object",
+          "properties": {
+            "unavailable": {
+              "description": "Board's code, such as `projects::changes::unlinked`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "unavailable"
+          ]
+        }
+      ]
+    },
+    "Section8": {
+      "description": "A section of `projects.show`: its items, or the code of why Board could\nnot fill it, as `{\"unavailable\": \"<code>\"}`.",
+      "anyOf": [
+        {
+          "description": "Board filled the section.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Change"
+          }
+        },
+        {
+          "description": "Board could not fill the section, for the reason the code names.",
+          "type": "object",
+          "properties": {
+            "unavailable": {
+              "description": "Board's code, such as `projects::changes::unlinked`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "unavailable"
+          ]
+        }
+      ]
+    },
+    "Section9": {
+      "description": "A section of `projects.show`: its items, or the code of why Board could\nnot fill it, as `{\"unavailable\": \"<code>\"}`.",
+      "anyOf": [
+        {
+          "description": "Board filled the section.",
+          "type": "array",
+          "items": true
+        },
+        {
+          "description": "Board could not fill the section, for the reason the code names.",
+          "type": "object",
+          "properties": {
+            "unavailable": {
+              "description": "Board's code, such as `projects::changes::unlinked`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "unavailable"
+          ]
+        }
+      ]
+    },
+    "ShowCounts": {
+      "description": "The counts in `projects.show`.",
+      "type": "object",
+      "properties": {
+        "changes": {
+          "description": "The change counts, or null until changes name their project.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChangeCounts"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "decisions": {
+          "description": "The decisions.",
+          "type": "integer",
+          "format": "uint",
+          "default": 0,
+          "minimum": 0
+        },
+        "questions": {
+          "description": "The questions waiting on the owner.",
+          "type": "integer",
+          "format": "uint",
+          "default": 0,
+          "minimum": 0
+        },
+        "tasks_done": {
+          "description": "The done tasks.",
+          "type": "integer",
+          "format": "uint",
+          "default": 0,
+          "minimum": 0
+        },
+        "tasks_open": {
+          "description": "The open tasks.",
+          "type": "integer",
+          "format": "uint",
+          "default": 0,
+          "minimum": 0
+        }
+      },
+      "required": [
+        "tasks_open",
+        "tasks_done",
+        "questions",
+        "decisions",
+        "changes"
+      ]
+    },
+    "Status": {
+      "description": "A project's status: the owner's intent, which Board never computes.",
+      "oneOf": [
+        {
+          "description": "Work goes on.",
+          "type": "string",
+          "const": "active"
+        },
+        {
+          "description": "Work waits, for the reason the record gives.",
+          "type": "string",
+          "const": "paused"
+        },
+        {
+          "description": "The project reached its outcome.",
+          "type": "string",
+          "const": "done"
+        },
+        {
+          "description": "The project stopped, for the reason the record gives.",
+          "type": "string",
+          "const": "dropped"
+        }
+      ]
+    },
+    "Task": {
+      "description": "One task of the project's task trees, in tree order.",
+      "type": "object",
+      "properties": {
+        "claimed_by": {
+          "description": "Who holds the task, or null.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "depth": {
+          "description": "How deep the task sits: 0 for a root task.",
+          "type": "integer",
+          "format": "uint",
+          "default": 0,
+          "minimum": 0
+        },
+        "due": {
+          "description": "When the task is due, or null.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "missing": {
+          "description": "Whether the project lists the task and no mount reaches it.",
+          "type": "boolean",
+          "default": false
+        },
+        "parent": {
+          "description": "The parent task's path, or null for a root task.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "path": {
+          "description": "The task's path, which keeps its mount, such as\n`/repos/notes-personal/tasks/x.md`.",
+          "type": "string"
+        },
+        "status": {
+          "description": "The task's status, such as `open`, `claimed`, `blocked` or `done`,\nor null when it cannot be read.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "summary": {
+          "description": "The first line of the task's body, or null.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "title": {
+          "description": "The task's title, or null when it cannot be read.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "path",
+        "title",
+        "status",
+        "parent",
+        "depth",
+        "missing",
+        "claimed_by",
+        "due",
+        "summary"
+      ]
+    }
+  }
+}

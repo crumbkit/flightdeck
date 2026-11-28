@@ -1,11 +1,16 @@
-//! The operation that opens the opener page in the person's default browser.
-//! It states the five items of PROC-2:
+//! The operations that open the opener page in the person's default
+//! browser, and a repository's checkout in the system's file browser, which
+//! a project page's Open the checkout button asks for. They state the five
+//! items of PROC-2:
 //!
 //! - Program: `open` on macOS and `xdg-open` on other Unix systems, found on
 //!   the `PATH` that flightdeck inherited. The system that provides them is
 //!   trusted to supply their bytes.
-//! - Arguments: one, the page's path, with no shell. The path holds no
-//!   secret; the launch code is inside the file.
+//! - Arguments: one, with no shell: the page's path, which holds no secret,
+//!   because the launch code is inside the file; or the checkout's
+//!   directory, which [`open_checkout`] first checks is an absolute
+//!   directory that holds `.git` and whose name does not end in `.app`, so
+//!   the opener shows a folder and never starts an application.
 //! - Environment: the child inherits flightdeck's environment.
 //! - Streams and deadline: all three streams are null, and the run has
 //!   [`BROWSER_TIME_LIMIT`].
@@ -62,6 +67,36 @@ pub fn open_browser(page: &Path) -> Result<Exit, SpawnError> {
         )));
     };
     open_with(opener.as_ref(), page, BROWSER_TIME_LIMIT)
+}
+
+/// Opens the checkout `directory` in the system's file browser and returns
+/// how the opener ended.
+///
+/// # Errors
+///
+/// Returns [`SpawnError::Start`] with [`io::ErrorKind::InvalidInput`]
+/// before any process starts when `directory` is not absolute, is no
+/// directory, holds no `.git` or ends in `.app`, and as [`open_browser`]
+/// does otherwise.
+pub fn open_checkout(directory: &Path) -> Result<Exit, SpawnError> {
+    let application = directory
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("app"));
+    if !directory.is_absolute()
+        || application
+        || !directory.is_dir()
+        || !directory.join(".git").exists()
+    {
+        return Err(SpawnError::Start(io::Error::from(
+            io::ErrorKind::InvalidInput,
+        )));
+    }
+    let Some(opener) = OPENER else {
+        return Err(SpawnError::Start(io::Error::from(
+            io::ErrorKind::Unsupported,
+        )));
+    };
+    open_with(opener.as_ref(), directory, BROWSER_TIME_LIMIT)
 }
 
 /// Runs `opener` with `page` as its one argument, waits at most

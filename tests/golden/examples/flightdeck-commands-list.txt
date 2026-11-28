@@ -7,6 +7,9 @@ flightdeck workspaces show     Show one local mxv workspace with its checkouts a
 flightdeck workflows           Read the workflow graphs of a board
 flightdeck workflows list      List the workflow graphs with their node counts and whether each is drawn
 flightdeck workflows show      Show one workflow graph with its problems, live records and freshness
+flightdeck projects            Read the projects of a board
+flightdeck projects list       List the projects by realm with what waits on you in each
+flightdeck projects show       Show one project with its repositories, task tree, questions and changes
 flightdeck plugin              Install the flightdeck Board plugin, or answer Board's call of it
 flightdeck plugin install      Write the plugin's manifest and schema where Board finds its plugins
 flightdeck plugin call         Answer one board/call/v1 request from Board on standard input
@@ -21,6 +24,3 @@ flightdeck skills check        Check that each installed copy of flightdeck's sk
 flightdeck skills print        Print flightdeck's skill
 flightdeck completion          Set up flightdeck's completion in a shell
 flightdeck completion install  Install flightdeck's completion where the shell loads it
-flightdeck completion check    Check that flightdeck's installed completion file matches this flightdeck
-flightdeck completion print    Print flightdeck's completion registration script for a shell
-flightdeck schemas             Explore the JSON documents that flightdeck prints

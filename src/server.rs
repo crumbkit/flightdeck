@@ -24,6 +24,11 @@
 //!   documents of `flightdeck workflows list` and `show`, as the
 //!   `workflows` module describes. They answer 404 when the server reads no
 //!   board.
+//! - `GET /api/projects` and `GET /api/projects/<name>` answer with the
+//!   documents of `flightdeck projects list` and `show`, and `POST
+//!   /api/projects/actions` runs the one Board command that a project
+//!   page's button names, as the `projects` module describes. They answer
+//!   404 when the server reads no board.
 //! - `GET /api/model` returns the tool's model, whether the page is
 //!   read-only and the directory that flightdeck started in.
 //! - `GET /api/weight` returns the bytes of each distinct help page of the
@@ -58,6 +63,7 @@
 mod assets;
 mod document;
 mod http;
+mod projects;
 mod reply;
 mod request;
 mod secret;
@@ -84,6 +90,7 @@ use serde::{Deserialize, Serialize};
 
 use self::assets::Asset;
 pub use self::http::{BODY_LIMIT, HEAD_LIMIT, HEADER_LIMIT, REQUEST_TIME, WRITE_TIME};
+use self::projects::Projects;
 use self::reply::{Refusal, Replies, Reply};
 use self::request::{API, Address, Head, Method};
 pub use self::session::{CODE_LIFETIME, Session};
@@ -312,6 +319,7 @@ struct Shared {
     runner: Option<Runner>,
     workspaces: Option<Workspaces>,
     workflows: Option<Workflows>,
+    projects: Option<Projects>,
     settings: Settings,
     wake: SyncSender<Wake>,
     cut_off: OnceLock<Instant>,
@@ -375,10 +383,11 @@ impl Server {
         self
     }
 
-    /// Returns the server with the workflows routes, which read the
-    /// workflow graphs of `board`.
+    /// Returns the server with the workflows and projects routes, which
+    /// read the workflow graphs and the projects of `board`.
     #[must_use]
     pub fn workflows(mut self, board: Board) -> Self {
+        self.shared.projects = Some(Projects::new(board.clone()));
         self.shared.workflows = Some(Workflows::new(board));
         self
     }
@@ -404,6 +413,7 @@ impl Server {
                 runner,
                 workspaces: None,
                 workflows: None,
+                projects: None,
                 settings,
                 wake,
                 cut_off: OnceLock::new(),
@@ -459,6 +469,9 @@ impl Server {
             }
             if let Some(workflows) = &shared.workflows {
                 workflows.stop();
+            }
+            if let Some(projects) = &shared.projects {
+                projects.stop();
             }
             if let Some(runner) = &shared.runner {
                 runner.shutdown();
@@ -656,6 +669,13 @@ impl Shared {
             Route::Workspace(name) => Ok(Answer::Reply(self.workspaces()?.show(name))),
             Route::Workflows => Ok(Answer::Reply(self.workflows()?.list())),
             Route::Workflow(slug) => Ok(Answer::Reply(self.workflows()?.show(slug))),
+            Route::Projects => Ok(Answer::Reply(self.projects()?.list())),
+            Route::Project(name) => Ok(Answer::Reply(self.projects()?.show(name, head.query()))),
+            Route::ProjectActions => {
+                let projects = self.projects()?;
+                let body = request.body(connection)?;
+                Ok(Answer::Reply(projects.act(&body)))
+            }
             Route::Model => Ok(Answer::Reply(Reply::Json(
                 self.model.clone().ok_or(Refusal::NotFound)?,
             ))),
@@ -737,6 +757,12 @@ impl Shared {
     /// server does not serve when it reads no board.
     fn workflows(&self) -> Result<&Workflows, Refusal> {
         self.workflows.as_ref().ok_or(Refusal::NotFound)
+    }
+
+    /// Returns the projects routes, or the refusal of a path that the
+    /// server does not serve when it reads no board.
+    fn projects(&self) -> Result<&Projects, Refusal> {
+        self.projects.as_ref().ok_or(Refusal::NotFound)
     }
 
     /// Returns the document of `GET /api/deck`: whether the server holds a
@@ -914,6 +940,9 @@ const WORKSPACE: &str = "/api/workspaces/";
 /// The path prefix of one workflow graph, which its slug follows.
 const WORKFLOW: &str = "/api/workflows/";
 
+/// The path prefix of one project, which its name follows.
+const PROJECT: &str = "/api/projects/";
+
 /// Where a request goes.
 #[derive(Debug)]
 enum Route<'a> {
@@ -929,6 +958,12 @@ enum Route<'a> {
     Workflows,
     /// `GET /api/workflows/<slug>`, with the slug as the page sent it.
     Workflow(&'a str),
+    /// `GET /api/projects`.
+    Projects,
+    /// `GET /api/projects/<name>`, with the name as the page sent it.
+    Project(&'a str),
+    /// `POST /api/projects/actions`.
+    ProjectActions,
     /// `GET /api/model`.
     Model,
     /// `GET /api/weight`.
@@ -975,8 +1010,15 @@ impl<'a> Route<'a> {
         {
             return Self::Workflow(slug);
         }
+        if method == Method::Get
+            && let Some(name) = path.strip_prefix(PROJECT)
+        {
+            return Self::Project(name);
+        }
         match (method, path) {
             (Method::Post, "/api/session") => Self::Session,
+            (Method::Get, "/api/projects") => Self::Projects,
+            (Method::Post, "/api/projects/actions") => Self::ProjectActions,
             (Method::Get, "/api/deck") => Self::Deck,
             (Method::Get, "/api/workspaces") => Self::Workspaces,
             (Method::Get, "/api/workflows") => Self::Workflows,

@@ -99,6 +99,18 @@ pub(super) const ALL: &[Asset] = &[
         content_type: "text/css; charset=utf-8",
         body: include_bytes!("../../ui/dist/assets/Workflows.css"),
     },
+    // The project pages, which the page loads the first time one shows.
+    Asset {
+        path: "/assets/Projects.js",
+        content_type: "text/javascript; charset=utf-8",
+        body: include_bytes!("../../ui/dist/assets/Projects.js"),
+    },
+    // The project pages' layout, which loads with their file.
+    Asset {
+        path: "/assets/Projects.css",
+        content_type: "text/css; charset=utf-8",
+        body: include_bytes!("../../ui/dist/assets/Projects.css"),
+    },
     // The help-page measurement that the weight and both tabs share.
     Asset {
         path: "/assets/measure.js",

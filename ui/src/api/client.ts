@@ -166,16 +166,20 @@ export async function getJson<T>(
   return parseJson(response, schema);
 }
 
-/** Sends `body` as JSON and parses the answer with `schema`. */
+/**
+ * Sends `body` as JSON and parses the answer with `schema`, giving up after
+ * `deadline` milliseconds, 10 s unless the caller waits longer.
+ */
 export async function postJson<T>(
   path: string,
   body: unknown,
   schema: z.ZodType<T>,
   signal: AbortSignal,
+  deadline = deadlineMs,
 ): Promise<T> {
   const response = await send(path, {
     method: "POST",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(deadlineMs)]),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(deadline)]),
     headers: headers(true),
     body: JSON.stringify(body),
   });

@@ -71,13 +71,21 @@
         "dist/**/*",
         "!dist/compliance.html"
       ],
-      "limit": "277 kB"
+      "limit": "290 kB"
     },
     {
       "name": "workflows page",
       "path": [
         "dist/assets/Workflows.js",
         "dist/assets/Workflows.css"
+      ],
+      "limit": "12 kB"
+    },
+    {
+      "name": "projects pages",
+      "path": [
+        "dist/assets/Projects.js",
+        "dist/assets/Projects.css"
       ],
       "limit": "12 kB"
     },

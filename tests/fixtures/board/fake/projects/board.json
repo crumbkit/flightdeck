@@ -1,0 +1,393 @@
+{
+ "schema": "board/call-report/v2",
+ "data": {
+  "capability": "show",
+  "output": {
+   "project": {
+    "path": "/projects/board.md",
+    "name": "board",
+    "title": "Board keeps typed records in git",
+    "status": "active",
+    "paused_reason": null,
+    "parent": "/projects/crumbverse.md",
+    "board": "/",
+    "realm": "/projects/crumbverse.md",
+    "ancestors": [
+     {
+      "path": "/projects/crumbverse.md",
+      "name": "crumbverse",
+      "title": "Crumbverse tools"
+     }
+    ],
+    "body": "Board keeps typed records in git and answers within an agent's session budget.\n\n## Steps\n\n- Release 0.1.0 to colleagues.\n- Keep every call within the session budget.\n"
+   },
+   "repos": [
+    {
+     "path": "/repositories/crumbkit/board",
+     "remote": "crumbkit/board",
+     "mounts": [
+      {
+       "path": "/repos/board",
+       "checkout": "/srv/checkouts/board",
+       "follow": "origin/main"
+      }
+     ]
+    },
+    {
+     "path": "/repositories/crumbkit/board-app",
+     "remote": "crumbkit/board-app",
+     "mounts": [
+      {
+       "path": "/repos/board-app",
+       "checkout": "/srv/checkouts/board-app",
+       "follow": "origin/main"
+      }
+     ]
+    },
+    {
+     "path": "/repositories/crumbkit/homebrew-tap",
+     "remote": "crumbkit/homebrew-tap",
+     "mounts": []
+    }
+   ],
+   "children": [
+    {
+     "path": "/projects/projects-plugin.md",
+     "name": "projects-plugin",
+     "title": "Projects are typed records",
+     "status": "active",
+     "tasks_open": 6,
+     "questions": 1
+    }
+   ],
+   "tasks": [
+    {
+     "path": "/tasks/board-010-release.md",
+     "title": "Release Board 0.1.0 to colleagues",
+     "status": "open",
+     "parent": null,
+     "depth": 0,
+     "missing": false,
+     "due": "2026-11-30",
+     "summary": "Finish the installer and Board.app frame check, then plan the release change for your approval and build it."
+    },
+    {
+     "path": "/tasks/board-010-installer.md",
+     "title": "Finish the installer for a personal board",
+     "status": "claimed",
+     "parent": "/tasks/board-010-release.md",
+     "depth": 1,
+     "missing": false,
+     "claimed_by": "session 4f1a",
+     "due": "2026-11-26"
+    },
+    {
+     "path": "/tasks/board-010-frame-check.md",
+     "title": "Board.app passes its v12 frame check",
+     "status": "blocked",
+     "parent": "/tasks/board-010-release.md",
+     "depth": 1,
+     "missing": false
+    },
+    {
+     "path": "/tasks/board-010-plan.md",
+     "title": "Plan the release change",
+     "status": "open",
+     "parent": "/tasks/board-010-release.md",
+     "depth": 1,
+     "missing": false
+    },
+    {
+     "path": "/repos/notes-personal/tasks/getting-started.md",
+     "title": "Write getting-started for a newcomer",
+     "status": "open",
+     "parent": "/tasks/board-010-release.md",
+     "depth": 1,
+     "missing": false
+    },
+    {
+     "path": "/repos/notes-personal/tasks/clean-account.md",
+     "title": "Try it on a clean user account",
+     "status": "open",
+     "parent": "/repos/notes-personal/tasks/getting-started.md",
+     "depth": 2,
+     "missing": false
+    },
+    {
+     "path": "/tasks/board-010-notes.md",
+     "title": "Write the release notes",
+     "status": "done",
+     "parent": "/tasks/board-010-release.md",
+     "depth": 1,
+     "missing": false
+    },
+    {
+     "path": "/tasks/session-budget.md",
+     "title": "Board answers within the session budget",
+     "status": "open",
+     "parent": null,
+     "depth": 0,
+     "missing": false
+    },
+    {
+     "path": "/tasks/changes-open-fast.md",
+     "title": "changes open answers in under one second",
+     "status": "claimed",
+     "parent": "/tasks/session-budget.md",
+     "depth": 1,
+     "missing": false,
+     "claimed_by": "session 9c02"
+    },
+    {
+     "path": "/tasks/rules-check-paths.md",
+     "title": "rules check reads only the paths it names",
+     "status": "open",
+     "parent": "/tasks/session-budget.md",
+     "depth": 1,
+     "missing": false
+    },
+    {
+     "path": "/tasks/budget-benchmark.md",
+     "title": "A benchmark guards both in CI",
+     "status": "open",
+     "parent": "/tasks/session-budget.md",
+     "depth": 1,
+     "missing": false
+    },
+    {
+     "path": "/tasks/budget-profile.md",
+     "title": "Profile the slowest calls",
+     "status": "done",
+     "parent": "/tasks/session-budget.md",
+     "depth": 1,
+     "missing": false
+    },
+    {
+     "path": "/tasks/autosync.md",
+     "title": "Board syncs every board often and safely",
+     "status": "open",
+     "parent": null,
+     "depth": 0,
+     "missing": false
+    },
+    {
+     "path": "/tasks/autosync-scan.md",
+     "title": "Scan each push for secrets",
+     "status": "open",
+     "parent": "/tasks/autosync.md",
+     "depth": 1,
+     "missing": false
+    },
+    {
+     "path": "/tasks/autosync-interval.md",
+     "title": "Sync on an interval",
+     "status": "done",
+     "parent": "/tasks/autosync.md",
+     "depth": 1,
+     "missing": false
+    },
+    {
+     "path": "/repos/notes-shared/tasks/tidy-the-plugin-index.md",
+     "title": null,
+     "status": null,
+     "parent": null,
+     "depth": 0,
+     "missing": true
+    }
+   ],
+   "questions": [
+    {
+     "path": "/projects/board/questions/typed-refs-plan",
+     "question": "Approve the plan for typed refs on tasks?",
+     "asked": "2026-11-21T23:10:00Z",
+     "blocks": "/changes/a-task-names-its-records-in-a-typed-refs-list",
+     "session": "session 7d3e",
+     "options": [
+      {
+       "id": "a",
+       "text": "Approve the plan for /changes/a-task-names-its-records-in-a-typed-refs-list"
+      },
+      {
+       "id": "b",
+       "text": "Send it back with a note"
+      }
+     ],
+     "recommendation": "a",
+     "why": "the plan follows your 22 Nov answer and its data is signed."
+    },
+    {
+     "path": "/projects/board/questions/ios-in-010",
+     "question": "Does the 0.1.0 release ship Board.app for iPhone as well as the Mac?",
+     "asked": "2026-11-22T23:20:00Z",
+     "blocks": "/changes/release-board-0-1-0",
+     "session": "session 4f1a",
+     "options": [
+      {
+       "id": "a",
+       "text": "Mac only; iPhone follows in 0.2.0"
+      },
+      {
+       "id": "b",
+       "text": "Mac and iPhone together"
+      },
+      {
+       "id": "c",
+       "text": "Wait and decide after the frame check passes"
+      }
+     ],
+     "recommendation": "a",
+     "why": "the iPhone build still fails its frame check, and colleagues use the Mac first."
+    }
+   ],
+   "decisions": [
+    {
+     "path": "/projects/board/decisions/repos-are-repository-records",
+     "decision": "A project's repositories are repository records, never mounts",
+     "decided": "2026-11-22T05:20:00Z",
+     "by": "owner"
+    },
+    {
+     "path": "/projects/board/decisions/tasks-v3-refs",
+     "decision": "Tasks move to tasks/task/v3 with a typed refs list",
+     "decided": "2026-11-22T04:10:00Z",
+     "by": "owner"
+    },
+    {
+     "path": "/projects/board/decisions/lead-merges-green-prs",
+     "decision": "The lead merges reviewed pull requests once CI is green",
+     "decided": "2026-11-21T02:00:00Z",
+     "by": "owner"
+    }
+   ],
+   "answers": [
+    {
+     "path": "/projects/board/answers/record-place",
+     "question": "Where does a project record live?",
+     "option": "a",
+     "text": "/projects/<name>.md",
+     "answered": "2026-11-22T02:58:00Z"
+    },
+    {
+     "path": "/projects/board/answers/repos-or-mounts",
+     "question": "Do repositories in a project name mounts or repository records?",
+     "option": "b",
+     "text": "repository records",
+     "answered": "2026-11-22T02:50:00Z"
+    }
+   ],
+   "records": [
+    {
+     "path": "/projects/board/notes.md",
+     "type": "file"
+    }
+   ],
+   "changes": [
+    {
+     "path": "/changes/changes-open-within-budget",
+     "title": "Board answers changes open within the session budget",
+     "phase": "land",
+     "repository": "/repositories/crumbkit/board",
+     "pull_request": 276,
+     "waits_on": null,
+     "owner": false,
+     "workspace": null,
+     "touched": "2026-11-23T01:18:00Z"
+    },
+    {
+     "path": "/changes/a-task-names-its-records-in-a-typed-refs-list",
+     "title": "A task names its records in a typed refs list",
+     "phase": "plan",
+     "repository": "/repositories/crumbkit/board",
+     "pull_request": null,
+     "waits_on": "your approval",
+     "owner": true,
+     "workspace": null,
+     "touched": "2026-11-22T03:00:00Z"
+    },
+    {
+     "path": "/changes/autosync-after-a-secret-scan",
+     "title": "Board syncs each board after a secret scan",
+     "phase": "build",
+     "repository": "/repositories/crumbkit/board",
+     "pull_request": null,
+     "waits_on": null,
+     "owner": false,
+     "workspace": "board-autosync",
+     "touched": "2026-11-23T01:22:00Z"
+    },
+    {
+     "path": "/changes/a-rules-checker-passes-at-zero",
+     "title": "A rules checker passes when a suite reports zero",
+     "phase": "build",
+     "repository": "/repositories/crumbkit/board",
+     "pull_request": null,
+     "waits_on": null,
+     "owner": false,
+     "workspace": null,
+     "touched": "2026-11-22T23:30:00Z"
+    },
+    {
+     "path": "/changes/a-project-is-a-typed-record",
+     "title": "A project is a typed record",
+     "phase": "plan",
+     "repository": "/repositories/crumbkit/board",
+     "pull_request": null,
+     "waits_on": "PR 0 to land first",
+     "owner": false,
+     "workspace": null,
+     "touched": "2026-11-22T02:00:00Z"
+    },
+    {
+     "path": "/changes/launcher-in-system-colours",
+     "title": "Board.app shows the launcher in system colours",
+     "phase": "review",
+     "repository": "/repositories/crumbkit/board-app",
+     "pull_request": 41,
+     "waits_on": "a reviewer",
+     "owner": false,
+     "workspace": null,
+     "touched": "2026-11-22T22:30:00Z"
+    },
+    {
+     "path": "/changes/put-writes-markdown",
+     "title": "board put writes a Markdown path as a file",
+     "phase": "done",
+     "repository": "/repositories/crumbkit/board",
+     "pull_request": 268,
+     "waits_on": null,
+     "owner": false,
+     "workspace": null,
+     "touched": "2026-11-20T17:55:00Z"
+    },
+    {
+     "path": "/changes/brief-hook",
+     "title": "The brief hook leaves prompts alone",
+     "phase": "done",
+     "repository": "/repositories/crumbkit/board",
+     "pull_request": 248,
+     "waits_on": null,
+     "owner": false,
+     "workspace": null,
+     "touched": "2026-11-20T23:00:00Z"
+    }
+   ],
+   "evals": {
+    "unavailable": "projects::evals::unlinked"
+   },
+   "workspaces": {
+    "unavailable": "projects::workspaces::unlinked"
+   },
+   "counts": {
+    "tasks_open": 12,
+    "tasks_done": 3,
+    "questions": 2,
+    "decisions": 3,
+    "changes": {
+     "open": 6,
+     "landing": 1
+    }
+   },
+   "last_activity": "2026-11-23T01:18:00Z"
+  }
+ }
+}

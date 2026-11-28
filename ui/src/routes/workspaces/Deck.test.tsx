@@ -2,6 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeQueryClient } from "@/queryClient";
+import { projectsList } from "../../../tests/fixtures/projects";
 import { developmentFlow, workflowsList } from "../../../tests/fixtures/workflows";
 import { readingList, workspacesList } from "../../../tests/fixtures/workspaces";
 import Deck from "./Deck";
@@ -13,6 +14,9 @@ function stubServer() {
     asked(path);
     if (path === "/api/workflows") {
       return Response.json(workflowsList);
+    }
+    if (path === "/api/projects") {
+      return Response.json(projectsList);
     }
     if (path.startsWith("/api/workflows/")) {
       return Response.json(developmentFlow);
@@ -140,6 +144,64 @@ describe("Deck", () => {
     ).toBeVisible();
     const views = screen.getByRole("navigation", { name: "Views" });
     expect(within(views).getByRole("link", { name: /^Workflows/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(within(views).getByRole("link", { name: /^Workspaces/ })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+
+  it("shows Projects first, with the questions for you, when the board answers", async () => {
+    const asked = stubServer();
+    renderDeck({ place: { view: "workspaces" }, tool: false, board: true, onSignedOut: () => {} });
+
+    const views = screen.getByRole("navigation", { name: "Views" });
+    const links = within(views).getAllByRole("link");
+    expect(links[0]).toHaveTextContent(/^Projects/);
+    expect(links[0]).toHaveAttribute("href", "#/projects");
+    await vi.waitFor(() => expect(links[0]).toHaveTextContent("Projects6 for you"));
+    expect(asked).toHaveBeenCalledWith("/api/projects");
+  });
+
+  it("hides Projects when the board program will not start, or the server reads no board", async () => {
+    vi.stubGlobal("fetch", async (path: string) =>
+      path === "/api/projects"
+        ? Response.json(
+            { code: "flightdeck::board::not_found", message: "flightdeck could not start board" },
+            { status: 500 },
+          )
+        : Response.json(path === "/api/workflows" ? workflowsList : workspacesList),
+    );
+    const shown = renderDeck({
+      place: { view: "workspaces" },
+      tool: false,
+      board: true,
+      onSignedOut: () => {},
+    });
+
+    const views = screen.getByRole("navigation", { name: "Views" });
+    await vi.waitFor(() =>
+      expect(within(views).queryByRole("link", { name: /^Projects/ })).toBeNull(),
+    );
+    shown.unmount();
+    renderDeck({ place: { view: "workspaces" }, tool: false, board: false, onSignedOut: () => {} });
+    const without = screen.getByRole("navigation", { name: "Views" });
+    expect(within(without).queryByRole("link", { name: /^Projects/ })).toBeNull();
+  });
+
+  it("shows the Projects page with its rail entry filled", async () => {
+    stubServer();
+    renderDeck({
+      place: { view: "projects", board: null, status: null },
+      tool: false,
+      board: true,
+      onSignedOut: () => {},
+    });
+
+    expect(await screen.findByRole("region", { name: "crumbverse" })).toBeVisible();
+    const views = screen.getByRole("navigation", { name: "Views" });
+    expect(within(views).getByRole("link", { name: /^Projects/ })).toHaveAttribute(
       "aria-current",
       "page",
     );

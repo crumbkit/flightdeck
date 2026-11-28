@@ -1,0 +1,23 @@
+Flightdeck runs and inspects everything from one place (/projects/flightdeck.md)
+flightdeck has 2 questions for you and 9 open tasks; Board cannot list its changes yet
+status: active
+repositories: 2
+  crumbkit/flightdeck: mounted at /repos/flightdeck
+  crumbkit/jumpgate: no checkout on this Mac
+questions: not available (plans::open::timeout)
+changes: not available (projects::changes::unlinked)
+tasks: 10
+  Flightdeck shows each project [open]
+    The Projects page lists every realm [open]
+    The project page reads one call [open]
+    The project pages fit a phone [open]
+  Flightdeck draws each workflow [open]
+    Each open change is a dot on its phase [open]
+    The run sheet fits a phone [open]
+  Flightdeck shows each repository's rules [open]
+    Each run shows its failing rules [open]
+  not readable: /repos/notes-shared/tasks/flightdeck-cost-card.md (missing)
+children: none
+decisions: none
+evals: not available (projects::evals::unlinked)
+workspaces: not available (projects::workspaces::unlinked)

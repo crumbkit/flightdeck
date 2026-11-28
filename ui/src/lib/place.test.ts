@@ -67,3 +67,47 @@ describe("hrefOf", () => {
     }
   });
 });
+
+describe("placeOf for the project pages", () => {
+  it("reads the Projects page with the filters its address keeps", () => {
+    expect(placeOf("#/projects")).toEqual({ view: "projects", board: null, status: null });
+    expect(placeOf("#/projects?board=%2Fteam&status=paused")).toEqual({
+      view: "projects",
+      board: "/team",
+      status: "paused",
+    });
+  });
+
+  it("reads one project, its section pages and what is selected", () => {
+    expect(placeOf("#/projects/board")).toEqual({
+      view: "project",
+      name: "board",
+      board: null,
+      page: "show",
+      selected: null,
+    });
+    expect(
+      placeOf("#/projects/weekly-list/tasks?board=%2Fteam&selected=%2Fteam%2Ftasks%2Fx.md"),
+    ).toEqual({
+      view: "project",
+      name: "weekly-list",
+      board: "/team",
+      page: "tasks",
+      selected: "/team/tasks/x.md",
+    });
+    expect(placeOf("#/projects/board/elsewhere").view).toBe("project");
+    expect(placeOf("#/projects/Board")).toEqual({ view: "projects", board: null, status: null });
+  });
+
+  it("writes each place back to the fragment it reads", () => {
+    for (const hash of [
+      "#/projects",
+      "#/projects?board=%2Fteam&status=done",
+      "#/projects/board",
+      "#/projects/board/questions?selected=%2Fprojects%2Fboard%2Fquestions%2Fq",
+      "#/projects/weekly-list/changes?board=%2Fteam",
+    ]) {
+      expect(hrefOf(placeOf(hash))).toBe(hash);
+    }
+  });
+});

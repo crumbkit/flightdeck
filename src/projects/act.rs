@@ -1,0 +1,320 @@
+//! The project pages' buttons. Each button sends one [`Action`], and
+//! [`act`] turns it into the Board command that the button's title names,
+//! runs it, and answers with what Board printed. Board writes and commits
+//! whatever the command changes; flightdeck writes nothing.
+//!
+//! An answer whose option names a change, such as "Approve the plan for
+//! /changes/typed-refs", sends that change in `approves`. Once `board plans
+//! answer` succeeds, flightdeck runs `board changes approve` of it, which
+//! asks the owner for Touch ID. Flightdeck never approves a change itself, and
+//! writes no decision.
+
+use std::path::Path;
+
+use crumbkit_process::Cancel;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use super::ProjectsError;
+use crate::spawn::{
+    self, BoardPath, BoardWrite, Exit, Finished, OptionId, SpawnError, Stdout, Words,
+};
+use crate::workflows::Board;
+
+/// One button's request, as the page sends it to `POST
+/// /api/projects/actions`.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Action {
+    /// Answer a question with an option and the owner's words, then ask the owner to
+    /// approve the change the option names, when it names one.
+    Answer {
+        /// The question's path.
+        question: String,
+        /// The chosen option's id.
+        option: String,
+        /// the owner's words, kept with the answer.
+        #[serde(default)]
+        words: Option<String>,
+        /// The change that the chosen option approves, or null.
+        #[serde(default)]
+        approves: Option<String>,
+    },
+    /// Remove a task that no mount reaches from the project.
+    RemoveTask {
+        /// The project record's path.
+        project: String,
+        /// The task's path.
+        task: String,
+    },
+    /// Merge a change whose every gate passes.
+    Merge {
+        /// The change's path.
+        change: String,
+    },
+    /// Claim a task.
+    Claim {
+        /// The task's path.
+        task: String,
+    },
+    /// Start a change that carries out a task.
+    StartChange {
+        /// The mount of the repository the change edits.
+        mount: String,
+        /// The task's path.
+        task: String,
+        /// The change's title.
+        title: String,
+    },
+    /// Mount a repository that no mount in this board names.
+    Mount {
+        /// The repository record's path.
+        repository: String,
+    },
+    /// Show the next step of a change.
+    Next {
+        /// The change's path.
+        change: String,
+    },
+    /// Open a mounted repository's checkout in the system's file browser.
+    OpenCheckout {
+        /// The checkout's directory.
+        checkout: String,
+    },
+}
+
+/// What one command of a button did.
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+pub struct Step {
+    /// The command, as a person would type it, such as `board tasks claim
+    /// --path /tasks/x.md`. Board's words for the board and `--json
+    /// --no-input` follow it when it runs.
+    pub argv: Vec<String>,
+    /// Whether the command succeeded.
+    pub ok: bool,
+    /// Board's code when it refused, or flightdeck's when the command
+    /// printed no document, or null.
+    pub code: Option<String>,
+    /// What went wrong, or null.
+    pub message: Option<String>,
+    /// The document's `data.output`, or its `data`, when it succeeded, or
+    /// null.
+    pub output: Option<Value>,
+}
+
+/// The reply to a button: what each of its commands did, in order. A
+/// command that fails stops the ones after it.
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+pub struct ActionReply {
+    /// Each command that ran.
+    pub steps: Vec<Step>,
+}
+
+impl ActionReply {
+    /// Returns the reply as JSON.
+    #[must_use]
+    pub fn to_json(&self) -> Vec<u8> {
+        // serde_json fails only on a map key that is not a string, and the
+        // reply's keys are all strings.
+        serde_json::to_vec(self).unwrap_or_default()
+    }
+}
+
+/// The code of a write that printed no document flightdeck can read.
+const NO_DOCUMENT: &str = "flightdeck::projects::no_document";
+
+/// Returns `text` as a board path, or the refusal that names `what`.
+fn board_path(text: &str, what: &'static str) -> Result<BoardPath, ProjectsError> {
+    BoardPath::new(text).ok_or(ProjectsError::Action { reason: what })
+}
+
+/// The commands of an action, or the directory it opens.
+enum Plan {
+    /// Board commands, run in order until one fails.
+    Board(Vec<BoardWrite>),
+    /// A checkout to open.
+    Open(String),
+}
+
+impl Action {
+    /// Returns the commands that the action runs, or why it is refused.
+    fn plan(&self) -> Result<Plan, ProjectsError> {
+        Ok(Plan::Board(match self {
+            Self::Answer {
+                question,
+                option,
+                words,
+                approves,
+            } => {
+                let words = match words.as_deref().map(str::trim) {
+                    None | Some("") => None,
+                    Some(_) => Some(words.as_deref().and_then(Words::new).ok_or(
+                        ProjectsError::Action {
+                            reason: "the words are too long or hold a NUL",
+                        },
+                    )?),
+                };
+                let mut writes = vec![BoardWrite::Answer {
+                    question: board_path(question, "the question is no board path")?,
+                    option: OptionId::new(option).ok_or(ProjectsError::Action {
+                        reason: "the option is no option id",
+                    })?,
+                    words,
+                }];
+                if let Some(change) = approves {
+                    writes.push(BoardWrite::Approve {
+                        change: board_path(change, "the change is no board path")?,
+                    });
+                }
+                writes
+            }
+            Self::RemoveTask { project, task } => vec![BoardWrite::RemoveTask {
+                project: board_path(project, "the project is no board path")?,
+                task: board_path(task, "the task is no board path")?,
+            }],
+            Self::Merge { change } => vec![BoardWrite::Merge {
+                change: board_path(change, "the change is no board path")?,
+            }],
+            Self::Claim { task } => vec![BoardWrite::Claim {
+                task: board_path(task, "the task is no board path")?,
+            }],
+            Self::StartChange { mount, task, title } => vec![BoardWrite::StartChange {
+                mount: board_path(mount, "the mount is no board path")?,
+                task: board_path(task, "the task is no board path")?,
+                title: Words::new(title).ok_or(ProjectsError::Action {
+                    reason: "the title is empty, too long or holds a NUL",
+                })?,
+            }],
+            Self::Mount { repository } => vec![BoardWrite::Mount {
+                repository: board_path(repository, "the repository is no board path")?,
+            }],
+            Self::Next { change } => vec![BoardWrite::Next {
+                change: board_path(change, "the change is no board path")?,
+            }],
+            Self::OpenCheckout { checkout } => return Ok(Plan::Open(checkout.clone())),
+        }))
+    }
+}
+
+/// Returns the step of `write`, which ended as `result`.
+fn step_of(write: &BoardWrite, result: Option<Result<Finished, SpawnError>>) -> Step {
+    let mut argv = vec!["board".to_owned()];
+    argv.extend(write.words());
+    let failed = |code: &str, message: String| Step {
+        argv: argv.clone(),
+        ok: false,
+        code: Some(code.to_owned()),
+        message: Some(message),
+        output: None,
+    };
+    let finished = match result {
+        None | Some(Err(SpawnError::Start(_))) => {
+            return failed(
+                super::BOARD_NOT_FOUND.as_str(),
+                "Board did not start".to_owned(),
+            );
+        }
+        Some(Err(SpawnError::Run(_))) => {
+            return failed(
+                NO_DOCUMENT,
+                "flightdeck could not follow Board to its end".to_owned(),
+            );
+        }
+        Some(Ok(finished)) => finished,
+    };
+    let bytes = match (finished.exit(), finished.stdout()) {
+        (Exit::TimedOut, _) => {
+            return failed(
+                NO_DOCUMENT,
+                format!(
+                    "Board did not finish within {} seconds",
+                    spawn::WRITE_TIME_LIMIT.as_secs()
+                ),
+            );
+        }
+        (_, Stdout::OverLimit) => {
+            return failed(
+                NO_DOCUMENT,
+                "Board printed more than flightdeck reads".to_owned(),
+            );
+        }
+        (_, Stdout::Whole(bytes)) => bytes,
+    };
+    let Ok(document) = serde_json::from_slice::<Value>(bytes) else {
+        return failed(NO_DOCUMENT, "Board printed no JSON document".to_owned());
+    };
+    let text = |key: &str| document.get(key).and_then(Value::as_str).map(str::to_owned);
+    if text("schema").as_deref() == Some("board/failure/v1") {
+        return Step {
+            code: text("code"),
+            message: text("message"),
+            argv,
+            ok: false,
+            output: None,
+        };
+    }
+    let data = document.get("data").cloned().unwrap_or(Value::Null);
+    let output = data.get("output").cloned().unwrap_or(data);
+    Step {
+        ok: matches!(finished.exit(), Exit::Code(0)),
+        code: None,
+        message: None,
+        output: Some(output),
+        argv,
+    }
+}
+
+/// Runs the commands of `action` on `board` until one fails or `stop`
+/// cancels them.
+///
+/// # Errors
+///
+/// Returns [`ProjectsError::Action`] before any command runs when the
+/// action names a path, an option or text that no Board command takes.
+pub fn act(board: &Board, action: &Action, stop: &Cancel) -> Result<ActionReply, ProjectsError> {
+    let writes = match action.plan()? {
+        Plan::Board(writes) => writes,
+        Plan::Open(checkout) => {
+            let opened = spawn::open_checkout(Path::new(&checkout));
+            let argv = vec!["open".to_owned(), checkout];
+            let step = match opened {
+                Ok(Exit::Code(0)) => Step {
+                    argv,
+                    ok: true,
+                    code: None,
+                    message: None,
+                    output: None,
+                },
+                Err(SpawnError::Start(error))
+                    if error.kind() == std::io::ErrorKind::InvalidInput =>
+                {
+                    return Err(ProjectsError::Action {
+                        reason: "the checkout is no git checkout's directory",
+                    });
+                }
+                Ok(_) | Err(_) => Step {
+                    argv,
+                    ok: false,
+                    code: Some(NO_DOCUMENT.to_owned()),
+                    message: Some("the system's opener did not open the checkout".to_owned()),
+                    output: None,
+                },
+            };
+            return Ok(ActionReply { steps: vec![step] });
+        }
+    };
+    let mut steps = Vec::new();
+    for write in &writes {
+        if stop.is_cancelled() {
+            break;
+        }
+        let step = step_of(write, board.write(write, stop));
+        let ok = step.ok;
+        steps.push(step);
+        if !ok {
+            break;
+        }
+    }
+    Ok(ActionReply { steps })
+}

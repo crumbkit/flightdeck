@@ -102,6 +102,24 @@ What works today:
   within 10 seconds, with the program that `FLIGHTDECK_BOARD_PROGRAM`
   names or `board` on PATH, in the board that `FLIGHTDECK_BOARD` names or
   the person's own board.
+- The rail also shows Projects, with the number of questions waiting on
+  you across every project, until the projects list says Board will not
+  start. The Projects page lists every project of the board and its
+  nested boards, one card per realm, each child project indented under its
+  parent, with filters for board and status that the page's address keeps.
+  The One project page reads `board projects show` once and shows the
+  project's repositories, questions, changes, task tree, child projects
+  and decisions under a headline that says what waits on you. Task tree,
+  Changes and Questions give each section a page of its own. A section
+  that Board returns as `{"unavailable": "<code>"}` stays on the page as a
+  line that names the code and the work that fills it. Each button runs
+  one Board command, such as `board plans answer` or `board projects edit
+  --remove-task`, and its title shows the command; Remove from project and
+  Merge ask first. Flightdeck stores nothing about a project.
+  `flightdeck projects list` and `flightdeck projects show NAME [--mount
+  MOUNT]` print the same documents, and `GET /api/projects`,
+  `GET /api/projects/<name>` and `POST /api/projects/actions` serve the
+  page.
 - `flightdeck plugin install` writes the `flightdeck` Board plugin, which
   ships the schema of `flightdeck/workflow-graph/v1` and the read-only
   capability `flightdeck.check`, into Board's plugin directory. Then

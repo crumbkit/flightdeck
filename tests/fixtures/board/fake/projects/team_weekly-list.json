@@ -1,0 +1,122 @@
+{
+ "schema": "board/call-report/v2",
+ "data": {
+  "capability": "show",
+  "output": {
+   "project": {
+    "path": "/team/projects/weekly-list.md",
+    "name": "weekly-list",
+    "title": "The shared reading list publishes weekly",
+    "status": "active",
+    "paused_reason": null,
+    "parent": "/team/projects/reading-group.md",
+    "board": "/team",
+    "realm": "/team/projects/reading-group.md",
+    "ancestors": [
+     {
+      "path": "/team/projects/reading-group.md",
+      "name": "reading-group",
+      "title": "The reading group"
+     }
+    ],
+    "body": null
+   },
+   "repos": [
+    {
+     "path": "/repositories/crumbkit/reading-list",
+     "remote": "crumbkit/reading-list",
+     "mounts": []
+    }
+   ],
+   "children": [],
+   "tasks": [
+    {
+     "path": "/team/tasks/weekly-list.md",
+     "title": "Publish the reading list every Friday",
+     "status": "open",
+     "parent": null,
+     "depth": 0,
+     "missing": false
+    },
+    {
+     "path": "/team/tasks/weekly-list-feed.md",
+     "title": "The list has a feed",
+     "status": "open",
+     "parent": "/team/tasks/weekly-list.md",
+     "depth": 1,
+     "missing": false
+    },
+    {
+     "path": "/team/tasks/weekly-list-archive.md",
+     "title": "Each week stays in an archive",
+     "status": "open",
+     "parent": "/team/tasks/weekly-list.md",
+     "depth": 1,
+     "missing": false
+    },
+    {
+     "path": "/team/tasks/weekly-list-template.md",
+     "title": "One template for every week",
+     "status": "open",
+     "parent": "/team/tasks/weekly-list.md",
+     "depth": 1,
+     "missing": false
+    }
+   ],
+   "questions": [
+    {
+     "path": "/team/projects/weekly-list/questions/friday-or-monday",
+     "question": "Does the list publish on Friday or Monday?",
+     "asked": "2026-11-22T23:30:00Z",
+     "blocks": null,
+     "session": null,
+     "options": [
+      {
+       "id": "friday",
+       "text": "Friday"
+      },
+      {
+       "id": "monday",
+       "text": "Monday"
+      }
+     ],
+     "recommendation": null,
+     "why": null
+    }
+   ],
+   "decisions": [],
+   "answers": [],
+   "records": [],
+   "changes": [
+    {
+     "path": "/team/changes/a-feed-for-the-list",
+     "title": "The reading list has a feed",
+     "phase": "build",
+     "repository": "/repositories/crumbkit/reading-list",
+     "pull_request": null,
+     "waits_on": null,
+     "owner": false,
+     "workspace": null,
+     "touched": "2026-11-23T01:18:00Z"
+    }
+   ],
+   "evals": {
+    "unavailable": "projects::evals::unlinked"
+   },
+   "workspaces": {
+    "unavailable": "projects::workspaces::unlinked"
+   },
+   "counts": {
+    "tasks_open": 4,
+    "tasks_done": 0,
+    "questions": 1,
+    "decisions": 0,
+    "changes": {
+     "open": 1,
+     "landing": 0
+    }
+   },
+   "last_activity": "2026-11-22T23:30:00Z"
+  }
+ }
+}

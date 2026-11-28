@@ -1,7 +1,8 @@
 //! The operation that reads a board: it runs `board query` with one of two
-//! fixed SQL statements and `board log` of one path, each of which Board
-//! declares read-only, and captures the JSON document each prints. It
-//! states the five items of PROC-2:
+//! fixed SQL statements, `board log` of one path, and `board projects list`
+//! and `board projects show` of one path, each of which Board declares
+//! read-only, and captures the JSON document each prints. It states the
+//! five items of PROC-2:
 //!
 //! - Program: `FLIGHTDECK_BOARD_PROGRAM` when it is set, or else `board`
 //!   found on the `PATH` that flightdeck inherited. Inside a plugin call it
@@ -13,9 +14,9 @@
 //!   `--personal`. A query's SQL is one of two fixed statements. The only
 //!   value inside one is a [`RecordType`], which admits only lowercase
 //!   letters, digits, `-` and two `/`, so no quote reaches the SQL. A path
-//!   that `board log` reads is a [`BoardPath`], which starts with `/`, so
-//!   Board never reads it as a flag, and a commit is a [`Commit`] of 40 hex
-//!   digits.
+//!   that `board log` or `board projects show` reads is a [`BoardPath`],
+//!   which starts with `/`, so Board never reads it as a flag, and a commit
+//!   is a [`Commit`] of 40 hex digits.
 //! - Environment: the child inherits flightdeck's environment, plus the
 //!   variables that [`Program::env`] adds.
 //! - Streams and deadline: standard input is closed. Standard output is kept
@@ -32,6 +33,10 @@
 //!   whole group or ends the job when the child exits, its deadline passes
 //!   or the stop cancels it, and only then reaps it. A query only reads, so
 //!   a stopped child leaves no partial work.
+//!
+//! The [`write`] module holds the second operation, which runs one of the
+//! Board commands that the project pages' buttons name, and states its own
+//! five items.
 
 use std::ffi::OsString;
 use std::fmt;
@@ -41,6 +46,8 @@ use std::time::{Duration, Instant};
 use crumbkit_process::{Cancel, Capture, Outcome, OverLimit, RunOptions};
 
 use super::{Exit, Finished, Program, STDERR_LIMIT, SpawnError, Stdout, at_most};
+
+pub(super) mod write;
 
 #[cfg(unix)]
 #[cfg(test)]
@@ -151,7 +158,7 @@ pub enum BoardAt {
 
 impl BoardAt {
     /// Returns the words that choose the board, before Board's command.
-    fn words(&self) -> Vec<OsString> {
+    pub(crate) fn words(&self) -> Vec<OsString> {
         match self {
             Self::Personal => vec!["--personal".into()],
             Self::Directory(directory) => vec!["-C".into(), directory.clone().into_os_string()],
@@ -179,6 +186,12 @@ pub enum BoardQuery {
         /// Whether to read every commit, or the newest only.
         every: bool,
     },
+    /// `board projects list`: every project of the board and its nested
+    /// boards, one row each.
+    Projects,
+    /// `board projects show --path <path>`: one project with everything
+    /// that belongs to it, in one document.
+    Project(BoardPath),
 }
 
 impl BoardQuery {
@@ -213,6 +226,13 @@ impl BoardQuery {
                 }
                 words
             }
+            Self::Projects => vec!["projects".to_owned(), "list".to_owned()],
+            Self::Project(path) => vec![
+                "projects".to_owned(),
+                "show".to_owned(),
+                "--path".to_owned(),
+                path.as_str().to_owned(),
+            ],
         };
         words.extend(["--json", "--no-input"].map(str::to_owned));
         words

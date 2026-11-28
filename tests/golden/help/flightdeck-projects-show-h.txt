@@ -1,0 +1,17 @@
+Show one project with its repositories, task tree, questions and changes
+
+Usage: flightdeck projects show [OPTIONS] <NAME>
+
+Arguments:
+  <NAME>  The project's name, as `flightdeck projects list` prints it
+
+Options:
+      --mount <MOUNT>  The mount of the nested board that holds the project, such as /team; the board itself when left out
+  -h, --help           Print help (see more with '--help')
+
+Examples:
+  flightdeck projects show board --json
+  flightdeck projects show weekly-list --mount /team
+
+Effects: read-only, closed-world.
+Global flags: --json, --no-input. `flightdeck projects show --help` describes them.

@@ -1,8 +1,10 @@
 #!/bin/sh
-# A fake board for the workflows tests. It answers the two queries and the
-# log that flightdeck runs with the documents beside it, as Board prints
-# them with --json. make.py writes them. Every change, commit and title in
-# them is invented.
+# A fake board for the workflows and projects tests. It answers the two
+# queries and the log that flightdeck runs, and `projects list` and
+# `projects show --path`, with the documents beside it, as Board prints
+# them with --json. make.py and projects.py write them. Every project,
+# change, commit and title in them is invented. It answers each command
+# that a project page's button runs with a plugin call's report.
 #
 # These variables change what it does:
 #
@@ -13,6 +15,10 @@
 # - FAKE_BOARD_GRAPHS names a query report that answers the graphs query in
 #   place of graphs.json.
 # - FAKE_BOARD_SLEEP=<seconds> waits that long before it answers.
+# - FAKE_BOARD_PROJECTS=missing answers `projects` as a Board without the
+#   projects plugin: a usage failure and exit code 2.
+# - FAKE_BOARD_REFUSE=<code> answers each button's command with a failure
+#   of that code and exit code 1.
 here=$(dirname "$0")
 
 if [ -n "${FAKE_BOARD_LOG:-}" ]; then
@@ -50,8 +56,35 @@ log)
     echo '{"schema":"board/log-report/v2","data":[],"truncated":false,"summary":{"at":"c0ffee0000000000000000000000000000000000","walked":40,"complete":true,"location":null}}'
   fi
   ;;
+projects)
+  if [ "${FAKE_BOARD_PROJECTS:-}" = missing ]; then
+    echo '{"schema":"board/failure/v1","code":"board::cli::usage","message":"unrecognized subcommand '"'"'projects'"'"'","fields":{"subcommand":"projects"},"recovery":{"kind":"run","call":"board -h"}}'
+    exit 2
+  fi
+  case "$2" in
+  list) cat "$here/projects/list.json" ;;
+  show)
+    key=$(printf '%s' "${4#/}" | sed -e 's|projects/||' -e 's|\.md$||' | tr / _)
+    if [ -f "$here/projects/$key.json" ]; then
+      cat "$here/projects/$key.json"
+    else
+      echo '{"schema":"board/failure/v1","code":"board::path::not_found","message":"nothing is at '"$4"'","recovery":{"kind":"run","call":"board ls /projects"}}'
+      exit 1
+    fi
+    ;;
+  *) write=1 ;;
+  esac
+  ;;
+plans | changes | tasks | github | mount) write=1 ;;
 *)
   echo '{"schema":"board/failure/v1","code":"board::cli::usage","message":"the fake board answers query and log only","recovery":{"kind":"hint","text":"run query or log"}}'
   exit 2
   ;;
 esac
+if [ -n "${write:-}" ]; then
+  if [ -n "${FAKE_BOARD_REFUSE:-}" ]; then
+    echo '{"schema":"board/failure/v1","code":"'"$FAKE_BOARD_REFUSE"'","message":"the fake board refuses '"$1 $2"'","recovery":{"kind":"retry"}}'
+    exit 1
+  fi
+  echo '{"schema":"board/call-report/v2","data":{"capability":"'"$2"'","output":{"done":true}}}'
+fi

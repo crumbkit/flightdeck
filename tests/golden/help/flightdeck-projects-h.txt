@@ -1,0 +1,13 @@
+Read the projects of a board
+
+Usage: flightdeck projects [OPTIONS] <COMMAND>
+
+Commands:
+  list  List the projects by realm with what waits on you in each
+  show  Show one project with its repositories, task tree, questions and changes
+
+Options:
+  -h, --help  Print help (see more with '--help')
+
+Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `flightdeck projects --help` describes them.
+Next: flightdeck projects <COMMAND> -h

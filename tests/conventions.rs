@@ -18,7 +18,7 @@ use crumbkit_test::{
 const PATH_BUDGETS: PathBudgets<'_> =
     PathBudgets::new("tests/golden/examples").nodes(&[Budget::new(
         "skills print",
-        8_800,
+        9_100,
         "Its output is the whole skill, which crumbkit-skills prints, and the root's page lists every resource.",
     )]);
 
@@ -63,6 +63,17 @@ const NEEDS_BOARD: &str = "Only a Board that is missing, fails or lacks the grap
 /// The reason that no command line provokes the graph slug code.
 const SLUG_FROM_PAGE: &str = "Only the page's route returns it; the command line refuses such a slug as a usage error before flightdeck runs.";
 
+/// The reason that no command line provokes a projects code in the
+/// convention tests: each needs a board that the test sets up.
+const NEEDS_PROJECTS_BOARD: &str = "Only a Board that lacks the projects plugin or the project provokes it, and a command line sets no variable; tests/projects.rs provokes it with a fake board.";
+
+/// The reason that no command line provokes the project name code.
+const NAME_OF_PROJECT_FROM_PAGE: &str = "Only the page's route returns it; the command line refuses such a name or mount as a usage error before flightdeck runs.";
+
+/// The reason that no command line provokes the code of a refused button.
+const ACTION_FROM_PAGE: &str =
+    "Only the page's button route returns it; no command of flightdeck runs a button's command.";
+
 /// The reason that no command line provokes a plugin install code.
 const NEEDS_DATA_HOME: &str = "Only an environment with no data directory, or a plugins directory that cannot be written, provokes it; tests/plugin.rs and src/plugin/tests.rs provoke them.";
 
@@ -102,6 +113,22 @@ const UNPROVOKED_RECOVERIES: &[Unprovoked<'_>] = &[
     Unprovoked::new(crumbkit_flightdeck::workflows::BOARD_FAILED, NEEDS_BOARD),
     Unprovoked::new(crumbkit_flightdeck::workflows::GRAPH_NOT_FOUND, NEEDS_BOARD),
     Unprovoked::new(crumbkit_flightdeck::workflows::GRAPH_SLUG, SLUG_FROM_PAGE),
+    Unprovoked::new(
+        crumbkit_flightdeck::projects::NO_PLUGIN,
+        NEEDS_PROJECTS_BOARD,
+    ),
+    Unprovoked::new(
+        crumbkit_flightdeck::projects::PROJECT_NOT_FOUND,
+        NEEDS_PROJECTS_BOARD,
+    ),
+    Unprovoked::new(
+        crumbkit_flightdeck::projects::PROJECT_NAME,
+        NAME_OF_PROJECT_FROM_PAGE,
+    ),
+    Unprovoked::new(
+        crumbkit_flightdeck::projects::ACTION_REFUSED,
+        ACTION_FROM_PAGE,
+    ),
     Unprovoked::new(crumbkit_flightdeck::plugin::NO_DATA_HOME, NEEDS_DATA_HOME),
     Unprovoked::new(crumbkit_flightdeck::plugin::INSTALL_FAILED, NEEDS_DATA_HOME),
     Unprovoked::area("flightdeck", "run", NO_RUN),
@@ -150,6 +177,22 @@ const UNTWINNED: &[Unprovoked<'_>] = &[
     Unprovoked::new(crumbkit_flightdeck::workflows::BOARD_FAILED, NEEDS_BOARD),
     Unprovoked::new(crumbkit_flightdeck::workflows::GRAPH_NOT_FOUND, NEEDS_BOARD),
     Unprovoked::new(crumbkit_flightdeck::workflows::GRAPH_SLUG, SLUG_FROM_PAGE),
+    Unprovoked::new(
+        crumbkit_flightdeck::projects::NO_PLUGIN,
+        NEEDS_PROJECTS_BOARD,
+    ),
+    Unprovoked::new(
+        crumbkit_flightdeck::projects::PROJECT_NOT_FOUND,
+        NEEDS_PROJECTS_BOARD,
+    ),
+    Unprovoked::new(
+        crumbkit_flightdeck::projects::PROJECT_NAME,
+        NAME_OF_PROJECT_FROM_PAGE,
+    ),
+    Unprovoked::new(
+        crumbkit_flightdeck::projects::ACTION_REFUSED,
+        ACTION_FROM_PAGE,
+    ),
     Unprovoked::new(crumbkit_flightdeck::plugin::NO_DATA_HOME, NEEDS_DATA_HOME),
     Unprovoked::new(crumbkit_flightdeck::plugin::INSTALL_FAILED, NEEDS_DATA_HOME),
     Unprovoked::area("flightdeck", "run", NO_RUN),
@@ -192,6 +235,16 @@ const ALLOW: &[Allow] = &[
         Rule::ShowIds,
         "workflows show",
         "It prints the Workflows page's document, which is about one graph.",
+    ),
+    Allow::new(
+        Rule::ListPages,
+        "projects list",
+        "It prints the Projects page's document, which groups every project by realm and counts them all.",
+    ),
+    Allow::new(
+        Rule::ShowIds,
+        "projects show",
+        "It prints the One project page's document, which is about one project.",
     ),
 ];
 

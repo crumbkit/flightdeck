@@ -1,4 +1,4 @@
-flightdeck has 7 opt-outs from the conventions and sets 1 budget.
+flightdeck has 9 opt-outs from the conventions and sets 1 budget.
 
 listings/list-pages: flightdeck self environment list
   Reason: crumbkit-starmap's built-in prints every declared variable at once and takes no arguments.
@@ -33,12 +33,21 @@ listings/show-ids: flightdeck workflows show
   Reason: It prints the Workflows page's document, which is about one graph.
   Cost: An agent runs the command once for each id.
 
-path-budget/command: flightdeck skills print
-  Budget: 8800 bytes, where the default is 8000 bytes.
-  Reason: Its output is the whole skill, which crumbkit-skills prints, and the root's page lists every resource.
-  Cost: An agent that finds and runs the command can read 800 bytes more than the default, about 200 tokens.
+listings/list-pages: flightdeck projects list
+  Reason: It prints the Projects page's document, which groups every project by realm and counts them all.
+  Cost: An agent cannot bound the rows that the command prints, so one run can fill its context.
+  Cost: An agent that passes `--limit` or `--all`, as other listings take them, gets a refusal.
 
-flightdeck has 17 declarations.
+listings/show-ids: flightdeck projects show
+  Reason: It prints the One project page's document, which is about one project.
+  Cost: An agent runs the command once for each id.
+
+path-budget/command: flightdeck skills print
+  Budget: 9100 bytes, where the default is 8000 bytes.
+  Reason: Its output is the whole skill, which crumbkit-skills prints, and the root's page lists every resource.
+  Cost: An agent that finds and runs the command can read 1100 bytes more than the default, about 275 tokens.
+
+flightdeck has 21 declarations.
 
 root-verbs: flightdeck open
   Declares: Each command sits directly under the root as a verb, and root help lists it under the heading Verbs.
@@ -69,6 +78,18 @@ example-precondition: flightdeck workflows list --json --full
   Declares: The example runs only in a test run that provides board.
 
 example-precondition: flightdeck workflows show development-flow --json
+  Declares: The example runs only in a test run that provides board.
+
+example-precondition: flightdeck projects list
+  Declares: The example runs only in a test run that provides board.
+
+example-precondition: flightdeck projects list --json --full
+  Declares: The example runs only in a test run that provides board.
+
+example-precondition: flightdeck projects show board --json
+  Declares: The example runs only in a test run that provides board.
+
+example-precondition: flightdeck projects show weekly-list --mount /team
   Declares: The example runs only in a test run that provides board.
 
 example-precondition: flightdeck plugin install

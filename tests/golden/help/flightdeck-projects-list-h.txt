@@ -1,0 +1,14 @@
+List the projects by realm with what waits on you in each
+
+Usage: flightdeck projects list [OPTIONS]
+
+Options:
+  -h, --help  Print help (see more with '--help')
+
+Examples:
+  flightdeck projects list
+  flightdeck projects list --json --full
+
+Effects: read-only, closed-world.
+Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `flightdeck projects list --help` describes them.
+Next: flightdeck projects list --help explains each column.

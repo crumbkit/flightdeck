@@ -35,6 +35,11 @@ each problem it names. `flightdeck plugin install`, then
 available. `flightdeck workflows show SLUG --json` prints what the page
 draws.
 
+The page also shows the board's projects from Board's projects plugin.
+`flightdeck projects list` and `flightdeck projects show NAME` print what
+the Projects and One project pages read, and `--mount /team` reads a project
+of a nested board.
+
 ## Start it where the person can see it
 
 `flightdeck open` does not return while the page is open. It serves the page

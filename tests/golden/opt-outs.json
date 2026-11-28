@@ -70,17 +70,36 @@
       "budget": null
     },
     {
+      "rule": "listings/list-pages",
+      "applies_to": "flightdeck projects list",
+      "reason": "It prints the Projects page's document, which groups every project by realm and counts them all.",
+      "costs": [
+        "An agent cannot bound the rows that the command prints, so one run can fill its context.",
+        "An agent that passes `--limit` or `--all`, as other listings take them, gets a refusal."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "listings/show-ids",
+      "applies_to": "flightdeck projects show",
+      "reason": "It prints the One project page's document, which is about one project.",
+      "costs": [
+        "An agent runs the command once for each id."
+      ],
+      "budget": null
+    },
+    {
       "rule": "path-budget/command",
       "applies_to": "flightdeck skills print",
       "reason": "Its output is the whole skill, which crumbkit-skills prints, and the root's page lists every resource.",
       "costs": [
-        "An agent that finds and runs the command can read 800 bytes more than the default, about 200 tokens."
+        "An agent that finds and runs the command can read 1100 bytes more than the default, about 275 tokens."
       ],
       "budget": {
-        "bytes": 8800,
+        "bytes": 9100,
         "default": 8000,
-        "extra_bytes": 800,
-        "extra_tokens": 200
+        "extra_bytes": 1100,
+        "extra_tokens": 275
       }
     }
   ],
@@ -134,6 +153,26 @@
     {
       "declaration": "example-precondition",
       "applies_to": "flightdeck workflows show development-flow --json",
+      "declares": "The example runs only in a test run that provides board."
+    },
+    {
+      "declaration": "example-precondition",
+      "applies_to": "flightdeck projects list",
+      "declares": "The example runs only in a test run that provides board."
+    },
+    {
+      "declaration": "example-precondition",
+      "applies_to": "flightdeck projects list --json --full",
+      "declares": "The example runs only in a test run that provides board."
+    },
+    {
+      "declaration": "example-precondition",
+      "applies_to": "flightdeck projects show board --json",
+      "declares": "The example runs only in a test run that provides board."
+    },
+    {
+      "declaration": "example-precondition",
+      "applies_to": "flightdeck projects show weekly-list --mount /team",
       "declares": "The example runs only in a test run that provides board."
     },
     {
