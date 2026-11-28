@@ -16,9 +16,9 @@ describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
 
   it("says what the repository fails and where its report came from", () => {
     expect(view?.headline).toBe("owner/api fails 3 rules and 1 audit");
-    expect(view?.subtitle).toBe("Report at 2d9c956, 1 h before the snapshot");
+    expect(view?.subtitle).toBe("Report at 6102ee3, 1 h before the snapshot");
     expect(repositoryView(fixtureDocument(), "owner/ci", none)?.subtitle).toBe(
-      "Report from run #7 at 84016e5, 59 min before the snapshot",
+      "Report from run #7 at c888e03, 1 h before the snapshot",
     );
   });
 
@@ -62,25 +62,28 @@ describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
     expect(terms).not.toContain("Reads");
     expect(terms).not.toContain("Checker");
     const measuredAt = view?.selected?.fields.find((field) => field.term === "Measured at");
-    expect(measuredAt?.phrase).toEqual([{ mono: "2d9c956" }]);
+    expect(measuredAt?.phrase).toEqual([{ mono: "6102ee3" }]);
   });
 
   it("lists the zero rules with their suite and newest run", () => {
     expect(view?.zero.rows.map((row) => [row.suite, row.measured, row.word])).toEqual([
-      ["/suites/signer-callers", "remaining 2 · 1 d old, and the rule allows 7 d", "failing"],
+      ["/suites/signer-callers", "remaining 2 · 4 d old, and the rule allows 7 d", "failing"],
     ]);
   });
 
   it("lists only the suites that name the repository, with their run and result", () => {
     expect(view?.suites.rows.map((row) => [row.id, row.run, row.commitsSince, row.result])).toEqual(
-      [["/suites/api-rust-standard", "1 d ago at 0e7502e", 1, "1 case failed: RUST-7"]],
+      [["/suites/api-rust-standard", "1 d ago at 1eb6b8c", 1, "1 case failed: RUST-7"]],
     );
   });
 
   it("lists the written rules that reach it", () => {
     expect(view?.written.rows.map((row) => [row.name, row.word])).toEqual([
+      ["No pull request body names a customer", "written"],
+      ["Document each public item", "written"],
       ["Name each server handler after its route", "written"],
       ["Write the README plainly", "not readable"],
+      ["Write each pull request body plainly", "written"],
     ]);
   });
 

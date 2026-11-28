@@ -8,6 +8,7 @@ import {
   type ComplianceDocument,
   parseDocument,
   type RepositoryColumn,
+  type Row,
 } from "./document.ts";
 
 /** Returns a fresh copy of the fixture, parsed. */
@@ -137,6 +138,39 @@ export function withoutRepository(
     cells: group.cells.filter((_, at) => at !== index),
   }));
   return recount({ ...document, repositories, rows, groups });
+}
+
+/** Returns `document`, the fixture by default, with `fields` set on each row of the rule `rule`. */
+export function withRow(
+  rule: string,
+  fields: Partial<Row>,
+  document: ComplianceDocument = fixtureDocument(),
+): ComplianceDocument {
+  const rows = document.rows.map((row) => (row.id === rule ? { ...row, ...fields } : row));
+  return { ...document, rows };
+}
+
+/** Returns `document` with `repository`'s cell of the rule `rule` pinning each of `versions`. */
+export function withPins(
+  repository: string,
+  rule: string,
+  versions: readonly string[],
+  document: ComplianceDocument = fixtureDocument(),
+): ComplianceDocument {
+  const pins = versions.map((found) => ({ file: "/rust-toolchain.toml", line: 1, found }));
+  const rows = document.rows.map((row) =>
+    row.id === rule
+      ? {
+          ...row,
+          cells: row.cells.map((cell) =>
+            cell.repository === repository && cell.facts !== null
+              ? { ...cell, facts: { ...cell.facts, pins } }
+              : cell,
+          ),
+        }
+      : row,
+  );
+  return { ...document, rows };
 }
 
 /** Returns `document` with `repository`'s cell of the rule `rule` current, as a report within its limit gives it. */

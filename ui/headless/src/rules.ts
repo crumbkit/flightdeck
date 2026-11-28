@@ -21,12 +21,14 @@ import {
   ageWord,
   checkerWord,
   checkKind,
+  compareVersions,
   INVALID_REPORT,
   NO_REPORT,
   numberWord,
   reportWord,
   rowName,
   shortCommit,
+  shortName,
 } from "./words.ts";
 
 /**
@@ -227,29 +229,71 @@ function caption(row: Row, cell: Cell, column: RepositoryColumn): string | null 
 }
 
 /**
- * Returns the caption beside a current budget rule: the most that one of its
- * repositories uses, such as "largest 212", or null for another checker or
- * a budget with no measure. A passing pin carries no version in the report,
- * so a current version rule has no caption.
+ * Returns the caption beside a current rule, or null for another checker or
+ * a rule with nothing measured. A budget gives the most that one of its
+ * repositories uses, such as "largest 212". A version rule gives the version
+ * its repositories pin, such as "pins 1.9.8", or the oldest of several and how
+ * many more, such as "pins 1.9.8 and 2 more"; a rules/report/v1 report lists
+ * no passing pin, so its version rule has no caption.
  */
 function currentCaption(row: Row, cells: readonly { readonly cell: Cell }[]): string | null {
-  if (checkKind(row.checker) !== "budget") return null;
-  const used = cells.flatMap(({ cell }) => {
-    const value = cell.facts?.used ?? null;
-    return value === null ? [] : [value];
-  });
-  return used.length === 0 ? null : `largest ${numberWord(Math.max(...used))}`;
+  switch (checkKind(row.checker)) {
+    case "budget": {
+      const used = cells.flatMap(({ cell }) => {
+        const value = cell.facts?.used ?? null;
+        return value === null ? [] : [value];
+      });
+      return used.length === 0 ? null : `largest ${numberWord(Math.max(...used))}`;
+    }
+    case "version": {
+      const found = new Set(
+        cells.flatMap(({ cell }) => (cell.facts?.pins ?? []).map((pin) => pin.found)),
+      );
+      const [oldest, ...others] = [...found].sort(compareVersions);
+      if (oldest === undefined) return null;
+      return others.length === 0 ? `pins ${oldest}` : `pins ${oldest} and ${others.length} more`;
+    }
+    default:
+      return null;
+  }
 }
 
-/** Returns the caption of a rule that a report lists and does not measure. */
+/** Returns what left an obligation owed, from the record its report names. */
+function owedCaption(owed: Row["owed_by"]): string {
+  switch (owed?.type) {
+    case "github/pull/v1":
+      return owed.number === null
+        ? "owed by a landed change"
+        : `owed by pull request #${owed.number}`;
+    case "review/report/v1":
+      return "owed by a review";
+    case "plans/decision/v1":
+      return "owed by a decision";
+    default:
+      return "owed by a landed change";
+  }
+}
+
+/**
+ * Returns the caption of a rule that a report lists and does not measure. A
+ * pattern or judged rule whose only target is `body`, as a boundary checks it
+ * in a pull request, is applied to the body; one with any other targets, or
+ * with none from a rules/report/v1 report, to a file or the text.
+ */
 function statedCaption(row: Row): string {
+  const body = row.targets?.length === 1 && row.targets[0] === "body";
   switch (checkKind(row.checker)) {
     case "pattern":
-      return "applied when a file is evaluated";
+      return body ? "applied when a body is evaluated" : "applied when a file is evaluated";
     case "judged":
-      return "a model reads the text against the rubric";
+      return body
+        ? "a model reads the body against the rubric"
+        : "a model reads the text against the rubric";
     default:
-      return row.kind === "obligation" ? "owed by a landed change" : "judged by an audit";
+      if (row.kind === "obligation") return owedCaption(row.owed_by);
+      return row.judged_by === null || row.judged_by === undefined
+        ? "judged by an audit"
+        : `judged by the ${shortName(row.judged_by)} audit`;
   }
 }
 

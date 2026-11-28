@@ -102,6 +102,25 @@ export function shortName(path: string): string {
   return parts.at(-1) ?? path;
 }
 
+/**
+ * Orders two dotted versions, such as "1.9.8" and "1.100.0", by each number
+ * in turn, so 1.90.0 comes before 1.100.0. A version with fewer parts comes
+ * first when the others are equal, and a part that is no number orders as text.
+ */
+export function compareVersions(a: string, b: string): number {
+  const left = a.split(".");
+  const right = b.split(".");
+  for (let at = 0; at < Math.max(left.length, right.length); at += 1) {
+    const x = left[at];
+    const y = right[at];
+    if (x === undefined) return -1;
+    if (y === undefined) return 1;
+    const order = /^\d+$/.test(x) && /^\d+$/.test(y) ? Number(x) - Number(y) : x.localeCompare(y);
+    if (order !== 0) return order;
+  }
+  return 0;
+}
+
 /** The words a path writes in lower case that a sentence spells with capitals, as names of languages and tools. */
 const PROPER: Readonly<Record<string, string>> = {
   typescript: "TypeScript",

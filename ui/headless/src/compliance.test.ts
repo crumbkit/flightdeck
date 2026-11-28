@@ -34,7 +34,7 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
     expect(view.columns.map((column) => column.caption)).toEqual([
       "report 1 h",
       "report 1 h",
-      "report 59 min",
+      "report 1 h",
       "no report",
     ]);
     expect(view.columns[3]?.spoken).toBe("owner/gone, no report");
@@ -48,8 +48,8 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
       ["zero", ["/rules/payments/v1-signer"]],
       ["suite", ["/suites/<repo>-rust-standard"]],
     ]);
-    expect(view.written.rows).toHaveLength(4);
-    expect(view.written.toggle).toBe("Show 4 written rules");
+    expect(view.written.rows).toHaveLength(8);
+    expect(view.written.toggle).toBe("Show 8 written rules");
   });
 
   it("joins each repository's own suite into one row, as the matrix shows it", () => {
@@ -57,7 +57,7 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
     expect(suite?.name).toBe("Rust standard audit");
     expect(suite?.checker).toBe("<repo>-rust-standard");
     expect(suite?.cells.map((cell) => [cell.word, cell.caption])).toEqual([
-      ["current", "4 d · +1"],
+      ["current", "3 d · +1"],
       ["failing", "1 d · +1"],
       ["–", null],
       ["no report", null],
@@ -95,7 +95,7 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
       [["owner/api"], "src/main.rs is 67 bytes, and the limit is 60."],
       [["owner/api"], "rust-toolchain.toml line 1 pins 1.90.0."],
       [["owner/app", "owner/api", "owner/ci"], "The newest run reports remaining 2."],
-      [["owner/api"], "The run at 0e7502e, 1 day ago, failed 1 case: RUST-7."],
+      [["owner/api"], "The run at 1eb6b8c, 1 day ago, failed 1 case: RUST-7."],
     ]);
     expect(view.failing.items[2]?.run).toBeNull();
   });
@@ -105,7 +105,7 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
       [{ mono: "src/main.rs" }, " is 67 bytes, and the limit is 60."],
       [{ mono: "rust-toolchain.toml" }, " line 1 pins 1.90.0."],
       ["The newest run reports ", { mono: "remaining 2" }, "."],
-      ["The run at ", { mono: "0e7502e" }, ", 1 day ago, failed 1 case: RUST-7."],
+      ["The run at ", { mono: "1eb6b8c" }, ", 1 day ago, failed 1 case: RUST-7."],
     ]);
   });
 
@@ -124,7 +124,7 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
 
   it("says when the snapshot was built and when the next build runs", () => {
     expect(view.snapshot.sentence).toBe(
-      "This page is a snapshot built at 23:13 UTC on 25 November 2026. It shows each repository's newest report at that time, and the next build is at 23:13 UTC tomorrow.",
+      "This page is a snapshot built at 19:52 UTC on 28 November 2026. It shows each repository's newest report at that time, and the next build is at 19:52 UTC tomorrow.",
     );
     expect(view.snapshot.buildRun).toEqual({ label: "Build run #412", url: null });
   });
@@ -135,7 +135,7 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
     ).toEqual([
       ["owner/app", "1 failing · report 1 h", "failing"],
       ["owner/api", "4 failing · report 1 h", "failing"],
-      ["owner/ci", "1 failing · report 59 min", "failing"],
+      ["owner/ci", "1 failing · report 1 h", "failing"],
       ["owner/gone", "no report", "no report"],
     ]);
   });
@@ -148,11 +148,10 @@ describe("complianceView's filter", () => {
     const view = complianceView(document, complianceAddress.parse("?show=not_current"));
     expect(view.show).toBe("not_current");
     expect(all.written.rows.map((row) => row.key)).toContain("/rules/rust/server imposed");
-    expect(view.written.rows.map((row) => row.key)).toEqual([
-      "/rules/app/handlers repository",
-      "/rules/rust/server repository",
-      "/rules/writing/plain imposed",
-    ]);
+    // Board 0.1.7 measures a repository's own rule as an imposed one, so
+    // owner/app's own written rules read written, and only the rule whose
+    // rubric is missing is not current.
+    expect(view.written.rows.map((row) => row.key)).toEqual(["/rules/writing/plain imposed"]);
     expect(view.sections.flatMap((section) => section.rows)).toHaveLength(4);
   });
 
@@ -274,7 +273,7 @@ describe("complianceView of a document with the fetch's runs (artboard 54)", () 
       repository: "owner/app",
       word: "no report",
       detail:
-        "Main run #12 finished without uploading a controls report, so its 7 rules have no state.",
+        "Main run #12 finished without uploading a controls report, so its 11 rules have no state.",
       run: "Run #12",
       url: "https://github.com/owner/app/actions/runs/9012",
     });
@@ -302,7 +301,7 @@ describe("complianceView of a document with the fetch's runs (artboard 54)", () 
     );
     expect(ci).toMatchObject({
       word: "report 9 d old",
-      detail: "Its controls job runs daily and has not run on main since 16 November.",
+      detail: "Its controls job runs daily and has not run on main since 19 November.",
       run: "Run #7",
     });
   });

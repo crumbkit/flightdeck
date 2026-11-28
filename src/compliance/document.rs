@@ -13,6 +13,11 @@
 //! its rules still make rows, and each of its cells reads not readable with
 //! the code `flightdeck::compliance::no_report`. A fetch record that found
 //! no report leaves a report beside it unread.
+//!
+//! A rule's `targets`, `judged_by` and `owed_by` come from the first report
+//! by repository name that gives them. When a later report gives one of them
+//! another value, the first still decides, and the document's `warnings`
+//! name the rule, the field and both reports. The build still succeeds.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -26,7 +31,8 @@ use super::drift::Drift;
 use super::fetch::record::{FetchRecord, FetchedRun};
 use super::groups::{self, Group};
 use super::report::{
-    Refused, Report, RuleFacts, RuleRow, RuleSource, SourceRun, SuiteRow, SuiteRun, Unread,
+    OwedBy, Refused, Report, RuleFacts, RuleRow, RuleSource, SourceRun, SuiteRow, SuiteRun, Target,
+    Unread,
 };
 use super::state::{self, CellState};
 
@@ -35,6 +41,10 @@ pub const NO_REPORT: &str = "flightdeck::compliance::no_report";
 
 /// The code of a column whose report file is not a report the build reads.
 pub const INVALID_REPORT: &str = "flightdeck::compliance::invalid_report";
+
+/// The code of a warning that two reports give one rule different
+/// `targets`, `judged_by` or `owed_by`.
+pub const REPORTS_DISAGREE: &str = "flightdeck::compliance::reports_disagree";
 
 /// The seconds in a day.
 const DAY_S: u64 = 24 * 60 * 60;
@@ -69,10 +79,32 @@ pub struct ComplianceDocument {
     pub rows: Vec<Row>,
     /// Each group of rules and its roll-up, by path.
     pub groups: Vec<Group>,
+    /// Each place where two reports disagree about a rule, in the order the
+    /// build met them; absent when there is none. A warning leaves the exit
+    /// code at 0.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<BuildWarning>,
     /// The files that `--out` wrote, which only the printed document holds;
     /// absent without `--out` and in `compliance.json`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub site: Option<SiteFiles>,
+}
+
+/// Two reports that give one rule different values of one field.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct BuildWarning {
+    /// `flightdeck::compliance::reports_disagree`.
+    pub code: String,
+    /// The rule's path.
+    pub rule: String,
+    /// The field the reports disagree on: `targets`, `judged_by` or
+    /// `owed_by`.
+    pub field: String,
+    /// The repositories whose reports disagree: first the one that decides,
+    /// first by name, then the other.
+    pub reports: Vec<String>,
+    /// What happened, for people.
+    pub message: String,
 }
 
 /// The files that `--out` wrote, as the printed document names them.
@@ -340,6 +372,21 @@ pub struct Row {
     /// no report gives them for.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub paths: Option<Vec<String>>,
+    /// What the rule applies to: `file`, `body`, or `unknown` for a value
+    /// this build does not know, from the first report by repository name
+    /// that gives them; absent for a suite and for a rule no report gives
+    /// them for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub targets: Option<Vec<Target>>,
+    /// The suite whose audit judges the rule, from the first report by
+    /// repository name that names one; absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub judged_by: Option<String>,
+    /// The record that left an obligation owed, with a pull request's number
+    /// and page, from the first report by repository name that names one;
+    /// absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owed_by: Option<OwedBy>,
     /// The row's cell in each repository, in the order of the document's
     /// `repositories`.
     pub cells: Vec<Cell>,
@@ -549,6 +596,9 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
         _ => None,
     });
     let mut rows: BTreeMap<RowKey, Row> = BTreeMap::new();
+    let mut by_name: Vec<&Report> = readable.iter().flatten().copied().collect();
+    by_name.extend(superseded.clone());
+    by_name.sort_by_key(|report| report.repository.name.to_ascii_lowercase());
     for report in current.into_iter().chain(others).chain(superseded) {
         for rule in &report.rules {
             let key = (rule.id.clone(), Some(rule.source));
@@ -567,6 +617,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
                 .or_insert_with(|| empty_suite_row(suite));
         }
     }
+    let warnings = described(&mut rows, &by_name);
     let mut rows: Vec<Row> = rows.into_values().collect();
     rows.sort_by(|a, b| (a.section, &a.id, &a.source).cmp(&(b.section, &b.id, &b.source)));
     for row in &mut rows {
@@ -655,8 +706,97 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
         repositories,
         rows,
         groups,
+        warnings,
         site: None,
     }
+}
+
+/// Which report gave each of a row's `targets`, `judged_by` and `owed_by`.
+#[derive(Default)]
+struct DescribedBy<'a> {
+    targets: Option<&'a str>,
+    judged_by: Option<&'a str>,
+    owed_by: Option<&'a str>,
+}
+
+/// Sets each row's `targets`, `judged_by` and `owed_by` from the first of
+/// `by_name`, the reports sorted by repository name, that gives each, and
+/// returns a warning for each later report that gives another value.
+fn described(rows: &mut BTreeMap<RowKey, Row>, by_name: &[&Report]) -> Vec<BuildWarning> {
+    /// Keeps `value` from `name` in `slot` when it is the first, and returns
+    /// the repository that decided when `value` differs from it.
+    fn first<'a, T: PartialEq + Clone>(
+        slot: &mut Option<T>,
+        from: &mut Option<&'a str>,
+        value: Option<&T>,
+        name: &'a str,
+    ) -> Option<&'a str> {
+        let value = value?;
+        match (slot.as_ref(), *from) {
+            (Some(kept), Some(decided)) if kept != value => Some(decided),
+            (Some(_), _) => None,
+            (None, _) => {
+                *slot = Some(value.clone());
+                *from = Some(name);
+                None
+            }
+        }
+    }
+    let mut sources: BTreeMap<RowKey, DescribedBy<'_>> = BTreeMap::new();
+    let mut warnings = Vec::new();
+    for report in by_name {
+        let name = report.repository.name.as_str();
+        for rule in &report.rules {
+            let key = (rule.id.clone(), Some(rule.source));
+            let Some(row) = rows.get_mut(&key) else {
+                continue;
+            };
+            let from = sources.entry(key).or_default();
+            let disagreements = [
+                (
+                    "targets",
+                    first(
+                        &mut row.targets,
+                        &mut from.targets,
+                        rule.targets.as_ref(),
+                        name,
+                    ),
+                ),
+                (
+                    "judged_by",
+                    first(
+                        &mut row.judged_by,
+                        &mut from.judged_by,
+                        rule.judged_by.as_ref(),
+                        name,
+                    ),
+                ),
+                (
+                    "owed_by",
+                    first(
+                        &mut row.owed_by,
+                        &mut from.owed_by,
+                        rule.owed_by.as_ref(),
+                        name,
+                    ),
+                ),
+            ];
+            for (field, decided) in disagreements {
+                let Some(decided) = decided else { continue };
+                warnings.push(BuildWarning {
+                    code: REPORTS_DISAGREE.to_owned(),
+                    rule: rule.id.clone(),
+                    field: field.to_owned(),
+                    reports: vec![decided.to_owned(), name.to_owned()],
+                    message: format!(
+                        "the reports of {decided} and {name} give the rule {} different {field}; {decided}'s, first by repository name, decides",
+                        rule.id
+                    ),
+                });
+            }
+        }
+    }
+    warnings
 }
 
 /// A rule's row with the first report's description of it and no cells.
@@ -673,6 +813,9 @@ fn empty_rule_row(rule: &RuleRow) -> Row {
         groups: Vec::new(),
         cases: None,
         paths: None,
+        targets: None,
+        judged_by: None,
+        owed_by: None,
         cells: Vec::new(),
     }
 }
@@ -691,6 +834,9 @@ fn empty_suite_row(suite: &SuiteRow) -> Row {
         groups: Vec::new(),
         cases: suite.cases,
         paths: None,
+        targets: None,
+        judged_by: None,
+        owed_by: None,
         cells: Vec::new(),
     }
 }
@@ -767,7 +913,10 @@ fn cell_of(
             },
             code: rule.code.clone(),
             result: Some(rule.result.clone()),
-            facts: Some(rule.facts.clone()),
+            facts: Some(RuleFacts {
+                pins: rule.pins.clone(),
+                ..rule.facts.clone()
+            }),
             run: None,
             age_s: None,
         }

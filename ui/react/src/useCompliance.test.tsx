@@ -94,11 +94,11 @@ describe("useCompliance", () => {
 
   it("opens the written rules into the grid when their button is pressed", async () => {
     render(<Page />);
-    const toggle = screen.getByRole("button", { name: "Show 4 written rules" });
+    const toggle = screen.getByRole("button", { name: "Show 8 written rules" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.getAllByRole("row")).toHaveLength(4);
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getAllByRole("row")).toHaveLength(8);
+    expect(screen.getAllByRole("row")).toHaveLength(12);
   });
 });

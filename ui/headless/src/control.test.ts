@@ -24,22 +24,15 @@ describe("controlView of one rule (artboard 57)", () => {
     ).toEqual([
       ["owner/api", "failing", "rust-toolchain.toml pins 1.90.0", null, "1 h", "drifts"],
       ["owner/app", "current", "rust-toolchain.toml pins at least 1.99", null, "1 h", "drifts"],
-      [
-        "owner/ci",
-        "current",
-        "rust-toolchain.toml pins at least 1.99",
-        "run #7",
-        "59 min",
-        "drifts",
-      ],
+      ["owner/ci", "current", "rust-toolchain.toml pins at least 1.99", "run #7", "1 h", "drifts"],
     ]);
   });
 
   it("says which repositories drift only in other rules", () => {
     expect(view?.notes).toEqual([
       "owner/app drifts in another rule: it overrides /rules/rust/server: requirement and lacks /rules/go/vet. It keeps this one as the set says.",
-      "owner/api drifts in another rule: it lacks /rules/go/vet. It keeps this one as the set says.",
-      "owner/ci drifts in another rule: it lacks /rules/go/vet. It keeps this one as the set says.",
+      "owner/api drifts in another rule: it lacks /rules/go/vet and lacks /rules/payments/v1-signer-owed. It keeps this one as the set says.",
+      "owner/ci drifts in another rule: it lacks /rules/go/vet and lacks /rules/payments/v1-signer-owed. It keeps this one as the set says.",
     ]);
   });
 
@@ -83,7 +76,7 @@ describe("controlView of one rule (artboard 57)", () => {
     expect(
       view?.groups.map((group) => [group.title, group.controls, group.rollUp, group.word]),
     ).toEqual([
-      ["Rust", "3 controls", "1 failing · 1 drifting · 1 no report · 1 current", "failing"],
+      ["Rust", "4 controls", "1 failing · 1 drifting · 1 no report · 1 current", "failing"],
     ]);
   });
 

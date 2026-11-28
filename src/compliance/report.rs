@@ -1,5 +1,9 @@
-//! The reader of Board's `rules/report/v1` document, which
-//! `board rules report` prints in each repository's CI run.
+//! The reader of Board's `rules/report/v1` and `rules/report/v2`
+//! documents, which `board rules report` prints in each repository's CI
+//! run. A v2 report adds each rule's `targets`, `judged_by` and `owed_by`,
+//! each version rule's `pins`, `omitted.pins` and each refusal's
+//! `severity`; the reader reads them as optional, so a v1 report reads
+//! as it always has.
 //!
 //! The types copy only the fields the build uses. They read every field
 //! that is an open enum in Board, such as a rule's `result`, as text, so a
@@ -14,14 +18,14 @@ use std::path::Path;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// The `$type` a report must hold.
-pub(crate) const REPORT_TYPE: &str = "rules/report/v1";
+/// The `$type`s a report may hold.
+pub(crate) const REPORT_TYPES: [&str; 2] = ["rules/report/v1", "rules/report/v2"];
 
 /// The most bytes of a report that the build reads. A report holds lists
 /// cut at 20 items, so a real one is far smaller.
 const REPORT_LIMIT: u64 = 16 * 1024 * 1024;
 
-/// One repository's `rules/report/v1` document.
+/// One repository's `rules/report/v1` or `rules/report/v2` document.
 #[derive(Clone, Debug, Deserialize)]
 pub(crate) struct Report {
     /// When `board rules report` ran.
@@ -120,6 +124,22 @@ pub(crate) struct RuleRow {
     /// Board before the field does not.
     #[serde(default)]
     pub(crate) paths: Option<Vec<String>>,
+    /// What the rule applies to, from a v2 report; `None` from a v1 report.
+    #[serde(default)]
+    pub(crate) targets: Option<Vec<Target>>,
+    /// The suite whose audit judges the rule, from a v2 report; `None` when
+    /// the rule names none or the report is v1.
+    #[serde(default)]
+    pub(crate) judged_by: Option<String>,
+    /// The record that left an obligation owed, from a v2 report; `None`
+    /// for a standing rule, one that names none, or a v1 report.
+    #[serde(default)]
+    pub(crate) owed_by: Option<OwedBy>,
+    /// Every pin a version rule found, from a v2 report; `None` from a v1
+    /// report. It is read here, outside the flattened facts, so a pin of the
+    /// wrong type is named by its path; the cell's facts copy it.
+    #[serde(default)]
+    pub(crate) pins: Option<Vec<Pin>>,
     /// The facts the rule's checker measured.
     #[serde(flatten)]
     pub(crate) facts: RuleFacts,
@@ -138,6 +158,37 @@ pub enum RuleSource {
     Repository,
 }
 
+/// What a rule applies to. Board's schema allows `file` and `body`; the
+/// reader reads any other text as `unknown`, so a value a later Board adds
+/// never fails the report.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Target {
+    /// The rule reaches a file of the repository.
+    File,
+    /// A boundary checks the rule in text such as a pull request body.
+    Body,
+    /// A value this build does not know.
+    #[serde(other)]
+    Unknown,
+}
+
+/// The record that left an obligation owed, as a v2 report names it.
+#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+pub struct OwedBy {
+    /// The record's path.
+    #[serde(rename = "ref")]
+    pub reference: String,
+    /// The record's type, such as `github/pull/v1`; null when Board found
+    /// no record there.
+    #[serde(rename = "type")]
+    pub kind: Option<String>,
+    /// A pull request's number; null for any other record.
+    pub number: Option<u64>,
+    /// A pull request's page; null for any other record.
+    pub url: Option<String>,
+}
+
 /// The facts a rule's checker measured, which a cell copies.
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema, PartialEq)]
 pub struct RuleFacts {
@@ -150,7 +201,13 @@ pub struct RuleFacts {
     /// Each file over a per-file budget, at most 20.
     pub over: Vec<FileOver>,
     /// Each pin older than a version rule's minimum, at most 20.
-    pub behind: Vec<PinBehind>,
+    pub behind: Vec<Pin>,
+    /// Every pin a version rule found, older or not, at most 20, from a v2
+    /// report; empty for another rule, and absent from a v1 report.
+    // `RuleRow` reads a report's `pins` before this flattened struct, so a
+    // pin of the wrong type is named by its path, and a cell copies them in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pins: Option<Vec<Pin>>,
     /// How many items each list above left out.
     pub omitted: Omitted,
     /// What a zero rule's suite's latest run reported, or null.
@@ -166,9 +223,9 @@ pub struct FileOver {
     pub used: u64,
 }
 
-/// One pin older than a version rule's minimum.
+/// One version a file pins.
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct PinBehind {
+pub struct Pin {
     /// The file, from the repository's root.
     pub file: String,
     /// The line the pin is on, from 1.
@@ -186,6 +243,9 @@ pub struct Omitted {
     pub over: u64,
     /// Pins left out of `behind`.
     pub behind: u64,
+    /// Pins left out of `pins`, from a v2 report; absent from a v1 report.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pins: Option<u64>,
 }
 
 /// What a zero rule's suite's latest run reported.
@@ -297,6 +357,11 @@ pub struct Refused {
     pub rules: Vec<String>,
     /// What happened, for people.
     pub message: String,
+    /// `warning` when every row stays as it is but for a field the entry
+    /// names, or `refusal`, from a v2 report; absent from a v1 report. It is
+    /// read as text, so a value a later Board adds still reads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub severity: Option<String>,
 }
 
 /// Why a repository's column has no report to draw.
@@ -388,11 +453,13 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Report, Unread> {
         field: None,
         message: format!("the report is not a JSON object: {error}"),
     })?;
-    if head.kind.as_ref().and_then(serde_json::Value::as_str) != Some(REPORT_TYPE) {
+    let kind = head.kind.as_ref().and_then(serde_json::Value::as_str);
+    if !kind.is_some_and(|kind| REPORT_TYPES.contains(&kind)) {
+        let [v1, v2] = REPORT_TYPES;
         return Err(Unread::Invalid {
             field: Some("$type".to_owned()),
             message: format!(
-                "$type is {}, and flightdeck reads {REPORT_TYPE}",
+                "$type is {}, and flightdeck reads {v1} or {v2}",
                 head.kind
                     .map_or_else(|| "missing".to_owned(), |kind| kind.to_string())
             ),

@@ -22,8 +22,17 @@ export const BuildRunSchema = z.object({
   url: z.string().nullable(),
 });
 
-/** One pin older than a version rule's minimum. */
-export const PinBehindSchema = z.object({
+/** Two reports that give one rule different values of one field. */
+export const BuildWarningSchema = z.object({
+  code: z.string(),
+  field: z.string(),
+  message: z.string(),
+  reports: z.array(z.string()),
+  rule: z.string(),
+});
+
+/** One version a file pins. */
+export const PinSchema = z.object({
   file: z.string(),
   found: z.string(),
   line: z.number().int().nonnegative(),
@@ -34,6 +43,7 @@ export const OmittedSchema = z.object({
   behind: z.number().int().nonnegative(),
   files: z.number().int().nonnegative(),
   over: z.number().int().nonnegative(),
+  pins: z.number().int().nonnegative().nullable().optional(),
 });
 
 /** One file over a per-file budget. */
@@ -59,11 +69,12 @@ export const ZeroReadSchema = z.object({
 
 /** The facts a rule's checker measured, which a cell copies. */
 export const RuleFactsSchema = z.object({
-  behind: z.array(PinBehindSchema),
+  behind: z.array(PinSchema),
   files: z.array(z.string()),
   max: z.number().int().nonnegative().nullable(),
   omitted: OmittedSchema,
   over: z.array(FileOverSchema),
+  pins: z.array(PinSchema).nullable().optional(),
   used: z.number().int().nonnegative().nullable(),
   zero: ZeroReadSchema.nullable(),
 });
@@ -161,6 +172,7 @@ export const RefusedSchema = z.object({
   code: z.string(),
   message: z.string(),
   rules: z.array(z.string()),
+  severity: z.string().nullable().optional(),
 });
 
 /** What a repository's report reads as. */
@@ -202,12 +214,25 @@ export const RepositoryColumnSchema = z.object({
   uncommitted: z.boolean().nullable(),
 });
 
+/** The record that left an obligation owed, as a v2 report names it. */
+export const OwedBySchema = z.object({
+  number: z.number().int().nonnegative().nullable(),
+  ref: z.string(),
+  type: z.string().nullable(),
+  url: z.string().nullable(),
+});
+
 /** Which part of the matrix a row sits in. */
 export const SectionSchema = z.enum(["measured", "zero", "suite", "written"]);
 
 /** Where a rule comes from. Board's schema allows only these two values,
  * so a report with another is invalid at that rule's `source`. */
 export const RuleSourceSchema = z.enum(["imposed", "repository"]);
+
+/** What a rule applies to. Board's schema allows `file` and `body`; the
+ * reader reads any other text as `unknown`, so a value a later Board adds
+ * never fails the report. */
+export const TargetSchema = z.enum(["file", "body", "unknown"]);
 
 /** One rule or suite and its cell in each repository. */
 export const RowSchema = z.object({
@@ -216,13 +241,16 @@ export const RowSchema = z.object({
   checker: z.unknown(),
   groups: z.array(z.string()),
   id: z.string(),
+  judged_by: z.string().nullable().optional(),
   kind: z.string().nullable(),
+  owed_by: OwedBySchema.nullable().optional(),
   paths: z.array(z.string()).nullable().optional(),
   purpose: z.string().nullable(),
   requirement: z.string().nullable(),
   section: SectionSchema,
   show: z.string().nullable(),
   source: RuleSourceSchema.nullable(),
+  targets: z.array(TargetSchema).nullable().optional(),
 });
 
 /** The files that `--out` wrote, as the printed document names them. */
@@ -248,6 +276,7 @@ export const ComplianceDocumentSchema = z.object({
   site: SiteFilesSchema.nullable().optional(),
   stale_after_days: z.number().int().nonnegative(),
   title: z.string(),
+  warnings: z.array(BuildWarningSchema).optional(),
 });
 
 /** Each repository's report as a column and each rule and suite as a row, with each cell's state, each group's roll-up and where each repository differs from the imposed rule set. */

@@ -30,7 +30,7 @@ function builtByFlightdeck(): string {
     "--reports",
     join(repository, "tests/fixtures/compliance/reports"),
     "--built-at",
-    "2026-11-25T23:13:20Z",
+    "2026-11-28T19:52:04Z",
     "--out",
     out,
   ]);
@@ -354,3 +354,45 @@ for (const [label, artboard, hash, parts] of [
     expect(share).toBeLessThan(control / 2);
   });
 }
+
+/** The rules whose captions artboard 52 draws from a rules/report/v2 report, with each caption. */
+const CAPTIONS = [
+  ["/rules/toolchains/terraform", "pins 1.9.8"],
+  ["/rules/privacy/customer-names", "applied when a body is evaluated"],
+  ["/rules/containers/no-latest", "applied when a file is evaluated"],
+  ["/rules/writing/plain-pr", "a model reads the body against the rubric"],
+  ["/rules/db/down-step", "judged by the review audit"],
+  ["/rules/payments/v1-signer-owed", "owed by pull request #1460"],
+] as const;
+
+test("the Rules page captions each rule's state as its signed artboard does", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setViewportSize({ width: 1144, height: 900 });
+  await page.setContent(readFileSync(join(artboards, "rules.html.txt"), "utf8"));
+  const stateOf = (id: string) =>
+    page
+      .locator("tr", { has: page.getByText(id, { exact: true }) })
+      .first()
+      .locator("td")
+      .last();
+  const drawn: Buffer[] = [];
+  for (const [id, caption] of CAPTIONS) {
+    await expect(stateOf(id)).toContainText(caption);
+    drawn.push(await stateOf(id).screenshot());
+  }
+  await page.goto(`${pathToFileURL(sample).href}#/rules`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const more = page.getByRole("button", { name: /^Show \d+ more rules/ });
+  if (await more.isVisible()) await more.click();
+  for (const [at, [id, caption]] of CAPTIONS.entries()) {
+    const cell = stateOf(id);
+    await expect(cell.locator(".cs-cap")).toHaveText(caption);
+    const artboard = drawn[at];
+    if (artboard === undefined) throw new Error(`no artboard cell ${id}`);
+    const share = await differingShare(page, artboard, await cell.screenshot());
+    test
+      .info()
+      .annotations.push({ type: `differing share of ${id}`, description: share.toFixed(3) });
+    expect(share, id).toBeLessThan(MOST_DIFFERING);
+  }
+});

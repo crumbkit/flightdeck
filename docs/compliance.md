@@ -54,6 +54,35 @@
     `imposed.branch` and `paths` only when the config, the
     `--rules-branch` flag or a report gives them.
 
+## Reading the reports
+
+- The build reads `rules/report/v1`, which Board 0.1.2 printed, and
+  `rules/report/v2`, which Board 0.1.7 prints. Any other `$type` makes the
+  repository's column `invalid_report`, as a field of the wrong type does,
+  with the field's path in `field`.
+- From a v2 report, each row gains its rule's `targets` (`file`, `body`,
+  or `unknown` for a value this build does not know), the `judged_by` suite
+  of a written rule, and the `owed_by` record of an obligation, with a pull
+  request's `number` and `url`. Each cell's facts gain `pins`, every version
+  a version rule found, passing or not, with its file and line. Each
+  refusal keeps its `severity`. A v1 report gives none of these, and its
+  document has none of these fields.
+- Two reports can give one rule different `targets`, `judged_by` or
+  `owed_by`, such as reports made on different commits of the imposed set.
+  The report of the first repository by name decides. The build still
+  succeeds, and writes a `flightdeck::compliance::reports_disagree` entry
+  in the document's `warnings`, naming the rule, the field and both
+  reports. The text output prints each one as a `Warning` line on standard
+  error.
+- The Rules page captions each rule from these fields: "pins 1.9.8" under
+  a current version rule, or "pins 1.9.8 and 2 more" when its repositories
+  pin several versions; "applied when a body is evaluated" and "a model
+  reads the body against the rubric" under a pattern or judged rule whose
+  only target is `body`; "judged by the review audit" under a written rule
+  that `/suites/review` judges; and "owed by pull request #1460", "owed by a
+  review" or "owed by a decision" under an obligation. A rule whose report
+  lacks the field keeps the caption of a v1 report.
+
 ## The files the build writes
 
 `flightdeck compliance build --out <DIR>` writes two files:
