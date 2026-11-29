@@ -2,9 +2,9 @@
 
 `flightdeck open <TOOL>` starts an HTTP server on 127.0.0.1 and hands its
 token to one browser tab. The page runs the tool's commands through the
-server. This page states what the server defends against, each guard it
-has, the test that proves each guard, the shapes of the run routes, and the
-limits it does not cover.
+server. This page states the threat model and how the browser gets the
+token, and its child docs under `docs/security/` state each guard, its
+test, the run routes' shapes and the limits.
 
 ## Threat model
 
@@ -28,6 +28,11 @@ agent session can take the token and confirm a command as the page does.
 Any other process that runs as the same user is out of scope. It can
 already run the tool directly, and it can read the opener page or the
 browser's storage.
+
+An agent session can also run the tool directly from its own shell,
+including a destructive command with `--yes`. A check in the server can
+enforce the agent rule only for runs that go through the server, and the
+sandbox profile of R-V6 governs the rest.
 
 ## How the browser gets the token
 

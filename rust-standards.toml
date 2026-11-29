@@ -119,7 +119,7 @@ The page's HTTP server stays hand-written on std::net, with httparse reading eac
 - No async runtime.
 - A size small enough for flightdeck to read in full.
 """
-reason = "Writing the server by hand gives exact control of every limit and header, needs no async runtime and leaves fewer dependencies to review. docs/security.md binds the per-connection deadlines, the head and header limits and the connection cap to tests. A small synchronous server crate, tiny_http 0.12, exposes no per-connection read or write deadlines, no head or header limits and no connection cap, so adopting it would mean rebuilding each of those around it."
+reason = "Writing the server by hand gives exact control of every limit and header, needs no async runtime and leaves fewer dependencies to review. docs/security/guards-limits.md binds the deadlines, head limits and connection cap to tests. A small synchronous server crate, tiny_http 0.12, exposes no per-connection read or write deadlines, no head or header limits and no connection cap, so adopting it would mean rebuilding each of those around it."
 realizations = ["src/server/http.rs", "src/server.rs", "Cargo.toml"]
 
 [[decision]]
