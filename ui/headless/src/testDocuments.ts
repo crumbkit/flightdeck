@@ -4,6 +4,7 @@
 import fixture from "../../../tests/fixtures/compliance/compliance.json" with { type: "json" };
 import {
   type BranchRun,
+  CELL_STATES_WORST_FIRST,
   type CellState,
   type ComplianceDocument,
   parseDocument,
@@ -30,11 +31,16 @@ function recount(document: ComplianceDocument): ComplianceDocument {
     absent: 0,
   });
   const total = zero();
+  const trial = zero();
   const repositories = document.repositories.map((column, index) => {
     const counts = zero();
     for (const row of document.rows) {
       const cell = row.cells[index];
       if (cell === undefined) continue;
+      if (row.trial === true) {
+        trial[cell.state] += 1;
+        continue;
+      }
       counts[cell.state] += 1;
       total[cell.state] += 1;
     }
@@ -42,7 +48,57 @@ function recount(document: ComplianceDocument): ComplianceDocument {
   });
   const reports = { current: 0, stale: 0, no_report: 0, invalid_report: 0 };
   for (const column of repositories) reports[column.report] += 1;
-  return { ...document, counts: total, reports, repositories };
+  const { trial_counts: _, ...rest } = document;
+  const trialCounts = document.rows.some((row) => row.trial === true)
+    ? { trial_counts: trial }
+    : {};
+  return { ...rest, ...trialCounts, counts: total, reports, repositories };
+}
+
+/**
+ * Returns `document`, the fixture by default, with each imposed rule in
+ * `rules` in trial, recounted as the build counts it: its cells leave every
+ * count, each group with a trial member rolls up its other members alone,
+ * and each such group's cells carry the trial members' counts.
+ */
+export function withTrial(
+  rules: readonly string[],
+  document: ComplianceDocument = fixtureDocument(),
+): ComplianceDocument {
+  const rows = document.rows.map((row) =>
+    rules.includes(row.id) && row.source === "imposed" ? { ...row, trial: true } : row,
+  );
+  const byId = new Map(rows.filter((row) => row.source === "imposed").map((row) => [row.id, row]));
+  const groups = document.groups.map((group) => {
+    const members = group.members.flatMap((member) => {
+      const row = byId.get(member);
+      return row === undefined ? [] : [row];
+    });
+    if (!members.some((row) => row.trial === true)) return group;
+    return {
+      ...group,
+      cells: group.cells.map((cell, index) => {
+        const counted = members
+          .filter((row) => row.trial !== true)
+          .map((row) => row.cells[index]?.state ?? "absent");
+        const ranks = counted.map((state) => CELL_STATES_WORST_FIRST.indexOf(state));
+        const state = CELL_STATES_WORST_FIRST[Math.min(5, ...ranks)] ?? "absent";
+        const trial: Record<CellState, number> = {
+          failing: 0,
+          stale: 0,
+          not_readable: 0,
+          current: 0,
+          written: 0,
+          absent: 0,
+        };
+        for (const row of members.filter((each) => each.trial === true)) {
+          trial[row.cells[index]?.state ?? "absent"] += 1;
+        }
+        return { ...cell, state, trial_counts: trial };
+      }),
+    };
+  });
+  return recount({ ...document, rows, groups });
 }
 
 /** Returns the fixture with `name`'s report `days` old, so its current rule cells read stale. */

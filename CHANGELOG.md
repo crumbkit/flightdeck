@@ -9,6 +9,18 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `flightdeck compliance build` lists an imposed rule under the trial
+  folder, `[imposed] trial` in the config or `<root>/imposed/trial`, as a
+  trial row with `trial: true`. The document's counts, each column's counts
+  and each group's state leave trial rows out, and `trial_counts` on the
+  document and on each group cell holds them. A `trial` outside the root
+  fails with `flightdeck::compliance::trial_outside_root`. The Compliance
+  page draws trial rows under an "In trial" heading with dashed chips and a
+  `trial` tag, adds an "In trial, not counted" tile, a note under the
+  headline, a Trial list and a roll-up of the groups that hold a trial
+  member. The Groups page, a control's page and the build's summary leave
+  trial rules out of their counts and their drift. A document with no
+  trial row is unchanged.
 - `flightdeck compliance build` reads Board 0.1.7's `rules/report/v2`
   beside `rules/report/v1`. Each row of the document gains its rule's
   `targets`, `judged_by` and `owed_by`, and each cell's facts gain `pins`,

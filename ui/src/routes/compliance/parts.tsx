@@ -40,9 +40,30 @@ export function chipClass(word: string): string {
   }
 }
 
-/** A state's chip: its word, in its colour. */
-export function StateChip({ word }: { readonly word: string }) {
-  return <span className={chipClass(word)}>{word}</span>;
+/**
+ * Returns the class of a trial cell's chip (artboards 60 and 62): dashed, on
+ * the card's colour, with its state's colour in its border and its word.
+ * A trial cell whose column has no report takes the stale colour, as
+ * artboard 62 draws it.
+ */
+function trialChipClass(word: string): string {
+  return `${chipClass(word === "no report" ? "stale" : word)} cs-trial`;
+}
+
+/** A state's chip: its word, in its colour, or dashed for a cell of a rule in trial. */
+export function StateChip({
+  word,
+  trial = false,
+}: {
+  readonly word: string;
+  readonly trial?: boolean;
+}) {
+  return <span className={trial ? trialChipClass(word) : chipClass(word)}>{word}</span>;
+}
+
+/** The tag beside the name of a rule in trial. */
+export function TrialTag() {
+  return <span className="cs-tag-trial">trial</span>;
 }
 
 /** Returns the hash of a repository's page, with `rule` selected when given. */

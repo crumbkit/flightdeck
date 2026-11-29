@@ -2,6 +2,13 @@
 //! row per rule or suite, and each cell's state, built from the reports and
 //! the config.
 //!
+//! An imposed rule under the config's trial folder is a trial row, as
+//! answered on 28 November: it is listed with `trial: true`, and neither
+//! the document's counts, a column's counts nor a group's state count it.
+//! The document's `trial_counts` holds what the trial rows' cells read
+//! instead. With no trial row the document is as it was before trial rows,
+//! byte for byte.
+//!
 //! Rows join on a rule's path and source, and on a suite's path. A rule
 //! that a report does not hold reads absent in that column. A column whose
 //! report is missing or invalid reads that code in every cell, and the
@@ -21,7 +28,7 @@
 //! document's `warnings` name the rule, the field and both reports. The
 //! build still succeeds.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use jiff::Timestamp;
@@ -70,8 +77,13 @@ pub struct ComplianceDocument {
     pub build_run: Option<BuildRun>,
     /// The imposed rule set that drift is measured against.
     pub imposed: ImposedSet,
-    /// How many rule and suite cells read each state, in every column.
+    /// How many rule and suite cells read each state, in every column,
+    /// leaving out the trial rows' cells.
     pub counts: StateCounts,
+    /// How many of the trial rows' cells read each state, in every column;
+    /// absent when no row is in trial.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trial_counts: Option<StateCounts>,
     /// How many repositories' reports read each state.
     pub reports: ReportCounts,
     /// Each repository, in the config's order.
@@ -171,7 +183,7 @@ pub struct StateCounts {
 
 impl StateCounts {
     /// Counts one more cell of `state`.
-    fn add(&mut self, state: CellState) {
+    pub(crate) fn add(&mut self, state: CellState) {
         let count = match state {
             CellState::Failing => &mut self.failing,
             CellState::Stale => &mut self.stale,
@@ -256,7 +268,8 @@ pub struct RepositoryColumn {
     pub drift: Option<Drift>,
     /// Each refusal and warning the report met, as it lists them.
     pub refused: Vec<Refused>,
-    /// How many of the column's rule and suite cells read each state.
+    /// How many of the column's rule and suite cells read each state,
+    /// leaving out the trial rows' cells.
     pub counts: StateCounts,
     /// The newest finished run of the repository's workflow on its branch,
     /// from the fetch record; absent without one, or when the workflow has
@@ -350,6 +363,10 @@ pub struct Row {
     /// `imposed` or `repository`, from the report's `rules[].source`; null
     /// for a suite.
     pub source: Option<RuleSource>,
+    /// Whether the row is an imposed rule under the config's trial folder,
+    /// which no count holds; absent when it is not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub trial: bool,
     /// What the files must do, from the first report that holds the rule,
     /// taking first the reports on the `--rules-commit` commit; null for a
     /// suite or a rule that cannot be read.
@@ -622,6 +639,9 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
     }
     let warnings = described(&mut rows, &by_name);
     let mut rows: Vec<Row> = rows.into_values().collect();
+    for row in &mut rows {
+        row.trial = config.imposed.in_trial(&row.id, row.source);
+    }
     rows.sort_by(|a, b| (a.section, &a.id, &a.source).cmp(&(b.section, &b.id, &b.source)));
     for row in &mut rows {
         row.groups.sort();
@@ -633,6 +653,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
     }
     let groups = groups::roll_up(&names, &readable, &rows);
     let mut counts = StateCounts::default();
+    let mut trial_counts = rows.iter().any(|row| row.trial).then(StateCounts::default);
     let mut report_counts = ReportCounts::default();
     let repositories = config
         .repositories
@@ -641,9 +662,17 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
         .enumerate()
         .map(|(index, (repository, (column, read)))| {
             let mut column_counts = StateCounts::default();
-            for cell in rows.iter().filter_map(|row| row.cells.get(index)) {
-                column_counts.add(cell.state);
-                counts.add(cell.state);
+            for row in &rows {
+                let Some(cell) = row.cells.get(index) else {
+                    continue;
+                };
+                match (&mut trial_counts, row.trial) {
+                    (Some(trial), true) => trial.add(cell.state),
+                    _ => {
+                        column_counts.add(cell.state);
+                        counts.add(cell.state);
+                    }
+                }
             }
             let mut column = column_of(
                 repository.name.to_string(),
@@ -705,6 +734,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
             branch: inputs.rules_branch.clone(),
         },
         counts,
+        trial_counts,
         reports: report_counts,
         repositories,
         rows,
@@ -811,6 +841,7 @@ fn empty_rule_row(rule: &RuleRow) -> Row {
         id: rule.id.clone(),
         section: section_of(rule.checker.as_ref()),
         source: Some(rule.source),
+        trial: false,
         requirement: rule.requirement.clone(),
         purpose: rule.purpose.clone(),
         kind: Some(rule.kind.clone()),
@@ -832,6 +863,7 @@ fn empty_suite_row(suite: &SuiteRow) -> Row {
         id: suite.id.clone(),
         section: Section::Suite,
         source: None,
+        trial: false,
         requirement: None,
         purpose: None,
         kind: None,
@@ -1005,7 +1037,8 @@ fn column_of(
 impl fmt::Display for ComplianceDocument {
     /// Prints a heading line and one line per repository: its name, its
     /// report's time, and how many of its cells fail and are stale and how
-    /// many differences from the imposed set it holds.
+    /// many differences from the imposed set it holds, leaving out a trial
+    /// rule's difference as every count does.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(
             f,
@@ -1023,6 +1056,12 @@ impl fmt::Display for ComplianceDocument {
             .map(|column| column.name.len())
             .max()
             .unwrap_or(0);
+        let trial: BTreeSet<&str> = self
+            .rows
+            .iter()
+            .filter(|row| row.trial)
+            .map(|row| row.id.as_str())
+            .collect();
         for column in &self.repositories {
             let name = &column.name;
             match column.report {
@@ -1047,7 +1086,10 @@ impl fmt::Display for ComplianceDocument {
                         column.generated.as_deref().unwrap_or("unknown"),
                         column.counts.failing,
                         column.counts.stale,
-                        column.drift.as_ref().map_or(0, Drift::count),
+                        column
+                            .drift
+                            .as_ref()
+                            .map_or(0, |drift| drift.count_outside(|id| trial.contains(id))),
                     )?;
                 }
             }

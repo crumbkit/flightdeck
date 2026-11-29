@@ -9,13 +9,18 @@
 //! recomputes each roll-up from the cells, worst first, because a
 //! cell turns stale only at the build's time. It keeps the counts each
 //! report gave the group.
+//!
+//! A trial member stays in `members` and takes no part in the state, so a
+//! cell whose reaching members are all in trial reads absent. A group with
+//! a trial member gives each of its cells `trial_counts`, the states of its
+//! trial members' cells there.
 
 use std::collections::BTreeMap;
 
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use super::document::Row;
+use super::document::{Row, StateCounts};
 use super::report::{Report, RuleSource};
 use super::state::{self, CellState};
 
@@ -38,13 +43,18 @@ pub struct Group {
 pub struct GroupCell {
     /// The repository's name.
     pub repository: String,
-    /// The worst state of the members' cells in this repository, or
-    /// `absent` when no member reaches it.
+    /// The worst state of the members' cells in this repository, leaving
+    /// out the members in trial, or `absent` when no other member reaches
+    /// it.
     pub state: CellState,
     /// How many of the group's members found each result, as the
     /// repository's report counted them; null when the report holds no
     /// such group.
     pub counts: Option<BTreeMap<String, u64>>,
+    /// How many of the group's trial members' cells in this repository read
+    /// each state; absent when no member of the group is in trial.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trial_counts: Option<StateCounts>,
 }
 
 /// Returns each group that `reports` name, by path, with its roll-up over
@@ -83,11 +93,24 @@ pub(crate) fn roll_up(
                 .map(|(column, (repository, report))| {
                     let states = rules
                         .values()
+                        .filter(|row| !row.trial)
                         .filter_map(|row| row.cells.get(column))
                         .map(|cell| cell.state);
+                    let trial_counts = rules.values().any(|row| row.trial).then(|| {
+                        let mut counts = StateCounts::default();
+                        for cell in rules
+                            .values()
+                            .filter(|row| row.trial)
+                            .filter_map(|row| row.cells.get(column))
+                        {
+                            counts.add(cell.state);
+                        }
+                        counts
+                    });
                     GroupCell {
                         repository: repository.clone(),
                         state: state::worst(states),
+                        trial_counts,
                         counts: report.and_then(|report| {
                             report
                                 .groups

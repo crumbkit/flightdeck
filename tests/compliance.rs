@@ -310,6 +310,48 @@ fn a_config_of_another_schema_fails_with_config_invalid_and_its_line() {
 }
 
 #[test]
+fn a_trial_folder_outside_the_imposed_root_fails_with_trial_outside_root_and_its_line() {
+    let dir = tempfile::tempdir().unwrap();
+    let text = std::fs::read_to_string(config()).unwrap().replace(
+        "from = \"owner/controls\"\n",
+        "from = \"owner/controls\"\ntrial = \"/trial\"\n",
+    );
+    let line = text
+        .lines()
+        .position(|line| line.starts_with("trial = "))
+        .unwrap()
+        + 1;
+    let path = dir.path().join("compliance.toml");
+    std::fs::write(&path, text).unwrap();
+    let reports = reports();
+    let out = dir.path().join("site");
+    std::fs::create_dir(&out).unwrap();
+    let output = flightdeck(&[
+        "compliance",
+        "build",
+        "--config",
+        path.to_str().unwrap(),
+        "--reports",
+        reports.to_str().unwrap(),
+        "--out",
+        out.to_str().unwrap(),
+        "--json",
+    ]);
+    assert_exit(&output, 1);
+    let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        failure["code"],
+        "flightdeck::compliance::trial_outside_root"
+    );
+    assert_eq!(failure["fields"]["line"], line, "{failure}");
+    assert_eq!(
+        std::fs::read_dir(&out).unwrap().count(),
+        0,
+        "nothing was written"
+    );
+}
+
+#[test]
 fn an_invalid_report_fails_only_its_own_column() {
     let dir = tempfile::tempdir().unwrap();
     let owner = dir.path().join("owner");

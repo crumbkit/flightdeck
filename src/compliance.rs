@@ -52,6 +52,11 @@ pub use self::state::CellState;
 /// The code of a config that cannot be read or used.
 pub const CONFIG_INVALID: Code = Code::from_spelling("flightdeck::compliance::config_invalid");
 
+/// The code of a config whose `[imposed] trial` is not a folder under its
+/// `[imposed] root`.
+pub const TRIAL_OUTSIDE_ROOT: Code =
+    Code::from_spelling("flightdeck::compliance::trial_outside_root");
+
 /// The code of an `--out` directory that the document cannot be written
 /// into.
 pub const OUT_FAILED: Code = Code::from_spelling("flightdeck::compliance::out_failed");
@@ -116,6 +121,19 @@ pub enum ComplianceError {
         /// What is wrong.
         message: String,
     },
+    /// The config's `[imposed] trial` is not a folder under its `[imposed]
+    /// root`.
+    #[failure(
+        code = TRIAL_OUTSIDE_ROOT,
+        hint = "name a folder under [imposed] root in [imposed] trial, or leave it out for <root>/imposed/trial, then build again; nothing was written",
+        field(line = line.map_or(crumbkit::FieldValue::Null, |line| crumbkit::FieldValue::from(u64::try_from(line).unwrap_or(u64::MAX)))),
+    )]
+    TrialOutsideRoot {
+        /// The line, from 1, of the `trial` key.
+        line: Option<usize>,
+        /// What is wrong.
+        message: String,
+    },
     /// The document cannot be written into the `--out` directory.
     #[failure(
         code = OUT_FAILED,
@@ -155,6 +173,14 @@ impl fmt::Display for ComplianceError {
                 line: None,
                 message,
             } => write!(f, "the config is invalid: {message}"),
+            Self::TrialOutsideRoot {
+                line: Some(line),
+                message,
+            } => write!(f, "the config is invalid at line {line}: {message}"),
+            Self::TrialOutsideRoot {
+                line: None,
+                message,
+            } => write!(f, "the config is invalid: {message}"),
             Self::OutFailed { message } => write!(f, "cannot write the site: {message}"),
             Self::NoPage => write!(
                 f,
@@ -172,7 +198,8 @@ impl std::error::Error for ComplianceError {}
 /// # Errors
 ///
 /// Returns [`ComplianceError::ConfigInvalid`] when the config cannot be
-/// read or used. A report that is missing or invalid gives its column a
+/// read or used, and [`ComplianceError::TrialOutsideRoot`] when its trial
+/// folder is not under its root. A report that is missing or invalid gives its column a
 /// code and is no error.
 pub fn build(request: &BuildRequest) -> Result<ComplianceDocument, ComplianceError> {
     let config = read_config(&request.config)?;
@@ -211,9 +238,15 @@ fn read_config(path: &Path) -> Result<config::Config, ComplianceError> {
         line: None,
         message: format!("the config cannot be read: {error}"),
     })?;
-    config::Config::parse(&text).map_err(|problem| ComplianceError::ConfigInvalid {
-        line: problem.line,
-        message: problem.message,
+    config::Config::parse(&text).map_err(|problem| match problem.kind {
+        config::ProblemKind::Invalid => ComplianceError::ConfigInvalid {
+            line: problem.line,
+            message: problem.message,
+        },
+        config::ProblemKind::TrialOutsideRoot => ComplianceError::TrialOutsideRoot {
+            line: problem.line,
+            message: problem.message,
+        },
     })
 }
 

@@ -14,11 +14,17 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use toml::Spanned;
 
+use super::report::RuleSource;
+
 /// The id that the config's `schema` key must hold.
 pub(crate) const SCHEMA: &str = "flightdeck/compliance-config/v1";
 
 /// The imposed set's root when the config names none.
 const DEFAULT_ROOT: &str = "/rules";
+
+/// The trial folder under the imposed set's root when the config names
+/// none, as answered on 28 November.
+const DEFAULT_TRIAL: &str = "imposed/trial";
 
 /// The age in days after which a run reads stale when the config names
 /// none, as answered on 23 November.
@@ -150,6 +156,12 @@ struct ImposedFile {
     /// each report's `imposed.root` must name.
     #[serde(default)]
     root: Option<String>,
+    /// The folder of rules in trial, which the pages list and leave out of
+    /// every count, `<root>/imposed/trial` when left out. It must sit under
+    /// `root`.
+    #[serde(default)]
+    #[schemars(with = "Option<String>")]
+    trial: Option<Spanned<String>>,
 }
 
 /// One repository, as the config names it.
@@ -193,6 +205,21 @@ pub(crate) struct Imposed {
     pub(crate) from: String,
     /// The set's root in the rules board.
     pub(crate) root: String,
+    /// The folder of the rules in trial, under `root`, with no trailing
+    /// slash.
+    pub(crate) trial: String,
+}
+
+impl Imposed {
+    /// Whether the rule `id` of `source` is in trial: an imposed rule
+    /// under the trial folder. A repository's own rule at such a path is
+    /// not.
+    pub(crate) fn in_trial(&self, id: &str, source: Option<RuleSource>) -> bool {
+        source == Some(RuleSource::Imposed)
+            && id
+                .strip_prefix(self.trial.as_str())
+                .is_some_and(|rest| rest.starts_with('/'))
+    }
 }
 
 /// One repository that the build reads.
@@ -256,10 +283,70 @@ impl fmt::Display for RepositoryName {
 /// Why a config cannot be used, with the line of the text it concerns.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ConfigProblem {
+    /// What kind of problem it is.
+    pub(crate) kind: ProblemKind,
     /// The line, from 1, or `None` when the problem has no place.
     pub(crate) line: Option<usize>,
     /// What is wrong.
     pub(crate) message: String,
+}
+
+/// The kinds of problem a config can have, each with its own code.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ProblemKind {
+    /// The config is not TOML, or breaks one of its other rules.
+    Invalid,
+    /// `[imposed] trial` is not a folder under `[imposed] root`.
+    TrialOutsideRoot,
+}
+
+impl ConfigProblem {
+    /// An invalid config at `line`.
+    const fn invalid(line: Option<usize>, message: String) -> Self {
+        Self {
+            kind: ProblemKind::Invalid,
+            line,
+            message,
+        }
+    }
+}
+
+/// Returns the trial folder that `trial` names under `root`, or `<root>/
+/// imposed/trial` when it names none.
+///
+/// # Errors
+///
+/// Returns a [`ProblemKind::TrialOutsideRoot`] problem at the key's line
+/// when the folder is not under `root`, or names `.` or `..`.
+fn trial_folder(
+    text: &str,
+    root: &str,
+    trial: Option<&Spanned<String>>,
+) -> Result<String, ConfigProblem> {
+    // A root of `/` holds every folder, so it is the empty prefix.
+    let base = root.trim_end_matches('/');
+    let Some(trial) = trial else {
+        return Ok(format!("{base}/{DEFAULT_TRIAL}"));
+    };
+    let folder = trial.get_ref().trim_end_matches('/');
+    let under = folder
+        .strip_prefix(base)
+        .and_then(|rest| rest.strip_prefix('/'))
+        .is_some_and(|rest| {
+            !rest.is_empty() && rest.split('/').all(|part| !matches!(part, "" | "." | ".."))
+        });
+    if under {
+        Ok(folder.to_owned())
+    } else {
+        Err(ConfigProblem {
+            kind: ProblemKind::TrialOutsideRoot,
+            line: Some(line_of(text, trial.span().start)),
+            message: format!(
+                "[imposed] trial is {}, which is not a folder under the root {root}",
+                trial.get_ref()
+            ),
+        })
+    }
 }
 
 impl Config {
@@ -270,28 +357,31 @@ impl Config {
     /// Returns a [`ConfigProblem`] when the text is not TOML, a key is
     /// unknown or of the wrong type, `schema` names another id, a
     /// repository's name is not `owner/repo`, a repository is named
-    /// twice, or one repository's report is another's fetch record, as for
-    /// `owner/app` and `owner/app.fetch`.
+    /// twice, one repository's report is another's fetch record, as for
+    /// `owner/app` and `owner/app.fetch`, or `[imposed] trial` is not under
+    /// `[imposed] root`.
     pub(crate) fn parse(text: &str) -> Result<Self, ConfigProblem> {
-        let file: ConfigFile = toml::from_str(text).map_err(|error| ConfigProblem {
-            line: error.span().map(|span| line_of(text, span.start)),
-            message: error.message().trim_end().to_owned(),
+        let file: ConfigFile = toml::from_str(text).map_err(|error| {
+            ConfigProblem::invalid(
+                error.span().map(|span| line_of(text, span.start)),
+                error.message().trim_end().to_owned(),
+            )
         })?;
         if file.schema.get_ref() != SCHEMA {
-            return Err(ConfigProblem {
-                line: Some(line_of(text, file.schema.span().start)),
-                message: format!(
+            return Err(ConfigProblem::invalid(
+                Some(line_of(text, file.schema.span().start)),
+                format!(
                     "schema is {}, and flightdeck reads {SCHEMA}",
                     file.schema.get_ref()
                 ),
-            });
+            ));
         }
         let at_least_1 = |value: &Spanned<u32>, key: &str| {
             if *value.get_ref() == 0 {
-                Err(ConfigProblem {
-                    line: Some(line_of(text, value.span().start)),
-                    message: format!("{key} is 0, and it must be at least 1"),
-                })
+                Err(ConfigProblem::invalid(
+                    Some(line_of(text, value.span().start)),
+                    format!("{key} is 0, and it must be at least 1"),
+                ))
             } else {
                 Ok(*value.get_ref())
             }
@@ -319,12 +409,14 @@ impl Config {
         for spanned in file.repositories {
             let line = Some(line_of(text, spanned.span().start));
             let repository = spanned.into_inner();
-            let name = RepositoryName::parse(&repository.name).ok_or_else(|| ConfigProblem {
-                line,
-                message: format!(
-                    "repository {} is not a name of the form owner/repo",
-                    repository.name
-                ),
+            let name = RepositoryName::parse(&repository.name).ok_or_else(|| {
+                ConfigProblem::invalid(
+                    line,
+                    format!(
+                        "repository {} is not a name of the form owner/repo",
+                        repository.name
+                    ),
+                )
             })?;
             // GitHub names differ only in case for one repository.
             let lower = name.to_string().to_ascii_lowercase();
@@ -339,18 +431,18 @@ impl Config {
                     seen.contains(&with).then_some(with)
                 });
             if let Some(other) = clash {
-                return Err(ConfigProblem {
+                return Err(ConfigProblem::invalid(
                     line,
-                    message: format!(
+                    format!(
                         "repository {name} and repository {other} would share one file, because one's report is the other's fetch record"
                     ),
-                });
+                ));
             }
             if !seen.insert(lower) {
-                return Err(ConfigProblem {
+                return Err(ConfigProblem::invalid(
                     line,
-                    message: format!("repository {name} is named twice"),
-                });
+                    format!("repository {name} is named twice"),
+                ));
             }
             let source = repository.source.or_else(|| file.source.clone());
             let every_hours = source
@@ -365,6 +457,8 @@ impl Config {
                 every_hours,
             });
         }
+        let root = file.imposed.root.unwrap_or_else(|| DEFAULT_ROOT.to_owned());
+        let trial = trial_folder(text, &root, file.imposed.trial.as_ref())?;
         Ok(Self {
             title: file.title,
             stale_after_days,
@@ -372,7 +466,8 @@ impl Config {
             imposed: Imposed {
                 name: file.imposed.name,
                 from: file.imposed.from,
-                root: file.imposed.root.unwrap_or_else(|| DEFAULT_ROOT.to_owned()),
+                root,
+                trial,
             },
             repositories,
         })

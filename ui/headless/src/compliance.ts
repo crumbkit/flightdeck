@@ -2,7 +2,10 @@
 // the tiles, the matrix of rules and checks by repository, the lists of
 // failing and stale checks, the repositories without a current report and
 // each repository's summary for a phone. The only state it reads besides the
-// document is the page address's Show filter.
+// document is the page address's Show filter. A document with trial rows
+// (artboards 60 and 62) also gets the trial note, the In trial tile, the In
+// trial section of the matrix, the Trial list and the roll-up of the groups
+// that hold a trial member; the counted figures leave the trial rows out.
 import { counted } from "@crumbkit/ui/a11y";
 import { defineAddress, oneOf } from "@crumbkit/ui/address";
 import { failurePhrase, staleAge, stalePhrase } from "./cells.ts";
@@ -10,6 +13,17 @@ import type { Cell, ComplianceDocument, RepositoryColumn, Row } from "./document
 import { type ColumnHead, columnHeads, type MatrixRow, matrixRows } from "./matrix.ts";
 import { NO_UPLOAD, namedRun, notRunSentence, noUpload, runName, superseded } from "./runs.ts";
 import { type Snapshot, snapshotOf } from "./snapshot.ts";
+import {
+  hasTrial,
+  olderReports,
+  olderSentence,
+  type TrialRollUp,
+  trialFigures,
+  trialHeading,
+  trialHeadline,
+  trialNote,
+  trialRollUp,
+} from "./trial.ts";
 import {
   ageWord,
   andList,
@@ -36,13 +50,38 @@ export const SHOW_WORDS: Readonly<Record<ComplianceAddress["show"], string>> = {
 
 /** One tile above the matrix. */
 export interface Tile {
-  readonly key: "failing" | "stale" | "current" | "no_report";
+  readonly key: "failing" | "stale" | "current" | "no_report" | "trial";
   readonly label: string;
   readonly count: number;
   /** The state's word that the tile's chip shows. */
   readonly word: string;
   /** The list the tile links to, or null for one with no list. */
-  readonly target: "failing" | "stale" | "missing" | null;
+  readonly target: "failing" | "stale" | "missing" | "trial" | null;
+  /** In place of a chip, such as the In trial tile's "11 failing · 2 stale". */
+  readonly caption?: string;
+}
+
+/** The trial rows: the In trial section of the matrix and the Trial list. */
+export interface TrialView {
+  /** The section's heading, which names the reports older than the trial rules. */
+  readonly heading: string;
+  /** The measured and zero rules in trial. */
+  readonly rows: readonly MatrixRow[];
+  /** The written rules in trial, which the section shows only once the reader opens them. */
+  readonly written: {
+    readonly rows: readonly MatrixRow[];
+    /** Such as "Show 5 written trial rules". */
+    readonly toggle: string;
+    /** Their short names, such as "docs-architecture, docs-lifecycle". */
+    readonly names: string;
+  };
+  /** The Trial list's heading, such as "Trial · 11 failing, 2 stale". */
+  readonly listHeading: string;
+  readonly listCaption: string;
+  /** The failing trial checks, then the stale ones. */
+  readonly items: readonly CheckItem[];
+  /** The sentence that names the reports older than the trial rules, or null. */
+  readonly older: string | null;
 }
 
 /** One section of the matrix, with its heading. */
@@ -108,7 +147,20 @@ export interface ComplianceView {
     readonly note: string;
   };
   readonly staleNote: string;
-  readonly failing: { readonly count: number; readonly items: readonly CheckItem[] };
+  /** Under the headline when rows are in trial, such as "11 trial checks fail and 2 are stale. …"; null otherwise. */
+  readonly trialNote: string | null;
+  /** The link from the trial note to the Trial list. */
+  readonly trialLink: string;
+  /** The trial rows, or null when no row is in trial. */
+  readonly trial: TrialView | null;
+  /** The roll-up of the groups that hold a trial member, or null when none does. */
+  readonly rollUp: TrialRollUp | null;
+  readonly failing: {
+    readonly count: number;
+    readonly items: readonly CheckItem[];
+    /** What the list says when it is empty and rows are in trial, such as "No counted check fails."; null otherwise. */
+    readonly empty: string | null;
+  };
   readonly stale: { readonly count: number; readonly items: readonly CheckItem[] };
   readonly missing: { readonly count: number; readonly items: readonly MissingItem[] };
   readonly repositories: readonly RepositorySummary[];
@@ -141,6 +193,7 @@ function notCurrent(row: MatrixRow): boolean {
 /** Returns the page's headline, such as "6 checks fail in 5 repositories, 5 are stale, and 1 repository sent no report". */
 function headline(document: ComplianceDocument): string {
   const failing = document.counts.failing;
+  if (failing === 0 && hasTrial(document)) return trialHeadline(document);
   const stale = document.counts.stale;
   const noReport = document.reports.no_report + document.reports.invalid_report;
   const failingIn = document.repositories.filter((column) => column.counts.failing > 0).length;
@@ -429,8 +482,12 @@ export function complianceView(
   document: ComplianceDocument,
   address: ComplianceAddress,
 ): ComplianceView {
-  const all = matrixRows(document);
-  const shown = address.show === "not_current" ? all.filter(notCurrent) : all;
+  const every = matrixRows(document);
+  const all = every.filter((row) => !row.trial);
+  const trialAll = every.filter((row) => row.trial);
+  const keep = (rows: readonly MatrixRow[]) =>
+    address.show === "not_current" ? rows.filter(notCurrent) : [...rows];
+  const shown = keep(all);
   const sections = (["measured", "zero", "suite"] as const)
     .map((key) => ({
       key,
@@ -442,6 +499,39 @@ export function complianceView(
   const heads = columnHeads(document);
   const missing = missingItems(document);
   const days = counted(document.stale_after_days, "day");
+  const trialCounts = document.trial_counts ?? null;
+  const trialShown = keep(trialAll);
+  const trialWritten = trialShown.filter((row) => row.section === "written");
+  const older = olderReports(document);
+  const trial: TrialView | null =
+    trialCounts === null || trialAll.length === 0
+      ? null
+      : {
+          heading: trialHeading(older),
+          rows: trialShown.filter((row) => row.section !== "written"),
+          written: {
+            rows: trialWritten,
+            toggle: `Show ${counted(trialWritten.length, "written trial rule")}`,
+            names: trialWritten.map((row) => shortName(row.id)).join(", "),
+          },
+          listHeading: `Trial · ${trialFigures(trialCounts, ", ")}`,
+          listCaption: "Warns only",
+          items: [...failingItems(document, trialAll), ...staleItems(document, trialAll)],
+          older: olderSentence(older),
+        };
+  const trialTile: Tile[] =
+    trial === null || trialCounts === null
+      ? []
+      : [
+          {
+            key: "trial",
+            label: "In trial, not counted",
+            count: trialCounts.failing + trialCounts.stale,
+            word: "trial",
+            target: "trial",
+            caption: trialFigures(trialCounts, " · "),
+          },
+        ];
   return {
     title: document.title,
     headline: headline(document),
@@ -476,6 +566,7 @@ export function complianceView(
         word: "no report",
         target: "missing",
       },
+      ...trialTile,
     ],
     columns: heads,
     sections,
@@ -486,7 +577,15 @@ export function complianceView(
       note: "These rules have no checker, so no cell gets a state of its own.",
     },
     staleNote: `Stale means a repository's newest report, or a suite's newest clean full run, is older than ${days}. The window is written in the snapshot's document.`,
-    failing: { count: document.counts.failing, items: failingItems(document, all) },
+    trialNote: trial === null || trialCounts === null ? null : trialNote(trialCounts),
+    trialLink: "See the trial list",
+    trial,
+    rollUp: trial === null ? null : trialRollUp(document),
+    failing: {
+      count: document.counts.failing,
+      items: failingItems(document, all),
+      empty: trial !== null && document.counts.failing === 0 ? "No counted check fails." : null,
+    },
     stale: { count: document.counts.stale, items: staleItems(document, all) },
     missing: { count: missing.length, items: missing },
     repositories: summaries(document, heads),

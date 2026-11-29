@@ -1,14 +1,18 @@
 // The groups of controls (artboard 58), such as Rust and Server, and the
 // state each control and each group rolls up to over the repositories. A
 // control's state in a repository is its cell's, except that a repository
-// that overrides or lacks it drifts; a group's is its worst control's. The
-// expanded group and the marked control live in the page address.
+// that overrides or lacks it drifts; a group's is its worst control's. A
+// control in trial is listed and marked, and takes no part in its group's
+// state, roll-up, drift or the headline, so a group whose every control is
+// in trial reads "trial only". The expanded group and the marked control
+// live in the page address.
 import { counted } from "@crumbkit/ui/a11y";
 import { defineAddress, id } from "@crumbkit/ui/address";
 import { rollUp } from "@crumbkit/ui/table";
 import type { Cell, ComplianceDocument, Group, RepositoryColumn, Row } from "./document.ts";
 import { driftsOn } from "./drift.ts";
 import { ruleRows } from "./rules.ts";
+import { inTrial } from "./trial.ts";
 import { andList, checkerWord, INVALID_REPORT, NO_REPORT, rowName, shortName } from "./words.ts";
 
 /**
@@ -124,6 +128,8 @@ export interface MemberEntry {
     readonly search: string;
   }[];
   readonly marked: boolean;
+  /** Whether the control is in trial, which its group's roll-up leaves out. */
+  readonly trial: boolean;
   readonly spoken: string;
 }
 
@@ -167,8 +173,13 @@ export function groupEntries(document: ComplianceDocument, address: GroupsAddres
       return row === undefined ? [] : [row];
     });
     const memberStates = members.map((row) => statesOf(document, row));
+    // The group rolls up over its counted controls alone.
+    const countedStates = memberStates.filter((_, at) => {
+      const row = members[at];
+      return row !== undefined && !inTrial(row);
+    });
     const repositoryStates = document.repositories.flatMap((_, index) => {
-      const states = memberStates.flatMap((states) => {
+      const states = countedStates.flatMap((states) => {
         const state = states[index];
         return state === null || state === undefined ? [] : [state];
       });
@@ -176,9 +187,11 @@ export function groupEntries(document: ComplianceDocument, address: GroupsAddres
       return worst === undefined ? [] : [worst];
     });
     const drifting = document.repositories.filter((_, index) =>
-      memberStates.some((states) => states[index] === "drifts"),
+      countedStates.some((states) => states[index] === "drifts"),
     ).length;
     const state = rollUp(repositoryStates, CONTROL_STATES) ?? "current";
+    const trialOnly = members.length > 0 && countedStates.length === 0;
+    const groupWord = trialOnly ? "trial only" : controlWord(state);
     const expanded = group.id === open;
     const controls = counted(members.length, "control");
     const rolled = rollUpWords(repositoryStates);
@@ -188,7 +201,7 @@ export function groupEntries(document: ComplianceDocument, address: GroupsAddres
       controls,
       rollUp: rolled,
       state,
-      word: controlWord(state),
+      word: groupWord,
       expanded,
       toggleTo: expanded ? NO_GROUP : group.id,
       members: members.map((row, at): MemberEntry => {
@@ -212,11 +225,12 @@ export function groupEntries(document: ComplianceDocument, address: GroupsAddres
               search: groupsAddress.format({ group: other, rule: row.id }),
             })),
           marked: expanded && address.rule === row.id,
+          trial: inTrial(row),
           spoken: `${short}: ${controlWord(memberState)}, ${memberRollUp}`,
         };
       }),
       drifting,
-      spoken: `${group.title}, ${controls}: ${controlWord(state)}, ${rolled}`,
+      spoken: `${group.title}, ${controls}: ${groupWord}${rolled === "" ? "" : `, ${rolled}`}`,
     };
   });
 }
