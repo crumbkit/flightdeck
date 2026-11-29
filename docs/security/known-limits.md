@@ -2,7 +2,7 @@
 
 Part of [Security of the page's server](../security.md).
 
-- **Another user can hold the server's connections.** A local process
+- **Another user or an agent session can hold the server's connections.** A local process
   that opens 16 connections and sends nothing holds every connection for up
   to 10 seconds, and opening more keeps the page from reaching the server
   for as long as it continues. It cannot read or change anything, and it
@@ -58,13 +58,16 @@ Part of [Security of the page's server](../security.md).
   but an agent session can read it from the file or from the editor.
 - **An agent session can approve what the person has not.** An agent
   session runs as the same user as flightdeck, so it can read the token
-  from the tab's `sessionStorage` (`ui/src/storage.ts`) with no race. With
+  from the tab's `sessionStorage` (`ui/src/storage.ts`) with no race,
+  through the browser's profile directory, where the browser writes
+  session-restore data, or through the browser's automation interface. With
   the token it can do anything the page can, including confirming a
   destructive command or a command that runs a program. The opener page
   holds only the launch code, which works once and only within 60 seconds,
   so it yields the token only if the agent exchanges the code before the
   browser, and the person's page then gets a refusal. The design's rule is
   that an agent can request and cannot approve, and the server does not
-  enforce it yet. The sandbox profile R-V6 denies the opener directory and
-  does not deny the browser's storage, so the `sessionStorage` path stays
-  open once that profile exists, and no profile exists yet.
+  enforce it yet. The planned sandbox profile for agent sessions denies the
+  opener directory and does not deny the browser's storage, so the
+  `sessionStorage` path stays open once that profile exists, and no profile
+  exists yet.
