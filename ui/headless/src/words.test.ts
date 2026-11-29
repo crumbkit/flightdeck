@@ -5,6 +5,7 @@ import {
   cadenceWord,
   cellWord,
   checkerWord,
+  compareVersions,
   dayWord,
   moment,
   mono,
@@ -150,5 +151,16 @@ describe("dayWord", () => {
   it("names a time's day and month in UTC, such as 16 November", () => {
     expect(dayWord("2026-11-16T23:59:00Z")).toBe("16 November");
     expect(dayWord("2026-11-16T23:59:00-02:00")).toBe("17 November");
+  });
+});
+
+describe("compareVersions", () => {
+  it("orders dotted versions by each number, so 1.90.0 comes before 1.100.0", () => {
+    expect(["1.100.0", "1.9.8", "1.90.0", "1.9"].sort(compareVersions)).toEqual([
+      "1.9",
+      "1.9.8",
+      "1.90.0",
+      "1.100.0",
+    ]);
   });
 });

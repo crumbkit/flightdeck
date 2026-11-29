@@ -5,6 +5,9 @@
 //! The document the fixtures build is `tests/fixtures/compliance/
 //! compliance.json`, the sample that the pages and the headless packages
 //! read, and the text summary is `tests/golden/compliance/summary.txt`.
+//! The `rules/report/v1` reports that Board 0.1.2 printed are kept under
+//! `tests/fixtures/compliance/reports-v1/`, and the document they build is
+//! `tests/golden/compliance/v1.json`.
 //! `SNAPSHOTS=overwrite cargo test` rewrites both. The contract test needs
 //! the Board that `scripts/install-test-tools.sh` installs.
 
@@ -39,10 +42,15 @@ fn json_file(path: &Path) -> Value {
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
-/// One hour after the fixture reports were made, so every report reads
+/// The v1 fixture reports directory.
+fn reports_v1() -> PathBuf {
+    here("tests/fixtures/compliance/reports-v1")
+}
+
+/// One hour after the reports in `reports` were made, so every report reads
 /// current and owner/app's suite run is within the window.
-fn built_at() -> String {
-    let report = json_file(&reports().join("owner/app.json"));
+fn built_at_of(reports: &Path) -> String {
+    let report = json_file(&reports.join("owner/app.json"));
     let generated: jiff::Timestamp = report["generated"].as_str().unwrap().parse().unwrap();
     let at = generated
         .checked_add(jiff::SignedDuration::from_hours(1))
@@ -65,9 +73,14 @@ fn flightdeck(args: &[&str]) -> Output {
 
 /// Runs `flightdeck compliance build` over the fixtures with `extra`.
 fn build(extra: &[&str]) -> Output {
+    build_of(&reports(), extra)
+}
+
+/// Runs `flightdeck compliance build` over the fixture config and the
+/// reports in `reports`, one hour after they were made, with `extra`.
+fn build_of(reports: &Path, extra: &[&str]) -> Output {
     let config = config();
-    let reports = reports();
-    let at = built_at();
+    let at = built_at_of(reports);
     let mut args = vec![
         "compliance",
         "build",
@@ -140,6 +153,81 @@ fn compliance_build_json_prints_the_sample_document_that_matches_its_published_s
         &json_file(&here("tests/golden/schemas/flightdeck-compliance-v1.json")),
         &document,
     );
+}
+
+#[test]
+fn compliance_build_reads_board_0_1_2s_v1_reports_into_the_document_it_always_built() {
+    let output = build_of(&reports_v1(), &["--json"]);
+    assert_exit(&output, 0);
+    golden("tests/golden/compliance/v1.json", &output.stdout);
+}
+
+/// Copies the fixture reports of `names` into a new directory, with
+/// `change` applied to owner/api's.
+fn copied(names: &[&str], change: impl Fn(&mut Value)) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let owner = dir.path().join("owner");
+    std::fs::create_dir(&owner).unwrap();
+    for name in names {
+        let mut report = json_file(&reports().join(format!("owner/{name}.json")));
+        if *name == "api" {
+            change(&mut report);
+        }
+        std::fs::write(
+            owner.join(format!("{name}.json")),
+            serde_json::to_vec(&report).unwrap(),
+        )
+        .unwrap();
+    }
+    dir
+}
+
+/// Gives `/rules/rust/server` in `report` the targets `targets`.
+fn server_targets(report: &mut Value, targets: &Value) {
+    for rule in report["rules"].as_array_mut().unwrap() {
+        if rule["id"] == "/rules/rust/server" {
+            rule["targets"] = targets.clone();
+        }
+    }
+}
+
+#[test]
+fn two_reports_that_give_a_rule_different_targets_print_one_warning_and_still_build() {
+    let dir = copied(&["app", "api"], |report| {
+        server_targets(report, &serde_json::json!(["body"]));
+    });
+    let output = build_of(dir.path(), &[]);
+    assert_exit(&output, 0);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let warnings: Vec<&str> = stderr
+        .lines()
+        .filter(|line| line.starts_with("Warning"))
+        .collect();
+    assert_eq!(
+        warnings,
+        [
+            "Warning flightdeck::compliance::reports_disagree: the reports of owner/api and owner/app give the rule /rules/rust/server different targets; owner/api's, first by repository name, decides"
+        ],
+        "{stderr}"
+    );
+    let output = build_of(dir.path(), &["--json"]);
+    assert_exit(&output, 0);
+    let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        document["data"]["warnings"][0]["reports"],
+        serde_json::json!(["owner/api", "owner/app"])
+    );
+}
+
+#[test]
+fn two_reports_that_agree_on_a_rules_targets_print_no_warning() {
+    let dir = copied(&["app", "api"], |report| {
+        server_targets(report, &serde_json::json!(["file"]));
+    });
+    let output = build_of(dir.path(), &[]);
+    assert_exit(&output, 0);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!stderr.contains("Warning"), "{stderr}");
 }
 
 #[test]
@@ -260,13 +348,18 @@ fn an_invalid_report_fails_only_its_own_column() {
 }
 
 #[test]
-fn the_sample_reports_validate_against_the_copy_of_boards_schema() {
-    let schema = json_file(&here("tests/fixtures/board/rules-report-v1.schema.json"));
-    for name in ["app", "api", "ci"] {
-        assert_valid(
-            &schema,
-            &json_file(&reports().join(format!("owner/{name}.json"))),
-        );
+fn the_sample_reports_validate_against_the_copies_of_boards_schemas() {
+    for (schema, reports) in [
+        ("rules-report-v1.schema.json", reports_v1()),
+        ("rules-report-v2.schema.json", reports()),
+    ] {
+        let schema = json_file(&here(&format!("tests/fixtures/board/{schema}")));
+        for name in ["app", "api", "ci"] {
+            assert_valid(
+                &schema,
+                &json_file(&reports.join(format!("owner/{name}.json"))),
+            );
+        }
     }
 }
 
@@ -300,7 +393,7 @@ fn pinned_board() -> PathBuf {
 
 #[cfg(unix)]
 #[test]
-fn the_copy_of_boards_report_schema_matches_what_the_pinned_board_installs() {
+fn the_copies_of_boards_report_schemas_match_what_the_pinned_board_installs() {
     // This Board serves the report's schema through `board plugin enable
     // rules`, which writes it into a board's `.board/types/`, and not
     // through `board schemas show`.
@@ -337,11 +430,15 @@ fn the_copy_of_boards_report_schema_matches_what_the_pinned_board_installs() {
         "{}",
         String::from_utf8_lossy(&enabled.stderr)
     );
-    assert_eq!(
-        json_file(&controls.join(".board/types/rules/report/v1.schema.json")),
-        json_file(&here("tests/fixtures/board/rules-report-v1.schema.json")),
-        "the pinned Board's rules/report/v1 differs from the copy; run tests/fixtures/board/make-reports.sh with it"
-    );
+    for version in ["v1", "v2"] {
+        assert_eq!(
+            json_file(&controls.join(format!(".board/types/rules/report/{version}.schema.json"))),
+            json_file(&here(&format!(
+                "tests/fixtures/board/rules-report-{version}.schema.json"
+            ))),
+            "the pinned Board's rules/report/{version} differs from the copy; run tests/fixtures/board/make-reports.sh with it"
+        );
+    }
 }
 
 #[test]

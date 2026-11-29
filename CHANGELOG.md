@@ -9,6 +9,15 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `flightdeck compliance build` reads Board 0.1.7's `rules/report/v2`
+  beside `rules/report/v1`. Each row of the document gains its rule's
+  `targets`, `judged_by` and `owed_by`, and each cell's facts gain `pins`,
+  when a report gives them. When two reports give one rule different
+  values, the first report by repository name decides and the build prints
+  a `flightdeck::compliance::reports_disagree` warning, which the document
+  also lists under `warnings`. The Rules page names a passing version
+  rule's pinned version, a body rule's target, the audit that judges a
+  written rule and the pull request that left an obligation owed.
 - The record type `flightdeck/workflow-graph/v1`, an agent's reading of a
   workflow as lanes, groups, nodes, edges and bindings to live records,
   with at most 8 lanes, 40 groups, 200 nodes, 400 edges, 40 bindings and

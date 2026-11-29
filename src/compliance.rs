@@ -1,5 +1,5 @@
 //! `flightdeck compliance build`: one compliance document from the
-//! `rules/report/v1` file that each repository's CI run publishes, and a
+//! `rules/report/v1` or `rules/report/v2` file that each repository's CI run publishes, and a
 //! config that names the repositories and the imposed rule set.
 //! `flightdeck compliance fetch` ([`fetch()`]) writes those files from
 //! GitHub.
@@ -35,16 +35,17 @@ use crumbkit::help::FileFormat;
 use crumbkit::{Code, Document, Failure, Prose};
 
 pub use self::document::{
-    BuildRun, Cell, ComplianceDocument, INVALID_REPORT, ImposedSet, NO_REPORT, ReportCounts,
-    ReportState, RepositoryColumn, Row, Section, SiteFiles, StateCounts,
+    BuildRun, BuildWarning, Cell, ComplianceDocument, INVALID_REPORT, ImposedSet, NO_REPORT,
+    REPORTS_DISAGREE, ReportCounts, ReportState, RepositoryColumn, Row, Section, SiteFiles,
+    StateCounts,
 };
 pub use self::drift::Drift;
 pub use self::fetch::record::{FetchRecord, FetchedRun};
 pub use self::fetch::{FetchRequest, FetchRow, FetchState, fetch};
 pub use self::groups::{Group, GroupCell};
 pub use self::report::{
-    Differs, FailedCase, FileOver, MeasureValue, Omitted, PinBehind, Refused, RuleFacts,
-    RuleSource, SourceRun, SuiteRun, ZeroRead,
+    Differs, FailedCase, FileOver, MeasureValue, Omitted, OwedBy, Pin, Refused, RuleFacts,
+    RuleSource, SourceRun, SuiteRun, Target, ZeroRead,
 };
 pub use self::state::CellState;
 
@@ -217,6 +218,16 @@ fn read_config(path: &Path) -> Result<config::Config, ComplianceError> {
 }
 
 impl ComplianceDocument {
+    /// Returns a line for each of the document's warnings, as the text
+    /// output prints them on standard error.
+    #[must_use]
+    pub fn warning_lines(&self) -> Vec<String> {
+        self.warnings
+            .iter()
+            .map(|warning| format!("Warning {}: {}", warning.code, warning.message))
+            .collect()
+    }
+
     /// Returns the document as the JSON that `flightdeck compliance build
     /// --json` prints, which `--out` writes to `compliance.json`.
     #[must_use]

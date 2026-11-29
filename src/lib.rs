@@ -133,7 +133,8 @@ where
 /// Runs `flightdeck compliance build`: builds the document, and with
 /// `--out` writes it and the page that draws it, naming both files and the
 /// page's size, with any warning about the page, in the text output's
-/// note and in the printed document's `site`.
+/// note and in the printed document's `site`. Each warning that two reports
+/// disagree about a rule prints in the note too, on its own line.
 fn compliance_build(
     args: &ComplianceBuildArgs,
 ) -> Result<crumbkit::Prose<compliance::ComplianceDocument>, compliance::ComplianceError> {
@@ -147,14 +148,18 @@ fn compliance_build(
         rules_branch: args.rules_branch.clone(),
     };
     let mut document = compliance::build(&request)?;
-    match &args.out {
-        Some(out) => {
-            let written = compliance::write_out(out, &document)?;
-            document.site = Some(written.files());
-            Ok(crumbkit::Prose::new(document).note(written.note()))
-        }
-        None => Ok(crumbkit::Prose::new(document)),
+    let mut notes: Vec<String> = document.warning_lines();
+    if let Some(out) = &args.out {
+        let written = compliance::write_out(out, &document)?;
+        document.site = Some(written.files());
+        notes.insert(0, written.note());
     }
+    let prose = crumbkit::Prose::new(document);
+    Ok(if notes.is_empty() {
+        prose
+    } else {
+        prose.note(notes.join("\n"))
+    })
 }
 
 /// Runs `flightdeck compliance fetch` with the gh found on the `PATH` of

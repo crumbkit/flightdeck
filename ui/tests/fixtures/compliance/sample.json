@@ -516,6 +516,7 @@
         },
         "groups": [],
         "cases": null,
+        "targets": ["file"],
         "cells": [
           {
             "repository": "payments-api",
@@ -691,6 +692,7 @@
         },
         "groups": [],
         "cases": null,
+        "targets": ["file"],
         "cells": [
           {
             "repository": "payments-api",
@@ -807,6 +809,7 @@
         "groups": [],
         "cases": null,
         "paths": ["**/*.py"],
+        "targets": ["file"],
         "cells": [
           {
             "repository": "payments-api",
@@ -949,6 +952,7 @@
         },
         "groups": [],
         "cases": null,
+        "targets": ["file"],
         "cells": [
           {
             "repository": "payments-api",
@@ -1038,6 +1042,7 @@
         },
         "groups": [],
         "cases": null,
+        "targets": ["file"],
         "cells": [
           {
             "repository": "payments-api",
@@ -1157,6 +1162,7 @@
         },
         "groups": [],
         "cases": null,
+        "targets": ["file"],
         "cells": [
           {
             "repository": "payments-api",
@@ -1294,6 +1300,7 @@
         },
         "groups": [],
         "cases": null,
+        "targets": ["file"],
         "cells": [
           {
             "repository": "payments-api",
@@ -1354,9 +1361,17 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [
+                {
+                  "file": "/versions.tf",
+                  "line": 3,
+                  "found": "1.9.8"
+                }
+              ]
             },
             "run": null,
             "age_s": null
@@ -1397,6 +1412,7 @@
         },
         "groups": [],
         "cases": null,
+        "targets": ["file"],
         "cells": [
           {
             "repository": "payments-api",
@@ -2287,6 +2303,7 @@
         },
         "groups": [],
         "cases": null,
+        "targets": ["file"],
         "cells": [
           {
             "repository": "payments-api",
@@ -2433,6 +2450,7 @@
         "checker": null,
         "groups": [],
         "cases": null,
+        "targets": ["file"],
         "cells": [
           {
             "repository": "payments-api",
@@ -2531,6 +2549,8 @@
         "checker": null,
         "groups": [],
         "cases": null,
+        "targets": ["file"],
+        "judged_by": "/suites/review",
         "cells": [
           {
             "repository": "payments-api",
@@ -2653,6 +2673,13 @@
         "checker": null,
         "groups": [],
         "cases": null,
+        "targets": ["file"],
+        "owed_by": {
+          "ref": "/github/platform/payments-api/pulls/1460",
+          "type": "github/pull/v1",
+          "number": 1460,
+          "url": "https://github.com/platform/payments-api/pull/1460"
+        },
         "cells": [
           {
             "repository": "payments-api",
@@ -2755,6 +2782,7 @@
         },
         "groups": [],
         "cases": null,
+        "targets": ["body"],
         "cells": [
           {
             "repository": "payments-api",
@@ -2925,6 +2953,7 @@
         "checker": null,
         "groups": [],
         "cases": null,
+        "targets": ["file"],
         "cells": [
           {
             "repository": "payments-api",
@@ -3098,6 +3127,7 @@
         },
         "groups": [],
         "cases": null,
+        "targets": ["body"],
         "cells": [
           {
             "repository": "payments-api",

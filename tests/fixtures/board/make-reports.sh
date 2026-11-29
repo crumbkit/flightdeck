@@ -1,8 +1,11 @@
 #!/bin/sh
-# Writes the rules/report/v1 documents under tests/fixtures/compliance/reports
-# from a real `board rules report`, and the copy of the report's schema at
-# tests/fixtures/board/rules-report-v1.schema.json, so the compliance build's tests read what Board
-# prints. Run it with the Board that scripts/install-test-tools.sh pins:
+# Writes the rules/report/v2 documents under tests/fixtures/compliance/reports
+# from a real `board rules report`, and the copies of the report's v1 and v2
+# schemas at tests/fixtures/board/rules-report-v1.schema.json and
+# rules-report-v2.schema.json, so the compliance build's tests read what Board
+# prints. The rules/report/v1 documents under
+# tests/fixtures/compliance/reports-v1 came from Board 0.1.2 with this
+# script's first six rules, and stay as they are. Run it with the Board that scripts/install-test-tools.sh pins:
 #
 #   tests/fixtures/board/make-reports.sh target/test-tools/bin/board
 #
@@ -16,7 +19,14 @@
 # - /rules/payments/v1-signer, a zero rule on /suites/signer-callers;
 # - /rules/go/vet, a Go rule that reaches no file;
 # - /rules/writing/plain, a judged rule whose rubric is missing, which Board
-#   reports as unreadable.
+#   reports as unreadable;
+# - /rules/privacy/customer-names, a pattern rule, and
+#   /rules/writing/plain-pr, a judged rule, which reach no file and which the
+#   boundary /boundaries/pull-requests checks in every pull request to
+#   owner/*, so their only target is `body`;
+# - /rules/rust/docs, a written rule that the /suites/review audit judges;
+# - /rules/payments/v1-signer-owed, an obligation on owner/app that pull
+#   request #1460 left owed.
 #
 # It mounts three repositories, each of two commits:
 #
@@ -28,7 +38,10 @@
 # - owner/ci is reported as GitHub Actions run 7 would report it.
 #
 # Board writes each report's `generated` time when the script runs, so the
-# tests pass the build a `--built-at` relative to it.
+# tests pass the build a `--built-at` relative to it. The suites' runs are
+# timed back from when the script runs, so each run is as old at the report
+# whenever the script runs: the signer-callers run 4 days 9 hours, owner/app's
+# 3 days 9 hours, and owner/api's 1 day 9 hours. Their paths name their times.
 set -eu
 
 BOARD=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
@@ -67,6 +80,25 @@ repository() {
   git -C "$dir" commit -q -m second
 }
 
+NOW=$(date -u +%s)
+# ago SECONDS FORMAT: the time SECONDS before the script started, in UTC, as
+# date's FORMAT. GNU date takes -d @EPOCH, and BSD date takes -r EPOCH.
+ago() {
+  at=$((NOW - $1))
+  date -u -d "@$at" "+$2" 2>/dev/null || date -u -r "$at" "+$2"
+}
+# run_times NAME SECONDS LENGTH: sets NAME_id, NAME_started and NAME_finished
+# for a run that finished SECONDS ago and took LENGTH seconds.
+run_times() {
+  eval "$1_id=$(ago $(($2 + $3)) %Y%m%dT%H%MZ)"
+  eval "$1_started=$(ago $(($2 + $3)) %Y-%m-%dT%H:%M:%SZ)"
+  eval "$1_finished=$(ago "$2" %Y-%m-%dT%H:%M:%SZ)"
+}
+DAY=86400 HOUR=3600
+run_times signer $((4 * DAY + 9 * HOUR)) 300
+run_times app $((3 * DAY + 9 * HOUR)) 1800
+run_times api $((1 * DAY + 9 * HOUR)) 1800
+
 # first NAME: the first commit of repository NAME.
 first() { git -C "$WORK/repos/$1" rev-list --max-parents=0 HEAD; }
 # head NAME: the last commit of repository NAME.
@@ -80,6 +112,8 @@ printf '%s\n' '{"$type": "board/config/v1", "commit_on_put": false}' > "$CONTROL
 cd "$CONTROLS"
 "$BOARD" plugin enable rules > /dev/null
 "$BOARD" plugin enable runs > /dev/null
+"$BOARD" plugin enable boundary > /dev/null
+"$BOARD" plugin enable github > /dev/null
 
 # The repository's own rules need the rule schema in its own board.
 TYPES="$CONTROLS/.board/types/rules/rule"
@@ -112,15 +146,24 @@ write rules/rust/server.json '{"$type": "rules/rule/v1", "requirement": "Name ea
 write rules/payments/v1-signer.json '{"$type": "rules/rule/v1", "requirement": "No service still calls the v1 webhook signer.", "purpose": "The v1 signer can be removed.", "paths": ["repos/*/src/*"], "checker": {"check": "zero", "suite": "/suites/signer-callers", "measures": ["remaining"], "within_days": 7}}'
 write rules/go/vet.json '{"$type": "rules/rule/v1", "requirement": "Vet every Go package.", "purpose": "Vet finds mistakes the compiler allows.", "paths": ["repos/*/*.go"]}'
 write rules/writing/plain.json '{"$type": "rules/rule/v1", "requirement": "Write the README plainly.", "purpose": "Readers skim it.", "paths": ["repos/*/src/*"], "checker": {"check": "judged", "rubric": "/rubrics/missing.md"}}'
+write rules/privacy/customer-names.json '{"$type": "rules/rule/v1", "requirement": "No pull request body names a customer.", "purpose": "Pull requests are read outside the company.", "checker": {"check": "pattern", "file": "/patterns/customers.txt", "quote": "match-only"}}'
+write patterns/customers.txt 'Acme Corp'
+write rules/writing/plain-pr.json '{"$type": "rules/rule/v1", "requirement": "Write each pull request body plainly.", "purpose": "Reviewers skim it.", "checker": {"check": "judged", "rubric": "/rubrics/plain.md"}}'
+write rubrics/plain.md '# Plain writing'
+write boundaries/pull-requests.json '{"$type": "boundary/boundary/v1", "to": "github:owner/*", "actions": ["github.*"], "checks": [{"rule": "/rules/privacy/customer-names", "parts": ["pr.*"]}, {"rule": "/rules/writing/plain-pr", "parts": ["pr.*"]}]}'
+write rules/rust/docs.json '{"$type": "rules/rule/v1", "requirement": "Document each public item.", "purpose": "A reader learns an item from its page.", "paths": ["repos/*/src/*"], "judged_by": "/suites/review"}'
+write suites/review.json '{"$type": "runs/suite/v1", "method": "Review each change against the written rules."}'
+write rules/payments/v1-signer-owed.json '{"$type": "rules/rule/v1", "requirement": "Remove the v1 webhook signer once every caller has moved.", "purpose": "The v1 signer can be removed.", "paths": ["repos/app/src/*"], "kind": "obligation", "show": "start", "owed_by": "/github/owner/app/pulls/1460"}'
+write github/owner/app/pulls/1460.json '{"$type": "github/pull/v1", "owner": "owner", "repo": "app", "number": 1460, "url": "https://github.com/owner/app/pull/1460", "title": "Move the app to the v2 signer."}'
 write rules/groups/rust.json '{"$type": "rules/group/v1", "title": "Rust", "purpose": "The Rust rules.", "members": ["/rules/rust/*", "/rules/toolchains/rust"]}'
 write rules/groups/server.json '{"$type": "rules/group/v1", "title": "Server", "purpose": "The rules of every server.", "members": ["/rules/rust/server", "/rules/payments/*"]}'
 
 write suites/signer-callers.json '{"$type": "runs/suite/v1", "subjects": ["owner/app", "owner/api", "owner/ci"], "method": "Count the callers of the v1 signer."}'
-write suites/signer-callers/runs/20261124T1000Z.json '{"$type": "runs/run/v1", "suite": "/suites/signer-callers", "started": "2026-11-24T10:00:00Z", "finished": "2026-11-24T10:05:00Z", "scope": "full", "dirty": false, "measures": {"remaining": 2}, "results": []}'
+write "suites/signer-callers/runs/$signer_id.json" "{\"\$type\": \"runs/run/v1\", \"suite\": \"/suites/signer-callers\", \"started\": \"$signer_started\", \"finished\": \"$signer_finished\", \"scope\": \"full\", \"dirty\": false, \"measures\": {\"remaining\": 2}, \"results\": []}"
 write suites/app-rust-standard.json '{"$type": "runs/suite/v1", "subjects": ["owner/app"], "kind": "compliance", "method": "Audit the repository against the Rust standard.", "cases": [{"id": "RUST-1"}, {"id": "RUST-2"}]}'
-write suites/app-rust-standard/runs/20261121T0900Z.json "{\"\$type\": \"runs/run/v1\", \"suite\": \"/suites/app-rust-standard\", \"started\": \"2026-11-21T09:00:00Z\", \"finished\": \"2026-11-21T09:30:00Z\", \"scope\": \"full\", \"dirty\": false, \"versions\": {\"commit\": \"$(first app)\"}, \"results\": [{\"case\": \"RUST-1\", \"outcome\": \"pass\"}, {\"case\": \"RUST-2\", \"outcome\": \"pass\"}]}"
+write "suites/app-rust-standard/runs/$app_id.json" "{\"\$type\": \"runs/run/v1\", \"suite\": \"/suites/app-rust-standard\", \"started\": \"$app_started\", \"finished\": \"$app_finished\", \"scope\": \"full\", \"dirty\": false, \"versions\": {\"commit\": \"$(first app)\"}, \"results\": [{\"case\": \"RUST-1\", \"outcome\": \"pass\"}, {\"case\": \"RUST-2\", \"outcome\": \"pass\"}]}"
 write suites/api-rust-standard.json '{"$type": "runs/suite/v1", "subjects": ["owner/api"], "kind": "compliance", "method": "Audit the repository against the Rust standard."}'
-write suites/api-rust-standard/runs/20261124T0900Z.json "{\"\$type\": \"runs/run/v1\", \"suite\": \"/suites/api-rust-standard\", \"started\": \"2026-11-24T09:00:00Z\", \"finished\": \"2026-11-24T09:30:00Z\", \"scope\": \"full\", \"dirty\": false, \"versions\": {\"commit\": \"$(first api)\"}, \"results\": [{\"case\": \"RUST-1\", \"outcome\": \"pass\"}, {\"case\": \"RUST-7\", \"outcome\": \"fail\", \"note\": \"src/main.rs holds two handlers.\"}]}"
+write "suites/api-rust-standard/runs/$api_id.json" "{\"\$type\": \"runs/run/v1\", \"suite\": \"/suites/api-rust-standard\", \"started\": \"$api_started\", \"finished\": \"$api_finished\", \"scope\": \"full\", \"dirty\": false, \"versions\": {\"commit\": \"$(first api)\"}, \"results\": [{\"case\": \"RUST-1\", \"outcome\": \"pass\"}, {\"case\": \"RUST-7\", \"outcome\": \"fail\", \"note\": \"src/main.rs holds two handlers.\"}]}"
 
 for name in app api ci; do
   write "repos/$name.json" "{\"\$type\": \"board/mount/v1\", \"repo\": \"$WORK/repos/$name\", \"follow\": \"main\", \"commit\": \"$(head_of $name)\"}"
@@ -133,7 +176,8 @@ mkdir -p "$OUT/owner"
 "$BOARD" rules report --path /repos/api --repository owner/api > "$OUT/owner/api.json"
 GITHUB_REPOSITORY=owner/ci GITHUB_RUN_ID=9001 GITHUB_RUN_NUMBER=7 GITHUB_SHA=$(head_of ci) \
   "$BOARD" rules report --path /repos/ci --repository owner/ci > "$OUT/owner/ci.json"
-# The schema that `board plugin enable rules` wrote into the controls
+# The schemas that `board plugin enable rules` wrote into the controls
 # board. This Board's `board schemas show` serves only its own command
-# documents, so tests/compliance.rs reads the schema the same way.
+# documents, so tests/compliance.rs reads the schemas the same way.
 cp "$CONTROLS/.board/types/rules/report/v1.schema.json" "$HERE/rules-report-v1.schema.json"
+cp "$CONTROLS/.board/types/rules/report/v2.schema.json" "$HERE/rules-report-v2.schema.json"
