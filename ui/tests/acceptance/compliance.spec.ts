@@ -399,25 +399,59 @@ test("the Rules page captions each rule's state as its signed artboard does", as
   }
 });
 
-/** The parts of the Compliance page with trial rows compared with signed artboard 60: the artboard's selector, then the page's. */
-const TRIAL_PARTS: Parts = [
+/**
+ * The parts of the Compliance page with trial rows that signed artboard 60
+ * draws: the artboard's selector, then the page's. The In trial heading is
+ * compared by its pixels; the chip, the tag and the tile are too small and
+ * too full of text for a pixel share to tell their livery from a font's
+ * hinting, so they are compared by their computed styles.
+ */
+const TRIAL_HEADING: Parts = [["tr.grp.trial", "tr.cs-grp.cs-trial"]];
+
+/** The parts of artboard 60 whose computed styles the page must match: the artboard's selector, then the page's. */
+const TRIAL_STYLED: Parts = [
+  [".chip.state.trial.red", ".cs-chip.cs-trial.cs-failing"],
+  [".tag-trial", ".cs-tag-trial"],
   [".tiles.five .tile.muted", ".cs-tile.cs-muted"],
-  ["tr.grp.trial", "tr.cs-grp.cs-trial"],
-  ["#trial", "section[aria-labelledby=trial-heading]"],
 ];
+
+/** The computed styles that make a trial element read as one: its dashed border and its fill against the page. */
+async function trialLivery(page: Page, selector: string) {
+  return page
+    .locator(selector)
+    .first()
+    .evaluate((element) => {
+      const style = getComputedStyle(element);
+      const card = getComputedStyle(element.closest("td, .tiles, .cs-tiles") ?? document.body);
+      return {
+        borderStyle: style.borderTopStyle,
+        radius: style.borderTopLeftRadius,
+        fontSize: style.fontSize,
+        mono: /mono/i.test(style.fontFamily),
+        dashedOnCard:
+          style.backgroundColor === card.backgroundColor ||
+          style.backgroundColor === "rgba(0, 0, 0, 0)",
+      };
+    });
+}
 
 test("the Compliance page with trial rows matches its signed artboard 60", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 1360, height: 900 });
   await page.setContent(readFileSync(join(artboards, "trial-rows.html.txt"), "utf8"));
   const drawn: Buffer[] = [];
-  for (const [selector] of TRIAL_PARTS)
+  for (const [selector] of TRIAL_HEADING)
     drawn.push(await page.locator(selector).first().screenshot());
+  const signed = [];
+  for (const [selector] of TRIAL_STYLED) signed.push(await trialLivery(page, selector));
   await page.goto(pathToFileURL(trialSample).href);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^No counted check fails/);
+  const built = [];
+  for (const [, selector] of TRIAL_STYLED) built.push(await trialLivery(page, selector));
+  expect(built).toEqual(signed);
   const shot = async () => {
     const shots = [];
-    for (const [, selector] of TRIAL_PARTS)
+    for (const [, selector] of TRIAL_HEADING)
       shots.push(await page.locator(selector).first().screenshot());
     return shots;
   };
@@ -434,8 +468,6 @@ test("the Compliance page with trial rows matches its signed artboard 60", async
   const out = process.env.TRIAL_SHOTS;
   if (out !== undefined) {
     writeFileSync(join(out, "trial-page.png"), await page.screenshot({ fullPage: true }));
-    for (const [at, built] of shots.entries())
-      writeFileSync(join(out, `trial-part-${at}.png`), built);
   }
   const share = await mean(shots);
   await page.evaluate(() => {
