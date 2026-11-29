@@ -16,7 +16,7 @@ import { counted } from "@crumbkit/ui/a11y";
 import type { PressedButtonProps } from "@crumbkit/ui/react";
 import { useId, useMemo, useRef } from "react";
 import type { PageProps } from "./CompliancePage.tsx";
-import { RunLink, StateChip } from "./parts.tsx";
+import { RunLink, StateChip, TrialTag } from "./parts.tsx";
 
 /** One set of chips: its label and its chips. */
 function Filter<T extends string>({
@@ -255,6 +255,7 @@ export function RulesPage({ document, search, navigate }: PageProps) {
               <tr key={rule.key} {...page.getRuleRowProps(index)}>
                 <td>
                   <span>{rule.name}</span>
+                  {rule.trial ? <TrialTag /> : null}
                   <span className="cs-sub2">{rule.id}</span>
                 </td>
                 <td className="cs-kind">{rule.kind}</td>

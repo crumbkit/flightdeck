@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { type Browser, chromium, expect, type Page, webkit } from "@playwright/test";
-import { sampleJson } from "../fixtures/compliance/sample";
+import { sampleJson, trialSampleJson } from "../fixtures/compliance/sample";
 import { expectNoAccessibilityViolations, test } from "./checks";
 
 const ui = fileURLToPath(new URL("../..", import.meta.url));
@@ -57,6 +57,8 @@ function pageWith(json: unknown): string {
 }
 
 const sample = pageWith(sampleJson);
+
+const trialSample = pageWith(trialSampleJson());
 
 /** Records every request `page` makes after the first one, which loads the file itself. */
 function requestsAfterLoad(page: Page): string[] {
@@ -395,4 +397,67 @@ test("the Rules page captions each rule's state as its signed artboard does", as
       .annotations.push({ type: `differing share of ${id}`, description: share.toFixed(3) });
     expect(share, id).toBeLessThan(MOST_DIFFERING);
   }
+});
+
+/** The parts of the Compliance page with trial rows compared with signed artboard 60: the artboard's selector, then the page's. */
+const TRIAL_PARTS: Parts = [
+  [".tiles.five .tile.muted", ".cs-tile.cs-muted"],
+  ["tr.grp.trial", "tr.cs-grp.cs-trial"],
+  ["#trial", "section[aria-labelledby=trial-heading]"],
+];
+
+test("the Compliance page with trial rows matches its signed artboard 60", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.setContent(readFileSync(join(artboards, "trial-rows.html.txt"), "utf8"));
+  const drawn: Buffer[] = [];
+  for (const [selector] of TRIAL_PARTS)
+    drawn.push(await page.locator(selector).first().screenshot());
+  await page.goto(pathToFileURL(trialSample).href);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^No counted check fails/);
+  const shot = async () => {
+    const shots = [];
+    for (const [, selector] of TRIAL_PARTS)
+      shots.push(await page.locator(selector).first().screenshot());
+    return shots;
+  };
+  const mean = async (shots: readonly Buffer[]) => {
+    let sum = 0;
+    for (const [at, built] of shots.entries()) {
+      const artboard = drawn[at];
+      if (artboard === undefined) throw new Error(`no artboard part ${at}`);
+      sum += await differingShare(page, artboard, built);
+    }
+    return sum / shots.length;
+  };
+  const shots = await shot();
+  const out = process.env.TRIAL_SHOTS;
+  if (out !== undefined) {
+    writeFileSync(join(out, "trial-page.png"), await page.screenshot({ fullPage: true }));
+    for (const [at, built] of shots.entries())
+      writeFileSync(join(out, `trial-part-${at}.png`), built);
+  }
+  const share = await mean(shots);
+  await page.evaluate(() => {
+    for (const style of document.querySelectorAll("style")) style.remove();
+  });
+  const control = await mean(await shot());
+  test.info().annotations.push({
+    type: "differing share",
+    description: `${share.toFixed(3)} against ${control.toFixed(3)} unstyled`,
+  });
+  expect(share).toBeLessThan(MOST_DIFFERING);
+  expect(share).toBeLessThan(control / 2);
+});
+
+test("the Compliance page with trial rows passes axe", async ({ page }) => {
+  await page.goto(`${pathToFileURL(trialSample).href}#/`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expectNoAccessibilityViolations(page);
+});
+
+test("the trial note's link moves to the Trial list", async ({ page }) => {
+  await page.goto(`${pathToFileURL(trialSample).href}#/`);
+  await page.getByRole("button", { name: "See the trial list" }).click();
+  await expect(page.getByRole("region", { name: /^Trial ·/ })).toBeFocused();
 });

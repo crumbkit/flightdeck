@@ -16,6 +16,7 @@ import {
 import { suiteName } from "./matrix.ts";
 import { commitsSinceWords, namedRun, noUploadSentence } from "./runs.ts";
 import { type Snapshot, snapshotOf } from "./snapshot.ts";
+import { inTrial } from "./trial.ts";
 import {
   ageWord,
   andList,
@@ -48,6 +49,8 @@ interface Line {
   readonly state: CellState;
   readonly word: string;
   readonly spoken: string;
+  /** Whether the row is a rule in trial, which the page tags and the headline does not count. */
+  readonly trial: boolean;
 }
 
 /** A measured rule's line: its checker and what it measured. */
@@ -148,6 +151,7 @@ function line(column: RepositoryColumn, { row, cell }: Reached): Line {
     state: cell.state,
     word: cellWord(cell.state, cell.code),
     spoken: `${name}: ${spokenState(cell.state, cell.code)}`,
+    trial: inTrial(row),
   };
 }
 
@@ -371,12 +375,13 @@ export function repositoryView(
   const chosen =
     checked.find(({ row }) => row.id === address.rule) ??
     reached.find(({ row }) => readable && row.id === address.rule) ??
+    checked.find(({ row, cell }) => cell.state === "failing" && !inTrial(row)) ??
     checked.find(({ cell }) => cell.state === "failing") ??
     null;
   const run = runLabel(column);
   return {
     name: column.name,
-    headline: headline(column, readable ? reached : []),
+    headline: headline(column, readable ? reached.filter(({ row }) => !inTrial(row)) : []),
     subtitle: subtitle(column),
     commitsSince: readable ? commitsSinceWords(column) : null,
     snapshot: snapshotOf(document),

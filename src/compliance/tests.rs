@@ -13,6 +13,8 @@ use super::fetch::record::{self as fetch_record, FetchRecord, FetchedRun};
 use super::report::{self, OwedBy, Pin, Report, RuleSource, Target, Unread};
 use super::state::{self, CellState};
 
+mod trial;
+
 /// The config of the fixtures.
 const CONFIG: &str = include_str!("../../tests/fixtures/compliance/compliance.toml");
 
@@ -766,7 +768,7 @@ fn a_config_of_another_schema_is_refused_at_its_line() {
 #[test]
 fn a_repository_named_twice_is_refused_at_its_second_entry() {
     let text = format!("{CONFIG}\n[[repositories]]\nname = \"Owner/App\"\n");
-    let ConfigProblem { line, message } = Config::parse(&text).unwrap_err();
+    let ConfigProblem { line, message, .. } = Config::parse(&text).unwrap_err();
     assert!(message.contains("named twice"), "{message}");
     assert_eq!(line, Some(CONFIG.lines().count() + 2));
 }

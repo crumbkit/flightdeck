@@ -1,3 +1,4 @@
+import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -6,9 +7,28 @@ import { useCompliance } from "./useCompliance.ts";
 
 const compliance = fixtureDocument();
 
-function Page({ onAddress }: { onAddress?: (search: string) => void }) {
+/** The fixture with a measured rule and a written rule in trial. */
+function withTrialRows(): ComplianceDocument {
+  const document = fixtureDocument();
+  const trial = new Set(["/rules/rust/file-size", "/rules/rust/docs"]);
+  return {
+    ...document,
+    rows: document.rows.map((row) =>
+      trial.has(row.id) && row.source === "imposed" ? { ...row, trial: true } : row,
+    ),
+    trial_counts: { failing: 1, stale: 0, not_readable: 1, current: 2, written: 3, absent: 0 },
+  };
+}
+
+function Page({
+  onAddress,
+  document = compliance,
+}: {
+  onAddress?: (search: string) => void;
+  document?: ComplianceDocument;
+}) {
   const address = useMemoryAddress();
-  const page = useCompliance(compliance, {
+  const page = useCompliance(document, {
     search: address.search,
     navigate: (search) => {
       onAddress?.(search);
@@ -53,6 +73,9 @@ function Page({ onAddress }: { onAddress?: (search: string) => void }) {
         </tbody>
       </table>
       <button {...page.getWrittenToggleProps()}>{page.view.written.toggle}</button>
+      {page.view.trial === null ? null : (
+        <button {...page.getTrialWrittenToggleProps()}>{page.view.trial.written.toggle}</button>
+      )}
       <div {...page.getListProps("failing")}>Failing · {page.view.failing.count}</div>
     </div>
   );
@@ -100,5 +123,16 @@ describe("useCompliance", () => {
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(screen.getAllByRole("row")).toHaveLength(12);
+  });
+
+  it("puts the trial rows in the grid after the counted ones, and opens the written trial rules on their button", async () => {
+    render(<Page document={withTrialRows()} />);
+    const rows = () => screen.getAllByRole("row").map((row) => row.textContent ?? "");
+    expect(rows()).toHaveLength(4);
+    expect(rows()[3]).toContain("Keep each Rust file under 60 bytes");
+    const toggle = screen.getByRole("button", { name: "Show 1 written trial rule" });
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(rows()).toHaveLength(5);
   });
 });

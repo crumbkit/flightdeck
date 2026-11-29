@@ -17,6 +17,7 @@ import {
   superseded,
 } from "./runs.ts";
 import { type Snapshot, snapshotOf } from "./snapshot.ts";
+import { inTrial } from "./trial.ts";
 import {
   ageWord,
   checkerWord,
@@ -106,6 +107,8 @@ export interface RuleEntry {
   readonly caption: string | null;
   readonly spoken: string;
   readonly groups: readonly string[];
+  /** Whether the rule is in trial, which the page tags and no count holds. */
+  readonly trial: boolean;
 }
 
 /** One repository's line in the Reports table. */
@@ -384,7 +387,15 @@ function entry(document: ComplianceDocument, row: Row): RuleEntry {
     caption: text,
     spoken: `${name}: ${word}${text === null ? "" : `, ${text}`}`,
     groups: row.groups,
+    trial: inTrial(row),
   };
+}
+
+/** Returns the paths of the imposed rules in trial. */
+function trialIds(document: ComplianceDocument): ReadonlySet<string> {
+  return new Set(
+    document.rows.filter((row) => inTrial(row) && row.source === "imposed").map((row) => row.id),
+  );
 }
 
 /** Returns each rule once by path, taking the imposed set's row over a repository's copy. */
@@ -414,7 +425,8 @@ function reportLine(
     ? document.rows.filter((row) => row.source !== null && row.cells[index]?.state !== "absent")
         .length
     : null;
-  const drift = driftState(column);
+  const trial = trialIds(document);
+  const drift = driftState(column, trial);
   const word = reportWord(column.report);
   return {
     name: column.name,
@@ -430,7 +442,7 @@ function reportLine(
     word,
     drift,
     driftWord: driftWord(drift),
-    driftItems: driftItems(column),
+    driftItems: driftItems(column, trial),
     adds: addedRules(column),
     note: drift === "unknown" ? "No report, so its drift is unknown." : null,
     spoken: `${column.name}: report ${word}, ${driftWord(drift)} the imposed set`,
@@ -491,8 +503,10 @@ export function rulesView(document: ComplianceDocument, address: RulesAddress): 
     sort.key === "state" ? [byState, byChecker, byKind, byReach] : [byName],
     (rule) => rule.name,
   );
-  const failing = entries.filter((rule) => rule.state === "failing").length;
-  const count = (state: RuleState) => entries.filter((rule) => rule.state === state).length;
+  // A rule in trial is listed and tagged, and no count holds it.
+  const countedEntries = entries.filter((rule) => !rule.trial);
+  const failing = countedEntries.filter((rule) => rule.state === "failing").length;
+  const count = (state: RuleState) => countedEntries.filter((rule) => rule.state === state).length;
   const reports = document.repositories.map((column, index) => reportLine(document, column, index));
   const imposed = entries.filter((rule) => rule.source === "imposed");
   const drifting = reports.filter((report) => report.drift === "drifts").length;

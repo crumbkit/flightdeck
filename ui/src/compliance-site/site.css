@@ -466,6 +466,9 @@ tr:last-child td {
 .cs-plain:hover {
   text-decoration: underline;
 }
+.cs-plain.cs-link {
+  color: var(--primary);
+}
 
 .cs-ref {
   display: inline-flex;
@@ -502,6 +505,46 @@ dl.cs-kv dd {
   padding: 8px 10px;
   margin: 0;
   white-space: pre-wrap;
+}
+
+/* Trial rows (artboards 60 and 62): a dashed chip on the card's colour,
+   the trial tag, the muted In trial tile, its dashed heading in the matrix
+   and the fifth tile's place. */
+.cs-chip.cs-trial {
+  background: var(--card);
+  border-style: dashed;
+}
+.cs-chip.cs-trial.cs-failing {
+  border-color: var(--failing-foreground);
+}
+.cs-chip.cs-trial.cs-stale {
+  border-color: var(--stale-foreground);
+}
+.cs-chip.cs-trial.cs-current {
+  border-color: var(--current-foreground);
+}
+.cs-chip.cs-trial.cs-quiet {
+  border-color: var(--input);
+}
+.cs-tag-trial {
+  font: 12px var(--mono);
+  color: var(--quiet-foreground);
+  border: 1px dashed var(--input);
+  border-radius: 3px;
+  padding: 0 5px;
+  margin-left: 6px;
+  white-space: nowrap;
+}
+.cs-tiles.cs-five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.cs-tile.cs-muted {
+  background: var(--background);
+  border-style: dashed;
+}
+.cs-mx tr.cs-grp.cs-trial td {
+  background: var(--background);
+  border-top: 1px dashed var(--input);
 }
 
 .cs-visually-hidden {

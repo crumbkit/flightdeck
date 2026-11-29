@@ -90,6 +90,47 @@
   review" or "owed by a decision" under an obligation. A rule whose report
   lacks the field keeps the caption of a v1 report.
 
+## Rules in trial
+
+- A new imposed rule starts in the imposed set's trial folder, and the
+  pages list it without counting it, so a rule can warn before it counts.
+- The config's `[imposed]` table may name the folder as `trial`. When it
+  is left out, the folder is `<root>/imposed/trial`, such as
+  `/rules/imposed/trial`. A `trial` that is not a folder under `root` fails
+  the build with `flightdeck::compliance::trial_outside_root` and the
+  line of the key, and nothing is written.
+- An imposed rule whose path is under the folder is a trial row, and the
+  document gives it `trial: true`. A repository's own rule at such a path
+  is not a trial row.
+- The document's `counts`, each column's `counts` and each group's `state`
+  leave the trial rows out. The document's `trial_counts` holds what the
+  trial rows' cells read. A group with a trial member gives each of its
+  cells `trial_counts`, and a cell whose reaching members are all in trial
+  reads `absent`.
+- A document with no trial row has none of these fields, so it is the
+  document a build wrote before trial rows existed.
+- The Compliance page of a document with trial rows adds:
+  - a note under the headline that says what the trial checks read, with
+    a link to the Trial list. When no counted check fails, the headline
+    says "No counted check fails in" the repositories with a report;
+  - a fifth tile, "In trial, not counted", which keeps only the trial rows
+    in the matrix when pressed;
+  - an "In trial" heading at the end of the matrix, with each trial row's
+    `trial` tag and dashed chips, and a button that shows the written
+    trial rules. The heading names each report that names no trial rule,
+    neither among its rules nor as a rule that reaches no file, because
+    that report was made before the trial rules;
+  - a Trial list beside the Failing list, failing checks first;
+  - the roll-up of each group that holds a trial member, over its counted
+    members, with "+1 trial" beside a state and "trial only" where every
+    member that reaches the repository is in trial.
+- The Rules page and a repository's page tag each trial rule and leave it
+  out of their headlines and tiles. A report's drift marks a trial rule it
+  lacks as "trial, not counted", and that item does not make the report
+  drift.
+- To count a rule, move it out of the trial folder in the rules board. The
+  next build counts it.
+
 ## The files the build writes
 
 `flightdeck compliance build --out <DIR>` writes two files:

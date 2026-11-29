@@ -1,0 +1,227 @@
+<!doctype html>
+<!-- Signed artboards 60, 61 and 62 (version 73206e3ba1e177e7ed36a191926af8380d06e7bf), the Compliance page with trial rows, as the board stores them, with the web fonts' stylesheet removed, and the owner's name and one private repository's name replaced. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trial rows draft</title>
+<style>
+body{margin:0}
+a{color:oklch(46% .15 230);text-decoration:none}a:hover{color:oklch(40% .15 230)}
+.fd{font-family:"IBM Plex Sans",system-ui,sans-serif;color:oklch(18% .015 240);background:oklch(97% .005 240);font-size:14px;line-height:1.45;display:flex;box-sizing:border-box}
+.fd *{box-sizing:border-box}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.rail{width:216px;background:oklch(95.5% .005 240);border-right:1px solid oklch(86% .01 240);padding:20px 14px;display:flex;flex-direction:column;gap:22px}
+.brand{font-weight:600;font-size:15px;padding:0 8px}
+.lab{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:oklch(42% .015 240);margin-bottom:6px}
+.rail .lab{padding:0 8px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;justify-content:space-between;align-items:center;padding:10px 8px;border-radius:3px;color:oklch(18% .015 240)}
+.nav a.on{background:oklch(92% .04 230);color:oklch(30% .1 230);font-weight:500}
+.count{font-size:12px;color:oklch(42% .015 240)}
+.main{flex:1;padding:24px 32px;display:flex;flex-direction:column;gap:14px;min-width:0}
+h1{margin:0;font-size:22px;font-weight:600}
+.sub{color:oklch(42% .015 240)}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid oklch(86% .01 240);border-radius:3px;padding:2px 8px;font-size:12px;background:oklch(99.5% .002 240);white-space:nowrap}
+.chip.blue{background:oklch(92% .04 230);border-color:oklch(92% .04 230);color:oklch(30% .1 230)}
+.chip.amber{background:oklch(94% .07 85);border-color:oklch(94% .07 85);color:oklch(36% .1 75)}
+.chip.red{background:oklch(94% .04 27);border-color:oklch(94% .04 27);color:oklch(42% .18 27)}
+.card{background:oklch(99.5% .002 240);border:1px solid oklch(86% .01 240);border-radius:3px;padding:14px 16px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.gauges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.g{background:oklch(99.5% .002 240);border:1px solid oklch(86% .01 240);border-radius:3px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.g.over{border-color:oklch(76% .15 80);background:oklch(97% .04 85)}
+.big{font:500 22px "JetBrains Mono",monospace}
+.track{height:8px;border-radius:2px;background:oklch(92% .006 240);position:relative;overflow:hidden}
+.fill{position:absolute;left:0;top:0;bottom:0;background:oklch(46% .15 230)}
+.fill.hot{background:oklch(76% .15 80)}
+.advice{border:1px solid oklch(46% .15 230);background:oklch(96% .02 230);border-radius:3px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:16px}
+.btn{background:oklch(46% .15 230);color:oklch(99.5% .002 240);border:0;border-radius:3px;padding:0 16px;height:44px;font:500 14px "IBM Plex Sans",sans-serif;white-space:nowrap}
+.ghost{background:oklch(99.5% .002 240);border:1px solid oklch(58% .012 240);border-radius:3px;padding:0 12px;height:44px;font:13px "IBM Plex Sans",sans-serif;color:oklch(18% .015 240);white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{text-align:left;font-weight:500;color:oklch(42% .015 240);font-size:12px;padding:4px 8px 6px 0;border-bottom:1px solid oklch(86% .01 240)}
+td{padding:5px 8px 5px 0;border-bottom:1px solid oklch(92% .006 240);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.new{font-size:11px;color:oklch(30% .1 230);border:1px dashed oklch(46% .15 230);border-radius:3px;padding:1px 5px;margin-left:6px}
+h2{margin:0}
+.btn{height:32px;padding:0 14px}
+.ghost{height:32px;padding:0 12px}
+.card{display:flex;flex-direction:column;gap:8px}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.cols2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px}
+.chip.green{background:oklch(93% .05 150);border-color:oklch(93% .05 150);color:oklch(32% .1 150)}
+.dot{width:8px;height:8px;border-radius:50%;background:oklch(47% .12 150);display:inline-block}
+.cmp{position:relative;height:8px;width:120px;border-radius:2px;background:oklch(92% .006 240);display:inline-block;vertical-align:middle}
+.cmp b{position:absolute;left:0;top:0;bottom:0;background:oklch(46% .15 230);border-radius:2px 0 0 2px}
+.cmp b.hot{background:oklch(76% .15 80)}
+.cmp u{position:absolute;top:-3px;bottom:-3px;width:2px;background:oklch(18% .015 240);text-decoration:none}
+.cap{font-size:12px;color:oklch(42% .015 240)}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid oklch(92% .006 240)}
+.item:last-child{border-bottom:0}
+.item>div:first-child{min-width:0}
+/* Additions for the standards pages. Text stays at 12px or larger. */
+.lab,.new{font-size:12px}
+.seg{display:inline-flex;align-items:center;gap:4px}
+.seg button{height:32px;padding:0 10px;border:1px solid oklch(86% .01 240);background:oklch(99.5% .002 240);border-radius:3px;font:13px "IBM Plex Sans",sans-serif;color:oklch(18% .015 240);white-space:nowrap}
+.seg button.on{background:oklch(92% .04 230);border-color:oklch(92% .04 230);color:oklch(30% .1 230);font-weight:500}
+.mx th.r,.mx td.r{width:70px;text-align:center;padding-right:0}
+.mx td{padding-top:5px;padding-bottom:5px}
+.list{gap:0}
+.list .lab{margin-bottom:4px!important}
+.list .item{padding:6px 0}
+.dash{color:oklch(58% .012 240)}
+.split{display:inline-flex;height:8px;width:110px;border-radius:2px;overflow:hidden;background:oklch(88% .01 240);vertical-align:middle}
+.split b{background:oklch(46% .15 230)}
+/* Additions for the compliance pages. Text stays at 12px or larger. */
+.ref{display:inline-flex;align-items:center;border:1px solid oklch(86% .01 240);border-radius:3px;padding:1px 6px;font:12px "JetBrains Mono",monospace;background:oklch(95.5% .005 240);color:oklch(30% .015 240);white-space:nowrap}
+.addr{font:12px "JetBrains Mono",monospace;color:oklch(42% .015 240);white-space:nowrap}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tile{background:oklch(99.5% .002 240);border:1px solid oklch(86% .01 240);border-radius:3px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;color:oklch(18% .015 240)}
+.tile .big{font:500 22px "JetBrains Mono",monospace}
+.tile.on{border-color:oklch(46% .15 230);box-shadow:0 0 0 1px oklch(46% .15 230)}
+.mx th.r,.mx td.r{width:82px;text-align:center;padding-right:4px}
+.mx td.r .cap{display:block;margin-top:2px;white-space:nowrap}
+.mx tr.grp td{background:oklch(95.5% .005 240);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:oklch(42% .015 240);padding:5px 8px}
+.mx td.name{padding-left:8px}
+.kind{font-size:12px;color:oklch(42% .015 240)}
+.mono,.addr,.ref{font-variant-ligatures:none}
+.open{font-size:12px;color:oklch(36% .1 75);border:1px dashed oklch(62% .12 75);border-radius:3px;padding:1px 6px;white-space:nowrap}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:14px;align-items:start}
+.colm{display:flex;flex-direction:column;gap:14px;min-width:0}
+.num{font-family:"JetBrains Mono",monospace;font-size:12px;white-space:nowrap}
+dl.kv{display:grid;grid-template-columns:110px minmax(0,1fr);gap:4px 12px;margin:0;font-size:13px}
+dl.kv dt{color:oklch(42% .015 240)}
+dl.kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.chip.state{min-width:58px;justify-content:center}
+/* Canvas frame for these drafts: the same label above each artboard as the Flightdeck canvas. */
+:root{--paper:oklch(93% .006 240)}
+body{background:var(--paper);padding:24px;display:flex;flex-direction:column;gap:40px}
+.ab-label{font:500 13px "IBM Plex Sans",sans-serif;color:oklch(30% .015 240);margin:0 0 8px}
+.ab-note{font:12px "IBM Plex Sans",sans-serif;color:oklch(42% .015 240);margin:0 0 8px;max-width:1200px}
+.ab{overflow:auto;max-width:100%}
+.fd{width:1200px}
+.fd .main{padding:24px 28px}
+/* New for trial rows: a dashed chip, the "trial" tag, the muted tile and the Trial list. */
+.chip.state.trial{background:oklch(99.5% .002 240);border-style:dashed}
+.chip.state.trial.red{border-color:oklch(62% .16 27);color:oklch(42% .18 27)}
+.chip.state.trial.amber{border-color:oklch(62% .12 75);color:oklch(36% .1 75)}
+.chip.state.trial.green{border-color:oklch(55% .1 150);color:oklch(32% .1 150)}
+.tag-trial{font:12px "JetBrains Mono",monospace;color:oklch(36% .02 240);border:1px dashed oklch(58% .012 240);border-radius:3px;padding:0 5px;margin-left:6px}
+.tile.muted{background:oklch(97% .005 240);border-style:dashed}
+.mx tr.grp.trial td{background:oklch(97% .005 240);border-top:1px dashed oklch(58% .012 240)}
+.tiles.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+/* New for the board column: the column's tag and its header. */
+.tag-board{display:block;font:12px "JetBrains Mono",monospace;color:oklch(30% .1 230);margin-top:2px}
+.mx th.r.boardcol,.mx td.r.boardcol{background:oklch(96% .02 230)}
+.errline{font:13px "JetBrains Mono",monospace;color:oklch(42% .18 27);background:oklch(97% .02 27);border:1px solid oklch(94% .04 27);border-radius:3px;padding:10px 12px}
+</style>
+</head>
+<body>
+
+<section>
+<p class="ab-label">60 · Compliance with trial rows · normal</p>
+<p class="ab-note">Real data: live <span class="mono">board rules report</span> of crumbkit/board, flightdeck, multiverse, deadband and starmap on 29 Nov 2026, 5 of the 16 repositories in the config. Every failing and stale cell in these five reports belongs to a rule under /rules/imposed/trial/. Elements marked <span class="new">new</span> are what this change adds to artboard 46 (version 33); the rest is unchanged, and the rail is left out here.</p>
+<div class="ab"><div class="fd"><div class="main">
+<div>
+<div class="sub">Compliance</div>
+<div class="row" style="justify-content:space-between;flex-wrap:nowrap">
+<h1>No counted check fails in 5 repositories, and none is stale</h1>
+<div class="row" style="flex-wrap:nowrap"><span class="cap">Read 4 min ago</span><button class="ghost" type="button">Check again</button></div>
+</div>
+<div class="cap">11 trial checks fail and 2 are stale. Trial rules warn first and are left out of these counts. <a href="#trial">See the trial list</a><span class="new">new</span></div>
+</div>
+<div class="tiles five">
+<a class="tile" href="#failing"><span>Failing</span><span class="row"><span class="big">0</span><span class="chip red">failing</span></span></a>
+<a class="tile" href="#stale"><span>Stale</span><span class="row"><span class="big">0</span><span class="chip amber">stale</span></span></a>
+<a class="tile" href="#current"><span>Current</span><span class="row"><span class="big">27</span><span class="chip green">current</span></span></a>
+<a class="tile" href="#written"><span>Written rules, no checker</span><span class="big">48</span></a>
+<a class="tile muted" href="#trial"><span>In trial, not counted<span class="new">new</span></span><span class="row"><span class="big">13</span><span class="cap">11 failing · 2 stale</span></span></a>
+</div>
+<div class="card">
+<div class="head"><div class="lab" style="margin:0">Rules and checks by repository · 5 repositories</div><span class="cap">Under a suite's state: age of its newest clean run · commits since that run.</span></div>
+<table class="mx">
+<thead><tr><th style="padding-left:8px">Rule or check</th><th style="width:170px">Checker</th><th class="r"><a href="#">board</a></th><th class="r"><a href="#">flightdeck</a></th><th class="r"><a href="#">multiverse</a></th><th class="r"><a href="#">deadband</a></th><th class="r"><a href="#">starmap</a></th></tr></thead>
+<tbody>
+<tr class="grp"><td colspan="7">Rules measured on each check</td></tr>
+<tr><td class="name">An AGENTS.md has at most 200 words</td><td class="kind">budget · words</td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td><td class="r"><span class="chip state green">current</span></td><td class="r dash">–</td></tr>
+<tr><td class="name">Node version file</td><td class="kind">version</td><td class="r"><span class="chip state green">current</span></td><td class="r"><span class="chip state green">current</span></td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td></tr>
+<tr><td colspan="7" class="cap" style="padding-left:8px">… 25 more counted rows, as artboard 46 draws them</td></tr>
+<tr class="grp trial"><td colspan="7">In trial · warns only, not counted in the headline, the tiles, the column counts or a group <span class="new">new</span></td></tr>
+<tr><td class="name">Each board holds at most 20 open questions waiting on the owner<span class="tag-trial">trial</span></td><td class="kind">zero · questions</td><td class="r"><span class="chip state trial red">failing</span><span class="cap">102 open</span></td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td></tr>
+<tr><td class="name">Each Markdown file under docs/ holds at most 3,200 words<span class="tag-trial">trial</span></td><td class="kind">budget · words</td><td class="r"><span class="chip state trial red">failing</span></td><td class="r"><span class="chip state trial green">current</span></td><td class="r dash">–</td><td class="r"><span class="chip state trial red">failing</span></td><td class="r"><span class="chip state trial red">failing</span></td></tr>
+<tr><td class="name">A docs tree has at most four levels<span class="tag-trial">trial</span></td><td class="kind">budget · words</td><td class="r"><span class="chip state trial red">failing</span></td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td></tr>
+<tr><td class="name">Each SKILL.md holds at most 2,350 words<span class="tag-trial">trial</span></td><td class="kind">budget · words</td><td class="r"><span class="chip state trial red">failing</span></td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td></tr>
+<tr><td class="name">DOCS.md holds at most 400 words<span class="tag-trial">trial</span></td><td class="kind">budget · words</td><td class="r"><span class="chip state trial green">current</span></td><td class="r"><span class="chip state trial green">current</span></td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td></tr>
+<tr><td class="name">Agents using Board meet at most 1.35 refusals per agent-hour<span class="tag-trial">trial</span></td><td class="kind">zero · friction audit</td><td class="r"><span class="chip state trial red">failing</span></td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td></tr>
+<tr><td class="name">Agents using mxv meet at most 0.105 refusals per agent-hour<span class="tag-trial">trial</span></td><td class="kind">zero · friction audit</td><td class="r dash">–</td><td class="r dash">–</td><td class="r"><span class="chip state trial red">failing</span></td><td class="r dash">–</td><td class="r dash">–</td></tr>
+<tr><td class="name">Agents using the other tools stay under their friction targets<span class="tag-trial">trial</span></td><td class="kind">zero · friction audit</td><td class="r dash">–</td><td class="r"><span class="chip state trial green">current</span></td><td class="r dash">–</td><td class="r"><span class="chip state trial green">current</span></td><td class="r"><span class="chip state trial green">current</span></td></tr>
+<tr><td class="name">A release asks for no manual step in each board<span class="tag-trial">trial</span></td><td class="kind">zero</td><td class="r"><span class="chip state trial red">failing</span></td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td></tr>
+<tr><td class="name">No write refused for a harmless schema reason<span class="tag-trial">trial</span></td><td class="kind">zero</td><td class="r"><span class="chip state trial red">failing</span></td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td></tr>
+<tr><td class="name">board changes.open under 1 s at p90<span class="tag-trial">trial</span></td><td class="kind">zero · speed check</td><td class="r"><span class="chip state trial red">failing</span><span class="cap">no measure</span></td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td></tr>
+<tr><td class="name">Every refusal code has a class<span class="tag-trial">trial</span></td><td class="kind">zero</td><td class="r"><span class="chip state trial amber">stale</span><span class="cap">no run</span></td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td></tr>
+<tr><td class="name">A mod's session-start block stays within its budget<span class="tag-trial">trial</span></td><td class="kind">zero</td><td class="r"><span class="chip state trial amber">stale</span><span class="cap">no run</span></td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td></tr>
+<tr><td class="name" colspan="2"><button class="ghost" type="button">Show 5 written trial rules ▸</button></td><td colspan="5" class="cap">docs-architecture, docs-lifecycle, docs-no-line-citations, docs-reference, docs-security</td></tr>
+</tbody></table>
+</div>
+<div class="cols2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+<div class="card list" id="failing"><div class="head"><div class="lab" style="margin:0">Failing now · 0</div><span class="cap">Rules first, then suites</span></div><div class="cap">No counted check fails.</div></div>
+<div class="card list" id="trial"><div class="head"><div class="lab" style="margin:0">Trial · 11 failing, 2 stale <span class="new">new</span></div><span class="cap">Warns only</span></div>
+<div class="item"><div><a class="mono" href="#">board</a> · At most 20 open questions waiting on the owner<div class="cap">102 questions are open.</div></div><a class="cap" href="#">Open</a></div>
+<div class="item"><div><a class="mono" href="#">deadband</a> · Each docs/ file at most 3,200 words<div class="cap">One file is over.</div></div><a class="cap" href="#">Open</a></div>
+<div class="item"><div><a class="mono" href="#">multiverse</a> · mxv friction targets<div class="cap">The friction audit measured more than 0.105 refusals per agent-hour.</div></div><a class="cap" href="#">Open</a></div>
+<div class="item"><div><a class="mono" href="#">board</a> · Every refusal code has a class<div class="cap">Stale: no run yet.</div></div><a class="cap" href="#">Open</a></div>
+<div class="item"><div class="cap">… 9 more, failing first</div></div>
+</div>
+</div>
+<div class="card"><div class="head"><div class="lab" style="margin:0">Group roll-up · Goals set on 28 and 29 November</div><span class="cap">Counts only counted members<span class="new">new</span></span></div>
+<table class="mx"><thead><tr><th style="padding-left:8px">Group</th><th class="r">board</th><th class="r">flightdeck</th><th class="r">multiverse</th><th class="r">deadband</th><th class="r">starmap</th></tr></thead>
+<tbody><tr><td class="name">Goals set on 28 and 29 November<div class="cap">10 members, 8 in trial</div></td>
+<td class="r"><span class="cap">trial only</span><span class="cap">8 failing</span></td>
+<td class="r"><span class="cap">trial only</span><span class="cap">1 current</span></td>
+<td class="r"><span class="cap">trial only</span><span class="cap">1 failing</span></td>
+<td class="r"><span class="chip state green">current</span><span class="cap">+1 trial</span></td>
+<td class="r"><span class="cap">trial only</span><span class="cap">1 current</span></td></tr></tbody></table>
+<div class="cap">A cell reads "trial only" when every member that reaches the repository is in trial. Today the board column reads failing for this group.</div>
+</div>
+</div></div></div>
+</section>
+
+<section>
+<p class="ab-label">61 · Compliance with trial rows · empty: no rule in the trial folder</p>
+<p class="ab-note">When no row's id is under the trial folder, the page is artboard 46 exactly: no fifth tile, no In trial heading, no Trial list and no note under the headline. Counts below are the five repositories' counted rows from 29 Nov.</p>
+<div class="ab"><div class="fd"><div class="main">
+<div><div class="sub">Compliance</div><h1>No check fails in 5 repositories, and none is stale</h1></div>
+<div class="tiles">
+<a class="tile"><span>Failing</span><span class="row"><span class="big">0</span><span class="chip red">failing</span></span></a>
+<a class="tile"><span>Stale</span><span class="row"><span class="big">0</span><span class="chip amber">stale</span></span></a>
+<a class="tile"><span>Current</span><span class="row"><span class="big">27</span><span class="chip green">current</span></span></a>
+<a class="tile"><span>Written rules, no checker</span><span class="big">48</span></a>
+</div>
+<div class="card"><div class="lab" style="margin:0">Rules and checks by repository · 5 repositories</div><div class="cap">The matrix as artboard 46, with no In trial heading.</div></div>
+</div></div></div>
+</section>
+
+<section>
+<p class="ab-label">62 · Compliance with trial rows · degraded</p>
+<p class="ab-note">Two real conditions. First, the reports fetched on 28 Nov at 00:49 predate the trial rules, so a column read from such a report has no trial cells; its cells draw a dash and the In trial heading says which reports are older. Second, a column with no current report draws its trial cells as "no report", in the trial style, and they stay out of the counts like every trial cell.</p>
+<div class="ab"><div class="fd"><div class="main">
+<div><div class="sub">Compliance</div><h1>No counted check fails in 3 repositories, and 1 has no current report</h1>
+<div class="cap">4 trial checks fail. Trial rules are left out of these counts. <a href="#">See the trial list</a></div></div>
+<div class="card">
+<table class="mx">
+<thead><tr><th style="padding-left:8px">Rule or check</th><th style="width:170px">Checker</th><th class="r">board</th><th class="r">older-app</th><th class="r">flightdeck</th><th class="r">deadband</th></tr></thead>
+<tbody>
+<tr class="grp trial"><td colspan="6">In trial · not counted · older-app's report is from 28 Nov, before the trial rules, so it shows none <span class="new">new</span></td></tr>
+<tr><td class="name">Each Markdown file under docs/ holds at most 3,200 words<span class="tag-trial">trial</span></td><td class="kind">budget · words</td><td class="r"><span class="chip state trial red">failing</span></td><td class="r dash">–</td><td class="r"><span class="chip state trial green">current</span></td><td class="r"><span class="chip state trial amber">no report</span></td></tr>
+<tr><td class="name">Each SKILL.md holds at most 2,350 words<span class="tag-trial">trial</span></td><td class="kind">budget · words</td><td class="r"><span class="chip state trial red">failing</span></td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td></tr>
+</tbody></table>
+<div class="cap">deadband's newest run uploaded no report, so its column reads no report, as artboard 52 says. Its trial cells say so too and are not counted.</div>
+</div>
+<div class="card list"><div class="head"><div class="lab" style="margin:0">Trial · 4 failing</div></div>
+<div class="cap">Reports older than the trial rules: older-app (28 Nov). Fetch again to see them.</div></div>
+</div></div></div>
+</section>
+
+</body>
+</html>

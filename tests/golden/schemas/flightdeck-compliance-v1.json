@@ -871,7 +871,7 @@
           "type": "string"
         },
         "counts": {
-          "description": "How many rule and suite cells read each state, in every column.",
+          "description": "How many rule and suite cells read each state, in every column,\nleaving out the trial rows' cells.",
           "$ref": "#/$defs/StateCounts"
         },
         "groups": {
@@ -930,6 +930,17 @@
         "title": {
           "description": "The pages' title, from the config.",
           "type": "string"
+        },
+        "trial_counts": {
+          "description": "How many of the trial rows' cells read each state, in every column;\nabsent when no row is in trial.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StateCounts"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "warnings": {
           "description": "Each place where two reports disagree about a rule, in the order the\nbuild met them; absent when there is none. A warning leaves the exit\ncode at 0.",
@@ -1115,8 +1126,19 @@
           "type": "string"
         },
         "state": {
-          "description": "The worst state of the members' cells in this repository, or\n`absent` when no member reaches it.",
+          "description": "The worst state of the members' cells in this repository, leaving\nout the members in trial, or `absent` when no other member reaches\nit.",
           "$ref": "#/$defs/CellState"
+        },
+        "trial_counts": {
+          "description": "How many of the group's trial members' cells in this repository read\neach state; absent when no member of the group is in trial.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StateCounts"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -1435,7 +1457,7 @@
           ]
         },
         "counts": {
-          "description": "How many of the column's rule and suite cells read each state.",
+          "description": "How many of the column's rule and suite cells read each state,\nleaving out the trial rows' cells.",
           "$ref": "#/$defs/StateCounts"
         },
         "drift": {
@@ -1691,6 +1713,10 @@
           "items": {
             "$ref": "#/$defs/Target"
           }
+        },
+        "trial": {
+          "description": "Whether the row is an imposed rule under the config's trial folder,\nwhich no count holds; absent when it is not.",
+          "type": "boolean"
         }
       },
       "required": [

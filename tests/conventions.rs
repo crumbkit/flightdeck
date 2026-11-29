@@ -85,6 +85,10 @@ const UNPROVOKED_RECOVERIES: &[Unprovoked<'_>] = &[
         "Only a FLIGHTDECK_PORT that is not a port provokes it, and a command line sets no variable; tests/open.rs provokes the code.",
     ),
     Unprovoked::new(crumbkit_flightdeck::compliance::CONFIG_INVALID, NEEDS_FILES),
+    Unprovoked::new(
+        crumbkit_flightdeck::compliance::TRIAL_OUTSIDE_ROOT,
+        NEEDS_FILES,
+    ),
     Unprovoked::new(crumbkit_flightdeck::compliance::OUT_FAILED, NEEDS_FILES),
     Unprovoked::new(crumbkit_flightdeck::compliance::NO_PAGE, NEEDS_TEMPLATE),
     Unprovoked::new(crumbkit_flightdeck::compliance::fetch::NO_GH, NEEDS_NO_GH),
@@ -133,6 +137,10 @@ const UNTWINNED: &[Unprovoked<'_>] = &[
         "Only a FLIGHTDECK_PORT that is not a port provokes it, and a command line sets no variable; tests/open.rs provokes the code.",
     ),
     Unprovoked::new(crumbkit_flightdeck::compliance::CONFIG_INVALID, NEEDS_FILES),
+    Unprovoked::new(
+        crumbkit_flightdeck::compliance::TRIAL_OUTSIDE_ROOT,
+        NEEDS_FILES,
+    ),
     Unprovoked::new(crumbkit_flightdeck::compliance::OUT_FAILED, NEEDS_FILES),
     Unprovoked::new(crumbkit_flightdeck::compliance::NO_PAGE, NEEDS_TEMPLATE),
     Unprovoked::new(crumbkit_flightdeck::compliance::fetch::NO_GH, NEEDS_NO_GH),

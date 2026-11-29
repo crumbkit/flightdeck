@@ -6,6 +6,7 @@ import {
   REFUSAL_CODE,
   refusedSampleJson,
   sampleJson,
+  trialSampleJson,
 } from "../../tests/fixtures/compliance/sample.ts";
 import { DOCUMENT_ID, inlineSource } from "./inlineSource.ts";
 import { Site } from "./Site.tsx";
@@ -584,5 +585,92 @@ describe("the pages as the signed artboards 52, 54 and 55 order and word them", 
     const detail = screen.getByRole("region", { name: /^Failing · A Python file/ });
     const terms = [...detail.querySelectorAll("dt")].map((term) => term.textContent);
     expect(terms).toEqual(["Rule", "Requirement", "Purpose", "Applies to", "Measured at"]);
+  });
+});
+
+describe("the Compliance page of a document with trial rows (artboards 60 and 62)", () => {
+  it("says no counted check fails and notes the trial checks under the headline", async () => {
+    await drawAt("#/", trialSampleJson());
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "No counted check fails in 7 repositories, 3 are stale, and 1 has no current report",
+    );
+    expect(
+      screen.getByText(/trial checks fail and .* stale\. Trial rules warn first/).textContent,
+    ).toBe(
+      "5 trial checks fail and 3 are stale. Trial rules warn first and are left out of these counts. See the trial list",
+    );
+  });
+
+  it("draws a fifth, muted tile of the trial checks that keeps the trial rows alone when pressed", async () => {
+    await drawAt("#/", trialSampleJson());
+    const tile = screen.getByRole("button", { name: /^In trial, not counted/ });
+    expect(tile.className).toContain("cs-muted");
+    expect(tile.textContent).toBe("In trial, not counted85 failing · 3 stale");
+    expect(tile.parentElement?.className).toBe("cs-tiles cs-five");
+    await userEvent.click(tile);
+    expect(window.location.hash).toBe("#/?tile=trial");
+    expect(matrixRowNames().every((name) => name.endsWith("trial"))).toBe(true);
+  });
+
+  it("draws the trial rows under the In trial heading at the end of the matrix, with the trial tag and dashed chips", async () => {
+    await drawAt("#/", trialSampleJson());
+    const rows = within(matrix()).getAllByRole("row");
+    const heading = rows.findIndex((row) => row.classList.contains("cs-trial"));
+    expect(rows[heading]?.textContent).toBe(
+      "In trial · warns only, not counted in the headline, the tiles, the column counts or a group",
+    );
+    const after = rows.slice(heading + 1).filter((row) => !row.hidden);
+    const names = after.map((row) => within(row).queryAllByRole("cell")[0]?.textContent ?? "");
+    expect(names.slice(0, 4).every((name) => name.endsWith("trial"))).toBe(true);
+    const chips = after[0]?.querySelectorAll(".cs-chip.cs-trial") ?? [];
+    expect(chips.length).toBeGreaterThan(0);
+    const before = rows.slice(0, heading);
+    expect(before.some((row) => row.querySelector(".cs-tag-trial") !== null)).toBe(false);
+  });
+
+  it("opens the written trial rules from the button beside their names", async () => {
+    await drawAt("#/", trialSampleJson());
+    const toggle = screen.getByRole("button", { name: "Show 1 written trial rule ▸" });
+    expect(toggle.closest("tr")?.textContent).toContain("down-step");
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(toggle.textContent).toBe("Hide the 1 written trial rule ▾");
+  });
+
+  it("lists the trial checks in a Trial list beside Failing, and says no counted check fails", async () => {
+    await drawAt("#/", trialSampleJson());
+    const failing = screen.getByRole("region", { name: /^Failing/ });
+    expect(within(failing).getByText("No counted check fails.")).toBeInTheDocument();
+    const trial = screen.getByRole("region", { name: "Trial · 5 failing, 3 stale" });
+    expect(within(trial).getByText("Warns only")).toBeInTheDocument();
+    expect(trial.querySelectorAll(".cs-item").length).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole("button", { name: "See the trial list" }));
+    expect(trial).toHaveFocus();
+  });
+
+  it("rolls the group up over its counted members and says where only trial members reach", async () => {
+    await drawAt("#/", trialSampleJson());
+    const card = screen.getByRole("region", { name: /^Group roll-up/ });
+    expect(within(card).getByText("Counts only counted members")).toBeInTheDocument();
+    expect(within(card).getByText("6 members, 5 in trial")).toBeInTheDocument();
+    expect(within(card).getAllByText("trial only").length).toBeGreaterThan(0);
+    expect(within(card).getAllByText(/^\+\d trial$/).length).toBeGreaterThan(0);
+  });
+
+  it("tags a trial rule on the Rules page", async () => {
+    await drawAt("#/rules", trialSampleJson());
+    const row = screen.getByText("/rules/python/file-size").closest("tr");
+    expect(row?.querySelector(".cs-tag-trial")?.textContent).toBe("trial");
+  });
+});
+
+describe("the Compliance page of a document with no trial row (artboard 61)", () => {
+  it("draws no trial note, no fifth tile, no In trial heading, no Trial list and no roll-up", async () => {
+    await drawAt("#/");
+    expect(screen.queryByText(/Trial rules warn first/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /^In trial/ })).toBeNull();
+    expect(matrix().querySelector(".cs-trial")).toBeNull();
+    expect(screen.queryByRole("region", { name: /^Trial/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: /^Group roll-up/ })).toBeNull();
   });
 });

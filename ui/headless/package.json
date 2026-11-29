@@ -27,7 +27,8 @@
     "./control": "./src/control.ts",
     "./groups": "./src/groups.ts",
     "./snapshot": "./src/snapshot.ts",
-    "./runs": "./src/runs.ts"
+    "./runs": "./src/runs.ts",
+    "./trial": "./src/trial.ts"
   },
   "publishConfig": {
     "exports": {
@@ -74,6 +75,10 @@
       "./runs": {
         "types": "./dist/runs.d.ts",
         "default": "./dist/runs.js"
+      },
+      "./trial": {
+        "types": "./dist/trial.d.ts",
+        "default": "./dist/trial.js"
       }
     }
   },

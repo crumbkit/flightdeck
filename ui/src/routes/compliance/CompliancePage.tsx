@@ -2,7 +2,10 @@
 // artboard 46): the headline, the Show and Group filters, the count tiles
 // that narrow the matrix, the matrix of rules and checks by repository, and
 // the lists of failing checks, repositories without a current report and
-// stale checks. The headless view supplies every word.
+// stale checks. A document with trial rows (signed artboards 60 and 62) adds
+// the trial note, the In trial tile, the In trial section of the matrix, the
+// Trial list and the roll-up of the groups that hold a trial member. The
+// headless view supplies every word.
 
 import {
   type CheckItem,
@@ -11,13 +14,28 @@ import {
 } from "@crumbkit/flightdeck-headless/compliance";
 import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
 import type { MatrixRow } from "@crumbkit/flightdeck-headless/matrix";
+import type { TrialRollUp } from "@crumbkit/flightdeck-headless/trial";
 import { shortName } from "@crumbkit/flightdeck-headless/words";
 import { useCompliance } from "@crumbkit/flightdeck-react/useCompliance";
 import { counted } from "@crumbkit/ui/a11y";
-import { Fragment, useMemo } from "react";
+import { Fragment, useMemo, useRef } from "react";
 import { joinSearch, sharedSource } from "@/compliance-site/address";
-import { type Filters, filtersAddress, groupsOf, shownColumns, shownRows } from "./filters.ts";
-import { PhraseText, RepositoryLink, RunLink, repositoryHash, StateChip } from "./parts.tsx";
+import {
+  type Filters,
+  filtersAddress,
+  groupsOf,
+  shownColumns,
+  shownRows,
+  shownTrialRows,
+} from "./filters.ts";
+import {
+  PhraseText,
+  RepositoryLink,
+  RunLink,
+  repositoryHash,
+  StateChip,
+  TrialTag,
+} from "./parts.tsx";
 
 /** What every page of the site is given: the document and its page's query. */
 export interface PageProps {
@@ -63,7 +81,10 @@ function MatrixLine({
   const suite = row.section === "suite";
   return (
     <tr>
-      <td className="cs-name">{row.name}</td>
+      <td className="cs-name">
+        {row.name}
+        {row.trial ? <TrialTag /> : null}
+      </td>
       <td className="cs-kind">
         {suite ? (
           <span className="cs-mono" style={{ fontSize: 12 }}>
@@ -88,7 +109,11 @@ function MatrixLine({
         if (column.report === "no_report" || column.report === "invalid_report") {
           return (
             <td key={cell.repository} className="cs-r">
-              <span className="cs-cap">{cell.word}</span>
+              {row.trial ? (
+                <StateChip word={cell.word} trial />
+              ) : (
+                <span className="cs-cap">{cell.word}</span>
+              )}
             </td>
           );
         }
@@ -99,7 +124,7 @@ function MatrixLine({
               href={repositoryHash(column.name, cellRule(row, column.name))}
               aria-label={refused === null ? cell.spoken : `${cell.spoken}, ${refused}`}
             >
-              <StateChip word={cell.word} />
+              <StateChip word={cell.word} trial={row.trial} />
             </a>
             {refused === null ? null : (
               <span className="cs-cap cs-mono" aria-hidden="true">
@@ -169,6 +194,79 @@ function MissingLine({
   );
 }
 
+/** The roll-up of the groups that hold a trial member, over the repositories the filters keep. */
+function RollUpCard({
+  document,
+  rollUp,
+  columns,
+}: {
+  readonly document: ComplianceDocument;
+  readonly rollUp: TrialRollUp;
+  readonly columns: readonly number[];
+}) {
+  return (
+    <section className="cs-card" aria-labelledby="rollup-heading">
+      <div className="cs-head">
+        <h2 className="cs-lab" id="rollup-heading">
+          {rollUp.heading}
+        </h2>
+        <span className="cs-cap">{rollUp.caption}</span>
+      </div>
+      <div className="cs-scroll">
+        <table className="cs-mx">
+          <thead>
+            <tr>
+              <th className="cs-name" scope="col">
+                Group
+              </th>
+              {columns.map((index) => (
+                <th key={index} className="cs-r" scope="col">
+                  {document.repositories[index]?.name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rollUp.groups.map((group) => (
+              <tr key={group.id}>
+                <td className="cs-name">
+                  {group.title}
+                  <div className="cs-cap">{group.members}</div>
+                </td>
+                {columns.map((index) => {
+                  const cell = group.cells[index];
+                  if (cell === undefined) return <td key={index} className="cs-r" />;
+                  return (
+                    <td
+                      key={cell.repository}
+                      className={cell.kind === "absent" ? "cs-r cs-dash" : "cs-r"}
+                    >
+                      <span aria-hidden="true">
+                        {cell.kind === "state" ? (
+                          <StateChip word={cell.word} />
+                        ) : (
+                          <span className={cell.kind === "trial" ? "cs-cap" : undefined}>
+                            {cell.word}
+                          </span>
+                        )}
+                        {cell.caption === null ? null : (
+                          <span className="cs-cap">{cell.caption}</span>
+                        )}
+                      </span>
+                      <span className="cs-visually-hidden">{cell.spoken}</span>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="cs-cap">{rollUp.note}</div>
+    </section>
+  );
+}
+
 /** The Compliance page of `document`, with its filters in `search`. */
 export function CompliancePage({ document, search, navigate }: PageProps) {
   const filters = filtersAddress.parse(search);
@@ -195,12 +293,30 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
   const failing = view.failing.items.filter((item) => keeps(item.repositories));
   const stale = view.stale.items.filter((item) => keeps(item.repositories));
   const missing = view.missing.items.filter((item) => shownNames.has(item.repository));
+  const trial = view.trial;
+  const trialRows = trial === null ? [] : shownTrialRows(trial.rows, filters);
+  const trialWritten = trial === null ? [] : shownTrialRows(trial.written.rows, filters);
+  const trialItems = trial === null ? [] : trial.items.filter((item) => keeps(item.repositories));
+  const trialList = useRef<HTMLElement>(null);
   const imposed = document.imposed;
   return (
     <>
       <div>
         <div className="cs-sub">Compliance</div>
         <h1>{view.headline}</h1>
+        {view.trialNote === null ? null : (
+          <div className="cs-cap">
+            {view.trialNote}{" "}
+            <button
+              type="button"
+              className="cs-plain cs-link"
+              // Focus scrolls the list into view and moves a keyboard there.
+              onClick={() => trialList.current?.focus()}
+            >
+              {view.trialLink}
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="cs-row cs-between cs-nowrap">
@@ -241,21 +357,29 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
       </div>
 
       {/* biome-ignore lint/a11y/useSemanticElements: the tiles are toggle buttons that narrow the matrix. */}
-      <div className="cs-tiles" role="group" aria-label="Filter the matrix by state">
+      <div
+        className={view.tiles.length === 5 ? "cs-tiles cs-five" : "cs-tiles"}
+        role="group"
+        aria-label="Filter the matrix by state"
+      >
         {view.tiles.map((tile) => {
           const on = filters.tile === tile.key;
           return (
             <button
               key={tile.key}
               type="button"
-              className="cs-tile"
+              className={tile.key === "trial" ? "cs-tile cs-muted" : "cs-tile"}
               aria-pressed={on}
               onClick={() => change({ tile: on ? "all" : tile.key })}
             >
               <span>{tile.label}</span>
               <span className="cs-row">
                 <span className="cs-big">{tile.count}</span>
-                <StateChip word={tile.word} />
+                {tile.caption === undefined ? (
+                  <StateChip word={tile.word} />
+                ) : (
+                  <span className="cs-cap">{tile.caption}</span>
+                )}
               </span>
             </button>
           );
@@ -360,6 +484,37 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
                 ))}
               </tbody>
             )}
+            {trial === null || trialRows.length + trialWritten.length === 0 ? null : (
+              <tbody>
+                <tr className="cs-grp cs-trial">
+                  <td colSpan={span}>{trial.heading}</td>
+                </tr>
+                {trialRows.map((row) => (
+                  <MatrixLine key={row.key} document={document} row={row} columns={columns} />
+                ))}
+                {trialWritten.length === 0 ? null : (
+                  <tr>
+                    <td className="cs-name" colSpan={2}>
+                      <button className="cs-ghost" {...page.getTrialWrittenToggleProps()}>
+                        {page.trialWrittenOpen
+                          ? `Hide the ${counted(trialWritten.length, "written trial rule")} ▾`
+                          : `Show ${counted(trialWritten.length, "written trial rule")} ▸`}
+                      </button>
+                    </td>
+                    <td colSpan={columns.length} className="cs-cap">
+                      {trialWritten.map((row) => shortName(row.id)).join(", ")}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            )}
+            {trial === null || trialWritten.length === 0 ? null : (
+              <tbody {...page.getTrialWrittenRegionProps()}>
+                {trialWritten.map((row) => (
+                  <MatrixLine key={row.key} document={document} row={row} columns={columns} />
+                ))}
+              </tbody>
+            )}
           </table>
         </div>
         <div className="cs-row">
@@ -378,8 +533,30 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
           {failing.map((item) => (
             <CheckLine key={item.key} document={document} item={item} />
           ))}
+          {failing.length === 0 && view.failing.empty !== null ? (
+            <div className="cs-cap">{view.failing.empty}</div>
+          ) : null}
         </section>
         <div className="cs-colm">
+          {trial === null ? null : (
+            <section
+              className="cs-card cs-list"
+              aria-labelledby="trial-heading"
+              ref={trialList}
+              tabIndex={-1}
+            >
+              <div className="cs-head">
+                <h2 className="cs-lab" id="trial-heading">
+                  {trial.listHeading}
+                </h2>
+                <span className="cs-cap">{trial.listCaption}</span>
+              </div>
+              {trial.older === null ? null : <div className="cs-cap">{trial.older}</div>}
+              {trialItems.map((item) => (
+                <CheckLine key={item.key} document={document} item={item} />
+              ))}
+            </section>
+          )}
           <section className="cs-card cs-list" aria-labelledby="missing-heading">
             <div className="cs-head">
               <h2 className="cs-lab" id="missing-heading">
@@ -403,6 +580,10 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
           </section>
         </div>
       </div>
+
+      {view.rollUp === null ? null : (
+        <RollUpCard document={document} rollUp={view.rollUp} columns={columns} />
+      )}
 
       <div className="cs-cap">
         Built against {imposed.name} in <span className="cs-mono">{imposed.from}</span>

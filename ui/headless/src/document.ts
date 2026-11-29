@@ -10,6 +10,7 @@ import {
   ComplianceDocumentSchema,
   ComplianceEnvelopeSchema,
   type DriftSchema,
+  type GroupCellSchema,
   type GroupSchema,
   type ReportStateSchema,
   RepositoryColumnSchema,
@@ -82,6 +83,9 @@ export type Row = z.infer<typeof PageRowSchema>;
 
 /** One group of rules and its roll-up in each repository. */
 export type Group = z.infer<typeof GroupSchema>;
+
+/** One group's roll-up in one repository. */
+export type GroupCell = z.infer<typeof GroupCellSchema>;
 
 const PageDocumentSchema = ComplianceDocumentSchema.extend({
   built_at: timeSchema,

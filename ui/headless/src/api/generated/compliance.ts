@@ -125,6 +125,7 @@ export const GroupCellSchema = z.object({
   counts: z.record(z.string(), z.number().int().nonnegative()).nullable(),
   repository: z.string(),
   state: CellStateSchema,
+  trial_counts: StateCountsSchema.nullable().optional(),
 });
 
 /** One group of rules and its roll-up in each repository. */
@@ -251,6 +252,7 @@ export const RowSchema = z.object({
   show: z.string().nullable(),
   source: RuleSourceSchema.nullable(),
   targets: z.array(TargetSchema).nullable().optional(),
+  trial: z.boolean().optional(),
 });
 
 /** The files that `--out` wrote, as the printed document names them. */
@@ -276,6 +278,7 @@ export const ComplianceDocumentSchema = z.object({
   site: SiteFilesSchema.nullable().optional(),
   stale_after_days: z.number().int().nonnegative(),
   title: z.string(),
+  trial_counts: StateCountsSchema.nullable().optional(),
   warnings: z.array(BuildWarningSchema).optional(),
 });
 
