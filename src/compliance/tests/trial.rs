@@ -216,3 +216,27 @@ fn a_trial_folder_outside_the_root_is_refused_at_its_line() {
         assert_eq!(problem.line, Some(line), "{folder}: {}", problem.message);
     }
 }
+
+#[test]
+fn the_summary_leaves_a_trial_rules_drift_out_of_a_repositorys_drift_count() {
+    let mut api = with_trial(API, TRIAL);
+    api["drift"]["not_reached"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!("/rules/imposed/trial/file-size"));
+    let document = built(
+        [
+            read(&with_trial(APP, TRIAL)),
+            read(&api),
+            read(&with_trial(CI, TRIAL)),
+            missing(),
+        ],
+        &at_hours(1),
+    );
+    let summary = document.to_string();
+    let line = summary
+        .lines()
+        .find(|line| line.starts_with("owner/api "))
+        .unwrap();
+    assert!(line.ends_with("  2 drift"), "{line}");
+}

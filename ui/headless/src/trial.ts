@@ -65,6 +65,9 @@ export function olderReports(document: ComplianceDocument): OlderReport[] {
   if (trial.length === 0) return [];
   return document.repositories.flatMap((column, index) => {
     if (column.report !== "current" && column.report !== "stale") return [];
+    // A report that read another rule set would not name the trial rules
+    // however often it was fetched, so it is not called older.
+    if (column.drift?.other_set === true) return [];
     const named = trial.some(
       (row) =>
         (row.cells[index]?.state ?? "absent") !== "absent" ||
@@ -190,11 +193,12 @@ function reaching(counts: StateCounts): number {
 }
 
 /** Returns a group cell in the roll-up of counted members. */
-function rollUpCell(group: Group, cell: GroupCell): RollUpCell {
+function rollUpCell(group: Group, cell: GroupCell, readable: boolean): RollUpCell {
   const trial = cell.trial_counts ?? null;
   const reached = trial === null ? 0 : reaching(trial);
   if (cell.state !== "absent") {
-    const word = cellWord(cell.state, null);
+    // A column with no report to read says so, as the matrix does.
+    const word = readable ? cellWord(cell.state, null) : "no report";
     const caption = reached > 0 ? `+${reached} trial` : null;
     return {
       repository: cell.repository,
@@ -205,9 +209,11 @@ function rollUpCell(group: Group, cell: GroupCell): RollUpCell {
     };
   }
   if (trial !== null && reached > 0) {
-    const caption = CAPTION_STATES.flatMap((state) =>
-      trial[state] > 0 ? [`${trial[state]} ${cellWord(state, null)}`] : [],
-    ).join(" · ");
+    const caption = readable
+      ? CAPTION_STATES.flatMap((state) =>
+          trial[state] > 0 ? [`${trial[state]} ${cellWord(state, null)}`] : [],
+        ).join(" · ")
+      : `${reached} no report`;
     return {
       repository: cell.repository,
       kind: "trial",
@@ -232,6 +238,11 @@ export function trialRollUp(document: ComplianceDocument): TrialRollUp | null {
       .filter((row: Row) => inTrial(row) && row.source === "imposed")
       .map((row) => row.id),
   );
+  const readableNames = new Set(
+    document.repositories
+      .filter((column) => column.report === "current" || column.report === "stale")
+      .map((column) => column.name),
+  );
   const groups = document.groups.flatMap((group): RollUpGroup[] => {
     const inGroup = group.members.filter((member) => trialIds.has(member)).length;
     if (inGroup === 0) return [];
@@ -240,7 +251,9 @@ export function trialRollUp(document: ComplianceDocument): TrialRollUp | null {
         id: group.id,
         title: group.title,
         members: `${counted(group.members.length, "member")}, ${inGroup} in trial`,
-        cells: group.cells.map((cell) => rollUpCell(group, cell)),
+        cells: group.cells.map((cell) =>
+          rollUpCell(group, cell, readableNames.has(cell.repository)),
+        ),
       },
     ];
   });

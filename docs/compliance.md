@@ -119,7 +119,8 @@
     `trial` tag and dashed chips, and a button that shows the written
     trial rules. The heading names each report that names no trial rule,
     neither among its rules nor as a rule that reaches no file, because
-    that report was made before the trial rules;
+    that report was made before the trial rules. A report that read
+    another rule set is not named;
   - a Trial list beside the Failing list, failing checks first;
   - the roll-up of each group that holds a trial member, over its counted
     members, with "+1 trial" beside a state and "trial only" where every
@@ -127,7 +128,12 @@
 - The Rules page and a repository's page tag each trial rule and leave it
   out of their headlines and tiles. A report's drift marks a trial rule it
   lacks as "trial, not counted", and that item does not make the report
-  drift.
+  drift. A control's page counts drift the same way.
+- The Groups page leaves trial members out of each group's state, its
+  counts and its headline. A group whose every member is in trial reads
+  "trial only".
+- The summary the build prints leaves a trial rule's drift out of each
+  repository's drift count.
 - To count a rule, move it out of the trial folder in the rules board. The
   next build counts it.
 

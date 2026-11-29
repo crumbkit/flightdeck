@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { groupsAddress, groupsView } from "./groups.ts";
-import { fixtureDocument } from "./testDocuments.ts";
+import { fixtureDocument, withTrial } from "./testDocuments.ts";
 
 describe("groupsView of the fixture (artboard 58)", () => {
   const view = groupsView(fixtureDocument(), groupsAddress.parse(""));
@@ -80,5 +80,36 @@ describe("groupsView of the fixture (artboard 58)", () => {
     expect(view.groups[0]?.members[1]?.spoken).toBe(
       "file-size: failing, 1 failing · 1 no report · 2 current",
     );
+  });
+});
+
+describe("groupsView of a document with trial rules", () => {
+  const view = groupsView(
+    withTrial([
+      "/rules/payments/v1-signer",
+      "/rules/payments/v1-signer-owed",
+      "/rules/rust/server",
+    ]),
+    groupsAddress.parse(""),
+  );
+
+  it("leaves trial members out of each group's state, roll-up and drift, and out of the headline", () => {
+    expect(view.headline).toBe("1 of 2 groups have a failing control");
+    expect(
+      view.groups.map((group) => [group.title, group.rollUp, group.word, group.drifting]),
+    ).toEqual([
+      ["Rust", "1 failing · 1 no report · 2 current", "failing", 0],
+      ["Server", "", "trial only", 0],
+    ]);
+  });
+
+  it("still lists the trial members, marked as in trial", () => {
+    const server = view.groups[1];
+    expect(server?.members.map((member) => [member.short, member.trial])).toEqual([
+      ["v1-signer", true],
+      ["v1-signer-owed", true],
+      ["server", true],
+    ]);
+    expect(view.groups[0]?.members.find((member) => member.short === "docs")?.trial).toBe(false);
   });
 });

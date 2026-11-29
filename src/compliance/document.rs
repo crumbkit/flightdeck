@@ -28,7 +28,7 @@
 //! document's `warnings` name the rule, the field and both reports. The
 //! build still succeeds.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use jiff::Timestamp;
@@ -1037,7 +1037,8 @@ fn column_of(
 impl fmt::Display for ComplianceDocument {
     /// Prints a heading line and one line per repository: its name, its
     /// report's time, and how many of its cells fail and are stale and how
-    /// many differences from the imposed set it holds.
+    /// many differences from the imposed set it holds, leaving out a trial
+    /// rule's difference as every count does.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(
             f,
@@ -1055,6 +1056,12 @@ impl fmt::Display for ComplianceDocument {
             .map(|column| column.name.len())
             .max()
             .unwrap_or(0);
+        let trial: BTreeSet<&str> = self
+            .rows
+            .iter()
+            .filter(|row| row.trial)
+            .map(|row| row.id.as_str())
+            .collect();
         for column in &self.repositories {
             let name = &column.name;
             match column.report {
@@ -1079,7 +1086,10 @@ impl fmt::Display for ComplianceDocument {
                         column.generated.as_deref().unwrap_or("unknown"),
                         column.counts.failing,
                         column.counts.stale,
-                        column.drift.as_ref().map_or(0, Drift::count),
+                        column
+                            .drift
+                            .as_ref()
+                            .map_or(0, |drift| drift.count_outside(|id| trial.contains(id))),
                     )?;
                 }
             }

@@ -113,6 +113,35 @@ describe("complianceView of a document with trial rows and a column with no repo
   });
 });
 
+describe("a report that reads another rule set", () => {
+  it("is not named as older than the trial rules, since fetching again would not help", () => {
+    const document = trialFixture();
+    const other = {
+      ...document,
+      repositories: document.repositories.map((column, at) =>
+        at === 0 && column.drift !== null
+          ? { ...column, drift: { ...column.drift, other_set: true } }
+          : column,
+      ),
+      rows: document.rows.map((row) =>
+        row.trial === true
+          ? {
+              ...row,
+              cells: row.cells.map((cell, at) =>
+                at === 0 ? { ...cell, state: "absent" as const } : cell,
+              ),
+            }
+          : row,
+      ),
+    };
+    const view = complianceView(other, every);
+    expect(view.trial?.heading).toBe(
+      "In trial · warns only, not counted in the headline, the tiles, the column counts or a group",
+    );
+    expect(view.trial?.older).toBeNull();
+  });
+});
+
 describe("the roll-up of the groups that hold a trial member", () => {
   it("rolls each group up over its counted members and adds the trial members beside", () => {
     const view = complianceView(trialFixture(), every);
@@ -123,7 +152,7 @@ describe("the roll-up of the groups that hold a trial member", () => {
       ["state", "written", "+2 trial"],
       ["state", "written", "+2 trial"],
       ["state", "written", "+2 trial"],
-      ["state", "not readable", "+2 trial"],
+      ["state", "no report", "+2 trial"],
     ]);
   });
 
@@ -139,7 +168,7 @@ describe("the roll-up of the groups that hold a trial member", () => {
       ["trial", "trial only", "1 failing · 2 written"],
       ["trial", "trial only", "1 failing · 1 written"],
       ["trial", "trial only", "1 failing · 1 written"],
-      ["trial", "trial only", "3 not readable"],
+      ["trial", "trial only", "3 no report"],
     ]);
     expect(view.rollUp?.heading).toBe("Group roll-up · 2 groups with trial members");
   });

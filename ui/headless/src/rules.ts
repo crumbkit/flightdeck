@@ -392,7 +392,7 @@ function entry(document: ComplianceDocument, row: Row): RuleEntry {
 }
 
 /** Returns the paths of the imposed rules in trial. */
-function trialIds(document: ComplianceDocument): ReadonlySet<string> {
+export function trialIds(document: ComplianceDocument): ReadonlySet<string> {
   return new Set(
     document.rows.filter((row) => inTrial(row) && row.source === "imposed").map((row) => row.id),
   );

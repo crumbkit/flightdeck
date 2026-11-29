@@ -6,7 +6,7 @@ import { failureDetail, measuredText } from "./cells.ts";
 import { CELL_STATES_WORST_FIRST, type ComplianceDocument, type Row } from "./document.ts";
 import { type DriftState, driftItems, driftState, driftsOn, driftWord } from "./drift.ts";
 import { type GroupEntry, groupEntries, groupsAddress } from "./groups.ts";
-import { ruleRows } from "./rules.ts";
+import { ruleRows, trialIds } from "./rules.ts";
 import { type Snapshot, snapshotOf } from "./snapshot.ts";
 import {
   ageWord,
@@ -84,6 +84,7 @@ export function controlView(document: ComplianceDocument, rule: string): Control
   const lines: (ControlLine & { at: number })[] = [];
   const notApplied: string[] = [];
   const noReport: string[] = [];
+  const trial = trialIds(document);
   document.repositories.forEach((column, index) => {
     const cell = row.cells[index];
     const readable = column.report === "current" || column.report === "stale";
@@ -95,7 +96,7 @@ export function controlView(document: ComplianceDocument, rule: string): Control
       notApplied.push(column.name);
       return;
     }
-    const drift = driftState(column);
+    const drift = driftState(column, trial);
     const word = cellWord(cell.state, cell.code);
     lines.push({
       at: index,
@@ -129,8 +130,8 @@ export function controlView(document: ComplianceDocument, rule: string): Control
   else headline = `${short} is current in every one of ${of}`;
   const notes = document.repositories.flatMap((column) => {
     const reached = repositories.some((line) => line.name === column.name);
-    if (!reached || driftState(column) !== "drifts" || driftsOn(column, row.id)) return [];
-    const what = andList(driftItems(column).map(lowerFirst));
+    if (!reached || driftState(column, trial) !== "drifts" || driftsOn(column, row.id)) return [];
+    const what = andList(driftItems(column, trial).map(lowerFirst));
     return [
       `${column.name} drifts in another rule: it ${what}. It keeps this one as the set says.`,
     ];
