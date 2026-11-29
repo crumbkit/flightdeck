@@ -2,12 +2,13 @@
 
 Part of [Security of the page's server](../security.md).
 
-- **Another user can hold the server's connections.** A local process
+- **Another user or an agent session can hold the server's connections.** A local process
   that opens 16 connections and sends nothing holds every connection for up
   to 10 seconds, and opening more keeps the page from reaching the server
   for as long as it continues. It cannot read or change anything, and it
-  stops nothing that the page has started. That process is the same user,
-  who is out of scope, or another user who knows the port.
+  stops nothing that the page has started. That process can be another
+  user who knows the port, or an agent session, which runs as the same user
+  and is in scope.
 - **A refusal for a connection over the limit is written by the accept
   thread.** The accept thread writes the 503 reply, shuts the connection
   down for writing, and drops what the client has already sent without
@@ -53,13 +54,20 @@ Part of [Security of the page's server](../security.md).
   the opener page, an `.html` file, to `open` or `xdg-open`, which use the
   system's association for HTML files. Where that association names an
   editor, the page opens there and shows the launch code instead of using
-  it. The file is private to the user, so this exposes nothing to anyone
-  else.
+  it. The file is private to the user, so another user cannot read the code,
+  but an agent session can read it from the file or from the editor.
 - **An agent session can approve what the person has not.** An agent
-  session runs as the same user as flightdeck, so it can read the opener
-  page, or the tab's storage where the page keeps the token. With the token
-  it can do anything the page can, including confirming a destructive
-  command or a command that runs a program. The design's rule is that an
-  agent can request and cannot approve, and the server does not enforce it
-  yet. The design's sandbox profile for agent sessions denies them
-  flightdeck's opener directory, and no such profile exists yet.
+  session runs as the same user as flightdeck, so it can read the token
+  from the tab's `sessionStorage` (`ui/src/storage.ts`) with no race,
+  through the browser's profile directory, where the browser writes
+  session-restore data, or through the browser's automation interface. With
+  the token it can do anything the page can, including confirming a
+  destructive command or a command that runs a program. The opener page
+  holds only the launch code, which works once and only within 60 seconds,
+  so it yields the token only if the agent exchanges the code before the
+  browser, and the person's page then gets a refusal. The design's rule is
+  that an agent can request and cannot approve, and the server does not
+  enforce it yet. The planned sandbox profile for agent sessions denies the
+  opener directory and does not deny the browser's storage, so the
+  `sessionStorage` path stays open once that profile exists, and no profile
+  exists yet.

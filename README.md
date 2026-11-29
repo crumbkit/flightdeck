@@ -52,8 +52,8 @@ What works today:
   `GET /api/weight` returns the bytes of the tool's help pages, which the
   server measures once and keeps. `GET /api/weight?again=1` measures a
   partial measurement again.
-  [docs/security.md](docs/security.md) states the threat model, every guard
-  of the server and the test that proves it.
+  [docs/security.md](docs/security.md) states the threat model, and its
+  child docs under `docs/security/` state every guard and its test.
 - The page runs a command with `POST /api/runs`, previews a destructive
   one with `POST /api/previews`, runs it once with the preview's id with
   `POST /api/confirmations/<id>`, and cancels a run with
@@ -63,8 +63,9 @@ What works today:
   the exit code and the duration. A request that the runner refuses gets
   422 with flightdeck's failure document, a full or stopping runner gets
   503, and a tool that will not start gets 500. A page that closes its
-  connection cancels its run. [docs/security.md](docs/security.md) states
-  the routes' shapes in full.
+  connection cancels its run.
+  [docs/security/run-routes.md](docs/security/run-routes.md) states the
+  routes' shapes.
 - The page lists the values of an argument that an inferred link fills
   with `POST /api/choices`. The request names a link of the model: its
   source command, its target command and the target's argument. The server

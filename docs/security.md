@@ -2,9 +2,9 @@
 
 `flightdeck open <TOOL>` starts an HTTP server on 127.0.0.1 and hands its
 token to one browser tab. The page runs the tool's commands through the
-server. This page states what the server defends against, each guard it
-has, the test that proves each guard, the shapes of the run routes, and the
-limits it does not cover.
+server. This page states the threat model and how the browser gets the
+token, and its child docs under `docs/security/` state each guard, its
+test, the run routes' shapes and the limits.
 
 ## Threat model
 
@@ -20,14 +20,20 @@ The server defends against two attackers:
 
 An agent session is in scope. It runs as the same user as flightdeck, and
 the design's rule is that an agent can request a run and cannot approve
-one. The server does not enforce that rule yet. It does not stop an agent
-session from reading the opener page or the tab's storage today, so an
-agent session can take the token and confirm a command as the page does.
+one. The server does not enforce that rule yet. The server cannot stop an
+agent session from reading the tab's storage, so an agent session can take
+the token and confirm a command as the page does.
 [Known limits](security/known-limits.md) lists this.
 
 Any other process that runs as the same user is out of scope. It can
 already run the tool directly, and it can read the opener page or the
 browser's storage.
+
+An agent session can also run the tool directly from its own shell,
+including a destructive command with `--yes`. A check in the server can
+enforce the agent rule only for runs that go through the server. Nothing
+in flightdeck stops an agent session from running the tool directly, and
+the planned sandbox profile for agent sessions does not deny such a run.
 
 ## How the browser gets the token
 
