@@ -7,6 +7,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-01
+
 ### Added
 
 - `flightdeck compliance build` lists an imposed rule under the trial
@@ -71,6 +73,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The headless package's `parseDocument` checks a compliance document with
+  schemas generated from the published JSON Schema. It now accepts a pin
+  line of 0, and it refuses a negative `source_run` id or number and a
+  `dry_run` that is present and not `true`.
 - `compliance.html` follows its signed mockups more closely. Suite names
   write TypeScript and JavaScript with their capitals. A zero rule that fails
   in several repositories on one suite run gives one Failing item naming
@@ -600,7 +606,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `flightdeck::choices::time_limit` when the source gives no listing within
   eight seconds.
 
-[Unreleased]: https://github.com/crumbkit/flightdeck/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/crumbkit/flightdeck/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/crumbkit/flightdeck/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/crumbkit/flightdeck/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/crumbkit/flightdeck/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/crumbkit/flightdeck/compare/v0.1.0...v0.2.0
