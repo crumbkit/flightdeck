@@ -367,15 +367,38 @@ test("a joined cell opens a panel of its members beside the matrix, as artboard 
 test("at phone width the page stacks its controls and keeps a joined row, as artboard 73 does", async ({
   page,
 }) => {
-  await matchesArtboard(page, "narrow", 390, [[".fd > .tiles", ".cs-tiles"]], () =>
-    openGrouped(page, { removed: TWO_OFF }),
+  await matchesArtboard(
+    page,
+    "narrow",
+    390,
+    [
+      [".fd > .tiles", ".cs-tiles"],
+      [".fd > .card", MATRIX_CARD],
+    ],
+    () => openGrouped(page, { removed: TWO_OFF }),
   );
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const add = page.getByRole("button", { name: "+ Add repository" });
   const box = await add.boundingBox();
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-  await expect(page.getByRole("button", { name: /Categories: all 4/ })).toBeVisible();
+  const categories = page.getByRole("button", { name: /Categories: all 4/ });
+  await expect(categories).toBeVisible();
+  // Add repository and Categories share a row, then the Rows choice spans
+  // the page, then the Showing caption, as artboard 73 stacks them.
+  const categoriesBox = await categories.boundingBox();
+  expect(categoriesBox?.y).toBe(box?.y);
+  const rows = await page.getByRole("group", { name: "Rows" }).boundingBox();
+  expect(rows?.y ?? 0).toBeGreaterThan((box?.y ?? 0) + (box?.height ?? 0));
+  expect(rows?.width ?? 0).toBeGreaterThan(340);
+  const showing = await page.getByText("Showing 2 of the config's 16 repositories").boundingBox();
+  expect(showing?.y ?? 0).toBeGreaterThan((rows?.y ?? 0) + (rows?.height ?? 0));
+  // The heading is set in capitals, so its words are matched without case.
+  await expect(matrix(page).getByRole("heading", { level: 2 })).toHaveText(
+    /^By repository · 6 shared rows$/i,
+    { useInnerText: true },
+  );
+  await expect(matrix(page)).toContainText("5 rows reach only one of them. All rules shows them.");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await expect(
     matrix(page)
@@ -391,7 +414,15 @@ test("a column whose newest report cannot be read says no report and stays, and 
     page,
     "degraded",
     1360,
-    [['tr:has-text("Toolchains")', `${MATRIX_CARD} tr:has-text("Toolchains")`]],
+    // Artboard 74 crops its matrix to three columns and drops the Checker
+    // column, so the comparison takes the Toolchains row's cells.
+    [
+      ['tr:has-text("Toolchains") td.r', `${MATRIX_CARD} tr:has-text("Toolchains") td.cs-r`],
+      [
+        'tr:has-text("Toolchains") td.r:last-child',
+        `${MATRIX_CARD} tr:has-text("Toolchains") td.cs-r:last-child`,
+      ],
+    ],
     () => openGrouped(page, { removed: [], path: degraded }),
   );
   await page.reload();
@@ -403,6 +434,12 @@ test("a column whose newest report cannot be read says no report and stays, and 
   await expect(toolchains).toContainText("not readable");
   await expect(toolchains).toContainText("python unreadable");
   await expect(toolchains.locator(".cs-chip").last()).toHaveText("no report");
+  // The no-report column reaches the rows it would fill, so the budgets row
+  // it shares with flare stays on Shared rules.
+  const budgets = matrix(page)
+    .locator("tr")
+    .filter({ hasText: /^Documentation budgets/ });
+  await expect(budgets.locator(".cs-chip")).toHaveText(["failing", "no report"]);
   await expect(matrix(page)).toContainText(
     "crumbkit/service-contracts: the newest report could not be read (flightdeck::compliance::invalid_report at rows[4].result). It stays on this page for your next visit until you remove it.",
   );
