@@ -629,7 +629,12 @@ test("the Compliance page's v3 captions, key and sentences match artboard 72", a
       .locator(selector)
       .evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length);
   const signedColumns = await columns(".key");
-  const drawnKey = await page.locator(".key").screenshot();
+  // The key entries whose label and meaning the sample shares with the
+  // artboard, compared by their pixels.
+  const SHARED = ["missing", "3 unlinked", "1 over level", "1 too deep"];
+  const drawnKey = [];
+  for (const label of SHARED)
+    drawnKey.push(await page.locator(".key div").filter({ hasText: label }).screenshot());
   const sentences = await page.locator(".item .cap").allInnerTexts();
   for (const sentence of V3_SENTENCES) expect(sentences).toContain(sentence);
 
@@ -660,11 +665,23 @@ test("the Compliance page's v3 captions, key and sentences match artboard 72", a
     "1 over level",
     "1 too deep",
   ]);
-  const share = await differingShare(page, drawnKey, await page.locator(".cs-key").screenshot());
+  const keyShare = async () => {
+    let sum = 0;
+    for (const [at, label] of SHARED.entries()) {
+      const drawn = drawnKey[at];
+      if (drawn === undefined) throw new Error(`no artboard key entry ${label}`);
+      const entry = page
+        .locator(".cs-key div")
+        .filter({ has: page.getByText(label, { exact: true }) });
+      sum += await differingShare(page, drawn, await entry.screenshot());
+    }
+    return sum / SHARED.length;
+  };
+  const share = await keyShare();
   await page.evaluate(() => {
     for (const style of document.querySelectorAll("style")) style.remove();
   });
-  const control = await differingShare(page, drawnKey, await page.locator(".cs-key").screenshot());
+  const control = await keyShare();
   test.info().annotations.push({
     type: "differing share",
     description: `${share.toFixed(3)} against ${control.toFixed(3)} unstyled`,

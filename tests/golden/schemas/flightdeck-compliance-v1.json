@@ -2138,7 +2138,7 @@
       ]
     },
     "RuleResult": {
-      "description": "What a rule found, as `rules/report/v3` lists the values. Board adds\nvalues to v3 in place, as it added `lacking`, and its schema asks a reader\nto read a value it does not know as unknown, so such a value reads as\n[`RuleResult::Unknown`] and never fails the report.",
+      "description": "What a rule found, as `rules/report/v3` lists the values. Board adds\nvalues to v3 in place, as it added `lacking`, and its schema asks a reader\nto read a value it does not know as unknown, so such a value reads as\n`unknown` and never fails the report.",
       "oneOf": [
         {
           "description": "A budget within its max, or a pattern, tree, exists or contains rule\nthat found nothing.",

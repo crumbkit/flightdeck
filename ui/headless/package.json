@@ -1,6 +1,6 @@
 {
   "name": "@crumbkit/flightdeck-headless",
-  "version": "0.1.0",
+  "version": "0.0.0",
   "description": "The state of Flightdeck's compliance pages with no DOM, network or styling: it parses a flightdeck/compliance/v1 document and returns each page's headlines, tiles, rows, counts and words.",
   "license": "MIT OR Apache-2.0",
   "repository": {
