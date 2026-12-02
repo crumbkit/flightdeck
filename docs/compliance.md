@@ -104,39 +104,61 @@
 
 ## Reading the reports
 
-- The build reads `rules/report/v1`, which Board 0.1.2 printed, and
-  `rules/report/v2`, which Board 0.1.7 prints. Any other `$type` makes the
-  repository's column `invalid_report`, as a field of the wrong type does,
-  with the field's path in `field`.
-- From a v2 report, each row gains its rule's `targets` (`file`, `body`,
-  or `unknown` for a value this build does not know), the `judged_by` suite
-  of a written rule, and the `owed_by` record of an obligation, with a pull
-  request's `number` and `url`. Each cell's facts gain `pins`, every version
-  a version rule found, passing or not, with its file and line. Each
-  refusal keeps its `severity`. A v1 report gives none of these, and its
-  document has none of these fields.
+- The build reads `rules/report/v3`, which Board main writes and Board
+  0.1.10 is the first release to write. A `rules/report/v1` or
+  `rules/report/v2` report makes the repository's column `invalid_report`
+  at the field `$type`, with a message that names the type, the Board
+  version the report names and Board 0.1.10. Any other `$type` makes the
+  column `invalid_report` with a message that names `rules/report/v3`. A
+  field of the wrong type does the same, with the field's path in `field`.
+- A v3 report gives pattern, doc-tree, exists and contains rules results
+  of their own: `matched`, `unlinked`, `missing` and `lacking`. Each reads
+  `failing`, and its cell's facts gain the lists behind it: `findings`,
+  `over_level`, `too_deep`, `unreached`, `broken_links`, `missing` and
+  `lacking`, with how many each left out in `omitted`. A result this build
+  does not know reads `not_readable`, and the report still reads, as
+  Board's schema asks of a reader.
+- A pattern finding keeps its matched text only when the rule's checker
+  quotes `pattern`. Board's `match-only` hides only the expression and
+  still quotes what matched. Flightdeck drops the matched text of a rule
+  that quotes `match-only` or names no quote as its own policy, and keeps
+  the file and line, so the page never shows that text.
+- A pattern, doc-tree, exists or contains rule that reaches a file is a
+  measured rule. One whose only target is `body` stays a written rule.
+- Each row gains its rule's `targets` (`file`, `body`, or `unknown` for a
+  value this build does not know), the `judged_by` suite of a written rule,
+  and the `owed_by` record of an obligation, with a pull request's `number`
+  and `url`. Each cell's facts gain `pins`, every version a version rule
+  found, passing or not, with its file and line. Each refusal keeps its
+  `severity`. Each group's `counts` gain `matched`, `unlinked`, `missing`
+  and `lacking`; a report from a Board before the contains checker gives
+  `lacking` as 0.
 - Two reports can give one rule different `targets`, `judged_by` or
   `owed_by`, such as reports made on different commits of the imposed set.
   The report of the first repository by name decides. Only a report whose
   cells the page draws takes part, so a report from a run older than the
-  newest run does not. A v2 report's null decides like any value, so a
-  later report that names a suite or a record raises the warning; a v1
-  report, which has no such field, leaves the next report to decide. A
-  rule that only an older run's report holds keeps the captions of a v1
-  report. The build still succeeds, and writes a `flightdeck::compliance::reports_disagree` entry
+  newest run does not. A null decides like any value, so a later report
+  that names a suite or a record raises the warning. The build still
+  succeeds, and writes a `flightdeck::compliance::reports_disagree` entry
   in the document's `warnings`, naming the rule, the field and both
   reports. The text output prints each one as a `Warning` line on standard
   error.
+- The Compliance page captions a failing v3 cell under its chip: "2
+  matches", "missing", "3 unlinked", "1 over level", "1 too deep" or "2
+  lacking". A key under the matrix says what each caption it draws means.
+  The Failing and Trial lists give the sentence behind it, such as the
+  first match's file and line, or a doc and its level's budget. An exists
+  rule's sentence names no path, because a v3 report does not name the
+  paths it looked for.
 - The Rules page captions each rule from these fields: "pins 1.9.8" under
   a current version rule, or "pins 1.9.8 and 2 more" when its repositories
   pin several versions, and no caption when a report's list of pins is
-  incomplete, as a v1 report's is or a v2 report's with `omitted.pins`
-  above 0; "applied when a body is evaluated" and "a model
-  reads the body against the rubric" under a pattern or judged rule whose
-  only target is `body`; "judged by the review audit" under a written rule
-  that `/suites/review` judges; and "owed by pull request #1460", "owed by a
-  review" or "owed by a decision" under an obligation. A rule whose report
-  lacks the field keeps the caption of a v1 report.
+  incomplete, with `omitted.pins` above 0; "applied when a body is
+  evaluated" and "a model reads the body against the rubric" under a
+  pattern or judged rule whose only target is `body`; "judged by the review
+  audit" under a written rule that `/suites/review` judges; and "owed by
+  pull request #1460", "owed by a review" or "owed by a decision" under an
+  obligation.
 
 ## Rules in trial
 

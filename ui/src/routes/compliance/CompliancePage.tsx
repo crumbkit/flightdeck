@@ -9,12 +9,15 @@
 // "this board" with its board path, named "this board" in the lists, and
 // described in the "This board's report" card; a board column that nothing
 // reaches, or whose newest report Board refused, gets a sentence under the
-// matrix. The headless view supplies every word.
+// matrix. A failing pattern, tree, exists or contains rule's caption and the
+// key under the matrix that explains it follow artboard 72. The headless view
+// supplies every word.
 
 import { isBoard, matrixHeading, placeName } from "@crumbkit/flightdeck-headless/board";
 import {
   type BoardView,
   type CheckItem,
+  captionKey,
   complianceAddress,
   type MissingItem,
 } from "@crumbkit/flightdeck-headless/compliance";
@@ -142,7 +145,10 @@ function MatrixLine({
               </span>
             )}
             {cell.caption === null ? null : (
-              <span className="cs-cap" aria-hidden="true">
+              <span
+                className={cell.finding === null ? "cs-cap" : "cs-cap cs-bad"}
+                aria-hidden="true"
+              >
                 {cell.caption}
               </span>
             )}
@@ -310,6 +316,7 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
   );
   const page = useCompliance(document, source);
   const view = page.view;
+  const key = captionKey(view);
   const change = (next: Partial<Filters>) =>
     navigate(
       joinSearch(
@@ -568,6 +575,16 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
             <PhraseText phrase={note} />
           </div>
         ))}
+        {key.length === 0 ? null : (
+          <dl className="cs-key" aria-label="What a failing caption says">
+            {key.map((entry) => (
+              <div key={entry.caption}>
+                <dt>{entry.caption}</dt>
+                <dd>{entry.meaning}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         <div className="cs-row">
           <span className="cs-cap">{view.staleNote}</span>
         </div>

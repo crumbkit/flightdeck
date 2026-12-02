@@ -1,11 +1,9 @@
 #!/bin/sh
-# Writes the rules/report/v2 documents under tests/fixtures/compliance/reports
-# from a real `board rules report`, and the copies of the report's v1 and v2
-# schemas at tests/fixtures/board/rules-report-v1.schema.json and
-# rules-report-v2.schema.json, so the compliance build's tests read what Board
-# prints. The rules/report/v1 documents under
-# tests/fixtures/compliance/reports-v1 came from Board 0.1.2 with this
-# script's first six rules, and stay as they are. Run it with the Board that scripts/install-test-tools.sh pins:
+# Writes the rules/report/v3 documents under tests/fixtures/compliance/reports
+# from a real `board rules report`, and the copy of the report's v3 schema at
+# tests/fixtures/board/rules-report-v3.schema.json, so the compliance build's
+# tests read what Board prints. Run it with the Board that
+# scripts/install-test-tools.sh pins:
 #
 #   tests/fixtures/board/make-reports.sh target/test-tools/bin/board
 #
@@ -26,16 +24,26 @@
 #   owner/*, so their only target is `body`;
 # - /rules/rust/docs, a written rule that the /suites/review audit judges;
 # - /rules/payments/v1-signer-owed, an obligation on owner/app that pull
-#   request #1460 left owed.
+#   request #1460 left owed;
+# - /rules/rust/no-serve-all, a pattern rule on Rust files that quotes
+#   `pattern`, and /rules/privacy/owner-name, one that quotes `match-only`;
+# - /rules/docs/reference, an exists rule on docs/commands.md, which names
+#   each repository, because an exists rule reaches only a repository its
+#   paths name;
+# - /rules/docs/tree, a tree rule on each repository's docs, whose levels
+#   allow 50, 20, 20 and 20 words, with `links` true.
 #
 # It mounts three repositories, each of two commits:
 #
 # - owner/app meets every measured rule, holds its own copy of
 #   /rules/rust/server with another requirement and one extra rule, and its
 #   compliance suite passed at its first commit;
-# - owner/api has a Rust file over the budget, pins Rust 1.90, and its
-#   compliance suite failed a case;
-# - owner/ci is reported as GitHub Actions run 7 would report it.
+# - owner/api has a Rust file over the budget that both pattern rules match,
+#   pins Rust 1.90, has no docs/commands.md, has a level 2 doc over its
+#   budget, a level 5 doc and no links from DOCS.md, and its compliance suite
+#   failed a case;
+# - owner/ci has no docs/commands.md and a doc no link reaches, and is
+#   reported as GitHub Actions run 7 would report it.
 #
 # Board writes each report's `generated` time when the script runs, so the
 # tests pass the build a `--built-at` relative to it. The suites' runs are
@@ -124,15 +132,22 @@ mkdir -p "$WORK/repos"
 WITH_TYPES=yes repository app \
   'src/main.rs=fn main() {}' \
   'rust-toolchain.toml=channel = "1.100.0"' \
+  'DOCS.md=See [the commands](docs/commands.md).' \
+  'docs/commands.md=board rules report' \
   '.board/board.json={"$type": "board/config/v1", "plugins": ["rules"]}' \
   "rules/rust/server.json=$own_rule" \
   "rules/app/handlers.json=$extra_rule"
 repository api \
   'src/main.rs=fn main() { let handlers = serve_every_route(); route(handlers); }' \
-  'rust-toolchain.toml=channel = "1.90.0"'
+  'rust-toolchain.toml=channel = "1.90.0"' \
+  'DOCS.md=The api docs.' \
+  'docs/big.md=one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twenty-one twenty-two' \
+  'docs/a/b/c/deep.md=deep'
 repository ci \
   'src/main.rs=fn main() {}' \
-  'rust-toolchain.toml=channel = "1.100.0"'
+  'rust-toolchain.toml=channel = "1.100.0"' \
+  'DOCS.md=The ci docs.' \
+  'docs/orphan.md=Nobody links here.'
 
 # write PATH TEXT: writes TEXT to PATH in the controls board.
 write() {
@@ -153,8 +168,15 @@ write rubrics/plain.md '# Plain writing'
 write boundaries/pull-requests.json '{"$type": "boundary/boundary/v1", "to": "github:owner/*", "actions": ["github.*"], "checks": [{"rule": "/rules/privacy/customer-names", "parts": ["pr.*"]}, {"rule": "/rules/writing/plain-pr", "parts": ["pr.*"]}]}'
 write rules/rust/docs.json '{"$type": "rules/rule/v1", "requirement": "Document each public item.", "purpose": "A reader learns an item from its page.", "paths": ["repos/*/src/*"], "judged_by": "/suites/review"}'
 write suites/review.json '{"$type": "runs/suite/v1", "method": "Review each change against the written rules."}'
-write rules/payments/v1-signer-owed.json '{"$type": "rules/rule/v1", "requirement": "Remove the v1 webhook signer once every caller has moved.", "purpose": "The v1 signer can be removed.", "paths": ["repos/app/src/*"], "kind": "obligation", "show": "start", "owed_by": "/github/owner/app/pulls/1460"}'
-write github/owner/app/pulls/1460.json '{"$type": "github/pull/v1", "owner": "owner", "repo": "app", "number": 1460, "url": "https://github.com/owner/app/pull/1460", "title": "Move the app to the v2 signer."}'
+write rules/payments/v1-signer-owed.json '{"$type": "rules/rule/v1", "requirement": "Remove the v1 webhook signer once every caller has moved.", "purpose": "The v1 signer can be removed.", "paths": ["repos/app/src/*"], "kind": "obligation", "show": "start", "owed_by": "/gh/owner/app/pulls/1460"}'
+write repositories/owner/app.json '{"$type": "board/repo/v2", "remote": "owner/app"}'
+write gh/owner/app/pulls/1460.json '{"$type": "github/pull/v2", "repository": "/repositories/owner/app", "number": 1460, "title": "Move the app to the v2 signer."}'
+write rules/rust/no-serve-all.json '{"$type": "rules/rule/v1", "requirement": "No handler serves every route.", "purpose": "Each route has its own handler.", "paths": ["repos/*/src/*.rs"], "checker": {"check": "pattern", "file": "/patterns/serve-all.txt", "quote": "pattern"}}'
+write patterns/serve-all.txt 'serve_every_route'
+write rules/privacy/owner-name.json '{"$type": "rules/rule/v1", "requirement": "No Rust file names the owner.", "purpose": "The code is read outside the company.", "paths": ["repos/*/src/*.rs"], "checker": {"check": "pattern", "file": "/patterns/owner.txt", "quote": "match-only"}}'
+write patterns/owner.txt 'handlers'
+write rules/docs/reference.json '{"$type": "rules/rule/v2", "requirement": "Each repository has a command reference.", "purpose": "A reader finds every command in one place.", "paths": ["repos/app/docs/commands.md", "repos/api/docs/commands.md", "repos/ci/docs/commands.md"], "checker": {"check": "exists"}}'
+write rules/docs/tree.json '{"$type": "rules/rule/v2", "requirement": "The docs are a tree within their level budgets.", "purpose": "A reader finds each doc from DOCS.md.", "paths": ["repos/*/DOCS.md", "repos/*/docs/*"], "checker": {"check": "tree", "unit": "words", "levels": [50, 20, 20, 20], "links": true}}'
 write rules/groups/rust.json '{"$type": "rules/group/v1", "title": "Rust", "purpose": "The Rust rules.", "members": ["/rules/rust/*", "/rules/toolchains/rust"]}'
 write rules/groups/server.json '{"$type": "rules/group/v1", "title": "Server", "purpose": "The rules of every server.", "members": ["/rules/rust/server", "/rules/payments/*"]}'
 
@@ -179,5 +201,4 @@ GITHUB_REPOSITORY=owner/ci GITHUB_RUN_ID=9001 GITHUB_RUN_NUMBER=7 GITHUB_SHA=$(h
 # The schemas that `board plugin enable rules` wrote into the controls
 # board. This Board's `board schemas show` serves only its own command
 # documents, so tests/compliance.rs reads the schemas the same way.
-cp "$CONTROLS/.board/types/rules/report/v1.schema.json" "$HERE/rules-report-v1.schema.json"
-cp "$CONTROLS/.board/types/rules/report/v2.schema.json" "$HERE/rules-report-v2.schema.json"
+cp "$CONTROLS/.board/types/rules/report/v3.schema.json" "$HERE/rules-report-v3.schema.json"

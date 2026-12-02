@@ -49,6 +49,17 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   for its report, an amber chip on the cells of a refused fetch, and a
   note under the matrix.
 
+### Changed
+
+- `flightdeck compliance build` reads `rules/report/v3`, so pattern,
+  doc-tree, exists and contains rules get measured cells. A failing cell
+  reads `matched`, `unlinked`, `missing` or `lacking`, and the Compliance
+  page captions it, explains the captions in a key under the matrix, and
+  gives its sentence in the Failing and Trial lists. A v1 or v2 report now
+  makes its column `invalid_report`, with a message that names Board
+  0.1.10, the first release that writes v3. This release ships after the
+  boards that make the reports run Board 0.1.10.
+
 ## [0.5.0] - 2026-12-01
 
 ### Added

@@ -252,7 +252,7 @@ export function withPassing(
           ...row,
           cells: row.cells.map((cell) =>
             cell.repository === repository
-              ? { ...cell, state: "current" as const, result: "within" }
+              ? { ...cell, state: "current" as const, result: "within" as const }
               : cell,
           ),
         }

@@ -34,10 +34,10 @@ describe("useRepositoryCompliance", () => {
   it("presses the selected rule's button and names its detail by it", () => {
     render(<Page />);
     expect(
-      screen.getByRole("button", { name: "Keep each Rust file under 60 bytes" }),
+      screen.getByRole("button", { name: "Each repository has a command reference" }),
     ).toHaveAttribute("aria-pressed", "true");
     expect(
-      screen.getByRole("region", { name: "Failing · Keep each Rust file under 60 bytes" }),
+      screen.getByRole("region", { name: "Failing · Each repository has a command reference" }),
     ).toBeInTheDocument();
   });
 

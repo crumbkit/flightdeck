@@ -24,14 +24,7 @@ describe("controlView of one rule (artboard 57)", () => {
     ).toEqual([
       ["owner/api", "failing", "rust-toolchain.toml pins 1.90.0", null, "1 h", "drifts"],
       ["owner/app", "current", "rust-toolchain.toml pins at least 1.99", null, "1 h", "drifts"],
-      [
-        "owner/ci",
-        "current",
-        "rust-toolchain.toml pins at least 1.99",
-        "run #7",
-        "59 min",
-        "drifts",
-      ],
+      ["owner/ci", "current", "rust-toolchain.toml pins at least 1.99", "run #7", "1 h", "drifts"],
     ]);
   });
 
@@ -83,7 +76,7 @@ describe("controlView of one rule (artboard 57)", () => {
     expect(
       view?.groups.map((group) => [group.title, group.controls, group.rollUp, group.word]),
     ).toEqual([
-      ["Rust", "4 controls", "1 failing · 1 drifting · 1 no report · 1 current", "failing"],
+      ["Rust", "5 controls", "1 failing · 1 drifting · 1 no report · 1 current", "failing"],
     ]);
   });
 

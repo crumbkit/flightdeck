@@ -97,7 +97,7 @@ describe("useCompliance", () => {
   it("links each tile with a list to that list", () => {
     render(<Page />);
     const failing = screen.getByRole("link", { name: "Failing" });
-    const list = screen.getByText("Failing · 6");
+    const list = screen.getByText("Failing · 12");
     expect(failing.getAttribute("href")).toBe(`#${list.id}`);
     expect(screen.queryByRole("link", { name: "Current" })).toBeNull();
   });
@@ -111,7 +111,7 @@ describe("useCompliance", () => {
     expect(cells[0]).toHaveFocus();
     await userEvent.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}");
     expect(document.activeElement).toHaveAccessibleName(
-      "owner/api, Keep each Rust file under 60 bytes: failing, 1 over",
+      "owner/api, Each repository has a command reference: failing, missing",
     );
   });
 
@@ -119,20 +119,20 @@ describe("useCompliance", () => {
     render(<Page />);
     const toggle = screen.getByRole("button", { name: "Show 8 written rules" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getAllByRole("row")).toHaveLength(4);
+    expect(screen.getAllByRole("row")).toHaveLength(8);
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getAllByRole("row")).toHaveLength(12);
+    expect(screen.getAllByRole("row")).toHaveLength(16);
   });
 
   it("puts the trial rows in the grid after the counted ones, and opens the written trial rules on their button", async () => {
     render(<Page document={withTrialRows()} />);
     const rows = () => screen.getAllByRole("row").map((row) => row.textContent ?? "");
-    expect(rows()).toHaveLength(4);
-    expect(rows()[3]).toContain("Keep each Rust file under 60 bytes");
+    expect(rows()).toHaveLength(8);
+    expect(rows()[7]).toContain("Keep each Rust file under 60 bytes");
     const toggle = screen.getByRole("button", { name: "Show 1 written trial rule" });
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(rows()).toHaveLength(5);
+    expect(rows()).toHaveLength(9);
   });
 });

@@ -302,7 +302,7 @@ function legend(document: ComplianceDocument, column: RepositoryColumn): LegendE
     {
       word: "failing",
       meaning:
-        "A budget is over, a pin is behind, a measure is not 0, or the newest run failed a case.",
+        "A budget is over, a pin is behind, a pattern matched, a doc is over its level, too deep or unlinked, an exists or contains rule found no file, a contains rule's files lack an expression, a measure is not 0, or the newest run failed a case.",
     },
     {
       word: "no report",
