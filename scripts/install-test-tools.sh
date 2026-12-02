@@ -10,18 +10,19 @@
 # commit. It moves forward when flightdeck starts to read a document that a
 # later crumbkit prints, and tests/fixtures/crumbkit/ moves with it.
 # Board is pinned for the contract test in tests/compliance.rs, which
-# compares the copy of Board's rules/report/v1 schema in tests/fixtures/board/
-# with the one this Board installs, and for the plugin test in
-# tests/schemas.rs, which enables the flightdeck plugin in it. The commit is the merge commit of
-# crumbkit/board#358, which adds `board rules report`. When the pin moves,
+# compares the copies of Board's rules/report/v1 and rules/report/v2 schemas
+# in tests/fixtures/board/ with the ones this Board installs, and for the
+# plugin test in tests/schemas.rs, which enables the flightdeck plugin in it.
+# The commit is the one the tag v0.1.7 names, the Board release that prints
+# rules/report/v2 (crumbkit/board#397). When the pin moves,
 # tests/fixtures/board/make-reports.sh rewrites the fixtures with it. Board builds for macOS and Linux, so Windows
 # skips it, and the contract test runs on Unix alone.
 set -eu
 
 # The commit that the tag v0.6.0 names.
 CRUMBKIT_REV=de1bc6b8aa94fddf3aca6a30783f1ff002e5cfdc
-# The merge commit of crumbkit/board#358.
-BOARD_REV=11131d85300e45b6f42773bd3c198b411cb15e47
+# The commit that the tag v0.1.7 of crumbkit/board names.
+BOARD_REV=675201448683981e54709874c98ca3811c248bb0
 
 cd "$(dirname "$0")/.."
 cargo install --locked \

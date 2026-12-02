@@ -712,6 +712,42 @@
         "url"
       ]
     },
+    "BuildWarning": {
+      "description": "Two reports that give one rule different values of one field.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "`flightdeck::compliance::reports_disagree`.",
+          "type": "string"
+        },
+        "field": {
+          "description": "The field the reports disagree on: `targets`, `judged_by` or\n`owed_by`.",
+          "type": "string"
+        },
+        "message": {
+          "description": "What happened, for people.",
+          "type": "string"
+        },
+        "reports": {
+          "description": "The repositories whose reports disagree: first the one that decides,\nfirst by name, then the other.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rule": {
+          "description": "The rule's path.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "rule",
+        "field",
+        "reports",
+        "message"
+      ]
+    },
     "Cell": {
       "description": "One rule's or suite's cell in one repository.",
       "type": "object",
@@ -835,7 +871,7 @@
           "type": "string"
         },
         "counts": {
-          "description": "How many rule and suite cells read each state, in every column.",
+          "description": "How many rule and suite cells read each state, in every column,\nleaving out the trial rows' cells.",
           "$ref": "#/$defs/StateCounts"
         },
         "groups": {
@@ -894,6 +930,24 @@
         "title": {
           "description": "The pages' title, from the config.",
           "type": "string"
+        },
+        "trial_counts": {
+          "description": "How many of the trial rows' cells read each state, in every column;\nabsent when no row is in trial.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StateCounts"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "warnings": {
+          "description": "Each place where two reports disagree about a rule, in the order the\nbuild met them; absent when there is none. A warning leaves the exit\ncode at 0.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BuildWarning"
+          }
         }
       },
       "required": [
@@ -1072,8 +1126,19 @@
           "type": "string"
         },
         "state": {
-          "description": "The worst state of the members' cells in this repository, or\n`absent` when no member reaches it.",
+          "description": "The worst state of the members' cells in this repository, leaving\nout the members in trial, or `absent` when no other member reaches\nit.",
           "$ref": "#/$defs/CellState"
+        },
+        "trial_counts": {
+          "description": "How many of the group's trial members' cells in this repository read\neach state; absent when no member of the group is in trial.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StateCounts"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -1159,6 +1224,15 @@
           "type": "integer",
           "format": "uint64",
           "minimum": 0
+        },
+        "pins": {
+          "description": "Pins left out of `pins`, from a v2 report; absent from a v1 report.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
         }
       },
       "required": [
@@ -1167,8 +1241,47 @@
         "behind"
       ]
     },
-    "PinBehind": {
-      "description": "One pin older than a version rule's minimum.",
+    "OwedBy": {
+      "description": "The record that left an obligation owed, as a v2 report names it.",
+      "type": "object",
+      "properties": {
+        "number": {
+          "description": "A pull request's number; null for any other record.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "ref": {
+          "description": "The record's path.",
+          "type": "string"
+        },
+        "type": {
+          "description": "The record's type, such as `github/pull/v1`; null when Board found\nno record there.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "url": {
+          "description": "A pull request's page; null for any other record.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "ref",
+        "type",
+        "number",
+        "url"
+      ]
+    },
+    "Pin": {
+      "description": "One version a file pins.",
       "type": "object",
       "properties": {
         "file": {
@@ -1210,6 +1323,13 @@
           "items": {
             "type": "string"
           }
+        },
+        "severity": {
+          "description": "`warning` when every row stays as it is but for a field the entry\nnames, or `refusal`, from a v2 report; absent from a v1 report. It is\nread as text, so a value a later Board adds still reads.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -1337,7 +1457,7 @@
           ]
         },
         "counts": {
-          "description": "How many of the column's rule and suite cells read each state.",
+          "description": "How many of the column's rule and suite cells read each state,\nleaving out the trial rows' cells.",
           "$ref": "#/$defs/StateCounts"
         },
         "drift": {
@@ -1513,11 +1633,29 @@
           "description": "The rule's or the suite's path.",
           "type": "string"
         },
+        "judged_by": {
+          "description": "The suite whose audit judges the rule, from the first report by\nrepository name that names one; absent otherwise.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "kind": {
           "description": "`standing` or `obligation`; null for a suite.",
           "type": [
             "string",
             "null"
+          ]
+        },
+        "owed_by": {
+          "description": "The record that left an obligation owed, with a pull request's number\nand page, from the first report by repository name that names one;\nabsent otherwise.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OwedBy"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "paths": {
@@ -1565,6 +1703,20 @@
               "type": "null"
             }
           ]
+        },
+        "targets": {
+          "description": "What the rule applies to: `file`, `body`, or `unknown` for a value\nthis build does not know, from the first report by repository name\nthat gives them; absent for a suite and for a rule no report gives\nthem for.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/Target"
+          }
+        },
+        "trial": {
+          "description": "Whether the row is an imposed rule under the config's trial folder,\nwhich no count holds; absent when it is not.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -1589,7 +1741,7 @@
           "description": "Each pin older than a version rule's minimum, at most 20.",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/PinBehind"
+            "$ref": "#/$defs/Pin"
           }
         },
         "files": {
@@ -1617,6 +1769,16 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/FileOver"
+          }
+        },
+        "pins": {
+          "description": "Every pin a version rule found, older or not, at most 20, from a v2\nreport; empty for another rule, and absent from a v1 report.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/Pin"
           }
         },
         "used": {
@@ -1863,6 +2025,26 @@
         "failed",
         "commits_since",
         "commits_since_code"
+      ]
+    },
+    "Target": {
+      "description": "What a rule applies to. Board's schema allows `file` and `body`; the\nreader reads any other text as `unknown`, so a value a later Board adds\nnever fails the report.",
+      "oneOf": [
+        {
+          "description": "The rule reaches a file of the repository.",
+          "type": "string",
+          "const": "file"
+        },
+        {
+          "description": "A boundary checks the rule in text such as a pull request body.",
+          "type": "string",
+          "const": "body"
+        },
+        {
+          "description": "A value this build does not know.",
+          "type": "string",
+          "const": "unknown"
+        }
       ]
     },
     "ZeroRead": {

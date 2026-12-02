@@ -10,8 +10,10 @@ use super::document::{
     self, Cell, ComplianceDocument, Inputs, NO_REPORT, Read, ReportState, Row, Section,
 };
 use super::fetch::record::{self as fetch_record, FetchRecord, FetchedRun};
-use super::report::{self, Report, RuleSource, Unread};
+use super::report::{self, OwedBy, Pin, Report, RuleSource, Target, Unread};
 use super::state::{self, CellState};
+
+mod trial;
 
 /// The config of the fixtures.
 const CONFIG: &str = include_str!("../../tests/fixtures/compliance/compliance.toml");
@@ -270,7 +272,9 @@ fn the_fixture_reports_give_each_cell_the_state_of_its_result() {
         "/rules/rust/server",
         Some(RuleSource::Repository),
     );
-    assert_eq!(cell(own, "owner/app").state, CellState::NotReadable);
+    // Board 0.1.7 measures the repository's own rule as it measures an
+    // imposed one, so the own written rule reads written.
+    assert_eq!(cell(own, "owner/app").state, CellState::Written);
     assert_eq!(cell(own, "owner/api").state, CellState::Absent);
     let suite = row(&document, "/suites/api-rust-standard", None);
     assert_eq!(suite.section, Section::Suite);
@@ -298,7 +302,7 @@ fn rows_come_in_sections_measured_zero_suite_then_written() {
 
 #[test]
 fn a_suite_run_older_than_stale_after_days_at_the_build_reads_stale() {
-    // owner/app's suite ran four and a half days before its report.
+    // owner/app's suite ran three and a half days before its report.
     let suite = |days| {
         let document = app_alone(&value(APP), days);
         cell(
@@ -307,8 +311,8 @@ fn a_suite_run_older_than_stale_after_days_at_the_build_reads_stale() {
         )
         .state
     };
-    assert_eq!(suite(2), CellState::Current);
-    assert_eq!(suite(3), CellState::Stale);
+    assert_eq!(suite(3), CellState::Current);
+    assert_eq!(suite(4), CellState::Stale);
 }
 
 #[test]
@@ -512,7 +516,8 @@ fn two_reports_that_give_one_rule_different_checkers_share_one_row() {
         "the first report's checker"
     );
     assert_eq!(cell(rows[0], "owner/api").state, CellState::Written);
-    assert_eq!(document.repositories[1].counts.written, 2);
+    // The file-size rule, and the four written rules that reach owner/api.
+    assert_eq!(document.repositories[1].counts.written, 5);
 }
 
 #[test]
@@ -573,7 +578,10 @@ fn drift_copies_the_reports_differing_rules() {
 
 #[test]
 fn drift_copies_the_imposed_rules_that_reach_no_file() {
-    assert_eq!(drift_of(&value(API), None).not_reached, ["/rules/go/vet"]);
+    assert_eq!(
+        drift_of(&value(API), None).not_reached,
+        ["/rules/go/vet", "/rules/payments/v1-signer-owed"]
+    );
 }
 
 #[test]
@@ -760,7 +768,7 @@ fn a_config_of_another_schema_is_refused_at_its_line() {
 #[test]
 fn a_repository_named_twice_is_refused_at_its_second_entry() {
     let text = format!("{CONFIG}\n[[repositories]]\nname = \"Owner/App\"\n");
-    let ConfigProblem { line, message } = Config::parse(&text).unwrap_err();
+    let ConfigProblem { line, message, .. } = Config::parse(&text).unwrap_err();
     assert!(message.contains("named twice"), "{message}");
     assert_eq!(line, Some(CONFIG.lines().count() + 2));
 }
@@ -864,7 +872,7 @@ fn with_record(report: Result<Report, Unread>, record: FetchRecord) -> Read {
 }
 
 /// owner/ci's commit, which its report and its GitHub run name.
-const CI_COMMIT: &str = "84016e5e4606dc0aace8eeebd07e2b7b0282c742";
+const CI_COMMIT: &str = "c888e037560ba6018c8b1c4ed1cd6b540eb5a28d";
 
 #[test]
 fn a_fetch_record_gives_its_column_the_newest_run_the_report_run_and_the_commits_since() {
@@ -1196,4 +1204,377 @@ fn a_sources_every_hours_of_0_is_refused_at_its_line() {
         problem.message
     );
     assert_eq!(problem.line, Some(12), "{}", problem.message);
+}
+
+// Board 0.1.7's rules/report/v2: the fields the Rules page's captions read.
+
+/// owner/app's report as Board 0.1.2 printed it, as rules/report/v1.
+const APP_V1: &str = include_str!("../../tests/fixtures/compliance/reports-v1/owner/app.json");
+
+/// The index of the rule `id` in `report`'s rules, taking the imposed one
+/// first.
+fn rule_at(report: &Value, id: &str) -> usize {
+    report["rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|rule| rule["id"] == id)
+        .unwrap_or_else(|| panic!("no rule {id}"))
+}
+
+/// The imposed row of `id`.
+fn imposed<'a>(document: &'a ComplianceDocument, id: &str) -> &'a Row {
+    row(document, id, Some(RuleSource::Imposed))
+}
+
+#[test]
+fn a_v1_report_and_a_v2_report_both_read_and_another_version_is_an_invalid_report_at_its_type() {
+    assert_eq!(value(APP_V1)["$type"], "rules/report/v1");
+    assert!(read(&value(APP_V1)).is_ok());
+    assert_eq!(value(APP)["$type"], "rules/report/v2");
+    assert!(read(&value(APP)).is_ok());
+    let mut app = value(APP);
+    app["$type"] = json!("rules/report/v3");
+    let unread = read(&app).unwrap_err();
+    assert!(
+        matches!(&unread, Unread::Invalid { field: Some(field), message } if field == "$type" && message.contains("rules/report/v1 or rules/report/v2")),
+        "{unread:?}"
+    );
+}
+
+#[test]
+fn a_v1_report_gives_no_targets_judging_suite_owing_record_pins_or_warning() {
+    let document = built(
+        [read(&value(APP_V1)), missing(), missing(), missing()],
+        &at_days(0),
+    );
+    for row in &document.rows {
+        assert_eq!(
+            (&row.targets, &row.judged_by, &row.owed_by),
+            (&None, &None, &None),
+            "{}",
+            row.id
+        );
+        for cell in &row.cells {
+            assert_eq!(
+                cell.facts.as_ref().and_then(|facts| facts.pins.as_ref()),
+                None
+            );
+        }
+    }
+    assert!(document.warnings.is_empty());
+}
+
+#[test]
+fn a_rules_targets_judging_suite_and_owing_pull_request_copy_into_its_row() {
+    let document = fixtures();
+    let body = Some(vec![Target::Body]);
+    assert_eq!(
+        imposed(&document, "/rules/privacy/customer-names").targets,
+        body
+    );
+    assert_eq!(imposed(&document, "/rules/writing/plain-pr").targets, body);
+    assert_eq!(
+        imposed(&document, "/rules/rust/server").targets,
+        Some(vec![Target::File])
+    );
+    assert_eq!(
+        imposed(&document, "/rules/rust/docs").judged_by.as_deref(),
+        Some("/suites/review")
+    );
+    assert_eq!(imposed(&document, "/rules/rust/server").judged_by, None);
+    assert_eq!(
+        imposed(&document, "/rules/payments/v1-signer-owed").owed_by,
+        Some(OwedBy {
+            reference: "/github/owner/app/pulls/1460".to_owned(),
+            kind: Some("github/pull/v1".to_owned()),
+            number: Some(1460),
+            url: Some("https://github.com/owner/app/pull/1460".to_owned()),
+        })
+    );
+    assert_eq!(imposed(&document, "/rules/rust/server").owed_by, None);
+    assert!(document.warnings.is_empty(), "{:?}", document.warnings);
+}
+
+#[test]
+fn a_version_rules_pins_copy_into_its_cell_whether_or_not_they_pass() {
+    let document = fixtures();
+    let rust = imposed(&document, "/rules/toolchains/rust");
+    let pins = |repository: &str| {
+        cell(rust, repository)
+            .facts
+            .as_ref()
+            .and_then(|facts| facts.pins.clone())
+            .unwrap()
+    };
+    assert_eq!(
+        pins("owner/app"),
+        [Pin {
+            file: "/rust-toolchain.toml".to_owned(),
+            line: 1,
+            found: "1.100.0".to_owned(),
+        }]
+    );
+    assert_eq!(cell(rust, "owner/app").state, CellState::Current);
+    assert_eq!(pins("owner/api")[0].found, "1.90.0");
+    let file_size = cell(imposed(&document, "/rules/rust/file-size"), "owner/app");
+    assert_eq!(file_size.facts.as_ref().unwrap().pins, Some(Vec::new()));
+}
+
+#[test]
+fn an_unknown_target_reads_as_unknown() {
+    let mut app = value(APP);
+    let at = rule_at(&app, "/rules/privacy/customer-names");
+    app["rules"][at]["targets"] = json!(["body", "comment"]);
+    let document = app_alone(&app, 0);
+    assert_eq!(
+        imposed(&document, "/rules/privacy/customer-names").targets,
+        Some(vec![Target::Body, Target::Unknown])
+    );
+    let json = serde_json::to_value(&document).unwrap();
+    let row = json["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == "/rules/privacy/customer-names")
+        .unwrap();
+    assert_eq!(row["targets"], json!(["body", "unknown"]));
+}
+
+#[test]
+fn a_new_field_of_the_wrong_type_is_an_invalid_report_at_its_path() {
+    let app = value(APP);
+    let owed = rule_at(&app, "/rules/payments/v1-signer-owed");
+    let rust = rule_at(&app, "/rules/toolchains/rust");
+    for (pointer, wrong, field) in [
+        (
+            format!("/rules/{owed}/targets"),
+            json!("body"),
+            format!("rules[{owed}].targets"),
+        ),
+        (
+            format!("/rules/{owed}/judged_by"),
+            json!(7),
+            format!("rules[{owed}].judged_by"),
+        ),
+        (
+            format!("/rules/{owed}/owed_by/number"),
+            json!("1460"),
+            format!("rules[{owed}].owed_by.number"),
+        ),
+        (
+            format!("/rules/{rust}/pins/0/line"),
+            json!("1"),
+            format!("rules[{rust}].pins[0].line"),
+        ),
+        (
+            "/refused/0/severity".to_owned(),
+            json!(2),
+            "refused[0].severity".to_owned(),
+        ),
+    ] {
+        let mut changed = app.clone();
+        *changed.pointer_mut(&pointer).unwrap() = wrong;
+        let unread = read(&changed).unwrap_err();
+        assert!(
+            matches!(&unread, Unread::Invalid { field: Some(at), .. } if *at == field),
+            "{field}: {unread:?}"
+        );
+    }
+}
+
+#[test]
+fn a_v2_reports_refused_severity_reaches_its_column() {
+    let document = fixtures();
+    let severities: Vec<Option<&str>> = document.repositories[0]
+        .refused
+        .iter()
+        .map(|refused| refused.severity.as_deref())
+        .collect();
+    assert_eq!(severities, [Some("refusal")]);
+}
+
+/// The reports of owner/app and owner/api, with owner/api's
+/// `/rules/rust/server` given `targets`.
+fn with_api_targets(targets: &Value) -> ComplianceDocument {
+    let mut api = value(API);
+    let at = rule_at(&api, "/rules/rust/server");
+    api["rules"][at]["targets"] = targets.clone();
+    built(
+        [read(&value(APP)), read(&api), missing(), missing()],
+        &at_hours(1),
+    )
+}
+
+#[test]
+fn two_reports_that_give_one_rule_different_targets_take_the_first_by_repository_name_and_warn_once()
+ {
+    // owner/api comes before owner/app by name, though after it in the
+    // config.
+    let document = with_api_targets(&json!(["body"]));
+    assert_eq!(
+        imposed(&document, "/rules/rust/server").targets,
+        Some(vec![Target::Body])
+    );
+    let [warning] = document.warnings.as_slice() else {
+        panic!("one warning: {:?}", document.warnings)
+    };
+    assert_eq!(warning.code, document::REPORTS_DISAGREE);
+    assert_eq!(warning.rule, "/rules/rust/server");
+    assert_eq!(warning.field, "targets");
+    assert_eq!(warning.reports, ["owner/api", "owner/app"]);
+    assert!(
+        warning.message.contains("/rules/rust/server")
+            && warning.message.contains("owner/api")
+            && warning.message.contains("owner/app"),
+        "{}",
+        warning.message
+    );
+}
+
+#[test]
+fn two_reports_that_give_one_rule_the_same_targets_warn_of_nothing() {
+    let document = with_api_targets(&json!(["file"]));
+    assert_eq!(
+        imposed(&document, "/rules/rust/server").targets,
+        Some(vec![Target::File])
+    );
+    assert!(document.warnings.is_empty(), "{:?}", document.warnings);
+}
+
+#[test]
+fn a_v1_report_beside_a_v2_report_leaves_the_v2_reports_targets_with_no_warning() {
+    let document = built(
+        [
+            read(&value(APP)),
+            read(&value(APP_V1).clone()).map(|mut report| {
+                report.repository.name = "owner/api".to_owned();
+                report
+            }),
+            missing(),
+            missing(),
+        ],
+        &at_hours(1),
+    );
+    assert_eq!(
+        imposed(&document, "/rules/rust/server").targets,
+        Some(vec![Target::File])
+    );
+    assert!(document.warnings.is_empty(), "{:?}", document.warnings);
+}
+
+/// The reports of owner/app and owner/api, with `change` applied to the
+/// rule `id` in owner/api's, built with no fetch record.
+fn with_api_rule(id: &str, change: impl Fn(&mut Value)) -> ComplianceDocument {
+    let mut api = value(API);
+    let at = rule_at(&api, id);
+    change(&mut api["rules"][at]);
+    built(
+        [read(&value(APP)), read(&api), missing(), missing()],
+        &at_hours(1),
+    )
+}
+
+#[test]
+fn a_v2_reports_null_judging_suite_decides_and_a_later_report_that_names_one_warns() {
+    // owner/api comes first by name and says no suite judges the rule.
+    let document = with_api_rule("/rules/rust/docs", |rule| {
+        rule["judged_by"] = Value::Null;
+    });
+    assert_eq!(imposed(&document, "/rules/rust/docs").judged_by, None);
+    let fields: Vec<(&str, &[String])> = document
+        .warnings
+        .iter()
+        .map(|warning| (warning.field.as_str(), warning.reports.as_slice()))
+        .collect();
+    assert_eq!(
+        fields,
+        [(
+            "judged_by",
+            &["owner/api".to_owned(), "owner/app".to_owned()][..]
+        )]
+    );
+}
+
+#[test]
+fn a_v2_reports_null_owing_record_decides_and_a_later_report_that_names_one_warns() {
+    let mut app = value(APP);
+    let at = rule_at(&app, "/rules/rust/server");
+    app["rules"][at]["owed_by"] = json!({
+        "ref": "/github/owner/app/pulls/1",
+        "type": "github/pull/v1",
+        "number": 1,
+        "url": "https://github.com/owner/app/pull/1",
+    });
+    let document = built(
+        [read(&app), read(&value(API)), missing(), missing()],
+        &at_hours(1),
+    );
+    assert_eq!(imposed(&document, "/rules/rust/server").owed_by, None);
+    let [warning] = document.warnings.as_slice() else {
+        panic!("one warning: {:?}", document.warnings)
+    };
+    assert_eq!(warning.field, "owed_by");
+    assert_eq!(warning.reports, ["owner/api", "owner/app"]);
+}
+
+#[test]
+fn a_report_without_a_judging_suite_field_leaves_the_next_report_to_decide_with_no_warning() {
+    let document = with_api_rule("/rules/rust/docs", |rule| {
+        rule.as_object_mut().unwrap().remove("judged_by");
+    });
+    assert_eq!(
+        imposed(&document, "/rules/rust/docs").judged_by.as_deref(),
+        Some("/suites/review")
+    );
+    assert!(document.warnings.is_empty(), "{:?}", document.warnings);
+}
+
+/// owner/app's report, with `/rules/rust/server` targeting a body, beside
+/// owner/api's; owner/app's newest run uploaded no report when `superseded`.
+fn app_targets_body(superseded: bool) -> ComplianceDocument {
+    let mut app = value(APP);
+    let at = rule_at(&app, "/rules/rust/server");
+    app["rules"][at]["targets"] = json!(["body"]);
+    let report_run = run("owner/app", 9101, 11, &"d".repeat(40), true);
+    let newest = if superseded {
+        run("owner/app", 9102, 12, &"e".repeat(40), false)
+    } else {
+        report_run.clone()
+    };
+    let record = fetched("owner/app", Some(newest), Some(report_run), Some(0));
+    // owner/api's rule comes second by name here, so owner/app would decide.
+    let mut api = value(API);
+    api["repository"]["name"] = json!("owner/zz-api");
+    let config = CONFIG.replace("name = \"owner/api\"", "name = \"owner/zz-api\"");
+    document::build(
+        &Config::parse(&config).unwrap(),
+        &[
+            with_record(read(&app), record),
+            read(&api).into(),
+            missing().into(),
+            missing().into(),
+        ],
+        &at_hours(1),
+    )
+}
+
+#[test]
+fn a_superseded_report_takes_no_part_in_deciding_a_rules_targets() {
+    let document = app_targets_body(true);
+    assert_eq!(
+        imposed(&document, "/rules/rust/server").targets,
+        Some(vec![Target::File])
+    );
+    assert!(document.warnings.is_empty(), "{:?}", document.warnings);
+}
+
+#[test]
+fn a_read_report_first_by_name_decides_a_rules_targets_over_a_later_one() {
+    let document = app_targets_body(false);
+    assert_eq!(
+        imposed(&document, "/rules/rust/server").targets,
+        Some(vec![Target::Body])
+    );
+    assert_eq!(document.warnings.len(), 1, "{:?}", document.warnings);
 }

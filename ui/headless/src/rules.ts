@@ -17,16 +17,19 @@ import {
   superseded,
 } from "./runs.ts";
 import { type Snapshot, snapshotOf } from "./snapshot.ts";
+import { inTrial } from "./trial.ts";
 import {
   ageWord,
   checkerWord,
   checkKind,
+  compareVersions,
   INVALID_REPORT,
   NO_REPORT,
   numberWord,
   reportWord,
   rowName,
   shortCommit,
+  shortName,
 } from "./words.ts";
 
 /**
@@ -104,6 +107,8 @@ export interface RuleEntry {
   readonly caption: string | null;
   readonly spoken: string;
   readonly groups: readonly string[];
+  /** Whether the rule is in trial, which the page tags and no count holds. */
+  readonly trial: boolean;
 }
 
 /** One repository's line in the Reports table. */
@@ -227,29 +232,78 @@ function caption(row: Row, cell: Cell, column: RepositoryColumn): string | null 
 }
 
 /**
- * Returns the caption beside a current budget rule: the most that one of its
- * repositories uses, such as "largest 212", or null for another checker or
- * a budget with no measure. A passing pin carries no version in the report,
- * so a current version rule has no caption.
+ * Returns the caption beside a current rule, or null for another checker or
+ * a rule with nothing measured. A budget gives the most that one of its
+ * repositories uses, such as "largest 212". A version rule gives the version
+ * its repositories pin, such as "pins 1.9.8", or the oldest of several and how
+ * many more, such as "pins 1.9.8 and 2 more". It has no caption when any
+ * repository's list is incomplete: a rules/report/v1 report lists no passing
+ * pin, and a v2 report that left pins out counts them in `omitted.pins`.
  */
 function currentCaption(row: Row, cells: readonly { readonly cell: Cell }[]): string | null {
-  if (checkKind(row.checker) !== "budget") return null;
-  const used = cells.flatMap(({ cell }) => {
-    const value = cell.facts?.used ?? null;
-    return value === null ? [] : [value];
-  });
-  return used.length === 0 ? null : `largest ${numberWord(Math.max(...used))}`;
+  switch (checkKind(row.checker)) {
+    case "budget": {
+      const used = cells.flatMap(({ cell }) => {
+        const value = cell.facts?.used ?? null;
+        return value === null ? [] : [value];
+      });
+      return used.length === 0 ? null : `largest ${numberWord(Math.max(...used))}`;
+    }
+    case "version": {
+      // A v1 report lists no passing pin, and a v2 report cuts its list at
+      // 20, so with either the oldest version may be one no report names.
+      const incomplete = cells.some(
+        ({ cell }) => cell.facts?.pins == null || (cell.facts.omitted.pins ?? 0) > 0,
+      );
+      if (incomplete) return null;
+      const found = new Set(
+        cells.flatMap(({ cell }) => (cell.facts?.pins ?? []).map((pin) => pin.found)),
+      );
+      const [oldest, ...others] = [...found].sort(compareVersions);
+      if (oldest === undefined) return null;
+      return others.length === 0 ? `pins ${oldest}` : `pins ${oldest} and ${others.length} more`;
+    }
+    default:
+      return null;
+  }
 }
 
-/** Returns the caption of a rule that a report lists and does not measure. */
+/** Returns what left an obligation owed, from the record its report names. */
+function owedCaption(owed: Row["owed_by"]): string {
+  switch (owed?.type) {
+    case "github/pull/v1":
+      return owed.number === null
+        ? "owed by a landed change"
+        : `owed by pull request #${owed.number}`;
+    case "review/report/v1":
+      return "owed by a review";
+    case "plans/decision/v1":
+      return "owed by a decision";
+    default:
+      return "owed by a landed change";
+  }
+}
+
+/**
+ * Returns the caption of a rule that a report lists and does not measure. A
+ * pattern or judged rule whose only target is `body`, as a boundary checks it
+ * in a pull request, is applied to the body; one with any other targets, or
+ * with none from a rules/report/v1 report, to a file or the text.
+ */
 function statedCaption(row: Row): string {
+  const body = row.targets?.length === 1 && row.targets[0] === "body";
   switch (checkKind(row.checker)) {
     case "pattern":
-      return "applied when a file is evaluated";
+      return body ? "applied when a body is evaluated" : "applied when a file is evaluated";
     case "judged":
-      return "a model reads the text against the rubric";
+      return body
+        ? "a model reads the body against the rubric"
+        : "a model reads the text against the rubric";
     default:
-      return row.kind === "obligation" ? "owed by a landed change" : "judged by an audit";
+      if (row.kind === "obligation") return owedCaption(row.owed_by);
+      return row.judged_by === null || row.judged_by === undefined
+        ? "judged by an audit"
+        : `judged by the ${shortName(row.judged_by)} audit`;
   }
 }
 
@@ -333,7 +387,15 @@ function entry(document: ComplianceDocument, row: Row): RuleEntry {
     caption: text,
     spoken: `${name}: ${word}${text === null ? "" : `, ${text}`}`,
     groups: row.groups,
+    trial: inTrial(row),
   };
+}
+
+/** Returns the paths of the imposed rules in trial. */
+export function trialIds(document: ComplianceDocument): ReadonlySet<string> {
+  return new Set(
+    document.rows.filter((row) => inTrial(row) && row.source === "imposed").map((row) => row.id),
+  );
 }
 
 /** Returns each rule once by path, taking the imposed set's row over a repository's copy. */
@@ -363,7 +425,8 @@ function reportLine(
     ? document.rows.filter((row) => row.source !== null && row.cells[index]?.state !== "absent")
         .length
     : null;
-  const drift = driftState(column);
+  const trial = trialIds(document);
+  const drift = driftState(column, trial);
   const word = reportWord(column.report);
   return {
     name: column.name,
@@ -379,7 +442,7 @@ function reportLine(
     word,
     drift,
     driftWord: driftWord(drift),
-    driftItems: driftItems(column),
+    driftItems: driftItems(column, trial),
     adds: addedRules(column),
     note: drift === "unknown" ? "No report, so its drift is unknown." : null,
     spoken: `${column.name}: report ${word}, ${driftWord(drift)} the imposed set`,
@@ -440,8 +503,10 @@ export function rulesView(document: ComplianceDocument, address: RulesAddress): 
     sort.key === "state" ? [byState, byChecker, byKind, byReach] : [byName],
     (rule) => rule.name,
   );
-  const failing = entries.filter((rule) => rule.state === "failing").length;
-  const count = (state: RuleState) => entries.filter((rule) => rule.state === state).length;
+  // A rule in trial is listed and tagged, and no count holds it.
+  const countedEntries = entries.filter((rule) => !rule.trial);
+  const failing = countedEntries.filter((rule) => rule.state === "failing").length;
+  const count = (state: RuleState) => countedEntries.filter((rule) => rule.state === state).length;
   const reports = document.repositories.map((column, index) => reportLine(document, column, index));
   const imposed = entries.filter((rule) => rule.source === "imposed");
   const drifting = reports.filter((report) => report.drift === "drifts").length;

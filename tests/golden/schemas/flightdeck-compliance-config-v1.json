@@ -160,6 +160,14 @@
             "null"
           ],
           "default": null
+        },
+        "trial": {
+          "description": "The folder of rules in trial, which the pages list and leave out of\nevery count, `<root>/imposed/trial` when left out. It must sit under\n`root`.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "additionalProperties": false,

@@ -25,6 +25,32 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   names a change, `projects edit --remove-task`, `github merge`,
   `tasks claim`, `changes start`, `mount add` or `changes next`, or opens
   a mounted checkout.
+
+## [0.5.0] - 2026-12-01
+
+### Added
+
+- `flightdeck compliance build` lists an imposed rule under the trial
+  folder, `[imposed] trial` in the config or `<root>/imposed/trial`, as a
+  trial row with `trial: true`. The document's counts, each column's counts
+  and each group's state leave trial rows out, and `trial_counts` on the
+  document and on each group cell holds them. A `trial` outside the root
+  fails with `flightdeck::compliance::trial_outside_root`. The Compliance
+  page draws trial rows under an "In trial" heading with dashed chips and a
+  `trial` tag, adds an "In trial, not counted" tile, a note under the
+  headline, a Trial list and a roll-up of the groups that hold a trial
+  member. The Groups page, a control's page and the build's summary leave
+  trial rules out of their counts and their drift. A document with no
+  trial row is unchanged.
+- `flightdeck compliance build` reads Board 0.1.7's `rules/report/v2`
+  beside `rules/report/v1`. Each row of the document gains its rule's
+  `targets`, `judged_by` and `owed_by`, and each cell's facts gain `pins`,
+  when a report gives them. When two reports give one rule different
+  values, the first report by repository name decides and the build prints
+  a `flightdeck::compliance::reports_disagree` warning, which the document
+  also lists under `warnings`. The Rules page names a passing version
+  rule's pinned version, a body rule's target, the audit that judges a
+  written rule and the pull request that left an obligation owed.
 - The record type `flightdeck/workflow-graph/v1`, an agent's reading of a
   workflow as lanes, groups, nodes, edges and bindings to live records,
   with at most 8 lanes, 40 groups, 200 nodes, 400 edges, 40 bindings and
@@ -66,6 +92,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The headless package's `parseDocument` checks a compliance document with
+  schemas generated from the published JSON Schema. It now accepts a pin
+  line of 0, and it refuses a negative `source_run` id or number and a
+  `dry_run` that is present and not `true`.
 - `compliance.html` follows its signed mockups more closely. Suite names
   write TypeScript and JavaScript with their capitals. A zero rule that fails
   in several repositories on one suite run gives one Failing item naming
@@ -595,7 +625,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `flightdeck::choices::time_limit` when the source gives no listing within
   eight seconds.
 
-[Unreleased]: https://github.com/crumbkit/flightdeck/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/crumbkit/flightdeck/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/crumbkit/flightdeck/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/crumbkit/flightdeck/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/crumbkit/flightdeck/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/crumbkit/flightdeck/compare/v0.1.0...v0.2.0

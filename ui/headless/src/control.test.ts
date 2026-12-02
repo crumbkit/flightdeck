@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { controlView } from "./control.ts";
-import { fixtureDocument } from "./testDocuments.ts";
+import { fixtureDocument, withTrial } from "./testDocuments.ts";
 
 describe("controlView of one rule (artboard 57)", () => {
   const view = controlView(fixtureDocument(), "/rules/toolchains/rust");
@@ -38,8 +38,8 @@ describe("controlView of one rule (artboard 57)", () => {
   it("says which repositories drift only in other rules", () => {
     expect(view?.notes).toEqual([
       "owner/app drifts in another rule: it overrides /rules/rust/server: requirement and lacks /rules/go/vet. It keeps this one as the set says.",
-      "owner/api drifts in another rule: it lacks /rules/go/vet. It keeps this one as the set says.",
-      "owner/ci drifts in another rule: it lacks /rules/go/vet. It keeps this one as the set says.",
+      "owner/api drifts in another rule: it lacks /rules/go/vet and lacks /rules/payments/v1-signer-owed. It keeps this one as the set says.",
+      "owner/ci drifts in another rule: it lacks /rules/go/vet and lacks /rules/payments/v1-signer-owed. It keeps this one as the set says.",
     ]);
   });
 
@@ -83,11 +83,40 @@ describe("controlView of one rule (artboard 57)", () => {
     expect(
       view?.groups.map((group) => [group.title, group.controls, group.rollUp, group.word]),
     ).toEqual([
-      ["Rust", "3 controls", "1 failing · 1 drifting · 1 no report · 1 current", "failing"],
+      ["Rust", "4 controls", "1 failing · 1 drifting · 1 no report · 1 current", "failing"],
     ]);
   });
 
   it("returns null for a rule the document does not hold", () => {
     expect(controlView(fixtureDocument(), "/rules/nowhere")).toBeNull();
+  });
+});
+
+describe("controlView of a document with trial rules", () => {
+  // owner/api lacks only the trial rule v1-signer-owed, so its drift is not counted.
+  const trial = withTrial(["/rules/payments/v1-signer-owed"]);
+  const document = {
+    ...trial,
+    repositories: trial.repositories.map((column) =>
+      column.name === "owner/api" && column.drift !== null
+        ? { ...column, drift: { ...column.drift, not_reached: ["/rules/payments/v1-signer-owed"] } }
+        : column,
+    ),
+  };
+  const view = controlView(document, "/rules/toolchains/rust");
+
+  it("does not count drift that only a trial rule makes", () => {
+    expect(view?.repositories.map((line) => [line.name, line.drift])).toEqual([
+      ["owner/api", "matches"],
+      ["owner/app", "drifts"],
+      ["owner/ci", "drifts"],
+    ]);
+  });
+
+  it("marks a trial rule in the drift notes as not counted", () => {
+    expect(view?.notes).toEqual([
+      "owner/app drifts in another rule: it overrides /rules/rust/server: requirement and lacks /rules/go/vet. It keeps this one as the set says.",
+      "owner/ci drifts in another rule: it lacks /rules/go/vet and lacks /rules/payments/v1-signer-owed (trial, not counted). It keeps this one as the set says.",
+    ]);
   });
 });

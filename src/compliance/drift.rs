@@ -62,4 +62,18 @@ impl Drift {
             + usize::from(self.other_set)
             + usize::from(self.behind == Some(true))
     }
+
+    /// Returns [`Drift::count`] less the listed rules for which `trial`
+    /// is true, since a trial rule's drift is not counted either.
+    #[must_use]
+    pub fn count_outside(&self, trial: impl Fn(&str) -> bool) -> usize {
+        let listed = self.extra.iter().filter(|id| trial(id)).count()
+            + self
+                .differs
+                .iter()
+                .filter(|differs| trial(&differs.id))
+                .count()
+            + self.not_reached.iter().filter(|id| trial(id)).count();
+        self.count() - listed
+    }
 }

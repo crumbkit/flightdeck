@@ -7,8 +7,13 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { type Browser, chromium, expect, type Page, webkit } from "@playwright/test";
-import { sampleJson } from "../fixtures/compliance/sample";
+import { type Browser, chromium, expect, type Locator, type Page, webkit } from "@playwright/test";
+import {
+  OLDER_REPOSITORY,
+  olderTrialSampleJson,
+  sampleJson,
+  trialSampleJson,
+} from "../fixtures/compliance/sample";
 import { expectNoAccessibilityViolations, test } from "./checks";
 
 const ui = fileURLToPath(new URL("../..", import.meta.url));
@@ -30,7 +35,7 @@ function builtByFlightdeck(): string {
     "--reports",
     join(repository, "tests/fixtures/compliance/reports"),
     "--built-at",
-    "2026-11-25T23:13:20Z",
+    "2026-11-28T19:52:04Z",
     "--out",
     out,
   ]);
@@ -57,6 +62,10 @@ function pageWith(json: unknown): string {
 }
 
 const sample = pageWith(sampleJson);
+
+const trialSample = pageWith(trialSampleJson());
+
+const olderTrialSample = pageWith(olderTrialSampleJson());
 
 /** Records every request `page` makes after the first one, which loads the file itself. */
 function requestsAfterLoad(page: Page): string[] {
@@ -354,3 +363,213 @@ for (const [label, artboard, hash, parts] of [
     expect(share).toBeLessThan(control / 2);
   });
 }
+
+/** The rules whose captions artboard 52 draws from a rules/report/v2 report, with each caption. */
+const CAPTIONS = [
+  ["/rules/toolchains/terraform", "pins 1.9.8"],
+  ["/rules/privacy/customer-names", "applied when a body is evaluated"],
+  ["/rules/containers/no-latest", "applied when a file is evaluated"],
+  ["/rules/writing/plain-pr", "a model reads the body against the rubric"],
+  ["/rules/db/down-step", "judged by the review audit"],
+  ["/rules/payments/v1-signer-owed", "owed by pull request #1460"],
+] as const;
+
+test("the Rules page captions each rule's state as its signed artboard does", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setViewportSize({ width: 1144, height: 900 });
+  await page.setContent(readFileSync(join(artboards, "rules.html.txt"), "utf8"));
+  const stateOf = (id: string) =>
+    page
+      .locator("tr", { has: page.getByText(id, { exact: true }) })
+      .first()
+      .locator("td")
+      .last();
+  const drawn: Buffer[] = [];
+  for (const [id, caption] of CAPTIONS) {
+    await expect(stateOf(id)).toContainText(caption);
+    drawn.push(await stateOf(id).screenshot());
+  }
+  await page.goto(`${pathToFileURL(sample).href}#/rules`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const more = page.getByRole("button", { name: /^Show \d+ more rules/ });
+  if (await more.isVisible()) await more.click();
+  for (const [at, [id, caption]] of CAPTIONS.entries()) {
+    const cell = stateOf(id);
+    await expect(cell.locator(".cs-cap")).toHaveText(caption);
+    const artboard = drawn[at];
+    if (artboard === undefined) throw new Error(`no artboard cell ${id}`);
+    const share = await differingShare(page, artboard, await cell.screenshot());
+    test
+      .info()
+      .annotations.push({ type: `differing share of ${id}`, description: share.toFixed(3) });
+    expect(share, id).toBeLessThan(MOST_DIFFERING);
+  }
+});
+
+/**
+ * The parts of the Compliance page with trial rows that signed artboard 60
+ * draws: the artboard's selector, then the page's. The In trial heading is
+ * compared by its pixels; the chip, the tag and the tile are too small and
+ * too full of text for a pixel share to tell their livery from a font's
+ * hinting, so they are compared by their computed styles.
+ */
+const TRIAL_HEADING: Parts = [["tr.grp.trial", "tr.cs-grp.cs-trial"]];
+
+/**
+ * The parts of artboard 60 whose computed styles the page must match: the
+ * artboard's selector, then the page's. Each is the first of its kind in
+ * the artboard, which is artboard 60's.
+ */
+const TRIAL_STYLED: Parts = [
+  [".chip.state.trial.red", ".cs-chip.cs-trial.cs-failing"],
+  [".chip.state.trial.green", ".cs-chip.cs-trial.cs-current"],
+  [".tag-trial", ".cs-tag-trial"],
+  [".tiles.five .tile.muted", ".cs-tile.cs-muted"],
+];
+
+/**
+ * The computed styles that make a trial element read as one: its dashed
+ * border and the border's colour, its fill, its text's colour, and its
+ * corners and type.
+ */
+async function trialLivery(element: Locator) {
+  return element.first().evaluate((node) => {
+    const style = getComputedStyle(node);
+    return {
+      borderStyle: style.borderTopStyle,
+      borderColor: style.borderTopColor,
+      background: style.backgroundColor,
+      color: style.color,
+      radius: style.borderTopLeftRadius,
+      fontSize: style.fontSize,
+      mono: /mono/i.test(style.fontFamily),
+    };
+  });
+}
+
+test("the Compliance page with trial rows matches its signed artboard 60", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.setContent(readFileSync(join(artboards, "trial-rows.html.txt"), "utf8"));
+  const drawn: Buffer[] = [];
+  for (const [selector] of TRIAL_HEADING)
+    drawn.push(await page.locator(selector).first().screenshot());
+  const signed = [];
+  for (const [selector] of TRIAL_STYLED) signed.push(await trialLivery(page.locator(selector)));
+  await page.goto(pathToFileURL(trialSample).href);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^No counted check fails/);
+  const built = [];
+  for (const [, selector] of TRIAL_STYLED) built.push(await trialLivery(page.locator(selector)));
+  expect(built).toEqual(signed);
+  const shot = async () => {
+    const shots = [];
+    for (const [, selector] of TRIAL_HEADING)
+      shots.push(await page.locator(selector).first().screenshot());
+    return shots;
+  };
+  const mean = async (shots: readonly Buffer[]) => {
+    let sum = 0;
+    for (const [at, built] of shots.entries()) {
+      const artboard = drawn[at];
+      if (artboard === undefined) throw new Error(`no artboard part ${at}`);
+      sum += await differingShare(page, artboard, built);
+    }
+    return sum / shots.length;
+  };
+  const shots = await shot();
+  const out = process.env.TRIAL_SHOTS;
+  if (out !== undefined) {
+    writeFileSync(join(out, "trial-page.png"), await page.screenshot({ fullPage: true }));
+  }
+  const share = await mean(shots);
+  await page.evaluate(() => {
+    for (const style of document.querySelectorAll("style")) style.remove();
+  });
+  const control = await mean(await shot());
+  test.info().annotations.push({
+    type: "differing share",
+    description: `${share.toFixed(3)} against ${control.toFixed(3)} unstyled`,
+  });
+  expect(share).toBeLessThan(MOST_DIFFERING);
+  expect(share).toBeLessThan(control / 2);
+});
+
+/** The trial elements of artboards 60 and 62: the artboard's selector, then the page's. */
+const TRIAL_ELEMENTS: Parts = [
+  [".chip.state.trial", ".cs-chip.cs-trial"],
+  [".tag-trial", ".cs-tag-trial"],
+  [".tile.muted", ".cs-tile.cs-muted"],
+  ["tr.grp.trial", "tr.cs-grp.cs-trial"],
+];
+
+// Artboard 61 is artboard 46's page with none of the trial elements; the
+// artboard 46 comparison above checks how that page looks.
+test("the Compliance page with no trial row draws none of the trial elements, as signed artboard 61 does", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.setContent(readFileSync(join(artboards, "trial-rows.html.txt"), "utf8"));
+  const empty = page.locator("section").nth(1);
+  await expect(empty.locator(".ab-label")).toHaveText(/^61 /);
+  const signed = [];
+  for (const [selector] of TRIAL_ELEMENTS) signed.push(await empty.locator(selector).count());
+  const signedTiles = await empty.locator(".tiles > .tile").count();
+  const signedNote = await empty.getByText("See the trial list").count();
+  await page.goto(`${pathToFileURL(sample).href}#/`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const built = [];
+  for (const [, selector] of TRIAL_ELEMENTS) built.push(await page.locator(selector).count());
+  expect(built).toEqual(signed);
+  expect(signed).toEqual([0, 0, 0, 0]);
+  await expect(page.locator(".cs-tiles > *")).toHaveCount(signedTiles);
+  await expect(page.locator(".cs-tiles.cs-five")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "See the trial list" })).toHaveCount(signedNote);
+  await expect(page.getByRole("region", { name: /^Trial ·/ })).toHaveCount(0);
+});
+
+/** The In trial heading's words when a report is older than the trial rules, with its name and day left open. */
+const OLDER_HEADING =
+  /^In trial · not counted · (\S+)'s report is from (\d+ \w+), before the trial rules, so it shows none$/;
+
+/** The Trial list's sentence that names a report older than the trial rules. */
+const OLDER_SENTENCE =
+  /^Reports older than the trial rules: (\S+) \((\d+ \w+)\)\. Fetch again to see them\.$/;
+
+test("the Compliance page with an older report and a column with no report draws them as signed artboard 62 does", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.setContent(readFileSync(join(artboards, "trial-rows.html.txt"), "utf8"));
+  const degraded = page.locator("section").nth(2);
+  await expect(degraded.locator(".ab-label")).toHaveText(/^62 /);
+  const noReport = degraded.locator(".chip.state.trial", { hasText: /^no report$/ });
+  const signedChip = await trialLivery(noReport);
+  const heading = ((await degraded.locator("tr.grp.trial td").textContent()) ?? "")
+    .replace(/\s*new$/, "")
+    .trim();
+  expect(heading).toMatch(OLDER_HEADING);
+  await expect(degraded.getByText(OLDER_SENTENCE)).toHaveCount(1);
+  await page.goto(`${pathToFileURL(olderTrialSample).href}#/`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const built = page.locator(".cs-chip.cs-trial", { hasText: /^no report$/ });
+  await expect(built.first()).toBeVisible();
+  expect(await trialLivery(built)).toEqual(signedChip);
+  await expect(page.locator("tr.cs-grp.cs-trial td")).toHaveText(OLDER_HEADING);
+  await expect(page.locator("tr.cs-grp.cs-trial td")).toContainText(`${OLDER_REPOSITORY}'s report`);
+  await expect(page.getByText(OLDER_SENTENCE)).toHaveCount(1);
+  await expect(page.getByText(OLDER_SENTENCE)).toContainText(OLDER_REPOSITORY);
+});
+
+test("the Compliance page with trial rows passes axe", async ({ page }) => {
+  await page.goto(`${pathToFileURL(trialSample).href}#/`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expectNoAccessibilityViolations(page);
+});
+
+test("the trial note's link moves to the Trial list", async ({ page }) => {
+  await page.goto(`${pathToFileURL(trialSample).href}#/`);
+  await page.getByRole("button", { name: "See the trial list" }).click();
+  await expect(page.getByRole("region", { name: /^Trial ·/ })).toBeFocused();
+});

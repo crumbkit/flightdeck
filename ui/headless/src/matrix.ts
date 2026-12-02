@@ -50,6 +50,8 @@ export interface MatrixRow {
   /** The rule's path, or the suite's path with `<repo>` for each repository's name. */
   readonly id: string;
   readonly section: Section;
+  /** Whether the row is an imposed rule in trial, which no count holds. */
+  readonly trial: boolean;
   readonly name: string;
   /** What checks it, such as "budget · words" or "<repo>-rust-standard". */
   readonly checker: string;
@@ -109,6 +111,7 @@ function ruleRow(document: ComplianceDocument, row: Row): MatrixRow {
     key: `${row.id} ${row.source ?? "suite"}`,
     id: row.id,
     section: row.section,
+    trial: row.trial === true,
     name,
     checker: checkerWord(row.checker, false),
     rows: [row],
@@ -177,6 +180,7 @@ function suiteRows(document: ComplianceDocument, rows: readonly Row[]): MatrixRo
       key: `/suites/<repo>-${pattern}`,
       id: `/suites/<repo>-${pattern}`,
       section: "suite",
+      trial: false,
       name,
       checker: `<repo>-${pattern}`,
       rows: members,

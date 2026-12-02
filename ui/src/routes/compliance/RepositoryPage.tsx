@@ -9,7 +9,7 @@ import { useRepositoryCompliance } from "@crumbkit/flightdeck-react/useRepositor
 import { useMemo } from "react";
 import { placeHash } from "@/compliance-site/address";
 import type { PageProps } from "./CompliancePage.tsx";
-import { PhraseText, RunLink, StateChip } from "./parts.tsx";
+import { PhraseText, RunLink, StateChip, TrialTag } from "./parts.tsx";
 
 /** The repository page of `name` in `document`. */
 export function RepositoryPage({
@@ -98,6 +98,7 @@ export function RepositoryPage({
                         <button className="cs-plain" {...page.getRuleButtonProps(line.id)}>
                           {line.name}
                         </button>
+                        {line.trial ? <TrialTag /> : null}
                       </td>
                       <td className="cs-kind">{line.checker}</td>
                       <td className="cs-cap">
@@ -139,6 +140,7 @@ export function RepositoryPage({
                         <button className="cs-plain" {...page.getRuleButtonProps(line.id)}>
                           {line.name}
                         </button>
+                        {line.trial ? <TrialTag /> : null}
                       </td>
                       <td className="cs-mono" style={{ fontSize: 12 }}>
                         {line.suite}
@@ -213,7 +215,9 @@ export function RepositoryPage({
               </div>
               {view.written.rows.map((line) => (
                 <div className="cs-item" key={line.key}>
-                  <div>{line.name}.</div>
+                  <div>
+                    {line.name}.{line.trial ? <TrialTag /> : null}
+                  </div>
                   <span className="cs-kind">{line.word}</span>
                 </div>
               ))}

@@ -4,8 +4,11 @@ import {
   branchRun,
   fixtureDocument,
   withColumn,
+  withFacts,
   withoutRepository,
   withPassing,
+  withPins,
+  withRow,
   withStaleReport,
   withSupersededReport,
 } from "./testDocuments.ts";
@@ -16,7 +19,7 @@ describe("rulesView of the fixture (artboards 52 and 53)", () => {
   const view = rulesView(fixtureDocument(), all);
 
   it("says how many rules reach how many repositories, and how many fail", () => {
-    expect(view.headline).toBe("6 rules reach 4 repositories, and 3 of them fail");
+    expect(view.headline).toBe("10 rules reach 4 repositories, and 3 of them fail");
   });
 
   it("counts the rules in each tile", () => {
@@ -24,7 +27,7 @@ describe("rulesView of the fixture (artboards 52 and 53)", () => {
       ["Failing", 3],
       ["Stale", 0],
       ["Current", 0],
-      ["Stated, not measured", 2],
+      ["Stated, not measured", 6],
     ]);
   });
 
@@ -34,8 +37,12 @@ describe("rulesView of the fixture (artboards 52 and 53)", () => {
       ["/rules/toolchains/rust", "failing"],
       ["/rules/payments/v1-signer", "failing"],
       ["/rules/writing/plain", "not readable"],
+      ["/rules/privacy/customer-names", "stated"],
+      ["/rules/writing/plain-pr", "stated"],
+      ["/rules/rust/docs", "stated"],
       ["/rules/rust/server", "stated"],
       ["/rules/app/handlers", "stated"],
+      ["/rules/payments/v1-signer-owed", "stated"],
     ]);
   });
 
@@ -71,22 +78,34 @@ describe("rulesView of the fixture (artboards 52 and 53)", () => {
         ["Overrides /rules/rust/server: requirement", "Lacks /rules/go/vet"],
         ["/rules/app/handlers"],
       ],
-      ["owner/api", "current", "drifts", ["Lacks /rules/go/vet"], []],
-      ["owner/ci", "current", "drifts", ["Lacks /rules/go/vet"], []],
+      [
+        "owner/api",
+        "current",
+        "drifts",
+        ["Lacks /rules/go/vet", "Lacks /rules/payments/v1-signer-owed"],
+        [],
+      ],
+      [
+        "owner/ci",
+        "current",
+        "drifts",
+        ["Lacks /rules/go/vet", "Lacks /rules/payments/v1-signer-owed"],
+        [],
+      ],
       ["owner/gone", "no report", "unknown", [], null],
     ]);
     expect(view.reports[2]).toMatchObject({
       run: "run #7",
-      commit: "84016e5",
+      commit: "c888e03",
       age: "59 min",
-      rules: 5,
+      rules: 8,
     });
     expect(view.reports[3]?.note).toBe("No report, so its drift is unknown.");
   });
 
   it("sums the imposed set and how many repositories drift from it", () => {
-    expect(view.imposed).toMatchObject({ name: "controls", count: 5, drifting: 3 });
-    expect(view.imposed.toggle).toBe("Show the 5 imposed rules");
+    expect(view.imposed).toMatchObject({ name: "controls", count: 9, drifting: 3 });
+    expect(view.imposed.toggle).toBe("Show the 9 imposed rules");
     expect(view.reportsCurrent).toBe(3);
   });
 
@@ -95,14 +114,19 @@ describe("rulesView of the fixture (artboards 52 and 53)", () => {
     expect(view.checkers.map((entry) => [entry.key, entry.count])).toEqual([
       ["budget", 1],
       ["version", 1],
-      ["judged", 1],
-      ["written", 2],
+      ["pattern", 1],
+      ["judged", 2],
+      ["written", 4],
     ]);
     expect(view.shown.map((entry) => [entry.key, entry.count])).toEqual([
-      ["edit", 3],
+      ["start", 1],
+      ["edit", 6],
       ["failing", 3],
     ]);
-    expect(view.kinds.map((entry) => [entry.key, entry.count])).toEqual([["standing", 6]]);
+    expect(view.kinds.map((entry) => [entry.key, entry.count])).toEqual([
+      ["standing", 9],
+      ["obligation", 1],
+    ]);
   });
 });
 
@@ -110,8 +134,10 @@ describe("rulesView's filters and sort, held in the address", () => {
   it("keeps only the rules of the chosen checker and state", () => {
     const view = rulesView(fixtureDocument(), rulesAddress.parse("?checker=written"));
     expect(view.rules.map((rule) => rule.id)).toEqual([
+      "/rules/rust/docs",
       "/rules/rust/server",
       "/rules/app/handlers",
+      "/rules/payments/v1-signer-owed",
     ]);
     const notCurrent = rulesView(
       fixtureDocument(),
@@ -206,7 +232,7 @@ describe("rulesView of a document with the fetch's runs (artboards 52 and 53)", 
       run: "run #12",
       commit: "0012e19",
       age: null,
-      rules: 7,
+      rules: 11,
       word: "no report",
       runUrl: "https://github.com/owner/app/actions/runs/9012",
       runNote: "finished without uploading a controls report",
@@ -224,5 +250,103 @@ describe("rulesView of a document with the fetch's runs (artboards 52 and 53)", 
       reached: ["owner/app"],
     });
     expect(view.rules.find((rule) => rule.id === "/rules/rust/server")?.word).toBe("stated");
+  });
+});
+
+describe("rulesView's captions from a rules/report/v2 report (artboard 52)", () => {
+  const captionOf = (document: ReturnType<typeof fixtureDocument>, id: string) =>
+    rulesView(document, all).rules.find((rule) => rule.id === id)?.caption;
+  const rust = "/rules/toolchains/rust";
+
+  it("names the version a current version rule's repositories pin", () => {
+    const passing = withPins("owner/api", rust, ["1.100.0"], withPassing("owner/api", rust));
+    expect(captionOf(passing, rust)).toBe("pins 1.100.0");
+  });
+
+  it("names the oldest of several pinned versions, by number, and how many more there are", () => {
+    const passing = withPassing("owner/api", rust);
+    expect(captionOf(passing, rust)).toBe("pins 1.90.0 and 1 more");
+    const three = withPins("owner/ci", rust, ["1.99.1", "1.100.0"], passing);
+    expect(captionOf(three, rust)).toBe("pins 1.90.0 and 2 more");
+  });
+
+  it("gives a current version rule no caption when a repository's v1 report lists no pins, beside a twin whose reports all list them", () => {
+    const passing = withPassing("owner/api", rust);
+    expect(captionOf(passing, rust)).toBe("pins 1.90.0 and 1 more");
+    const v1 = withFacts("owner/ci", rust, ({ pins: _, ...facts }) => facts, passing);
+    expect(captionOf(v1, rust)).toBeNull();
+  });
+
+  it("gives a current version rule no caption when a report left pins out of its list, beside a twin that left none out", () => {
+    const passing = withPassing("owner/api", rust);
+    const omitted = (count: number) =>
+      withFacts(
+        "owner/app",
+        rust,
+        (facts) => ({ ...facts, omitted: { ...facts.omitted, pins: count } }),
+        passing,
+      );
+    expect(captionOf(omitted(0), rust)).toBe("pins 1.90.0 and 1 more");
+    expect(captionOf(omitted(3), rust)).toBeNull();
+  });
+
+  it("gives a current version rule no caption when no report lists its pins", () => {
+    const passing = withPassing("owner/api", rust);
+    const unpinned = ["owner/app", "owner/api", "owner/ci"].reduce(
+      (document, repository) => withPins(repository, rust, [], document),
+      passing,
+    );
+    expect(captionOf(unpinned, rust)).toBeNull();
+  });
+
+  it("says a pattern or judged rule whose only target is a body is applied to the body", () => {
+    const document = fixtureDocument();
+    expect(captionOf(document, "/rules/privacy/customer-names")).toBe(
+      "applied when a body is evaluated",
+    );
+    expect(captionOf(document, "/rules/writing/plain-pr")).toBe(
+      "a model reads the body against the rubric",
+    );
+  });
+
+  it("says a pattern or judged rule with a file target, or with no targets, is applied to a file or the text", () => {
+    const pattern = "/rules/privacy/customer-names";
+    const judged = "/rules/writing/plain-pr";
+    for (const targets of [
+      null,
+      undefined,
+      ["file" as const],
+      ["file" as const, "body" as const],
+    ]) {
+      const document = withRow(judged, { targets }, withRow(pattern, { targets }));
+      expect(captionOf(document, pattern)).toBe("applied when a file is evaluated");
+      expect(captionOf(document, judged)).toBe("a model reads the text against the rubric");
+    }
+  });
+
+  it("reads an unknown target as no body", () => {
+    const pattern = "/rules/privacy/customer-names";
+    const document = withRow(pattern, { targets: ["unknown"] });
+    expect(captionOf(document, pattern)).toBe("applied when a file is evaluated");
+  });
+
+  it("names the suite whose audit judges a written rule, or says an audit judges it", () => {
+    expect(captionOf(fixtureDocument(), "/rules/rust/docs")).toBe("judged by the review audit");
+    const named = withRow("/rules/rust/docs", { judged_by: "/suites/board-review" });
+    expect(captionOf(named, "/rules/rust/docs")).toBe("judged by the board-review audit");
+    const none = withRow("/rules/rust/docs", { judged_by: null });
+    expect(captionOf(none, "/rules/rust/docs")).toBe("judged by an audit");
+  });
+
+  it("names the pull request, review or decision that left an obligation owed", () => {
+    const owed = "/rules/payments/v1-signer-owed";
+    expect(captionOf(fixtureDocument(), owed)).toBe("owed by pull request #1460");
+    const by = (type: string | null) =>
+      withRow(owed, { owed_by: { ref: "/somewhere", type, number: null, url: null } });
+    expect(captionOf(by("review/report/v1"), owed)).toBe("owed by a review");
+    expect(captionOf(by("plans/decision/v1"), owed)).toBe("owed by a decision");
+    expect(captionOf(by(null), owed)).toBe("owed by a landed change");
+    expect(captionOf(by("github/pull/v1"), owed)).toBe("owed by a landed change");
+    expect(captionOf(withRow(owed, { owed_by: null }), owed)).toBe("owed by a landed change");
   });
 });

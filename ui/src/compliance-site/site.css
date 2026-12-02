@@ -35,6 +35,13 @@
   --failing-foreground: light-dark(oklch(42% 0.18 27), oklch(86% 0.1 25));
   --quiet: light-dark(oklch(93% 0.006 240), oklch(24% 0.01 240));
   --quiet-foreground: light-dark(oklch(36% 0.015 240), oklch(84% 0.01 240));
+  /* The borders of a trial chip and the trial tag's words (artboard 60). The
+     artboards are drawn in the light appearance only, so the dark values are
+     the state colours the page draws in the dark. */
+  --failing-trial-border: light-dark(oklch(62% 0.16 27), oklch(86% 0.1 25));
+  --stale-trial-border: light-dark(oklch(62% 0.12 75), oklch(88% 0.12 85));
+  --current-trial-border: light-dark(oklch(55% 0.1 150), oklch(86% 0.12 150));
+  --trial-tag-foreground: light-dark(oklch(36% 0.02 240), oklch(84% 0.01 240));
 }
 
 body {
@@ -466,6 +473,9 @@ tr:last-child td {
 .cs-plain:hover {
   text-decoration: underline;
 }
+.cs-plain.cs-link {
+  color: var(--primary);
+}
 
 .cs-ref {
   display: inline-flex;
@@ -502,6 +512,46 @@ dl.cs-kv dd {
   padding: 8px 10px;
   margin: 0;
   white-space: pre-wrap;
+}
+
+/* Trial rows (artboards 60 and 62): a dashed chip on the card's colour,
+   the trial tag, the muted In trial tile, its dashed heading in the matrix
+   and the fifth tile's place. */
+.cs-chip.cs-trial {
+  background: var(--card);
+  border-style: dashed;
+}
+.cs-chip.cs-trial.cs-failing {
+  border-color: var(--failing-trial-border);
+}
+.cs-chip.cs-trial.cs-stale {
+  border-color: var(--stale-trial-border);
+}
+.cs-chip.cs-trial.cs-current {
+  border-color: var(--current-trial-border);
+}
+.cs-chip.cs-trial.cs-quiet {
+  border-color: var(--input);
+}
+.cs-tag-trial {
+  font: 12px var(--mono);
+  color: var(--trial-tag-foreground);
+  border: 1px dashed var(--input);
+  border-radius: 3px;
+  padding: 0 5px;
+  margin-left: 6px;
+  white-space: nowrap;
+}
+.cs-tiles.cs-five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.cs-tile.cs-muted {
+  background: var(--background);
+  border-style: dashed;
+}
+.cs-mx tr.cs-grp.cs-trial td {
+  background: var(--background);
+  border-top: 1px dashed var(--input);
 }
 
 .cs-visually-hidden {

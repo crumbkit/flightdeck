@@ -1,7 +1,7 @@
 import { matrixRows } from "@crumbkit/flightdeck-headless/matrix";
 import { describe, expect, it } from "vitest";
 import { sampleDocument } from "../../../tests/fixtures/compliance/sample.ts";
-import { filtersAddress, groupsOf, shownColumns, shownRows } from "./filters.ts";
+import { filtersAddress, groupsOf, shownColumns, shownRows, shownTrialRows } from "./filters.ts";
 
 const document = sampleDocument();
 const names = (columns: readonly number[]) =>
@@ -49,5 +49,14 @@ describe("the Compliance page's tile and group filters", () => {
     const columns = shownColumns(document, filters);
     const rows = shownRows(matrixRows(document), filters, columns);
     expect(rows.map((row) => row.name)).toEqual(["Agent context stays under 1,000 words"]);
+  });
+
+  it("keeps the trial rows alone when the In trial tile is on, and none under a counted state's tile", () => {
+    const rows = matrixRows(document);
+    const trial = filtersAddress.parse("?tile=trial");
+    expect(shownRows(rows, trial, shownColumns(document, trial))).toEqual([]);
+    expect(shownTrialRows(rows, trial)).toHaveLength(rows.length);
+    expect(shownTrialRows(rows, filtersAddress.parse("?tile=failing"))).toEqual([]);
+    expect(shownTrialRows(rows, filtersAddress.parse(""))).toHaveLength(rows.length);
   });
 });

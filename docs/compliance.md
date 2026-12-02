@@ -54,6 +54,89 @@
     `imposed.branch` and `paths` only when the config, the
     `--rules-branch` flag or a report gives them.
 
+## Reading the reports
+
+- The build reads `rules/report/v1`, which Board 0.1.2 printed, and
+  `rules/report/v2`, which Board 0.1.7 prints. Any other `$type` makes the
+  repository's column `invalid_report`, as a field of the wrong type does,
+  with the field's path in `field`.
+- From a v2 report, each row gains its rule's `targets` (`file`, `body`,
+  or `unknown` for a value this build does not know), the `judged_by` suite
+  of a written rule, and the `owed_by` record of an obligation, with a pull
+  request's `number` and `url`. Each cell's facts gain `pins`, every version
+  a version rule found, passing or not, with its file and line. Each
+  refusal keeps its `severity`. A v1 report gives none of these, and its
+  document has none of these fields.
+- Two reports can give one rule different `targets`, `judged_by` or
+  `owed_by`, such as reports made on different commits of the imposed set.
+  The report of the first repository by name decides. Only a report whose
+  cells the page draws takes part, so a report from a run older than the
+  newest run does not. A v2 report's null decides like any value, so a
+  later report that names a suite or a record raises the warning; a v1
+  report, which has no such field, leaves the next report to decide. A
+  rule that only an older run's report holds keeps the captions of a v1
+  report. The build still succeeds, and writes a `flightdeck::compliance::reports_disagree` entry
+  in the document's `warnings`, naming the rule, the field and both
+  reports. The text output prints each one as a `Warning` line on standard
+  error.
+- The Rules page captions each rule from these fields: "pins 1.9.8" under
+  a current version rule, or "pins 1.9.8 and 2 more" when its repositories
+  pin several versions, and no caption when a report's list of pins is
+  incomplete, as a v1 report's is or a v2 report's with `omitted.pins`
+  above 0; "applied when a body is evaluated" and "a model
+  reads the body against the rubric" under a pattern or judged rule whose
+  only target is `body`; "judged by the review audit" under a written rule
+  that `/suites/review` judges; and "owed by pull request #1460", "owed by a
+  review" or "owed by a decision" under an obligation. A rule whose report
+  lacks the field keeps the caption of a v1 report.
+
+## Rules in trial
+
+- A new imposed rule starts in the imposed set's trial folder, and the
+  pages list it without counting it, so a rule can warn before it counts.
+- The config's `[imposed]` table may name the folder as `trial`. When it
+  is left out, the folder is `<root>/imposed/trial`, such as
+  `/rules/imposed/trial`. A `trial` that is not a folder under `root` fails
+  the build with `flightdeck::compliance::trial_outside_root` and the
+  line of the key, and nothing is written.
+- An imposed rule whose path is under the folder is a trial row, and the
+  document gives it `trial: true`. A repository's own rule at such a path
+  is not a trial row.
+- The document's `counts`, each column's `counts` and each group's `state`
+  leave the trial rows out. The document's `trial_counts` holds what the
+  trial rows' cells read. A group with a trial member gives each of its
+  cells `trial_counts`, and a cell whose reaching members are all in trial
+  reads `absent`.
+- A document with no trial row has none of these fields, so it is the
+  document a build wrote before trial rows existed.
+- The Compliance page of a document with trial rows adds:
+  - a note under the headline that says what the trial checks read, with
+    a link to the Trial list. When no counted check fails, the headline
+    says "No counted check fails in" the repositories with a report;
+  - a fifth tile, "In trial, not counted", which keeps only the trial rows
+    in the matrix when pressed;
+  - an "In trial" heading at the end of the matrix, with each trial row's
+    `trial` tag and dashed chips, and a button that shows the written
+    trial rules. The heading names each report that names no trial rule,
+    neither among its rules nor as a rule that reaches no file, because
+    that report was made before the trial rules. A report that read
+    another rule set is not named;
+  - a Trial list beside the Failing list, failing checks first;
+  - the roll-up of each group that holds a trial member, over its counted
+    members, with "+1 trial" beside a state and "trial only" where every
+    member that reaches the repository is in trial.
+- The Rules page and a repository's page tag each trial rule and leave it
+  out of their headlines and tiles. A report's drift marks a trial rule it
+  lacks as "trial, not counted", and that item does not make the report
+  drift. A control's page counts drift the same way.
+- The Groups page leaves trial members out of each group's state, its
+  counts and its headline. A group whose every member is in trial reads
+  "trial only".
+- The summary the build prints leaves a trial rule's drift out of each
+  repository's drift count.
+- To count a rule, move it out of the trial folder in the rules board. The
+  next build counts it.
+
 ## The files the build writes
 
 `flightdeck compliance build --out <DIR>` writes two files:

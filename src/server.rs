@@ -57,8 +57,8 @@
 //! [`Runner`] serves every connection. When the server stops, it stops
 //! accepting, cancels the workspaces queries in progress, lets the runner's
 //! shutdown end every run, and then joins every thread (SVC-2). After the runner's shutdown, each stream has one
-//! write time in all to write its remaining lines. `docs/security.md` states what these
-//! guards defend against.
+//! write time in all to write its remaining lines. `docs/security/guards-requests.md`
+//! and `docs/security/guards-limits.md` state what these guards defend against.
 
 mod assets;
 mod document;

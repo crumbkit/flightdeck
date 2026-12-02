@@ -20,27 +20,40 @@ export function driftWord(state: DriftState): string {
   }
 }
 
+/** What a drift item about a rule in trial ends with. */
+const TRIAL_MARK = " (trial, not counted)";
+
 /**
  * Returns each way a repository drifts, such as "Overrides /rules/x:
  * requirement" or "Lacks /rules/y". "Lacks" names an imposed rule that
  * reaches none of the repository's files, which the report lists as not
- * reached.
+ * reached. An item about a rule in `trial` says so, and counts in no drift.
  */
-export function driftItems(column: RepositoryColumn): string[] {
+export function driftItems(
+  column: RepositoryColumn,
+  trial: ReadonlySet<string> = new Set(),
+): string[] {
   const drift = column.drift;
   if (drift === null) return [];
+  const mark = (rule: string) => (trial.has(rule) ? TRIAL_MARK : "");
   return [
-    ...drift.differs.map((each) => `Overrides ${each.id}: ${each.fields.join(", ")}`),
-    ...drift.not_reached.map((rule) => `Lacks ${rule}`),
+    ...drift.differs.map(
+      (each) => `Overrides ${each.id}: ${each.fields.join(", ")}${mark(each.id)}`,
+    ),
+    ...drift.not_reached.map((rule) => `Lacks ${rule}${mark(rule)}`),
     ...(drift.other_set ? [`Reads another rule set: ${column.rules_from ?? "unknown"}`] : []),
     ...(drift.behind === true ? ["Reads an older commit of the imposed set"] : []),
   ];
 }
 
-/** Returns whether a repository matches the imposed set. */
-export function driftState(column: RepositoryColumn): DriftState {
+/** Returns whether a repository matches the imposed set, leaving out the items about rules in `trial`. */
+export function driftState(
+  column: RepositoryColumn,
+  trial: ReadonlySet<string> = new Set(),
+): DriftState {
   if (column.drift === null) return "unknown";
-  return driftItems(column).length === 0 ? "matches" : "drifts";
+  const counted = driftItems(column, trial).filter((item) => !item.endsWith(TRIAL_MARK));
+  return counted.length === 0 ? "matches" : "drifts";
 }
 
 /** Whether a repository drifts on the imposed rule `rule`: it overrides it or lacks it. */

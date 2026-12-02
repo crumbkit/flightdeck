@@ -2,6 +2,7 @@
 // rules and suites of the signed artboards 52, 54 and 55, as a compliance
 // build would write them.
 import { type ComplianceDocument, parseDocument } from "@crumbkit/flightdeck-headless/document";
+import { withPassing, withTrial } from "../../../headless/src/testDocuments.ts";
 import sample from "./sample.json" with { type: "json" };
 
 /** The sample as compliance.json holds it. */
@@ -79,4 +80,81 @@ export function refusedSampleJson(): unknown {
   const changelog = data.rows.find((row) => row.id === "/rules/docs/changelog-entry");
   if (changelog !== undefined) changelog.checker = { check: "regex" };
   return json;
+}
+
+/** The rules `trialSampleJson` puts in trial: every rule the sample fails or holds stale, and one written rule. */
+const TRIAL_RULES = [
+  "/rules/agents/context-budget",
+  "/rules/python/file-size",
+  "/rules/toolchains/node",
+  "/rules/payments/v1-signer",
+  "/rules/db/down-step",
+] as const;
+
+/** The group of `trialSampleJson`, whose members are the trial rules and one counted rule. */
+const TRIAL_GROUP = "/rules/groups/goals";
+
+/**
+ * Returns the sample as a build writes it with the rules of TRIAL_RULES under
+ * the trial folder (artboard 60): their cells leave every count for the
+ * document's trial counts, data-pipeline's audit passes so that no counted
+ * check fails, and one group holds the trial rules and the Python pin. The
+ * report of `older`, when it is named, was read before the trial rules, so
+ * the trial rules are absent from its column.
+ */
+function trialSampleDocument(older: string | null = null): ComplianceDocument {
+  const parsed = withPassing(
+    "data-pipeline",
+    "/suites/data-pipeline-python-standard",
+    sampleDocument(),
+  );
+  const members = [...TRIAL_RULES, "/rules/toolchains/python"].sort();
+  const trial: readonly string[] = TRIAL_RULES;
+  const at = parsed.repositories.findIndex((column) => column.name === older);
+  return withTrial(TRIAL_RULES, {
+    ...parsed,
+    rows: parsed.rows.map((row) => ({
+      ...row,
+      groups: members.includes(row.id) ? [TRIAL_GROUP] : row.groups,
+      cells:
+        trial.includes(row.id) && at >= 0
+          ? row.cells.map((cell, index) =>
+              index === at ? { ...cell, state: "absent" as const } : cell,
+            )
+          : row.cells,
+    })),
+    groups: [
+      {
+        id: TRIAL_GROUP,
+        title: "Goals set on 28 and 29 November",
+        members,
+        cells: parsed.repositories.map((column) => ({
+          repository: column.name,
+          state: "absent" as const,
+          counts: null,
+        })),
+      },
+    ],
+  });
+}
+
+/** Returns trialSampleDocument as compliance.json holds it (artboard 60). */
+export function trialSampleJson(): unknown {
+  return { schema: sample.schema, failures: sample.failures, data: trialSampleDocument() };
+}
+
+/** The repository whose report `olderTrialSampleJson` dates from before the trial rules. */
+export const OLDER_REPOSITORY = "web-portal";
+
+/**
+ * Returns the trial sample with OLDER_REPOSITORY's report read before the
+ * trial rules, so its trial cells are absent (artboard 62). mobile-app sends
+ * no report, so its trial cells read "no report".
+ */
+export function olderTrialSampleJson(): unknown {
+  return {
+    schema: sample.schema,
+    failures: sample.failures,
+    data: trialSampleDocument(OLDER_REPOSITORY),
+  };
 }
