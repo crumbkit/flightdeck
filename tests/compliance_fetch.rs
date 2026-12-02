@@ -573,6 +573,29 @@ fn a_record_that_cannot_be_written_leaves_no_report_where_there_was_none() {
 }
 
 #[test]
+fn an_artifact_whose_file_is_named_old_report_replaces_the_old_report() {
+    // The fake gh unpacks owner/odd's artifact as one file named
+    // old-report, the name the fetch once parked the old report under.
+    let config = format!(
+        "{}[[repositories]]\nname = \"owner/odd\"\n",
+        first_repositories(0)
+    );
+    let place = Place::new(&config);
+    place.seed("owner/odd.json", "old report\n");
+    let output = place.fetch(true);
+    assert_exit(&output, 0);
+    assert_eq!(
+        std::fs::read(place.report("owner/odd.json")).unwrap(),
+        fixture_report("ci"),
+        "the new report replaces the old one"
+    );
+    let record = place.json("owner/odd.fetch.json");
+    assert_eq!(record["report_run"]["run_id"], 9401);
+    let rows = rows(&output);
+    assert_eq!(row(&rows, "owner/odd")["state"], "fetched");
+}
+
+#[test]
 fn fetch_removes_the_temporary_files_a_killed_fetch_left_in_an_owners_directory() {
     let place = Place::new(&first_repositories(1));
     place.seed("owner/.fetch-AbC123/rules-report.json", "half a report\n");
