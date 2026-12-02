@@ -16,6 +16,13 @@ export const BranchRunSchema = z.object({
   url: z.string(),
 });
 
+/** One relative link whose target is missing. */
+export const BrokenLinkSchema = z.object({
+  file: z.string(),
+  line: z.number().int().nonnegative(),
+  target: z.string(),
+});
+
 /** The controls job's run that built the document. */
 export const BuildRunSchema = z.object({
   label: z.string().nullable(),
@@ -38,18 +45,54 @@ export const PinSchema = z.object({
   line: z.number().int().nonnegative(),
 });
 
-/** How many items each list of a rule's facts left out. */
-export const OmittedSchema = z.object({
-  behind: z.number().int().nonnegative(),
-  files: z.number().int().nonnegative(),
-  over: z.number().int().nonnegative(),
-  pins: z.number().int().nonnegative().nullable().optional(),
+/** One match of a pattern rule in a file, as the document gives it. */
+export const FindingSchema = z.object({
+  file: z.string(),
+  line: z.number().int().nonnegative(),
+  text: z.string().nullable(),
 });
 
-/** One file over a per-file budget. */
+/** One expression of a contains rule that its files lack. The report never
+ * quotes the expression. */
+export const LackSchema = z.object({
+  files: z.array(z.string()),
+  line: z.number().int().nonnegative(),
+  omitted: z.number().int().nonnegative(),
+});
+
+/** How many items each list of a rule's facts left out past the first 20. */
+export const OmittedSchema = z.object({
+  behind: z.number().int().nonnegative(),
+  broken_links: z.number().int().nonnegative(),
+  files: z.number().int().nonnegative(),
+  findings: z.number().int().nonnegative(),
+  lacking: z.number().int().nonnegative(),
+  over: z.number().int().nonnegative(),
+  over_level: z.number().int().nonnegative(),
+  pins: z.number().int().nonnegative(),
+  too_deep: z.number().int().nonnegative(),
+  unreached: z.number().int().nonnegative(),
+});
+
+/** One file over a per-file budget, or one directory over a per-directory
+ * one. */
 export const FileOverSchema = z.object({
   file: z.string(),
   used: z.number().int().nonnegative(),
+});
+
+/** One doc over its tree level's budget. */
+export const LevelOverSchema = z.object({
+  file: z.string(),
+  level: z.number().int().nonnegative(),
+  max: z.number().int().nonnegative(),
+  used: z.number().int().nonnegative(),
+});
+
+/** One doc deeper than a tree rule's levels list. */
+export const TooDeepSchema = z.object({
+  file: z.string(),
+  level: z.number().int().nonnegative(),
 });
 
 /** One value a run recorded for a measure: a number, a label or a flag. */
@@ -70,14 +113,27 @@ export const ZeroReadSchema = z.object({
 /** The facts a rule's checker measured, which a cell copies. */
 export const RuleFactsSchema = z.object({
   behind: z.array(PinSchema),
+  broken_links: z.array(BrokenLinkSchema),
   files: z.array(z.string()),
+  findings: z.array(FindingSchema),
+  lacking: z.array(LackSchema),
   max: z.number().int().nonnegative().nullable(),
+  missing: z.array(z.string()),
   omitted: OmittedSchema,
   over: z.array(FileOverSchema),
-  pins: z.array(PinSchema).nullable().optional(),
+  over_level: z.array(LevelOverSchema),
+  pins: z.array(PinSchema),
+  too_deep: z.array(TooDeepSchema),
+  unreached: z.array(z.string()),
   used: z.number().int().nonnegative().nullable(),
   zero: ZeroReadSchema.nullable(),
 });
+
+/** What a rule found, as `rules/report/v3` lists the values. Board adds
+ * values to v3 in place, as it added `lacking`, and its schema asks a reader
+ * to read a value it does not know as unknown, so such a value reads as
+ * `unknown` and never fails the report. */
+export const RuleResultSchema = z.enum(["within", "over", "behind", "zero", "not_zero", "no_run", "stale", "missing_measure", "matched", "unlinked", "missing", "lacking", "written", "unmeasured", "unreadable", "unknown"]);
 
 /** One case that failed or erred. */
 export const FailedCaseSchema = z.object({
@@ -105,7 +161,7 @@ export const CellSchema = z.object({
   code: z.string().nullable(),
   facts: RuleFactsSchema.nullable(),
   repository: z.string(),
-  result: z.string().nullable(),
+  result: RuleResultSchema.nullable(),
   run: SuiteRunSchema.nullable(),
   state: CellStateSchema,
 });
@@ -120,9 +176,29 @@ export const StateCountsSchema = z.object({
   written: z.number().int().nonnegative(),
 });
 
+/** How many of a group's member rules found each result, as a report
+ * counts them. */
+export const ResultCountsSchema = z.object({
+  behind: z.number().int().nonnegative(),
+  lacking: z.number().int().nonnegative(),
+  matched: z.number().int().nonnegative(),
+  missing: z.number().int().nonnegative(),
+  missing_measure: z.number().int().nonnegative(),
+  no_run: z.number().int().nonnegative(),
+  not_zero: z.number().int().nonnegative(),
+  over: z.number().int().nonnegative(),
+  stale: z.number().int().nonnegative(),
+  unlinked: z.number().int().nonnegative(),
+  unmeasured: z.number().int().nonnegative(),
+  unreadable: z.number().int().nonnegative(),
+  within: z.number().int().nonnegative(),
+  written: z.number().int().nonnegative(),
+  zero: z.number().int().nonnegative(),
+});
+
 /** One group's roll-up in one repository. */
 export const GroupCellSchema = z.object({
-  counts: z.record(z.string(), z.number().int().nonnegative()).nullable(),
+  counts: ResultCountsSchema.nullable(),
   repository: z.string(),
   state: CellStateSchema,
   trial_counts: StateCountsSchema.nullable().optional(),
@@ -173,7 +249,7 @@ export const RefusedSchema = z.object({
   code: z.string(),
   message: z.string(),
   rules: z.array(z.string()),
-  severity: z.string().nullable().optional(),
+  severity: z.string(),
 });
 
 /** What a repository's report reads as. */
@@ -215,7 +291,7 @@ export const RepositoryColumnSchema = z.object({
   uncommitted: z.boolean().nullable(),
 });
 
-/** The record that left an obligation owed, as a v2 report names it. */
+/** The record that left an obligation owed, as a report names it. */
 export const OwedBySchema = z.object({
   number: z.number().int().nonnegative().nullable(),
   ref: z.string(),

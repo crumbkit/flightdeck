@@ -185,6 +185,11 @@ jobs:
       # shelf and reading at the commit that the install script pins.
       - name: test tools
         run: scripts/install-test-tools.sh
+      # The pinned Board runs gitleaks from a fixed path before each write.
+      # Windows runs no Board.
+      - name: gitleaks
+        if: runner.os != 'Windows'
+        run: scripts/install-gitleaks.sh
       # Every test, including the binaries that `default-filter` in
       # .config/nextest.toml leaves out.
       - name: tests

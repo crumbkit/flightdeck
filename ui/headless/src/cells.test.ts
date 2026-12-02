@@ -14,7 +14,26 @@ const facts = {
   files: ["/AGENTS.md", "/CONTEXT.md"],
   over: [],
   behind: [],
-  omitted: { files: 0, over: 0, behind: 0 },
+  pins: [],
+  findings: [],
+  over_level: [],
+  too_deep: [],
+  unreached: [],
+  broken_links: [],
+  missing: [],
+  lacking: [],
+  omitted: {
+    files: 0,
+    over: 0,
+    behind: 0,
+    pins: 0,
+    findings: 0,
+    over_level: 0,
+    too_deep: 0,
+    unreached: 0,
+    broken_links: 0,
+    lacking: 0,
+  },
   zero: null,
 };
 
@@ -65,7 +84,7 @@ describe("the cells' sentences, as the artboards word them", () => {
     const within = {
       ...cell,
       state: "current" as const,
-      result: "within",
+      result: "within" as const,
       facts: { ...facts, used: null, max: null, files: ["/rust-toolchain.toml"] },
     };
     expect(measuredText(version, within)).toBe("rust-toolchain.toml pins at least 1.99");
@@ -80,7 +99,7 @@ describe("the cells' sentences, as the artboards word them", () => {
     const version: Row = { ...row, checker: { check: "version", at_least: "22.12" } };
     const behind = {
       ...cell,
-      result: "behind",
+      result: "behind" as const,
       facts: {
         ...facts,
         used: null,
@@ -110,7 +129,7 @@ describe("the cells' phrases, which set paths, commits and measures in the mono 
     const zeroRow: Row = { ...row, section: "zero", checker: { check: "zero", within_days: 7 } };
     const notZero = {
       ...cell,
-      result: "not_zero",
+      result: "not_zero" as const,
       facts: {
         ...facts,
         files: [],

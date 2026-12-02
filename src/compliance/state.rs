@@ -3,11 +3,14 @@
 //!
 //! - A budget or version rule reads failing when it is over or behind,
 //!   and current when it is within.
+//! - A pattern, tree, exists or contains rule reads failing when it is
+//!   `matched`, `over`, `unlinked`, `missing` or `lacking`, and current
+//!   when it is within.
 //! - A zero rule reads current at `zero`, stale at `stale` and `no_run`,
 //!   and failing at `not_zero` and `missing_measure`.
 //! - A rule this Board does not measure reads written.
-//! - The repository's own rule, `unmeasured`, an `unreadable` rule and a
-//!   result this build does not know read not readable.
+//! - `unmeasured`, an `unreadable` rule and a result this build does not
+//!   know read not readable.
 //! - A suite reads failing when its newest clean full run failed a case,
 //!   stale when it has no such run or the run is older than the config's
 //!   `stale_after_days` at the build's time, and current otherwise.
@@ -18,14 +21,15 @@
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use super::report::SuiteRun;
+use super::report::{RuleResult, SuiteRun};
 
 /// What one cell reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CellState {
-    /// A budget is over, a pin is behind, a measure is not 0, or the
-    /// newest run failed a case.
+    /// A budget is over, a pin is behind, a pattern matched, a doc is over
+    /// its level or unlinked, a file is missing or lacks an expression, a
+    /// measure is not 0, or the newest run failed a case.
     Failing,
     /// The report or the suite's newest clean run is older than the
     /// window, or no clean run exists.
@@ -76,14 +80,22 @@ pub(crate) fn worst(states: impl IntoIterator<Item = CellState>) -> CellState {
 }
 
 /// Returns the state of a rule whose report found `result`.
-pub(crate) fn of_result(result: &str) -> CellState {
+pub(crate) const fn of_result(result: RuleResult) -> CellState {
     match result {
-        "within" | "zero" => CellState::Current,
-        "over" | "behind" | "not_zero" | "missing_measure" => CellState::Failing,
-        "stale" | "no_run" => CellState::Stale,
-        "written" => CellState::Written,
-        // `unmeasured`, `unreadable` and any result a later Board adds.
-        _ => CellState::NotReadable,
+        RuleResult::Within | RuleResult::Zero => CellState::Current,
+        RuleResult::Over
+        | RuleResult::Behind
+        | RuleResult::NotZero
+        | RuleResult::MissingMeasure
+        | RuleResult::Matched
+        | RuleResult::Unlinked
+        | RuleResult::Missing
+        | RuleResult::Lacking => CellState::Failing,
+        RuleResult::Stale | RuleResult::NoRun => CellState::Stale,
+        RuleResult::Written => CellState::Written,
+        RuleResult::Unmeasured | RuleResult::Unreadable | RuleResult::Unknown => {
+            CellState::NotReadable
+        }
     }
 }
 

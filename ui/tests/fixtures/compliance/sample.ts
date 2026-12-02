@@ -1,7 +1,13 @@
 // The sample document the Compliance site's tests draw: the repositories,
 // rules and suites of the signed artboards 52, 54 and 55, as a compliance
 // build would write them.
-import { type ComplianceDocument, parseDocument } from "@crumbkit/flightdeck-headless/document";
+import {
+  type Cell,
+  type ComplianceDocument,
+  parseDocument,
+  type Row,
+  type RuleFacts,
+} from "@crumbkit/flightdeck-headless/document";
 import { withPassing, withTrial } from "../../../headless/src/testDocuments.ts";
 import sample from "./sample.json" with { type: "json" };
 
@@ -74,6 +80,7 @@ export function refusedSampleJson(): unknown {
         code: REFUSAL_CODE,
         rules: ["/rules/python/file-size"],
         message: "the checker could not read src/",
+        severity: "refusal",
       },
     ];
   }
@@ -157,4 +164,154 @@ export function olderTrialSampleJson(): unknown {
     failures: sample.failures,
     data: trialSampleDocument(OLDER_REPOSITORY),
   };
+}
+
+/** The facts of a v3 cell that found nothing. */
+const NO_FACTS: RuleFacts = {
+  used: null,
+  max: null,
+  files: [],
+  over: [],
+  behind: [],
+  pins: [],
+  findings: [],
+  over_level: [],
+  too_deep: [],
+  unreached: [],
+  broken_links: [],
+  missing: [],
+  lacking: [],
+  omitted: {
+    files: 0,
+    over: 0,
+    behind: 0,
+    pins: 0,
+    findings: 0,
+    over_level: 0,
+    too_deep: 0,
+    unreached: 0,
+    broken_links: 0,
+    lacking: 0,
+  },
+  zero: null,
+};
+
+/**
+ * Returns a measured imposed rule that `rules/report/v3` reports, current in
+ * every repository of `document` but those `failing` names, which fail with
+ * their result and facts.
+ */
+function v3Row(
+  document: ComplianceDocument,
+  rule: Pick<Row, "id" | "requirement" | "checker">,
+  failing: Readonly<Record<string, readonly [Cell["result"], Partial<RuleFacts>]>>,
+): Row {
+  return {
+    ...rule,
+    section: "measured",
+    source: "imposed",
+    purpose: null,
+    kind: "standing",
+    show: "failing",
+    groups: [],
+    cases: null,
+    targets: ["file"],
+    cells: document.repositories.map((column) => {
+      const failed = failing[column.name];
+      return {
+        repository: column.name,
+        state: failed === undefined ? "current" : "failing",
+        code: null,
+        result: failed === undefined ? "within" : failed[0],
+        facts: { ...NO_FACTS, ...failed?.[1] },
+        run: null,
+        age_s: null,
+      };
+    }),
+  };
+}
+
+/** The rules of `v3SampleJson` that it puts in trial, as artboard 72 does. */
+const V3_TRIAL = ["/rules/docs/line-citations", "/rules/docs/reference", "/rules/docs/tree"];
+
+/**
+ * Returns the sample with the rows artboard 72 draws: a counted pattern rule
+ * that quotes match-only with one match, and, in trial, a pattern rule that
+ * quotes its matches, an exists rule with a missing file and a doc-tree rule
+ * with docs too deep, over their level and unlinked.
+ */
+export function v3SampleJson(): unknown {
+  const document = sampleDocument();
+  const rows = [
+    v3Row(
+      document,
+      {
+        id: "/rules/privacy/added-lines",
+        requirement: "Added lines do not name the owner",
+        checker: { check: "pattern", file: "/patterns/owner.txt", quote: "match-only" },
+      },
+      {
+        "data-pipeline": [
+          "matched",
+          { findings: [{ file: "/src/pages.rs", line: 12, text: null }] },
+        ],
+      },
+    ),
+    v3Row(
+      document,
+      {
+        id: "/rules/docs/line-citations",
+        requirement: "A doc cites code by path, never by line number",
+        checker: { check: "pattern", file: "/patterns/line-citations.txt", quote: "pattern" },
+      },
+      {
+        "infra-terraform": [
+          "matched",
+          {
+            findings: [
+              { file: "/docs/architecture.md", line: 41, text: "src/main.rs:273" },
+              { file: "/docs/sync.md", line: 9, text: "src/sync.rs:12" },
+            ],
+          },
+        ],
+      },
+    ),
+    v3Row(
+      document,
+      {
+        id: "/rules/docs/reference",
+        requirement: "A command reference is generated from code",
+        checker: { check: "exists" },
+      },
+      { "billing-worker": ["missing", { missing: ["billing-worker"] }] },
+    ),
+    v3Row(
+      document,
+      {
+        id: "/rules/docs/tree",
+        requirement: "The docs are a tree within their level budgets",
+        checker: { check: "tree", unit: "words", levels: [400, 800, 1600, 3200], links: true },
+      },
+      {
+        "payments-api": [
+          "over",
+          { too_deep: [{ file: "/docs/architecture/performance/warm/decisions.md", level: 5 }] },
+        ],
+        "billing-worker": [
+          "over",
+          { over_level: [{ file: "/docs/architecture.md", level: 2, used: 912, max: 800 }] },
+        ],
+        "identity-service": [
+          "over",
+          { over_level: [{ file: "/docs/architecture.md", level: 2, used: 840, max: 800 }] },
+        ],
+        "infra-terraform": [
+          "unlinked",
+          { unreached: ["/docs/README.md", "/docs/a.md", "/docs/b.md"] },
+        ],
+      },
+    ),
+  ];
+  const data = withTrial(V3_TRIAL, { ...document, rows: [...document.rows, ...rows] });
+  return { schema: sample.schema, failures: sample.failures, data };
 }

@@ -10,15 +10,17 @@ import {
 } from "./testDocuments.ts";
 
 const none = repositoryAddress.parse("");
+const size = repositoryAddress.parse("?rule=%2Frules%2Frust%2Ffile-size");
 
 describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
   const view = repositoryView(fixtureDocument(), "owner/api", none);
+  const sizeView = repositoryView(fixtureDocument(), "owner/api", size);
 
   it("says what the repository fails and where its report came from", () => {
-    expect(view?.headline).toBe("owner/api fails 3 rules and 1 audit");
-    expect(view?.subtitle).toBe("Report at 6102ee3, 1 h before the snapshot");
+    expect(view?.headline).toBe("owner/api fails 7 rules and 1 audit");
+    expect(view?.subtitle).toBe("Report at c9bc29d, 1 h before the snapshot");
     expect(repositoryView(fixtureDocument(), "owner/ci", none)?.subtitle).toBe(
-      "Report from run #7 at c888e03, 59 min before the snapshot",
+      "Report from run #7 at cc4f451, 1 h before the snapshot",
     );
   });
 
@@ -26,10 +28,29 @@ describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
     expect(
       view?.measured.rows.map((row) => [row.name, row.checker, row.measured, row.word]),
     ).toEqual([
+      ["Each repository has a command reference", "exists", "missing", "failing"],
+      [
+        "The docs are a tree within their level budgets",
+        "doc tree",
+        "1 over level, 1 too deep, 2 unlinked",
+        "failing",
+      ],
+      [
+        "No Rust file names the owner",
+        "pattern · match-only",
+        "2 matches: src/main.rs line 1",
+        "failing",
+      ],
       [
         "Keep each Rust file under 60 bytes",
         "budget · bytes per file · max 60",
         "1 file over: src/main.rs 67",
+        "failing",
+      ],
+      [
+        "No handler serves every route",
+        "pattern · pattern",
+        "1 match: src/main.rs line 1",
         "failing",
       ],
       ["Pin Rust 1.99 or later", "version", "rust-toolchain.toml pins 1.90.0", "failing"],
@@ -39,7 +60,8 @@ describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
   it("lists a failing measured rule before those that pass, keeping the document's order otherwise", () => {
     const passing = withPassing("owner/api", "/rules/rust/file-size");
     const api = repositoryView(passing, "owner/api", none);
-    expect(api?.measured.rows.map((row) => [row.name, row.word])).toEqual([
+    expect(api?.measured.rows.map((row) => [row.name, row.word]).slice(3)).toEqual([
+      ["No handler serves every route", "failing"],
       ["Pin Rust 1.99 or later", "failing"],
       ["Keep each Rust file under 60 bytes", "current"],
     ]);
@@ -47,7 +69,11 @@ describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
 
   it("sets the paths it measured in the mono face", () => {
     expect(view?.measured.rows.map((row) => row.measuredPhrase)).toEqual([
+      ["missing"],
+      ["1 over level, 1 too deep, 2 unlinked"],
+      ["2 matches: ", { mono: "src/main.rs" }, " line 1"],
       ["1 file over: ", { mono: "src/main.rs" }, " 67"],
+      ["1 match: ", { mono: "src/main.rs" }, " line 1"],
       [{ mono: "rust-toolchain.toml" }, " pins 1.90.0"],
     ]);
   });
@@ -57,12 +83,12 @@ describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
   });
 
   it("heads the failing panel's table with the budget's unit and gives it no Checker or Reads row", () => {
-    expect(view?.selected?.overHeader).toBe("Bytes");
-    const terms = view?.selected?.fields.map((field) => field.term);
+    expect(sizeView?.selected?.overHeader).toBe("Bytes");
+    const terms = sizeView?.selected?.fields.map((field) => field.term);
     expect(terms).not.toContain("Reads");
     expect(terms).not.toContain("Checker");
-    const measuredAt = view?.selected?.fields.find((field) => field.term === "Measured at");
-    expect(measuredAt?.phrase).toEqual([{ mono: "6102ee3" }]);
+    const measuredAt = sizeView?.selected?.fields.find((field) => field.term === "Measured at");
+    expect(measuredAt?.phrase).toEqual([{ mono: "c9bc29d" }]);
   });
 
   it("lists the zero rules with their suite and newest run", () => {
@@ -73,7 +99,7 @@ describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
 
   it("lists only the suites that name the repository, with their run and result", () => {
     expect(view?.suites.rows.map((row) => [row.id, row.run, row.commitsSince, row.result])).toEqual(
-      [["/suites/api-rust-standard", "1 d ago at 1eb6b8c", 1, "1 case failed: RUST-7"]],
+      [["/suites/api-rust-standard", "1 d ago at 0b96f10", 1, "1 case failed: RUST-7"]],
     );
   });
 
@@ -88,9 +114,9 @@ describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
   });
 
   it("opens the first failing rule when the address names none", () => {
-    expect(view?.selected?.id).toBe("/rules/rust/file-size");
-    expect(view?.selected?.label).toBe("Failing · Keep each Rust file under 60 bytes");
-    expect(view?.selected?.over).toEqual([{ file: "/src/main.rs", used: 67 }]);
+    expect(view?.selected?.id).toBe("/rules/docs/reference");
+    expect(view?.selected?.label).toBe("Failing · Each repository has a command reference");
+    expect(sizeView?.selected?.over).toEqual([{ file: "/src/main.rs", used: 67 }]);
     expect(view?.selected?.recheck.argv).toEqual([
       "board",
       "rules",
@@ -115,12 +141,16 @@ describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
       "owner/api",
       repositoryAddress.parse("?rule=%2Frules%2Fapp%2Fhandlers"),
     );
-    expect(elsewhere?.selected?.id).toBe("/rules/rust/file-size");
+    expect(elsewhere?.selected?.id).toBe("/rules/docs/reference");
   });
 
   it("puts failing checks first in the phone's one list", () => {
     expect(view?.checks.map((check) => [check.name, check.word])).toEqual([
+      ["Each repository has a command reference", "failing"],
+      ["The docs are a tree within their level budgets", "failing"],
+      ["No Rust file names the owner", "failing"],
       ["Keep each Rust file under 60 bytes", "failing"],
+      ["No handler serves every route", "failing"],
       ["Pin Rust 1.99 or later", "failing"],
       ["No service still calls the v1 webhook signer", "failing"],
       ["Rust standard audit", "failing"],
@@ -134,6 +164,9 @@ describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
       "failing",
       "no report",
     ]);
+    expect(view?.legend[2]?.meaning).toBe(
+      "A budget is over, a pin is behind, a pattern matched, a doc is over its level, too deep or unlinked, an exists or contains rule found no file, a contains rule's files lack an expression, a measure is not 0, or the newest run failed a case.",
+    );
     expect(view?.legend[1]?.meaning).toBe(
       "The newest report or clean run is older than 7 days, or no clean run exists.",
     );
@@ -155,7 +188,7 @@ describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
 
   it("counts a stale report's checks", () => {
     const ci = repositoryView(withStaleReport("owner/ci", 9), "owner/ci", none);
-    expect(ci?.headline).toBe("owner/ci fails 1 rule, and 2 of its checks are stale");
+    expect(ci?.headline).toBe("owner/ci fails 3 rules, and 4 of its checks are stale");
   });
 });
 
@@ -183,7 +216,7 @@ describe("repositoryView of a document with the fetch's runs (artboard 55)", () 
     const rows = document.rows.map((row) =>
       row.id === "/rules/rust/file-size" ? { ...row, paths: ["**/*.rs", "build.rs"] } : row,
     );
-    const view = repositoryView({ ...document, rows }, "owner/api", none);
+    const view = repositoryView({ ...document, rows }, "owner/api", size);
     const terms = view?.selected?.fields.map((field) => field.term) ?? [];
     expect(terms.indexOf("Applies to")).toBe(terms.indexOf("Purpose") + 1);
     expect(view?.selected?.fields.find((field) => field.term === "Applies to")?.phrase).toEqual([
@@ -191,7 +224,7 @@ describe("repositoryView of a document with the fetch's runs (artboard 55)", () 
       ", ",
       { mono: "build.rs" },
     ]);
-    const without = repositoryView(fixtureDocument(), "owner/api", none);
+    const without = repositoryView(fixtureDocument(), "owner/api", size);
     expect(without?.selected?.fields.map((field) => field.term)).not.toContain("Applies to");
   });
 

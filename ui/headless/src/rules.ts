@@ -34,11 +34,26 @@ import {
 
 /**
  * The checkers the Checker chips and the Checkers card list, in the order
- * the signed Rules artboard (52) lists them. A zero rule reads a suite's
+ * the signed Rules artboard (52) lists them, with the doc-tree, exists and
+ * contains checkers that rules/report/v3 measures after pattern. A zero rule reads a suite's
  * run, and the matrix and a repository's page show it in a section of its
  * own, so the Rules page lists it under All alone.
  */
-export const CHECKERS = ["budget", "version", "pattern", "judged", "written"] as const;
+export const CHECKERS = [
+  "budget",
+  "version",
+  "pattern",
+  "tree",
+  "exists",
+  "contains",
+  "judged",
+  "written",
+] as const;
+
+/** The words of each checker on its chip and in the Checkers card, where they differ from its name. */
+export const CHECKER_LABELS: Readonly<Partial<Record<(typeof CHECKERS)[number], string>>> = {
+  tree: "doc tree",
+};
 
 /** When an agent is shown a rule, in the order the page lists them. */
 export const SHOWN = ["start", "edit", "failing"] as const;
@@ -189,6 +204,9 @@ const CHECKER_MEANINGS: Readonly<Record<(typeof CHECKERS)[number], string>> = {
   budget: "Words or bytes in the files, against a max",
   version: "Every pinned version is at least a minimum",
   pattern: "Text must not match a file of expressions",
+  tree: "Docs form a tree from DOCS.md, each within its level's budget",
+  exists: "A file exists at one of the rule's paths",
+  contains: "Files at the rule's paths hold each expression it asks for",
   judged: "A model reads text against a rubric",
   written: "No checker; an audit judges the rule",
 };
@@ -237,8 +255,8 @@ function caption(row: Row, cell: Cell, column: RepositoryColumn): string | null 
  * repositories uses, such as "largest 212". A version rule gives the version
  * its repositories pin, such as "pins 1.9.8", or the oldest of several and how
  * many more, such as "pins 1.9.8 and 2 more". It has no caption when any
- * repository's list is incomplete: a rules/report/v1 report lists no passing
- * pin, and a v2 report that left pins out counts them in `omitted.pins`.
+ * repository's list is incomplete: a report that left pins out counts them
+ * in `omitted.pins`.
  */
 function currentCaption(row: Row, cells: readonly { readonly cell: Cell }[]): string | null {
   switch (checkKind(row.checker)) {
@@ -250,10 +268,10 @@ function currentCaption(row: Row, cells: readonly { readonly cell: Cell }[]): st
       return used.length === 0 ? null : `largest ${numberWord(Math.max(...used))}`;
     }
     case "version": {
-      // A v1 report lists no passing pin, and a v2 report cuts its list at
-      // 20, so with either the oldest version may be one no report names.
+      // A report cuts its list at 20, so the oldest version may be one no
+      // report names.
       const incomplete = cells.some(
-        ({ cell }) => cell.facts?.pins == null || (cell.facts.omitted.pins ?? 0) > 0,
+        ({ cell }) => cell.facts === null || cell.facts.omitted.pins > 0,
       );
       if (incomplete) return null;
       const found = new Set(
@@ -272,6 +290,7 @@ function currentCaption(row: Row, cells: readonly { readonly cell: Cell }[]): st
 function owedCaption(owed: Row["owed_by"]): string {
   switch (owed?.type) {
     case "github/pull/v1":
+    case "github/pull/v2":
       return owed.number === null
         ? "owed by a landed change"
         : `owed by pull request #${owed.number}`;
@@ -288,7 +307,7 @@ function owedCaption(owed: Row["owed_by"]): string {
  * Returns the caption of a rule that a report lists and does not measure. A
  * pattern or judged rule whose only target is `body`, as a boundary checks it
  * in a pull request, is applied to the body; one with any other targets, or
- * with none from a rules/report/v1 report, to a file or the text.
+ * with none, to a file or the text.
  */
 function statedCaption(row: Row): string {
   const body = row.targets?.length === 1 && row.targets[0] === "body";
@@ -454,11 +473,12 @@ function countsOf<K extends string>(
   keys: readonly K[],
   values: readonly string[],
   meanings: Readonly<Record<K, string>>,
+  labels: Readonly<Partial<Record<string, string>>> = {},
 ): CountEntry[] {
   return keys
     .map((key) => ({
       key,
-      label: key,
+      label: labels[key] ?? key,
       meaning: meanings[key],
       count: values.filter((value) => value === key).length,
     }))
@@ -542,6 +562,7 @@ export function rulesView(document: ComplianceDocument, address: RulesAddress): 
       CHECKERS,
       entries.map((rule) => rule.checkerKind),
       CHECKER_MEANINGS,
+      CHECKER_LABELS,
     ),
     shown: countsOf(
       SHOWN,
@@ -553,6 +574,6 @@ export function rulesView(document: ComplianceDocument, address: RulesAddress): 
       entries.map((rule) => rule.kind),
       KIND_MEANINGS,
     ),
-    note: "A measured rule fails when any repository's report fails it, and is stale when a repository it reaches has a stale report or none. A rule a report could not read is in no tile. Pattern, judged and written rules are stated: a report lists them and measures nothing.",
+    note: "A measured rule fails when any repository's report fails it, and is stale when a repository it reaches has a stale report or none. A rule a report could not read is in no tile. Budget, version, pattern, doc-tree, exists and contains rules that reach a file are measured. Judged and written rules, and a pattern rule applied only to a body, are stated: a report lists them and measures nothing.",
   };
 }

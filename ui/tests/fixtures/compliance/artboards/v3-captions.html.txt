@@ -1,0 +1,133 @@
+<!doctype html>
+<!-- Artboard 72 (artifact version 1796153608-c658), the v3 failing captions that the approved plan names, as the board stores it, with the web fonts' stylesheet and its canvas script removed. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>72 v3 failing captions</title>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:oklch(97% .005 240)}
+a{color:oklch(46% .15 230);text-decoration:none}a:hover{color:oklch(40% .15 230)}
+.wrap{font-family:"IBM Plex Sans",system-ui,sans-serif;color:oklch(18% .015 240);font-size:14px;line-height:1.45;display:flex;flex-direction:column;box-sizing:border-box;width:100%}
+.wrap *{box-sizing:border-box}
+.note{background:oklch(93% .006 240);padding:14px 28px;font-size:13px;color:oklch(32% .015 240);display:flex;flex-direction:column;gap:4px}
+.note p{margin:0;max-width:72rem}
+.note b{font-weight:600;color:oklch(18% .015 240)}
+.fd{padding:24px 28px;display:flex;flex-direction:column;gap:14px;max-width:1280px;width:100%;min-width:0}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none}
+h1{margin:0;font-size:22px;font-weight:600;text-wrap:balance}
+.sub{color:oklch(42% .015 240)}
+.cap{font-size:12px;color:oklch(42% .015 240)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.lab{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:oklch(42% .015 240)}
+.card{background:oklch(99.5% .002 240);border:1px solid oklch(86% .01 240);border-radius:3px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.chip{display:inline-flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:3px;padding:1px 8px;font-size:12px;white-space:nowrap;min-width:58px}
+.green{background:oklch(95% .035 150);color:oklch(32% .1 150)}
+.amber{background:oklch(95.5% .05 85);color:oklch(36% .1 75)}
+.red{background:oklch(95.5% .03 27);color:oklch(42% .18 27)}
+.trial{background:oklch(99.5% .002 240);border-style:dashed}
+.trial.red{border-color:oklch(62% .16 27)}.trial.green{border-color:oklch(55% .1 150)}
+.tag{font:12px "JetBrains Mono",monospace;color:oklch(36% .02 240);border:1px dashed oklch(62% .012 240);border-radius:3px;padding:0 5px;margin-left:6px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{text-align:left;font-weight:500;color:oklch(42% .015 240);font-size:12px;padding:4px 8px 6px 0;vertical-align:bottom}
+thead tr.names th{border-bottom:1px solid oklch(86% .01 240)}
+th.org{padding:0 0 2px;text-align:center}
+th.org span{display:block;margin:0 10px;padding-bottom:3px;border-bottom:1px solid oklch(86% .008 240);color:oklch(42% .015 240);font-weight:500}
+td{padding:6px 8px 6px 0;border-bottom:1px solid oklch(92% .006 240);vertical-align:middle}
+th.r,td.r{width:96px;text-align:center;padding-right:4px}
+td.r .v{display:block;margin-top:2px;font-size:12px;color:oklch(36% .015 240);white-space:nowrap}
+td.r .v.bad{color:oklch(42% .18 27)}
+td.name{padding-left:8px}
+tr.grp td{background:oklch(95.5% .005 240);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:oklch(42% .015 240);padding:6px 8px}
+tr.grp.tr td{background:oklch(97.5% .004 240);border-top:1px dashed oklch(72% .012 240)}
+.kind{font-size:12px;color:oklch(42% .015 240)}
+.dash{color:oklch(64% .012 240)}
+.btn{height:32px;padding:0 11px;border:1px solid oklch(86% .01 240);background:oklch(99.5% .002 240);border-radius:3px;font:13px "IBM Plex Sans",sans-serif;color:oklch(18% .015 240);white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.btn.strong{border-color:oklch(58% .012 240)}
+.key{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 14px}
+.key div{font-size:12px;color:oklch(42% .015 240)}
+.key b{display:block;font-weight:500;color:oklch(42% .18 27)}
+.item{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:7px 0;border-bottom:1px solid oklch(92% .006 240)}
+.item:last-child{border-bottom:0}
+.item>div{min-width:0}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+code{font:12px "JetBrains Mono",monospace;background:oklch(95.5% .005 240);border:1px solid oklch(90% .008 240);border-radius:3px;padding:0 4px}
+@media (max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}.key{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</helmet>
+<div class="wrap">
+<div class="note">
+<p><b>72 · v3 failing captions.</b> Task: find what failed in each documentation rule, without opening each repository. Once flightdeck reads rules/report/v3, pattern, doc-tree and exists rules get measured cells, and a failing cell carries one of five captions. The Failing and Trial lists give the sentence: the first finding's file and line, the paths looked for, or the doc and its level.</p>
+<p>Illustrative results: Board 0.1.9 still writes v2. Board's level-5 doc, deadband's oversized level-2 doc and crumbkit's missing reference come from today's files and rule texts. The pattern matches and the unlinked docs are made up for this drawing. The docs rules are in trial, so their cells are dashed and not counted. The pattern rule on added lines is counted and quotes match-only, so its sentence names the file and line only.</p>
+</div>
+<div class="fd">
+<div>
+<div class="sub">Compliance</div>
+<div class="head"><h1>11 checks fail in 7 repositories, and 3 more are stale</h1><div class="row"><span class="cap">Read 4 min ago</span><button class="btn strong" type="button">Check again</button></div></div>
+</div>
+<div class="card">
+<div class="head"><div class="lab">Rules and checks by repository · 7 repositories</div><span class="cap">Only the rows v3 changes are drawn; the rest are as artboard 66.</span></div>
+<div class="scroll">
+<table>
+<thead>
+<tr><th></th><th></th><th class="org" colspan="7"><span>crumbkit</span></th></tr>
+<tr class="names"><th style="padding-left:8px">Rule, group or check</th><th style="width:130px">Checker</th><th class="r"><a href="#">board</a></th><th class="r"><a href="#">flightdeck</a></th><th class="r"><a href="#">crumbkit</a></th><th class="r"><a href="#">deadband</a></th><th class="r"><a href="#">multiverse</a></th><th class="r"><a href="#">starmap</a></th><th class="r"><a href="#">flare</a></th></tr>
+</thead>
+<tbody>
+<tr class="grp"><td colspan="9">Rules measured on each check</td></tr>
+<tr><td class="name">Added lines do not name the owner</td><td class="kind">pattern · match-only</td>
+<td class="r"><span class="chip green">current</span></td><td class="r"><span class="chip green">current</span></td><td class="r"><span class="chip green">current</span></td><td class="r"><span class="chip green">current</span></td><td class="r"><span class="chip green">current</span></td><td class="r"><span class="chip green">current</span></td><td class="r"><span class="chip red">failing</span><span class="v bad">1 match</span></td></tr>
+<tr class="grp tr"><td colspan="9">In trial, warns only, not counted</td></tr>
+<tr><td class="name">A doc cites code by path, never by line number<span class="tag">trial</span></td><td class="kind">pattern</td>
+<td class="r"><span class="chip trial green">current</span></td><td class="r"><span class="chip trial green">current</span></td><td class="r"><span class="chip trial green">current</span></td><td class="r"><span class="chip trial green">current</span></td><td class="r"><span class="chip trial green">current</span></td><td class="r"><span class="chip trial red">failing</span><span class="v bad">2 matches</span></td><td class="r"><span class="chip trial green">current</span></td></tr>
+<tr><td class="name">A command reference is generated from code<span class="tag">trial</span></td><td class="kind">exists</td>
+<td class="r"><span class="chip trial green">current</span></td><td class="r"><span class="chip trial green">current</span></td><td class="r"><span class="chip trial red">failing</span><span class="v bad">missing</span></td><td class="r"><span class="chip trial green">current</span></td><td class="r"><span class="chip trial green">current</span></td><td class="r"><span class="chip trial green">current</span></td><td class="r"><span class="chip trial green">current</span></td></tr>
+<tr><td class="name">Each repository has docs/architecture.md<span class="tag">trial</span></td><td class="kind">exists</td>
+<td class="r"><span class="chip trial green">current</span></td><td class="r dash">–</td><td class="r dash">–</td><td class="r"><span class="chip trial green">current</span></td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td></tr>
+<tr><td class="name">The docs are a tree within their level budgets<span class="tag">trial</span></td><td class="kind">doc tree</td>
+<td class="r"><span class="chip trial red">failing</span><span class="v bad">1 too deep</span></td><td class="r"><span class="chip trial green">current</span></td><td class="r"><span class="chip trial red">failing</span><span class="v bad">1 over level</span></td><td class="r"><span class="chip trial red">failing</span><span class="v bad">1 over level</span></td><td class="r dash">–</td><td class="r"><span class="chip trial red">failing</span><span class="v bad">3 unlinked</span></td><td class="r"><span class="chip trial red">failing</span><span class="v bad">1 over level</span></td></tr>
+</tbody>
+</table>
+</div>
+<div class="key">
+<div><b>2 matches</b>A pattern rule found its text in the files it reads.</div>
+<div><b>missing</b>An exists rule found no file at any path it looks for.</div>
+<div><b>3 unlinked</b>Docs that no link from DOCS.md or a doc under it reaches.</div>
+<div><b>1 over level</b>A doc holds more words than its level allows.</div>
+<div><b>1 too deep</b>A doc sits below level 4 of the docs tree.</div>
+</div>
+</div>
+<div class="grid2">
+<div class="card"><div class="head"><div class="lab">Failing now · 11</div><span class="cap">Rules first, then suites</span></div>
+<div>
+<div class="item"><div><a class="mono" href="#">crumbkit/flare</a> · Added lines do not name the owner<div class="cap"><span class="mono">src/pages.rs</span> line 12. The rule quotes match-only, so the matched text is not shown.</div></div><a class="cap" href="#">Open</a></div>
+<div class="item"><div><a class="mono" href="#">crumbkit/flare</a> · An AGENTS.md has at most 200 words<div class="cap"><span class="mono">AGENTS.md</span> has 256 words, and the limit is 200.</div></div><a class="cap" href="#">Open</a></div>
+<div class="item"><div class="cap">… 9 suite cells, as artboard 66</div></div>
+</div></div>
+<div class="card"><div class="head"><div class="lab">Trial · 7 failing</div><span class="cap">Warns only</span></div>
+<div>
+<div class="item"><div><a class="mono" href="#">crumbkit/starmap</a> · No line citations in docs<div class="cap"><span class="mono">docs/architecture.md</span> line 41: <code>src/main.rs:273</code>, and 1 more match.</div></div><a class="cap" href="#">Open</a></div>
+<div class="item"><div><a class="mono" href="#">crumbkit/crumbkit</a> · Command reference<div class="cap">No file at <span class="mono">crates/cargo-crumbkit/docs/commands.md</span>.</div></div><a class="cap" href="#">Open</a></div>
+<div class="item"><div><a class="mono" href="#">crumbkit/board</a> · Docs tree<div class="cap"><span class="mono">docs/architecture/performance/warm/decisions.md</span> is at level 5, and the tree stops at level 4.</div></div><a class="cap" href="#">Open</a></div>
+<div class="item"><div><a class="mono" href="#">crumbkit/deadband</a> · Docs tree<div class="cap"><span class="mono">docs/architecture.md</span> is a level 2 doc, over the 800 words level 2 allows.</div></div><a class="cap" href="#">Open</a></div>
+<div class="item"><div><a class="mono" href="#">crumbkit/starmap</a> · Docs tree<div class="cap">3 docs are not linked from the tree. The first is <span class="mono">docs/README.md</span>.</div></div><a class="cap" href="#">Open</a></div>
+<div class="item"><div class="cap">… 2 more: crumbkit/crumbkit and crumbkit/flare, each 1 over level</div></div>
+</div></div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1160}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

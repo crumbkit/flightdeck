@@ -688,6 +688,31 @@
         "age_s"
       ]
     },
+    "BrokenLink": {
+      "description": "One relative link whose target is missing.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "description": "The doc that holds the link, from the repository's root.",
+          "type": "string"
+        },
+        "line": {
+          "description": "The line the link is on, from 1.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "target": {
+          "description": "The link's target as the doc writes it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "line",
+        "target"
+      ]
+    },
     "BuildRun": {
       "description": "The controls job's run that built the document.",
       "type": "object",
@@ -785,9 +810,13 @@
         },
         "result": {
           "description": "The rule's `result` as the report gives it; null for a suite or an\nabsent rule.",
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleResult"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "run": {
@@ -820,7 +849,7 @@
       "description": "What one cell reads.",
       "oneOf": [
         {
-          "description": "A budget is over, a pin is behind, a measure is not 0, or the\nnewest run failed a case.",
+          "description": "A budget is over, a pin is behind, a pattern matched, a doc is over\nits level or unlinked, a file is missing or lacks an expression, a\nmeasure is not 0, or the newest run failed a case.",
           "type": "string",
           "const": "failing"
         },
@@ -1052,11 +1081,11 @@
       ]
     },
     "FileOver": {
-      "description": "One file over a per-file budget.",
+      "description": "One file over a per-file budget, or one directory over a per-directory\none.",
       "type": "object",
       "properties": {
         "file": {
-          "description": "The file, from the repository's root.",
+          "description": "The file or directory, from the repository's root.",
           "type": "string"
         },
         "used": {
@@ -1069,6 +1098,34 @@
       "required": [
         "file",
         "used"
+      ]
+    },
+    "Finding": {
+      "description": "One match of a pattern rule in a file, as the document gives it.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "description": "The file, from the repository's root.",
+          "type": "string"
+        },
+        "line": {
+          "description": "The line the match starts on, from 1.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "text": {
+          "description": "What matched, for a rule whose checker quotes `pattern`; null for a\nrule that quotes `match-only` or names no quote. Board's `match-only`\nhides only the expression; Flightdeck drops the matched text too, as\nits own policy, so a page shows it only for a `pattern` rule.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "file",
+        "line",
+        "text"
       ]
     },
     "Group": {
@@ -1111,15 +1168,14 @@
       "properties": {
         "counts": {
           "description": "How many of the group's members found each result, as the\nrepository's report counted them; null when the report holds no\nsuch group.",
-          "type": [
-            "object",
-            "null"
-          ],
-          "additionalProperties": {
-            "type": "integer",
-            "format": "uint64",
-            "minimum": 0
-          }
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResultCounts"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "repository": {
           "description": "The repository's name.",
@@ -1185,6 +1241,70 @@
         "commit"
       ]
     },
+    "Lack": {
+      "description": "One expression of a contains rule that its files lack. The report never\nquotes the expression.",
+      "type": "object",
+      "properties": {
+        "files": {
+          "description": "The files that lack it, at most 20, for a rule whose `each` is true;\nempty when `each` is false.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "line": {
+          "description": "The expression's line in the pattern file, from 1.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "omitted": {
+          "description": "Files left out of `files`.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "line",
+        "files",
+        "omitted"
+      ]
+    },
+    "LevelOver": {
+      "description": "One doc over its tree level's budget.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "description": "The doc, from the repository's root.",
+          "type": "string"
+        },
+        "level": {
+          "description": "Its level, from 1 for DOCS.md.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "max": {
+          "description": "Its level's budget.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "used": {
+          "description": "What it uses.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "file",
+        "level",
+        "used",
+        "max"
+      ]
+    },
     "MeasureValue": {
       "description": "One value a run recorded for a measure: a number, a label or a flag.",
       "anyOf": [
@@ -1204,11 +1324,17 @@
       ]
     },
     "Omitted": {
-      "description": "How many items each list of a rule's facts left out.",
+      "description": "How many items each list of a rule's facts left out past the first 20.",
       "type": "object",
       "properties": {
         "behind": {
           "description": "Pins left out of `behind`.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "broken_links": {
+          "description": "Links left out of `broken_links`.",
           "type": "integer",
           "format": "uint64",
           "minimum": 0
@@ -1219,18 +1345,45 @@
           "format": "uint64",
           "minimum": 0
         },
+        "findings": {
+          "description": "Matches left out of `findings`.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "lacking": {
+          "description": "Expressions left out of `lacking`; 0 from a Board on main before the\ncontains checker.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
         "over": {
           "description": "Files left out of `over`.",
           "type": "integer",
           "format": "uint64",
           "minimum": 0
         },
+        "over_level": {
+          "description": "Docs left out of `over_level`.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
         "pins": {
-          "description": "Pins left out of `pins`, from a v2 report; absent from a v1 report.",
-          "type": [
-            "integer",
-            "null"
-          ],
+          "description": "Pins left out of `pins`.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "too_deep": {
+          "description": "Docs left out of `too_deep`.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "unreached": {
+          "description": "Docs left out of `unreached`.",
+          "type": "integer",
           "format": "uint64",
           "minimum": 0
         }
@@ -1238,11 +1391,18 @@
       "required": [
         "files",
         "over",
-        "behind"
+        "behind",
+        "pins",
+        "findings",
+        "over_level",
+        "too_deep",
+        "unreached",
+        "broken_links",
+        "lacking"
       ]
     },
     "OwedBy": {
-      "description": "The record that left an obligation owed, as a v2 report names it.",
+      "description": "The record that left an obligation owed, as a report names it.",
       "type": "object",
       "properties": {
         "number": {
@@ -1325,17 +1485,15 @@
           }
         },
         "severity": {
-          "description": "`warning` when every row stays as it is but for a field the entry\nnames, or `refusal`, from a v2 report; absent from a v1 report. It is\nread as text, so a value a later Board adds still reads.",
-          "type": [
-            "string",
-            "null"
-          ]
+          "description": "`warning` when every row stays as it is but for a field the entry\nnames, or `refusal`. It is read as text, so a value a later Board\nadds still reads.",
+          "type": "string"
         }
       },
       "required": [
         "code",
         "rules",
-        "message"
+        "message",
+        "severity"
       ]
     },
     "ReportCounts": {
@@ -1481,7 +1639,7 @@
           "minimum": 0
         },
         "field": {
-          "description": "The path of the field that made the report invalid, such as\n`rules[0].result`; null otherwise.",
+          "description": "The path of the field that made the report invalid, such as\n`rules[0].result`, or `$type` for a report older than\n`rules/report/v3`; null otherwise.",
           "type": [
             "string",
             "null"
@@ -1502,7 +1660,7 @@
           ]
         },
         "message": {
-          "description": "What made the report invalid; null otherwise.",
+          "description": "What made the report invalid, which for an older report names its\n`$type`, the Board that wrote it and Board 0.1.10, the first release\nthat writes `rules/report/v3`; null otherwise.",
           "type": [
             "string",
             "null"
@@ -1597,6 +1755,119 @@
         "drift",
         "refused",
         "counts"
+      ]
+    },
+    "ResultCounts": {
+      "description": "How many of a group's member rules found each result, as a report\ncounts them.",
+      "type": "object",
+      "properties": {
+        "behind": {
+          "description": "Version rules with a pin behind.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "lacking": {
+          "description": "Contains rules whose files lack an expression; 0 from a Board on\nmain before the contains checker.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "matched": {
+          "description": "Pattern rules that matched a file.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "missing": {
+          "description": "Exists and contains rules with no file in the repository.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "missing_measure": {
+          "description": "Zero rules whose run lacks a measure.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "no_run": {
+          "description": "Zero rules whose suite has no qualifying run.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "not_zero": {
+          "description": "Zero rules with a measure not 0.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "over": {
+          "description": "Rules over.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "stale": {
+          "description": "Zero rules whose run is older than their `within_days`.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "unlinked": {
+          "description": "Tree rules whose only findings are unreached docs or broken links.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "unmeasured": {
+          "description": "Rules found `unmeasured`, which Board no longer writes.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "unreadable": {
+          "description": "Rules that cannot be read.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "within": {
+          "description": "Rules within.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "written": {
+          "description": "Rules the report does not measure.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "zero": {
+          "description": "Zero rules whose measures are all 0.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "within",
+        "over",
+        "behind",
+        "zero",
+        "not_zero",
+        "no_run",
+        "stale",
+        "missing_measure",
+        "matched",
+        "unlinked",
+        "missing",
+        "lacking",
+        "written",
+        "unmeasured",
+        "unreadable"
       ]
     },
     "Row": {
@@ -1744,11 +2015,32 @@
             "$ref": "#/$defs/Pin"
           }
         },
+        "broken_links": {
+          "description": "Each relative link of a tree rule with `links` whose target is\nmissing, at most 20.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BrokenLink"
+          }
+        },
         "files": {
           "description": "The files a budget or version rule read, at most 20.",
           "type": "array",
           "items": {
             "type": "string"
+          }
+        },
+        "findings": {
+          "description": "Each match of a pattern rule, at most 20, with its text only for a\nrule that quotes `pattern`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          }
+        },
+        "lacking": {
+          "description": "Each expression of a contains rule that its files lack, at most 20.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Lack"
           }
         },
         "max": {
@@ -1760,25 +2052,50 @@
           "format": "uint64",
           "minimum": 0
         },
+        "missing": {
+          "description": "The repository, by its name, when an exists or contains rule found no\nfile of its paths there; empty otherwise.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "omitted": {
           "description": "How many items each list above left out.",
           "$ref": "#/$defs/Omitted"
         },
         "over": {
-          "description": "Each file over a per-file budget, at most 20.",
+          "description": "Each file over a per-file budget, or directory over a per-directory\none, at most 20.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/FileOver"
           }
         },
+        "over_level": {
+          "description": "Each doc a tree rule found over its level's budget, at most 20.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LevelOver"
+          }
+        },
         "pins": {
-          "description": "Every pin a version rule found, older or not, at most 20, from a v2\nreport; empty for another rule, and absent from a v1 report.",
-          "type": [
-            "array",
-            "null"
-          ],
+          "description": "Every pin a version rule found, older or not, at most 20.",
+          "type": "array",
           "items": {
             "$ref": "#/$defs/Pin"
+          }
+        },
+        "too_deep": {
+          "description": "Each doc a tree rule found deeper than its levels list, at most 20.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TooDeep"
+          }
+        },
+        "unreached": {
+          "description": "Each doc of a tree rule with `links` that no chain of links from\nDOCS.md reaches, at most 20.",
+          "type": "array",
+          "items": {
+            "type": "string"
           }
         },
         "used": {
@@ -1808,8 +2125,101 @@
         "files",
         "over",
         "behind",
+        "pins",
+        "findings",
+        "over_level",
+        "too_deep",
+        "unreached",
+        "broken_links",
+        "missing",
+        "lacking",
         "omitted",
         "zero"
+      ]
+    },
+    "RuleResult": {
+      "description": "What a rule found, as `rules/report/v3` lists the values. Board adds\nvalues to v3 in place, as it added `lacking`, and its schema asks a reader\nto read a value it does not know as unknown, so such a value reads as\n`unknown` and never fails the report.",
+      "oneOf": [
+        {
+          "description": "A budget within its max, or a pattern, tree, exists or contains rule\nthat found nothing.",
+          "type": "string",
+          "const": "within"
+        },
+        {
+          "description": "A budget over its max, or a tree rule with a doc over its level's\nbudget or too deep.",
+          "type": "string",
+          "const": "over"
+        },
+        {
+          "description": "A version rule with a pin older than its minimum.",
+          "type": "string",
+          "const": "behind"
+        },
+        {
+          "description": "A zero rule whose measures are all 0.",
+          "type": "string",
+          "const": "zero"
+        },
+        {
+          "description": "A zero rule with a measure not 0.",
+          "type": "string",
+          "const": "not_zero"
+        },
+        {
+          "description": "A zero rule whose suite has no qualifying run.",
+          "type": "string",
+          "const": "no_run"
+        },
+        {
+          "description": "A zero rule whose run is older than its `within_days`.",
+          "type": "string",
+          "const": "stale"
+        },
+        {
+          "description": "A zero rule whose run lacks a measure.",
+          "type": "string",
+          "const": "missing_measure"
+        },
+        {
+          "description": "A pattern rule that matched a file.",
+          "type": "string",
+          "const": "matched"
+        },
+        {
+          "description": "A tree rule whose only findings are unreached docs or broken links.",
+          "type": "string",
+          "const": "unlinked"
+        },
+        {
+          "description": "An exists or contains rule that found no file of its paths.",
+          "type": "string",
+          "const": "missing"
+        },
+        {
+          "description": "A contains rule whose files lack an expression.",
+          "type": "string",
+          "const": "lacking"
+        },
+        {
+          "description": "A rule the report does not measure.",
+          "type": "string",
+          "const": "written"
+        },
+        {
+          "description": "What Board 0.1.6 and earlier gave the repository's own rule; never\nwritten now.",
+          "type": "string",
+          "const": "unmeasured"
+        },
+        {
+          "description": "A rule Board cannot read, with its `code`.",
+          "type": "string",
+          "const": "unreadable"
+        },
+        {
+          "description": "A value this build does not know, which a later Board added.",
+          "type": "string",
+          "const": "unknown"
+        }
       ]
     },
     "RuleSource": {
@@ -1831,7 +2241,7 @@
       "description": "Which part of the matrix a row sits in.",
       "oneOf": [
         {
-          "description": "A budget or version rule, which a report measures.",
+          "description": "A budget or version rule, or a pattern, tree, exists or contains rule\nthat reaches a file, which a report measures.",
           "type": "string",
           "const": "measured"
         },
@@ -1846,7 +2256,7 @@
           "const": "suite"
         },
         {
-          "description": "A pattern, judged or written rule, or one whose checker a report\ncannot read, which a report lists and does not measure.",
+          "description": "A judged or written rule, a pattern rule that reaches only a body,\nor one whose checker a report cannot read, which a report lists and\ndoes not measure.",
           "type": "string",
           "const": "written"
         }
@@ -2045,6 +2455,26 @@
           "type": "string",
           "const": "unknown"
         }
+      ]
+    },
+    "TooDeep": {
+      "description": "One doc deeper than a tree rule's levels list.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "description": "The doc, from the repository's root.",
+          "type": "string"
+        },
+        "level": {
+          "description": "Its level, from 1 for DOCS.md.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "file",
+        "level"
       ]
     },
     "ZeroRead": {

@@ -237,9 +237,16 @@ export function checkerWord(checker: Checker | null, long: boolean): string {
       return long && rubric !== null ? `judged · ${rubric}` : "judged";
     }
     case "pattern": {
+      // The short form names match-only, after which the pages hide a
+      // finding's text, as artboard 72 draws it.
       const quote = checkerField(checker, "quote");
+      if (quote === "match-only") return "pattern · match-only";
       return long && quote !== null ? `pattern · ${quote}` : "pattern";
     }
+    case "tree":
+      return "doc tree";
+    case "exists":
+    case "contains":
     case "written":
       return kind;
     default:
@@ -248,10 +255,11 @@ export function checkerWord(checker: Checker | null, long: boolean): string {
 }
 
 /**
- * A piece of a sentence: plain words, or a path, commit or measure that the
- * pages set in the mono face, as the artboards do inside notes.
+ * A piece of a sentence: plain words, a path, commit or measure that the
+ * pages set in the mono face, as the artboards do inside notes, or text a
+ * pattern rule matched, which the pages set as code (artboard 72).
  */
-export type Piece = string | { readonly mono: string };
+export type Piece = string | { readonly mono: string } | { readonly code: string };
 
 /** A sentence in pieces, which a page draws with its mono pieces in the mono face. */
 export type Phrase = readonly Piece[];
@@ -261,11 +269,16 @@ export function mono(text: string): Piece {
   return { mono: text };
 }
 
+/** Returns a piece the pages set as code, such as the text a pattern rule matched. */
+export function code(text: string): Piece {
+  return { code: text };
+}
+
 /** Returns pieces and phrases as one phrase, with neighbouring words joined and empty words dropped. */
 export function phrase(...parts: readonly (Piece | Phrase)[]): Phrase {
   const out: Piece[] = [];
   const flat = parts.flatMap((part): readonly Piece[] =>
-    typeof part === "string" || "mono" in part ? [part] : part,
+    typeof part === "string" || "mono" in part || "code" in part ? [part] : part,
   );
   for (const piece of flat) {
     const last = out.at(-1);
@@ -278,7 +291,12 @@ export function phrase(...parts: readonly (Piece | Phrase)[]): Phrase {
 
 /** Returns a phrase as one string, for a screen reader and for a page that draws it in one face. */
 export function phraseText(phrase: Phrase): string {
-  return phrase.map((piece) => (typeof piece === "string" ? piece : piece.mono)).join("");
+  return phrase
+    .map((piece) => {
+      if (typeof piece === "string") return piece;
+      return "mono" in piece ? piece.mono : piece.code;
+    })
+    .join("");
 }
 
 /** Joins phrases as a sentence joins names: "a", "a and b", "a, b and c". */

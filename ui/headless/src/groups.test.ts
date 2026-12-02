@@ -13,7 +13,7 @@ describe("groupsView of the fixture (artboard 58)", () => {
     expect(
       view.groups.map((group) => [group.title, group.controls, group.rollUp, group.word]),
     ).toEqual([
-      ["Rust", "4 controls", "1 failing · 1 drifting · 1 no report · 1 current", "failing"],
+      ["Rust", "5 controls", "1 failing · 1 drifting · 1 no report · 1 current", "failing"],
       ["Server", "3 controls", "3 failing · 1 no report", "failing"],
     ]);
   });
@@ -23,10 +23,11 @@ describe("groupsView of the fixture (artboard 58)", () => {
     expect(rust?.members.map((member) => [member.short, member.rollUp, member.word])).toEqual([
       ["docs", "1 no report · 3 written", "no report"],
       ["file-size", "1 failing · 1 no report · 2 current", "failing"],
+      ["no-serve-all", "1 failing · 1 no report · 2 current", "failing"],
       ["server", "1 drifting · 1 no report · 2 written", "drifts"],
       ["rust", "1 failing · 1 no report · 2 current", "failing"],
     ]);
-    expect(rust?.members[2]?.alsoIn).toEqual([
+    expect(rust?.members[3]?.alsoIn).toEqual([
       {
         id: "/rules/groups/server",
         title: "Server",
@@ -36,7 +37,7 @@ describe("groupsView of the fixture (artboard 58)", () => {
   });
 
   it("counts a control in two groups once", () => {
-    expect(view.total).toBe(6);
+    expect(view.total).toBe(7);
   });
 
   it("opens the first group when the address names none, and the named one otherwise", () => {
@@ -75,7 +76,7 @@ describe("groupsView of the fixture (artboard 58)", () => {
 
   it("gives each group and control a spoken name", () => {
     expect(view.groups[0]?.spoken).toBe(
-      "Rust, 4 controls: failing, 1 failing · 1 drifting · 1 no report · 1 current",
+      "Rust, 5 controls: failing, 1 failing · 1 drifting · 1 no report · 1 current",
     );
     expect(view.groups[0]?.members[1]?.spoken).toBe(
       "file-size: failing, 1 failing · 1 no report · 2 current",

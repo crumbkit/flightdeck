@@ -97,9 +97,12 @@ describe("checkerWord", () => {
     );
   });
 
-  it("names a pattern as itself and a checker it does not know as an unknown checker", () => {
+  it("names a pattern as itself, a match-only pattern with its quote in short too (artboard 72), and a checker it does not know as an unknown checker", () => {
     expect(checkerWord({ check: "pattern" }, true)).toBe("pattern");
-    expect(checkerWord({ check: "pattern", quote: "match-only" }, false)).toBe("pattern");
+    expect(checkerWord({ check: "pattern", quote: "pattern" }, false)).toBe("pattern");
+    expect(checkerWord({ check: "pattern", quote: "match-only" }, false)).toBe(
+      "pattern · match-only",
+    );
     expect(checkerWord({ check: "regex" }, false)).toBe("unknown checker regex");
   });
 });

@@ -1,5 +1,5 @@
 //! `flightdeck compliance build`: one compliance document from the
-//! `rules/report/v1` or `rules/report/v2` file that each repository's CI run publishes, and a
+//! `rules/report/v3` file that each repository's CI run publishes, and a
 //! config that names the repositories and the imposed rule set.
 //! `flightdeck compliance fetch` ([`fetch()`]) writes those files from
 //! GitHub.
@@ -44,8 +44,9 @@ pub use self::fetch::record::{FetchRecord, FetchedRun};
 pub use self::fetch::{FetchRequest, FetchRow, FetchState, fetch};
 pub use self::groups::{Group, GroupCell};
 pub use self::report::{
-    Differs, FailedCase, FileOver, MeasureValue, Omitted, OwedBy, Pin, Refused, RuleFacts,
-    RuleSource, SourceRun, SuiteRun, Target, ZeroRead,
+    BrokenLink, Differs, FailedCase, FileOver, Finding, Lack, LevelOver, MeasureValue, Omitted,
+    OwedBy, Pin, Refused, ResultCounts, RuleFacts, RuleResult, RuleSource, SourceRun, SuiteRun,
+    Target, TooDeep, ZeroRead,
 };
 pub use self::state::CellState;
 
