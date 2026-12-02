@@ -34,8 +34,8 @@ import {
 
 /**
  * The checkers the Checker chips and the Checkers card list, in the order
- * the signed Rules artboard (52) lists them, with the doc-tree and exists
- * checkers that rules/report/v3 measures after pattern. A zero rule reads a suite's
+ * the signed Rules artboard (52) lists them, with the doc-tree, exists and
+ * contains checkers that rules/report/v3 measures after pattern. A zero rule reads a suite's
  * run, and the matrix and a repository's page show it in a section of its
  * own, so the Rules page lists it under All alone.
  */
@@ -45,6 +45,7 @@ export const CHECKERS = [
   "pattern",
   "tree",
   "exists",
+  "contains",
   "judged",
   "written",
 ] as const;
@@ -205,6 +206,7 @@ const CHECKER_MEANINGS: Readonly<Record<(typeof CHECKERS)[number], string>> = {
   pattern: "Text must not match a file of expressions",
   tree: "Docs form a tree from DOCS.md, each within its level's budget",
   exists: "A file exists at one of the rule's paths",
+  contains: "Files at the rule's paths hold each expression it asks for",
   judged: "A model reads text against a rubric",
   written: "No checker; an audit judges the rule",
 };

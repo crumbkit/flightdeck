@@ -364,14 +364,24 @@ describe("the Rules page", () => {
     expect(names).not.toContain("/rules/toolchains/terraform");
   });
 
-  it("lists the five checkers of the signed Rules artboard and the doc-tree and exists checkers in its Checker chips, and no zero checker in its Checkers card", async () => {
+  it("lists the five checkers of the signed Rules artboard and the doc-tree, exists and contains checkers in its Checker chips, and no zero checker in its Checkers card", async () => {
     await drawAt("#/rules");
     const chips = screen.getByRole("group", { name: "Checker" });
     expect(
       within(chips)
         .getAllByRole("button")
         .map((button) => button.textContent),
-    ).toEqual(["All", "budget", "version", "pattern", "doc tree", "exists", "judged", "written"]);
+    ).toEqual([
+      "All",
+      "budget",
+      "version",
+      "pattern",
+      "doc tree",
+      "exists",
+      "contains",
+      "judged",
+      "written",
+    ]);
     const card = screen.getByRole("region", { name: /^Checkers/ });
     expect(within(card).queryByText("zero")).toBeNull();
   });
