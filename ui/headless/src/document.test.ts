@@ -15,7 +15,7 @@ describe("parseDocument", () => {
       "owner/ci",
       "owner/gone",
     ]);
-    expect(document.rows).toHaveLength(13);
+    expect(document.rows).toHaveLength(17);
     expect(document.groups.map((group) => group.id)).toEqual([
       "/rules/groups/rust",
       "/rules/groups/server",

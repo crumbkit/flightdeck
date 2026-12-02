@@ -5,6 +5,7 @@
 // face, and each has a plain string form for a screen reader.
 import { counted } from "@crumbkit/ui/a11y";
 import type { Cell, RepositoryColumn, Row, RuleFacts, SuiteRun } from "./document.ts";
+import { findingCaption, findingMeasured, findingPhrase } from "./findings.ts";
 import {
   ageWord,
   andPhrase,
@@ -98,6 +99,8 @@ export function cellCaption(row: Row, cell: Cell, column: RepositoryColumn): str
   }
   const facts = cell.facts;
   if (facts === null) return null;
+  const found = findingCaption(row, cell);
+  if (found !== null) return found;
   switch (cell.state) {
     case "failing":
       switch (cell.result) {
@@ -150,6 +153,8 @@ export function failurePhrase(row: Row, cell: Cell, minimum = true): Phrase | nu
   }
   const facts = cell.facts;
   if (facts === null) return null;
+  const found = findingPhrase(row, cell);
+  if (found !== null) return found;
   switch (cell.result) {
     case "over": {
       const unit = checkerField(row.checker, "unit") ?? "units";
@@ -237,6 +242,8 @@ export function measuredPhrase(row: Row, cell: Cell): Phrase {
   if (cell.result === "unmeasured") return ["not measured"];
   if (cell.result === "unreadable") return phrase("not readable: ", mono(cell.code ?? "unknown"));
   if (facts === null) return ["–"];
+  const found = findingMeasured(row, cell);
+  if (found !== null) return found;
   switch (checkKind(row.checker)) {
     case "budget": {
       const unit = budgetUnit(row.checker).split(" ")[0] ?? "units";

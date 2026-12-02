@@ -116,7 +116,7 @@ pub(crate) fn roll_up(
                                 .groups
                                 .iter()
                                 .find(|group| group.id == id)
-                                .map(|group| group.counts)
+                                .map(|group| group.counts.into())
                         }),
                     }
                 })

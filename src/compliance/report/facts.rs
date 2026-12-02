@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 /// What a rule found, as `rules/report/v3` lists the values. Board adds
 /// values to v3 in place, as it added `lacking`, and its schema asks a reader
 /// to read a value it does not know as unknown, so such a value reads as
-/// [`RuleResult::Unknown`] and never fails the report.
+/// `unknown` and never fails the report.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum RuleResult {
@@ -56,7 +56,7 @@ pub enum RuleResult {
 
 /// How many of a group's member rules found each result, as a report
 /// counts them.
-#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, Serialize, JsonSchema, PartialEq, Eq)]
 pub struct ResultCounts {
     /// Rules within.
     pub within: u64,
@@ -82,7 +82,6 @@ pub struct ResultCounts {
     pub missing: u64,
     /// Contains rules whose files lack an expression; 0 from a Board on
     /// main before the contains checker.
-    #[serde(default)]
     pub lacking: u64,
     /// Rules the report does not measure.
     pub written: u64,
@@ -184,7 +183,7 @@ pub struct Lack {
 }
 
 /// How many items each list of a rule's facts left out past the first 20.
-#[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Serialize, JsonSchema, PartialEq, Eq)]
 pub struct Omitted {
     /// Files left out of `files`.
     pub files: u64,
@@ -206,8 +205,85 @@ pub struct Omitted {
     pub broken_links: u64,
     /// Expressions left out of `lacking`; 0 from a Board on main before the
     /// contains checker.
-    #[serde(default)]
     pub lacking: u64,
+}
+
+/// [`ResultCounts`] as a report holds them, where `lacking` may be absent.
+// The document's types publish `lacking` as required, so the default that
+// a Board on main before the contains checker needs lives here alone.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub(crate) struct CountsRead {
+    within: u64,
+    over: u64,
+    behind: u64,
+    zero: u64,
+    not_zero: u64,
+    no_run: u64,
+    stale: u64,
+    missing_measure: u64,
+    matched: u64,
+    unlinked: u64,
+    missing: u64,
+    #[serde(default)]
+    lacking: u64,
+    written: u64,
+    unmeasured: u64,
+    unreadable: u64,
+}
+
+impl From<CountsRead> for ResultCounts {
+    fn from(read: CountsRead) -> Self {
+        Self {
+            within: read.within,
+            over: read.over,
+            behind: read.behind,
+            zero: read.zero,
+            not_zero: read.not_zero,
+            no_run: read.no_run,
+            stale: read.stale,
+            missing_measure: read.missing_measure,
+            matched: read.matched,
+            unlinked: read.unlinked,
+            missing: read.missing,
+            lacking: read.lacking,
+            written: read.written,
+            unmeasured: read.unmeasured,
+            unreadable: read.unreadable,
+        }
+    }
+}
+
+/// [`Omitted`] as a report holds it, where `lacking` may be absent.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub(crate) struct OmittedRead {
+    files: u64,
+    over: u64,
+    behind: u64,
+    pins: u64,
+    findings: u64,
+    over_level: u64,
+    too_deep: u64,
+    unreached: u64,
+    broken_links: u64,
+    #[serde(default)]
+    lacking: u64,
+}
+
+impl From<OmittedRead> for Omitted {
+    fn from(read: OmittedRead) -> Self {
+        Self {
+            files: read.files,
+            over: read.over,
+            behind: read.behind,
+            pins: read.pins,
+            findings: read.findings,
+            over_level: read.over_level,
+            too_deep: read.too_deep,
+            unreached: read.unreached,
+            broken_links: read.broken_links,
+            lacking: read.lacking,
+        }
+    }
 }
 
 /// What a zero rule's suite's latest run reported.

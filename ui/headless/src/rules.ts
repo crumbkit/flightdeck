@@ -237,8 +237,8 @@ function caption(row: Row, cell: Cell, column: RepositoryColumn): string | null 
  * repositories uses, such as "largest 212". A version rule gives the version
  * its repositories pin, such as "pins 1.9.8", or the oldest of several and how
  * many more, such as "pins 1.9.8 and 2 more". It has no caption when any
- * repository's list is incomplete: a rules/report/v1 report lists no passing
- * pin, and a v2 report that left pins out counts them in `omitted.pins`.
+ * repository's list is incomplete: a report that left pins out counts them
+ * in `omitted.pins`.
  */
 function currentCaption(row: Row, cells: readonly { readonly cell: Cell }[]): string | null {
   switch (checkKind(row.checker)) {
@@ -250,10 +250,10 @@ function currentCaption(row: Row, cells: readonly { readonly cell: Cell }[]): st
       return used.length === 0 ? null : `largest ${numberWord(Math.max(...used))}`;
     }
     case "version": {
-      // A v1 report lists no passing pin, and a v2 report cuts its list at
-      // 20, so with either the oldest version may be one no report names.
+      // A report cuts its list at 20, so the oldest version may be one no
+      // report names.
       const incomplete = cells.some(
-        ({ cell }) => cell.facts?.pins == null || (cell.facts.omitted.pins ?? 0) > 0,
+        ({ cell }) => cell.facts === null || cell.facts.omitted.pins > 0,
       );
       if (incomplete) return null;
       const found = new Set(
@@ -272,6 +272,7 @@ function currentCaption(row: Row, cells: readonly { readonly cell: Cell }[]): st
 function owedCaption(owed: Row["owed_by"]): string {
   switch (owed?.type) {
     case "github/pull/v1":
+    case "github/pull/v2":
       return owed.number === null
         ? "owed by a landed change"
         : `owed by pull request #${owed.number}`;
@@ -288,7 +289,7 @@ function owedCaption(owed: Row["owed_by"]): string {
  * Returns the caption of a rule that a report lists and does not measure. A
  * pattern or judged rule whose only target is `body`, as a boundary checks it
  * in a pull request, is applied to the body; one with any other targets, or
- * with none from a rules/report/v1 report, to a file or the text.
+ * with none, to a file or the text.
  */
 function statedCaption(row: Row): string {
   const body = row.targets?.length === 1 && row.targets[0] === "body";

@@ -1355,7 +1355,6 @@
           "description": "Expressions left out of `lacking`; 0 from a Board on main before the\ncontains checker.",
           "type": "integer",
           "format": "uint64",
-          "default": 0,
           "minimum": 0
         },
         "over": {
@@ -1772,7 +1771,6 @@
           "description": "Contains rules whose files lack an expression; 0 from a Board on\nmain before the contains checker.",
           "type": "integer",
           "format": "uint64",
-          "default": 0,
           "minimum": 0
         },
         "matched": {

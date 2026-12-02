@@ -20,11 +20,11 @@ use std::path::Path;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use self::facts::Found;
 pub use self::facts::{
     BrokenLink, FileOver, Finding, Lack, LevelOver, MeasureValue, Omitted, Pin, ResultCounts,
     RuleFacts, RuleResult, TooDeep, ZeroRead,
 };
+use self::facts::{CountsRead, Found, OmittedRead};
 
 /// The `$type` a report holds.
 pub(crate) const REPORT_TYPE: &str = "rules/report/v3";
@@ -175,7 +175,7 @@ pub(crate) struct RuleRow {
     #[serde(default)]
     pub(crate) lacking: Vec<Lack>,
     /// How many items each list left out.
-    pub(crate) omitted: Omitted,
+    pub(crate) omitted: OmittedRead,
     /// What a zero rule's suite's latest run reported, or null.
     pub(crate) zero: Option<ZeroRead>,
 }
@@ -213,7 +213,7 @@ impl RuleRow {
             broken_links: self.broken_links.clone(),
             missing: self.missing.clone(),
             lacking: self.lacking.clone(),
-            omitted: self.omitted,
+            omitted: self.omitted.into(),
             zero: self.zero.clone(),
         }
     }
@@ -271,7 +271,7 @@ pub(crate) struct GroupRow {
     /// The group's name for people.
     pub(crate) title: String,
     /// How many of the group's members found each result.
-    pub(crate) counts: ResultCounts,
+    pub(crate) counts: CountsRead,
 }
 
 /// One compliance suite that names the repository.

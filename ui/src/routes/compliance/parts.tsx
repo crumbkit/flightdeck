@@ -7,20 +7,27 @@ import type { Phrase } from "@crumbkit/flightdeck-headless/words";
 import type { ReactNode } from "react";
 import { placeHash } from "@/compliance-site/address";
 
-/** A sentence, with its paths, commits and measures in the mono face. */
+/** A sentence, with its paths, commits and measures in the mono face, and a pattern's matched text as code. */
 export function PhraseText({ phrase }: { readonly phrase: Phrase }) {
   return (
     <>
-      {phrase.map((piece, at) =>
-        typeof piece === "string" ? (
-          piece
-        ) : (
+      {phrase.map((piece, at) => {
+        if (typeof piece === "string") return piece;
+        if ("code" in piece) {
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: a phrase's pieces never move, so their place is their key.
+            <code key={at} className="cs-code">
+              {piece.code}
+            </code>
+          );
+        }
+        return (
           // biome-ignore lint/suspicious/noArrayIndexKey: a phrase's pieces never move, so their place is their key.
           <span key={at} className="cs-mono">
             {piece.mono}
           </span>
-        ),
-      )}
+        );
+      })}
     </>
   );
 }

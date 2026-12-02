@@ -10,6 +10,7 @@ import { counted } from "@crumbkit/ui/a11y";
 import { defineAddress, oneOf } from "@crumbkit/ui/address";
 import { failurePhrase, staleAge, stalePhrase } from "./cells.ts";
 import type { Cell, ComplianceDocument, RepositoryColumn, Row } from "./document.ts";
+import { FINDING_KINDS, findingMeaning } from "./findings.ts";
 import { type ColumnHead, columnHeads, type MatrixRow, matrixRows } from "./matrix.ts";
 import { NO_UPLOAD, namedRun, notRunSentence, noUpload, runName, superseded } from "./runs.ts";
 import { type Snapshot, snapshotOf } from "./snapshot.ts";
@@ -171,6 +172,34 @@ const HEADINGS: Readonly<Record<MatrixSection["key"], string>> = {
   zero: "Zero rules, read from a suite's newest run",
   suite: "Suites, from each newest clean full run",
 };
+
+/** One entry of the key under the matrix: a caption as the matrix draws it, and what it means. */
+export interface KeyEntry {
+  readonly caption: string;
+  readonly meaning: string;
+}
+
+/**
+ * Returns the key under the matrix (artboard 72): one entry for each kind of
+ * failing v3 caption the matrix draws, counted rows and trial rows alike, in
+ * the artboard's order, each labelled as the first cell of its kind draws it.
+ */
+export function captionKey(view: ComplianceView): KeyEntry[] {
+  const rows = [...view.sections.flatMap((section) => section.rows), ...(view.trial?.rows ?? [])];
+  const first = new Map<string, { caption: string; row: MatrixRow }>();
+  for (const row of rows) {
+    for (const cell of row.cells) {
+      if (cell.finding !== null && cell.caption !== null && !first.has(cell.finding)) {
+        first.set(cell.finding, { caption: cell.caption, row });
+      }
+    }
+  }
+  return FINDING_KINDS.flatMap((kind) => {
+    const seen = first.get(kind);
+    if (seen === undefined) return [];
+    return [{ caption: seen.caption, meaning: findingMeaning(kind, seen.row.rows[0]) }];
+  });
+}
 
 /** Returns the run that made a column's report, such as "Run #301", or null. */
 export function runLabel(column: RepositoryColumn | undefined): string | null {

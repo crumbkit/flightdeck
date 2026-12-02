@@ -13,6 +13,7 @@ import {
   olderTrialSampleJson,
   sampleJson,
   trialSampleJson,
+  v3SampleJson,
 } from "../fixtures/compliance/sample";
 import { expectNoAccessibilityViolations, test } from "./checks";
 
@@ -66,6 +67,8 @@ const sample = pageWith(sampleJson);
 const trialSample = pageWith(trialSampleJson());
 
 const olderTrialSample = pageWith(olderTrialSampleJson());
+
+const v3Sample = pageWith(v3SampleJson());
 
 /** Records every request `page` makes after the first one, which loads the file itself. */
 function requestsAfterLoad(page: Page): string[] {
@@ -572,4 +575,106 @@ test("the trial note's link moves to the Trial list", async ({ page }) => {
   await page.goto(`${pathToFileURL(trialSample).href}#/`);
   await page.getByRole("button", { name: "See the trial list" }).click();
   await expect(page.getByRole("region", { name: /^Trial ·/ })).toBeFocused();
+});
+
+/**
+ * The parts of artboard 72 whose computed styles the page must match: the
+ * artboard's selector, then the page's. They are a failing cell's caption,
+ * a key entry's label and meaning, and a pattern's matched text, each the
+ * first of its kind. They are too small and too full of text for a pixel
+ * share to tell their colour from a font's hinting.
+ */
+const V3_STYLED: Parts = [
+  ["td.r .v.bad", ".cs-mx td.cs-r .cs-cap.cs-bad"],
+  [".key b", ".cs-key dt"],
+  [".key div", ".cs-key div"],
+  [".item code", ".cs-code"],
+];
+
+/** The computed styles that make a v3 caption, key or matched text read as artboard 72 draws it. */
+async function v3Livery(element: Locator) {
+  return element.first().evaluate((node) => {
+    const style = getComputedStyle(node);
+    return {
+      color: style.color,
+      background: style.backgroundColor,
+      borderStyle: style.borderTopStyle,
+      borderColor: style.borderTopColor,
+      radius: style.borderTopLeftRadius,
+      fontSize: style.fontSize,
+      fontWeight: style.fontWeight,
+      display: style.display,
+      mono: /mono/i.test(style.fontFamily),
+    };
+  });
+}
+
+/** The sentences of artboard 72's Failing and Trial lists that the v3 sample's findings also make. */
+const V3_SENTENCES = [
+  "src/pages.rs line 12. The rule quotes match-only, so the matched text is not shown.",
+  "docs/architecture.md line 41: src/main.rs:273, and 1 more match.",
+  "docs/architecture/performance/warm/decisions.md is at level 5, and the tree stops at level 4.",
+  "docs/architecture.md is a level 2 doc, over the 800 words level 2 allows.",
+  "3 docs are not linked from the tree. The first is docs/README.md.",
+];
+
+test("the Compliance page's v3 captions, key and sentences match artboard 72", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.setContent(readFileSync(join(artboards, "v3-captions.html.txt"), "utf8"));
+  const signed = [];
+  for (const [selector] of V3_STYLED) signed.push(await v3Livery(page.locator(selector)));
+  const columns = async (selector: string) =>
+    page
+      .locator(selector)
+      .evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length);
+  const signedColumns = await columns(".key");
+  const drawnKey = await page.locator(".key").screenshot();
+  const sentences = await page.locator(".item .cap").allInnerTexts();
+  for (const sentence of V3_SENTENCES) expect(sentences).toContain(sentence);
+
+  await page.goto(pathToFileURL(v3Sample).href);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/fail/);
+  const built = [];
+  for (const [, selector] of V3_STYLED) built.push(await v3Livery(page.locator(selector)));
+  expect(built).toEqual(signed);
+  expect(await columns(".cs-key")).toBe(signedColumns);
+  const matrix = page.getByRole("region", { name: /Rules and checks by repository/ });
+  const captions = await matrix.locator(".cs-cap.cs-bad").allInnerTexts();
+  expect(captions).toEqual(
+    expect.arrayContaining([
+      "1 match",
+      "2 matches",
+      "missing",
+      "1 too deep",
+      "1 over level",
+      "3 unlinked",
+    ]),
+  );
+  const lists = await page.locator(".cs-item .cs-cap").allInnerTexts();
+  for (const sentence of V3_SENTENCES) expect(lists).toContain(sentence);
+  await expect(page.locator(".cs-key dt")).toHaveText([
+    "1 match",
+    "missing",
+    "3 unlinked",
+    "1 over level",
+    "1 too deep",
+  ]);
+  const share = await differingShare(page, drawnKey, await page.locator(".cs-key").screenshot());
+  await page.evaluate(() => {
+    for (const style of document.querySelectorAll("style")) style.remove();
+  });
+  const control = await differingShare(page, drawnKey, await page.locator(".cs-key").screenshot());
+  test.info().annotations.push({
+    type: "differing share",
+    description: `${share.toFixed(3)} against ${control.toFixed(3)} unstyled`,
+  });
+  expect(share).toBeLessThan(MOST_DIFFERING);
+  expect(share).toBeLessThan(control / 2);
+});
+
+test("the Compliance page with v3 captions passes axe", async ({ page }) => {
+  await page.goto(pathToFileURL(v3Sample).href);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/fail/);
+  await expectNoAccessibilityViolations(page);
 });

@@ -532,9 +532,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -553,9 +568,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -574,9 +604,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -595,9 +640,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -625,9 +685,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -646,9 +721,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -667,9 +757,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -717,9 +822,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -783,9 +903,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -825,9 +960,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -855,9 +1005,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -876,9 +1041,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -920,9 +1100,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -1067,9 +1262,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -1139,9 +1349,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -1178,9 +1403,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -1208,9 +1448,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -1229,9 +1484,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -1268,9 +1538,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -1362,7 +1647,13 @@
                 "files": 0,
                 "over": 0,
                 "behind": 0,
-                "pins": 0
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
               "zero": null,
               "pins": [
@@ -1371,7 +1662,14 @@
                   "line": 3,
                   "found": "1.9.8"
                 }
-              ]
+              ],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -1428,7 +1726,14 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
               "zero": {
                 "suite": "/suites/v1-signer-callers",
@@ -1438,7 +1743,15 @@
                   "remaining": 3,
                   "unknown": 0
                 }
-              }
+              },
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -1466,7 +1779,14 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
               "zero": {
                 "suite": "/suites/v1-signer-callers",
@@ -1476,7 +1796,15 @@
                   "remaining": 3,
                   "unknown": 0
                 }
-              }
+              },
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -1495,7 +1823,14 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
               "zero": {
                 "suite": "/suites/v1-signer-callers",
@@ -1505,7 +1840,15 @@
                   "remaining": 0,
                   "unknown": 0
                 }
-              }
+              },
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -2319,9 +2662,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -2340,9 +2698,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -2361,9 +2734,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -2382,9 +2770,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -2421,9 +2824,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -2520,9 +2938,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -2566,9 +2999,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -2596,9 +3044,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -2644,9 +3107,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -2695,9 +3173,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -2798,9 +3291,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -2819,9 +3327,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -2840,9 +3363,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -2861,9 +3399,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -2891,9 +3444,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -2912,9 +3480,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -2933,9 +3516,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -2969,9 +3567,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -2990,9 +3603,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -3011,9 +3639,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -3032,9 +3675,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -3062,9 +3720,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -3083,9 +3756,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -3104,9 +3792,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -3143,9 +3846,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -3164,9 +3882,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -3185,9 +3918,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -3206,9 +3954,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -3236,9 +3999,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -3257,9 +4035,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
@@ -3278,9 +4071,24 @@
               "omitted": {
                 "files": 0,
                 "over": 0,
-                "behind": 0
+                "behind": 0,
+                "pins": 0,
+                "findings": 0,
+                "over_level": 0,
+                "too_deep": 0,
+                "unreached": 0,
+                "broken_links": 0,
+                "lacking": 0
               },
-              "zero": null
+              "zero": null,
+              "pins": [],
+              "findings": [],
+              "over_level": [],
+              "too_deep": [],
+              "unreached": [],
+              "broken_links": [],
+              "missing": [],
+              "lacking": []
             },
             "run": null,
             "age_s": null
