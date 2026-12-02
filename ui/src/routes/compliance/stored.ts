@@ -119,8 +119,13 @@ export function useStoredView(document: ComplianceDocument, place: ViewPlace) {
   const linkedQuery = linked === null ? null : viewAddress.format(linked);
   // The view the page shows. It starts from the address, or from storage
   // when the address names no view, and takes each view the address later
-  // names, as Back and Forward do. An address that stops naming a view, as
-  // a link to the bare page does, keeps the view shown.
+  // names, so Back or Forward to an entry that names a view shows that
+  // view. An address that names no view, which is how the whole page is
+  // written and how a link to the bare page reads, keeps the view shown,
+  // and the effect below writes it into that entry. So Back and Forward do
+  // not undo every change: Back from the first change to a whole page
+  // keeps the change, and Back then Forward after Reset brings the earlier
+  // view back.
   const [stored, setStored] = useState<ComplianceView>(() => linked ?? readView(set));
   const [seen, setSeen] = useState(linkedQuery);
   if (linkedQuery !== seen) {

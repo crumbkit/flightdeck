@@ -369,7 +369,10 @@ export function MatrixCard({
     );
   const trialRows = trial === null ? [] : drawnTrial(trial.rows);
   const trialWritten = trial === null ? [] : drawnTrial(trial.written.rows);
-  // A board's own column is left out: its note under the matrix speaks for it.
+  // A board's own column is left out. When Board refused the board's
+  // newest report, the board's note under the matrix speaks for it; a board
+  // with no readable report and no refused fetch gets no line here, and its
+  // column header and the Missing list say it has no report.
   const degraded = columns.flatMap((index) => {
     const column = document.repositories[index];
     return column !== undefined &&
