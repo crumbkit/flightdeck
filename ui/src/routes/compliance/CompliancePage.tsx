@@ -44,7 +44,8 @@ import { useStoredView } from "./stored.ts";
 export interface PageProps {
   readonly document: ComplianceDocument;
   readonly search: string;
-  readonly navigate: (search: string) => void;
+  /** Moves to `search` on the same page, as a new history entry unless `replace` is set. */
+  readonly navigate: (search: string, options?: { readonly replace?: boolean }) => void;
 }
 
 /** An item of the Failing or Stale list. */
@@ -216,11 +217,16 @@ function RollUpCard({
 export function CompliancePage({ document, search, navigate }: PageProps) {
   const filters = filtersAddress.parse(search);
   const filtersSearch = filtersAddress.format(filters);
-  const source = useMemo(
-    () => sharedSource(search, filtersSearch, navigate),
-    [search, filtersSearch, navigate],
-  );
-  const stored = useStoredView(document);
+  const showSearch = complianceAddress.format(complianceAddress.parse(search));
+  // The view's part of the query sits after the Show and the filters' parts,
+  // and a change to any one part keeps the others.
+  const stored = useStoredView(document, {
+    search,
+    navigate: (viewSearch, options) =>
+      navigate(joinSearch(showSearch, filtersSearch, viewSearch), options),
+  });
+  const others = joinSearch(filtersSearch, stored.address);
+  const source = useMemo(() => sharedSource(search, others, navigate), [search, others, navigate]);
   // A page without [matrix] keeps signed artboard 54's Show and Group row.
   const grouped = (document.joined ?? []).length > 0;
   // The No report tile narrows only the matrix's columns; the headline, the
@@ -231,10 +237,7 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
   const view = page.view;
   const change = (next: Partial<Filters>) =>
     navigate(
-      joinSearch(
-        complianceAddress.format(complianceAddress.parse(search)),
-        filtersAddress.format({ ...filters, ...next }),
-      ),
+      joinSearch(showSearch, filtersAddress.format({ ...filters, ...next }), stored.address),
     );
   const [adding, setAdding] = useState(false);
   const [choosing, setChoosing] = useState(false);

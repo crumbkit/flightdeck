@@ -39,8 +39,9 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   lists only the rows that reach two or more shown repositories unless
   Rows › All rules is chosen, and opens a panel of a joined row's members
   from its cell. Add repository, each column's remove menu, Categories and
-  Reset change which repositories and categories it shows, and the browser
-  keeps the choice for the next visit. The headline, tiles and lists count
+  Reset change which repositories and categories it shows. The page's
+  address holds the choice, so a reload keeps it in every browser, and the
+  browser's storage keeps it for the next visit. The headline, tiles and lists count
   only the shown repositories.
 - Merge and Remove from project run only with a single-use confirmation id.
   `POST /api/projects/previews` of the action runs nothing and answers with

@@ -331,16 +331,21 @@
 - At phone width the controls stack and are 44 px tall, the tiles go to two
   columns without their chips, and the matrix drops its Checker column and
   the members' names and shows one value per cell.
-- The page keeps the removed repositories and hidden categories in the
-  browser's `localStorage`, under
+- The page keeps the removed repositories and hidden categories in its
+  address, as `#/?removed=owner%2Fa,owner%2Fb&hidden=suites,written`, so a
+  reload, a bookmark or a link keeps them in every browser. It also keeps
+  them in the browser's `localStorage`, under
   `flightdeck.compliance.view.<imposed set name>`, as
-  `{"v":1,"removed":[...],"hidden":[...]}`. Each browser profile keeps its
-  own. A value that fails that shape is ignored, a removed repository the
-  config no longer lists is dropped at the next change, and a repository
-  the config adds later shows. A browser that refuses storage, such as a
-  private window or a Flare share's frame, keeps the choices for the visit,
-  and the page says "Not kept: this browser does not let the page store
-  it".
+  `{"v":1,"removed":[...],"hidden":[...]}`, for a visit that opens the page
+  with no view in its address; the page then writes the stored view into
+  the address. A view in the address wins over the stored one, and the
+  page stores it. An address view with a key given twice, an encoding that
+  does not decode, an empty name or an unknown category is ignored whole,
+  as is a stored value that fails its shape. A removed repository the
+  config no longer lists is dropped, and a repository the config adds later
+  shows. A browser that refuses storage, such as a private window or a
+  Flare share's frame, keeps the choices in the address only, and the page
+  says "Not kept: this browser does not let the page store it".
 - The page follows the system's light or dark appearance.
 - Links to the build run and to each report's GitHub Actions run open in
   a new tab. The page itself makes no request for them.
