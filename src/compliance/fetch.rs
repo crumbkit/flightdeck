@@ -105,7 +105,7 @@ const REPORT_LIMIT: u64 = 16 * 1024 * 1024;
 
 /// The prefix of the temporary files and directories the fetch writes in
 /// an owner's directory.
-const TEMPORARY_PREFIX: &str = ".fetch-";
+pub(crate) const TEMPORARY_PREFIX: &str = ".fetch-";
 
 /// The events whose runs check out code a pull request proposes, which may
 /// come from a fork, so the fetch never takes their report.
@@ -753,9 +753,8 @@ struct Downloaded {
     path: PathBuf,
     bytes: Vec<u8>,
     // The directory is removed when this is dropped, after the report is
-    // renamed out of it. It also holds the old report while the record is
-    // written.
-    dir: tempfile::TempDir,
+    // renamed out of it.
+    _dir: tempfile::TempDir,
 }
 
 /// Downloads `run_id`'s artifact into a temporary directory in the owner's
@@ -809,7 +808,7 @@ fn download(
     Ok(Downloaded {
         path: path.clone(),
         bytes,
-        dir,
+        _dir: dir,
     })
 }
 
@@ -845,15 +844,22 @@ fn commits_since(
 }
 
 /// Moves the downloaded report into place, then writes `record`. The old
-/// report waits in the download's temporary directory, and when the record
-/// cannot be written it is put back, or the new report is removed when
-/// there was none, so a failed repository keeps its old files.
+/// report waits in a temporary directory of its own, which no artifact's
+/// file name can reach, and when the record cannot be written it is put
+/// back, or the new report is removed when there was none, so a failed
+/// repository keeps its old files.
 fn replace_report(
     place: &Place,
     downloaded: &Downloaded,
     record: &FetchRecord,
 ) -> Result<(), Failed> {
-    let old = downloaded.dir.path().join("old-report");
+    // The directory is removed when this returns, after the old report is
+    // put back or is no longer needed.
+    let parked = tempfile::Builder::new()
+        .prefix(TEMPORARY_PREFIX)
+        .tempdir_in(&place.dir)
+        .map_err(|error| write_failed(&place.dir, &error))?;
+    let old = parked.path().join("old-report");
     let had_old = match std::fs::rename(&place.report, &old) {
         Ok(()) => true,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,

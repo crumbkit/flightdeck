@@ -72,6 +72,15 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   other `$type` makes its column `invalid_report`, with a message that
   names both versions.
 
+### Fixed
+
+- `flightdeck compliance fetch` replaces the old report when the artifact's
+  file is named `old-report`. It used to keep the old report and record
+  the new run, so the page showed an old report as current.
+- The compliance config refuses a repository whose name starts with
+  `.fetch-`, in any case, because the fetch removes such files from the
+  owner's directory as its own temporary files before every fetch.
+
 ## [0.5.0] - 2026-12-01
 
 ### Added
