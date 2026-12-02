@@ -89,4 +89,61 @@ describe("counts over the shown repositories (artboards 68 and 70)", () => {
       `${drawn(layout).length} rows shown. ${written?.rows} rows are in hidden categories.`,
     );
   });
+
+  it("the_hidden_caption_and_each_hidden_line_count_the_same_rows_on_shared_rules", () => {
+    const view = complianceView(document, every, [0, 1, 2]);
+    const layout = matrixLayout(view, {
+      columns: [0, 1, 2],
+      rows: "shared",
+      hidden: ["written", "suites"],
+    });
+    const lines = layout.hidden
+      .map((line) => Number(/· (\d+) rows?/.exec(line.text)?.[1] ?? Number.NaN))
+      .reduce((sum, rows) => sum + rows, 0);
+    expect(layout.caption).toBe(
+      `${drawn(layout).length} rows shown. ${lines} ${lines === 1 ? "row is" : "rows are"} in hidden categories.`,
+    );
+  });
+
+  it("the_hidden_caption_on_all_rules_counts_every_hidden_row", () => {
+    const view = complianceView(document, every, [0, 1, 2]);
+    const layout = matrixLayout(view, { columns: [0, 1, 2], rows: "all", hidden: ["written"] });
+    const line = layout.hidden.find((each) => each.category === "written");
+    const rows = Number(/· (\d+) rows?/.exec(line?.text ?? "")?.[1]);
+    expect(layout.caption).toContain(`${rows} rows are in hidden categories.`);
+  });
+
+  it("a_column_with_no_report_reaches_no_row_whatever_its_cells_are_called", () => {
+    const view = complianceView(document, every, [0, 3]);
+    const renamed = {
+      ...view,
+      sections: view.sections.map((section) => ({
+        ...section,
+        rows: section.rows.map((row) => ({
+          ...row,
+          cells: row.cells.map((cell, index) => (index === 3 ? { ...cell, word: "unread" } : cell)),
+        })),
+      })),
+    };
+    const layout = matrixLayout(renamed, { columns: [0, 3], rows: "shared", hidden: [] });
+    expect(drawn(layout)).toEqual([]);
+  });
+
+  it("a_read_column_reaches_its_rows_whatever_its_cells_are_called", () => {
+    const view = complianceView(document, every, [0, 1]);
+    const renamed = {
+      ...view,
+      sections: view.sections.map((section) => ({
+        ...section,
+        rows: section.rows.map((row) => ({
+          ...row,
+          cells: row.cells.map((cell) =>
+            cell.state === "absent" ? cell : { ...cell, word: "no report" },
+          ),
+        })),
+      })),
+    };
+    const layout = matrixLayout(renamed, { columns: [0, 1], rows: "shared", hidden: [] });
+    expect(drawn(layout)).toContain("/rules/docs/tree imposed");
+  });
 });

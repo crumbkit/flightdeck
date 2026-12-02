@@ -101,16 +101,17 @@ export function categoryOf(row: MatrixRow): Category {
   }
 }
 
-/** Returns the indexes of the shown columns where `row` reaches a repository whose report was read. */
-function reached(row: MatrixRow, columns: readonly number[]): number[] {
+/** Returns the indexes of `columns` where `row` reaches a repository whose report the build read, as `heads` say. */
+function reached(
+  row: MatrixRow,
+  columns: readonly number[],
+  heads: ComplianceView["columns"],
+): number[] {
   return columns.filter((index) => {
     const cell = row.cells[index];
-    return cell !== undefined && cell.state !== "absent" && !NOT_READ.has(cell.word);
+    return cell !== undefined && cell.state !== "absent" && heads[index]?.read === true;
   });
 }
-
-/** The words of a cell in a column whose report was not read, which reaches no rule. */
-const NOT_READ = new Set(["no report", "invalid report"]);
 
 /** Returns how many failing and stale cells `rows` hold among `columns`, such as "9 failing and 3 stale cells". */
 function cellFigures(rows: readonly MatrixRow[], columns: readonly number[]): string | null {
@@ -141,11 +142,11 @@ export function matrixLayout(view: ComplianceView, choice: LayoutChoice): Matrix
     { key: "written" as const, rows: view.written.rows },
   ];
   const trialRows = view.trial === null ? [] : [...view.trial.rows, ...view.trial.written.rows];
-  const keeps = (row: MatrixRow) => !filtering || reached(row, columns).length >= 2;
+  const keeps = (row: MatrixRow) => !filtering || reached(row, columns, view.columns).length >= 2;
   const single: SingleItem[] = [];
   if (filtering) {
     for (const row of parts.flatMap((section) => section.rows)) {
-      const at = reached(row, columns);
+      const at = reached(row, columns, view.columns);
       const index = at[0];
       const cell = index === undefined ? undefined : row.cells[index];
       if (at.length !== 1 || cell === undefined) continue;
@@ -155,7 +156,7 @@ export function matrixLayout(view: ComplianceView, choice: LayoutChoice): Matrix
   const all = [...parts.flatMap((section) => section.rows), ...trialRows];
   const categories: CategoryEntry[] = CATEGORIES.flatMap((category) => {
     const rows = all.filter(
-      (row) => categoryOf(row) === category && reached(row, columns).length > 0,
+      (row) => categoryOf(row) === category && reached(row, columns, view.columns).length > 0,
     );
     if (category === "trial" && view.trial === null) return [];
     return [
@@ -188,9 +189,15 @@ export function matrixLayout(view: ComplianceView, choice: LayoutChoice): Matrix
   const drawn = sections.reduce((sum, section) => sum + section.rows.length, 0);
   let caption = "";
   if (choice.hidden.length > 0) {
+    // The same rows each hidden line counts: those of its category that the
+    // Rows choice keeps.
     const hiddenRows = categories
       .filter((entry) => !entry.shown)
-      .reduce((sum, entry) => sum + entry.rows, 0);
+      .reduce(
+        (sum, entry) =>
+          sum + all.filter((row) => categoryOf(row) === entry.category).filter(keeps).length,
+        0,
+      );
     caption = `${counted(drawn, "row")} shown. ${counted(hiddenRows, "row")} ${hiddenRows === 1 ? "is" : "are"} in hidden categories.`;
   } else if (filtering) {
     const reach = columns.length === 2 ? "both" : "two or more of them";
