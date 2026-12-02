@@ -68,7 +68,7 @@ export interface SingleItem {
 export interface CategoryEntry {
   readonly category: Category;
   readonly label: string;
-  /** How many rows it holds among the shown repositories, before the shared-rules filter. */
+  /** How many rows it holds among the shown repositories once the Rows choice applies, as its hidden line counts them. */
   readonly rows: number;
   readonly shown: boolean;
 }
@@ -168,10 +168,10 @@ export function matrixLayout(view: ComplianceView, choice: LayoutChoice): Matrix
     }
   }
   const all = [...parts.flatMap((section) => section.rows), ...trialRows];
+  // The menu, each hidden line and the caption count the same rows: those of
+  // a category that the Rows choice keeps (artboard 70).
   const categories: CategoryEntry[] = CATEGORIES.flatMap((category) => {
-    const rows = all.filter(
-      (row) => categoryOf(row) === category && reached(row, columns).length > 0,
-    );
+    const rows = all.filter((row) => categoryOf(row) === category).filter(keeps);
     if (category === "trial" && view.trial === null) return [];
     return [
       {
@@ -201,24 +201,22 @@ export function matrixLayout(view: ComplianceView, choice: LayoutChoice): Matrix
       };
     });
   const drawn = sections.reduce((sum, section) => sum + section.rows.length, 0);
+  const trial = isShown("trial") ? trialRows.filter(keeps) : [];
   let caption = "";
   if (choice.hidden.length > 0) {
-    // The same rows each hidden line counts: those of its category that the
-    // Rows choice keeps.
+    // Rows shown counts the trial rows the matrix draws, as artboard 70's "5
+    // rows shown" counts its 2 measured rows and 3 trial rows.
+    const shownRows = drawn + trial.length;
     const hiddenRows = categories
       .filter((entry) => !entry.shown)
-      .reduce(
-        (sum, entry) =>
-          sum + all.filter((row) => categoryOf(row) === entry.category).filter(keeps).length,
-        0,
-      );
-    caption = `${counted(drawn, "row")} shown. ${counted(hiddenRows, "row")} ${hiddenRows === 1 ? "is" : "are"} in hidden categories.`;
+      .reduce((sum, entry) => sum + entry.rows, 0);
+    caption = `${counted(shownRows, "row")} shown. ${counted(hiddenRows, "row")} ${hiddenRows === 1 ? "is" : "are"} in hidden categories.`;
   } else if (filtering) {
     caption = sharedCaption(drawn, columns.length, single.length);
   }
   return {
     sections,
-    trial: isShown("trial") ? trialRows.filter(keeps) : [],
+    trial,
     hidden,
     single,
     categories,

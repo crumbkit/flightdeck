@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { complianceAddress, complianceView } from "./compliance.ts";
 import { matrixLayout, sharedCaption } from "./shown.ts";
-import { fixtureDocument } from "./testDocuments.ts";
+import { fixtureDocument, withTrial } from "./testDocuments.ts";
 
 const every = complianceAddress.parse("");
 
@@ -72,6 +72,34 @@ describe("the caption over the shared-rules matrix", () => {
 
 describe("counts over the shown repositories (artboards 68 and 70)", () => {
   const document = fixtureDocument();
+
+  it("the_categories_menu_counts_the_rows_its_hidden_line_counts_on_shared_rules", () => {
+    const view = complianceView(document, every, [0, 1, 2]);
+    const layout = matrixLayout(view, { columns: [0, 1, 2], rows: "shared", hidden: ["written"] });
+    const entry = layout.categories.find((each) => each.category === "written");
+    const line = layout.hidden.find((each) => each.category === "written");
+    expect(entry?.rows).toBeGreaterThan(0);
+    expect(line?.text).toMatch(new RegExp(`· ${entry?.rows} rows?`));
+    const all = matrixLayout(view, { columns: [0, 1, 2], rows: "all", hidden: ["written"] });
+    expect(all.categories.find((each) => each.category === "written")?.rows).toBeGreaterThan(
+      entry?.rows ?? 0,
+    );
+  });
+
+  it("rows_shown_counts_the_trial_rows_the_matrix_draws", () => {
+    const trial = withTrial(["/rules/rust/file-size"]);
+    const view = complianceView(trial, every, [0, 1, 2]);
+    const layout = matrixLayout(view, { columns: [0, 1, 2], rows: "shared", hidden: ["suites"] });
+    expect(layout.trial.length).toBeGreaterThan(0);
+    const sections = drawn(layout).length;
+    expect(layout.caption).toMatch(
+      new RegExp(`^${sections + layout.trial.length} rows? shown\\. `),
+    );
+    const menu = layout.categories
+      .filter((each) => each.shown)
+      .reduce((sum, each) => sum + each.rows, 0);
+    expect(menu).toBe(sections + layout.trial.length);
+  });
 
   it("counts_follow_shown_columns_and_ignore_hidden_categories", () => {
     const view = complianceView(document, every, [0, 1]);
