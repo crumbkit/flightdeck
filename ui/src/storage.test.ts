@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clearView, readView, writeView } from "./storage.ts";
+import { canKeepView, clearView, readView, writeView } from "./storage.ts";
 
 const SET = "platform-controls";
 const KEY = "flightdeck.compliance.view.platform-controls";
@@ -71,5 +71,24 @@ describe("the Compliance page's stored view", () => {
   it("keeps one view for each imposed set", () => {
     writeView(SET, { removed: ["owner/ci"], hidden: [] }, NAMES);
     expect(readView("other-set")).toEqual({ removed: [], hidden: [] });
+  });
+});
+
+describe("whether the browser keeps a view", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("a_refusing_store_says_it_cannot_keep_a_view", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("refused", "SecurityError");
+    });
+    expect(canKeepView()).toBe(false);
+  });
+
+  it("an_allowing_store_says_it_can_and_keeps_no_probe", () => {
+    expect(canKeepView()).toBe(true);
+    // biome-ignore lint/style/noRestrictedGlobals: the test reads what the storage owner left
+    expect(localStorage.length).toBe(0);
   });
 });

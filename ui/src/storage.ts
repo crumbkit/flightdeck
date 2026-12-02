@@ -116,6 +116,22 @@ export function writeView(set: string, view: ComplianceView, names: readonly str
   }
 }
 
+/** The key the storage owner writes and removes at once to learn whether the browser keeps a value. */
+const probeKey = "flightdeck.compliance.probe";
+
+/** Returns whether the browser keeps a Compliance view, by writing and removing a probe value. */
+export function canKeepView(): boolean {
+  try {
+    // biome-ignore lint/style/noRestrictedGlobals: this module owns storage (BASE-7)
+    localStorage.setItem(probeKey, "1");
+    // biome-ignore lint/style/noRestrictedGlobals: this module owns storage (BASE-7)
+    localStorage.removeItem(probeKey);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Forgets the stored view of the imposed set `set`, as Reset does. */
 export function clearView(set: string): void {
   try {

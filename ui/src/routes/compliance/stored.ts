@@ -6,7 +6,7 @@
 import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
 import type { Category } from "@crumbkit/flightdeck-headless/shown";
 import { useState } from "react";
-import { type ComplianceView, clearView, readView, writeView } from "@/storage";
+import { type ComplianceView, canKeepView, clearView, readView, writeView } from "@/storage";
 
 /** What the page says about where the choices are kept. */
 export const KEPT = "Kept for your next visit.";
@@ -19,7 +19,7 @@ export function useStoredView(document: ComplianceDocument) {
   const set = document.imposed.name;
   const names = document.repositories.map((column) => column.name);
   const [view, setView] = useState<ComplianceView>(() => readView(set));
-  const [kept, setKept] = useState(true);
+  const [kept, setKept] = useState(canKeepView);
   const [added, setAdded] = useState<readonly string[]>([]);
   const [toast, setToast] = useState<string | null>(null);
   const change = (next: ComplianceView) => {
