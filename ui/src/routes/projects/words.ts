@@ -214,7 +214,7 @@ export function changesHeadline(changes: Change[]): string {
 
 /**
  * The Questions page's headline, such as `2 questions in board wait on
- * you; the oldest blocks A task names its records in a typed refs list`.
+ * you; the oldest blocks the typed refs change`.
  */
 export function questionsHeadline(
   name: string,
@@ -229,8 +229,55 @@ export function questionsHeadline(
   if (oldest === undefined || oldest.blocks === null) {
     return head;
   }
-  const blocked = changes?.find((change) => change.path === oldest.blocks)?.title ?? oldest.blocks;
+  const title = changes?.find((change) => change.path === oldest.blocks)?.title;
+  const blocked = title === undefined ? oldest.blocks : shortName(title, oldest.question);
   return `${head}; ${questions.length === 1 ? "it" : "the oldest"} blocks ${blocked}`;
+}
+
+/** Returns the words of `text` in lower case, without punctuation. */
+function wordsOf(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9.]+/)
+    .map((word) => word.replace(/^\.+|\.+$/g, ""))
+    .filter((word) => word !== "");
+}
+
+/**
+ * Returns how a sentence names a change: `the <words> change`, from the
+ * longest run of two or more words that the change's title and the
+ * question share, such as `the typed refs change` for the title `A task
+ * names its records in a typed refs list` and the question `Approve the
+ * plan for typed refs on tasks?`. With no shared run it is the title, with
+ * a leading article in lower case.
+ *
+ * RUST-10: a shared run of words is a guess at the change's short name;
+ * Board prints no short name. Once a change record carries one, the
+ * headline reads it from Board in place of this guess.
+ */
+export function shortName(title: string, question: string): string {
+  const said = wordsOf(title);
+  const asked = wordsOf(question);
+  let best: string[] = [];
+  for (let from = 0; from < said.length; from += 1) {
+    for (let at = 0; at < asked.length; at += 1) {
+      let length = 0;
+      while (said[from + length] !== undefined && said[from + length] === asked[at + length]) {
+        length += 1;
+      }
+      if (length > best.length) {
+        best = said.slice(from, from + length);
+      }
+    }
+  }
+  const articles = ["a", "an", "the"];
+  while (best.length > 0 && articles.includes(best[0] ?? "")) {
+    best = best.slice(1);
+  }
+  if (best.length >= 2) {
+    return `the ${best.join(" ")} change`;
+  }
+  return /^(A|An|The) /.test(title) ? title[0]?.toLowerCase() + title.slice(1) : title;
 }
 
 /** What a section that Board could not fill reads: its state and what fills it. */
@@ -265,12 +312,18 @@ const gaps: Record<string, Gap> = {
  * section named `what`, such as `questions`.
  */
 export function gapOf(code: string, what: string): Gap {
-  return (
-    gaps[code] ?? {
-      state: "could not be read on this poll",
-      fills: `Board could not read the ${what} on this poll.`,
-    }
-  );
+  const known = gaps[code];
+  if (known !== undefined) {
+    return known;
+  }
+  const plugin = code.includes("::") ? code.split("::")[0] : "";
+  return {
+    state: "could not be read on this poll",
+    fills:
+      plugin === ""
+        ? `Board could not read the ${what} on this poll.`
+        : `Board's ${plugin} plugin failed, so this poll has no ${what}.`,
+  };
 }
 
 /** Returns whether a code names a section that a later Board fills, not a failure. */

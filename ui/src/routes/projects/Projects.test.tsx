@@ -1,7 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Place } from "@/lib/place";
 import { makeQueryClient } from "@/queryClient";
 import { boardProject, flightdeckProject, projectsList } from "../../../tests/fixtures/projects";
@@ -19,7 +19,7 @@ function ranAll(body: unknown) {
           step(["board", "plans", "answer"]),
           {
             ...step(["board", "changes", "approve", "--path", "/changes/typed-refs"]),
-            output: { path: "/changes/typed-refs", state: "asked" },
+            output: { path: "/changes/typed-refs", state: "asked", effect: "20261202T0105Z-7c3e" },
           },
         ]
       : [step(["board", "ran"])],
@@ -48,9 +48,9 @@ function stubServer() {
 
 type ProjectsPlace = Extract<Place, { view: "projects" } | { view: "project" }>;
 
-function renderPage(place: ProjectsPlace) {
+function renderPage(place: ProjectsPlace, client = makeQueryClient()) {
   return render(
-    <QueryClientProvider client={makeQueryClient()}>
+    <QueryClientProvider client={client}>
       <Projects place={place} onSignedOut={() => {}} />
     </QueryClientProvider>,
   );
@@ -276,7 +276,7 @@ describe("Project section pages", () => {
     );
     expect(
       await within(card).findByText(
-        "Board is waiting for your Touch ID to approve /changes/typed-refs.",
+        "Board has asked for your approval of /changes/typed-refs; answer it with board answer 20261202T0105Z-7c3e approve, which asks for Touch ID.",
       ),
     ).toBeVisible();
   });
@@ -299,28 +299,52 @@ describe("Project section pages", () => {
 
 describe("the result line of changes approve", () => {
   /** The reply of an answer whose approval ended in `state`. */
-  function approved(state: string) {
+  function approved(state: string | null) {
+    const refused = state === "refused";
     return {
       steps: [
         { argv: ["board", "plans", "answer"], ok: true, code: null, message: null, output: null },
         {
           argv: ["board", "changes", "approve", "--path", "/changes/typed-refs"],
-          ok: true,
-          code: null,
-          message: null,
-          output: { path: "/changes/typed-refs", state },
+          ok: !refused,
+          code: refused ? "board::settings::refused" : null,
+          message: refused ? "the owner refused the approval" : null,
+          output:
+            state === null
+              ? { path: "/changes/typed-refs" }
+              : { path: "/changes/typed-refs", state, effect: "20261202T0105Z-7c3e" },
         },
       ],
     };
   }
 
-  it("says Board waits for Touch ID when the approval is asked", () => {
+  it("names the pending effect to answer when the approval is asked", () => {
     render(<Result reply={approved("asked")} />);
 
     expect(
-      screen.getByText("Board is waiting for your Touch ID to approve /changes/typed-refs."),
+      screen.getByText(
+        "Board has asked for your approval of /changes/typed-refs; answer it with board answer 20261202T0105Z-7c3e approve, which asks for Touch ID.",
+      ),
     ).toBeVisible();
     expect(screen.queryByText(/Ran board changes approve/)).toBeNull();
+  });
+
+  it("says a state it does not know may leave the change unapproved, and marks it bad", () => {
+    render(<Result reply={approved("expired")} />);
+
+    const line = screen.getByText(
+      "Board answered changes approve with state expired, which flightdeck does not know; the change may not be approved.",
+    );
+    expect(line).toHaveAttribute("data-ok", "false");
+  });
+
+  it("says an approval with no state may leave the change unapproved, and marks it bad", () => {
+    render(<Result reply={approved(null)} />);
+
+    const line = screen.getByText(
+      "Board answered changes approve with no state; the change may not be approved.",
+    );
+    expect(line).toHaveAttribute("data-ok", "false");
   });
 
   it("says the approval was refused, with Board's code, when it is refused", () => {
@@ -343,5 +367,167 @@ describe("the result line of changes approve", () => {
     render(<Result reply={approved("approved")} />);
 
     expect(screen.getByText("Ran board plans answer.")).toBeVisible();
+  });
+});
+
+describe("the pages as the signed mockup draws them", () => {
+  /** The mockup's clock: the fake board's documents were written for this time. */
+  const mockupNow = new Date("2026-11-23T01:30:00Z");
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(mockupNow);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("names each repository without its owner, in full, and says how long ago a project moved", async () => {
+    stubServer();
+    renderPage({ view: "projects", board: null, status: null });
+
+    const realm = await screen.findByRole("region", { name: "crumbverse" });
+    const row = within(realm)
+      .getByRole("link", { name: "Board keeps typed records in git" })
+      .closest("tr");
+    expect(row).not.toBeNull();
+    expect(row).toHaveTextContent("board, board-app, homebrew-tap");
+    expect(row).not.toHaveTextContent("crumbkit/");
+    expect(row).toHaveTextContent("12 min ago");
+  });
+
+  it("lists every root task, the first open and the rest folded, and the newest question first", async () => {
+    stubServer();
+    renderPage(project("board", "show"));
+
+    const tree = await screen.findByRole("region", { name: "Task tree" });
+    const rows = within(tree)
+      .getAllByRole("row")
+      .map((row) => row.textContent);
+    expect(rows).toEqual([
+      "▾Release Board 0.1.0 to colleagues5 open",
+      "Finish the installer for a personal boardclaimed",
+      "Board.app passes its v12 frame checkblocked",
+      "▸Board answers within the session budget3 open",
+      "▸Board syncs every board often and safely1 open",
+    ]);
+    const questions = screen.getByRole("region", { name: "Questions waiting on you" });
+    const asked = within(questions)
+      .getAllByText(/^Asked /)
+      .map((line) => line.textContent);
+    expect(asked[0]).toMatch(/^Asked 2 h ago · blocks \/changes\/release-board-0-1-0/);
+    expect(asked[1]).toMatch(/^Asked yesterday · blocks \/changes\/a-task-names/);
+  });
+
+  it("says in the selected task's panel what is open below it, its change and its question", async () => {
+    stubServer();
+    renderPage(project("board", "tasks"));
+
+    const selected = await screen.findByRole("region", { name: "Selected task" });
+    const value = (term: string) => within(selected).getByText(term).nextElementSibling;
+    expect(value("Open below it")).toHaveTextContent(/^5 tasks, 1 blocked$/);
+    expect(value("Change")).toHaveTextContent(/^none started$/);
+    expect(within(selected).getByRole("link", { name: "none started" })).toHaveAttribute(
+      "href",
+      "#/projects/board/changes",
+    );
+    expect(value("Questions")).toHaveTextContent(/^1 waits on you$/);
+  });
+
+  it("names the change started for the selected task when Board links one", async () => {
+    const linked: unknown = JSON.parse(
+      JSON.stringify(boardProject).replace(
+        '"touched":"2026-11-22T03:00:00Z","task":null',
+        '"touched":"2026-11-22T03:00:00Z","task":"/tasks/board-010-release.md"',
+      ),
+    );
+    vi.stubGlobal("fetch", async () => Response.json(linked));
+    renderPage(project("board", "tasks"));
+
+    const selected = await screen.findByRole("region", { name: "Selected task" });
+    expect(within(selected).getByText("Change").nextElementSibling).toHaveTextContent(
+      /^A task names its records in a typed refs list$/,
+    );
+  });
+
+  it("folds a root with nothing claimed or blocked below it", async () => {
+    stubServer();
+    renderPage(project("board", "tasks"));
+
+    const tree = await screen.findByRole("region", { name: "Task tree" });
+    expect(
+      within(tree).getByRole("button", { name: "Unfold Board syncs every board often and safely" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    expect(within(tree).queryByText("Scan each push for secrets")).toBeNull();
+    expect(
+      within(tree).getByRole("button", { name: "Fold Board answers within the session budget" }),
+    ).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("offers the changes done this week beside the open ones, and says when each moved", async () => {
+    stubServer();
+    renderPage(project("board", "changes"));
+
+    const board = await screen.findByRole("region", { name: "crumbkit/board" });
+    const which = within(board).getByRole("group", { name: "crumbkit/board changes" });
+    expect(within(which).getByRole("button", { name: "Open" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(within(which).getByRole("button", { name: "Done this week · 6" })).toBeVisible();
+    const merge = within(board).getByRole("button", { name: "Merge" }).closest("tr");
+    expect(merge).toHaveTextContent("12 min ago");
+  });
+
+  it("heads the questions with the short name of the change the oldest blocks, and keeps each option on its row", async () => {
+    stubServer();
+    renderPage(project("board", "questions"));
+
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "2 questions in board wait on you; the oldest blocks the typed refs change",
+      }),
+    ).toBeVisible();
+    const card = screen.getByRole("region", {
+      name: "Does the 0.1.0 release ship Board.app for iPhone as well as the Mac?",
+    });
+    const recommended = within(card).getByRole("radio", { name: /^a\./ }).closest("label");
+    expect(recommended).toHaveClass("pj-opt", "pj-opt-rec");
+    expect(card).toHaveTextContent("Asked 2 h ago");
+  });
+
+  it("names the plugin that failed and shows the last good questions with their age", async () => {
+    const [surface, evals] = boardProject.data.questions;
+    const first = {
+      ...flightdeckProject,
+      data: {
+        ...flightdeckProject.data,
+        questions: [
+          { ...surface, question: "Which surface hosts the project page?" },
+          { ...evals, question: "What does an eval in production mean?" },
+        ],
+      },
+    };
+    let polls = 0;
+    vi.stubGlobal("fetch", async () => {
+      polls += 1;
+      return Response.json(polls === 1 ? first : flightdeckProject);
+    });
+    const client = makeQueryClient();
+    vi.setSystemTime(new Date("2026-11-23T01:27:00Z"));
+    renderPage(project("flightdeck", "show"), client);
+    await screen.findByRole("region", { name: "Questions waiting on you" });
+
+    vi.setSystemTime(mockupNow);
+    await act(() => client.refetchQueries());
+    const questions = await screen.findByRole("region", { name: "Questions" });
+    expect(questions).toHaveTextContent(
+      "Board's plans plugin failed, so this poll has no questions. The last good list, from 3 min ago, is below.",
+    );
+    expect(questions).toHaveTextContent(
+      "As of 3 min ago: Which surface hosts the project page? · What does an eval in production mean?",
+    );
   });
 });

@@ -78,7 +78,9 @@ test("each section page of a project draws and passes axe", async ({ page, serve
 
   await card.getByRole("button", { name: "Answer with a" }).click();
   await expect(card.getByRole("status")).toContainText("Ran board plans answer");
-  await expect(card.getByRole("status")).toContainText("Ran board changes approve");
+  await expect(card.getByRole("status")).toContainText(
+    "Approved /changes/a-task-names-its-records-in-a-typed-refs-list.",
+  );
 });
 
 test("a project whose sections Board cannot fill says so for each", async ({ page, served }) => {
@@ -99,6 +101,9 @@ test("a project whose sections Board cannot fill says so for each", async ({ pag
   );
   await expect(page.getByRole("region", { name: "Questions" })).toContainText(
     "plans::open::timeout",
+  );
+  await expect(page.getByRole("region", { name: "Questions" })).toContainText(
+    "Board's plans plugin failed, so this poll has no questions.",
   );
   await expect(page.getByRole("button", { name: "Open the checkout" })).toHaveCount(0);
   await expectNoAccessibilityViolations(page);

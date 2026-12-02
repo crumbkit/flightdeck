@@ -246,6 +246,7 @@
         "question": "Approve the plan for typed refs on tasks?",
         "asked": "2026-11-21T23:10:00Z",
         "blocks": "/changes/a-task-names-its-records-in-a-typed-refs-list",
+        "blocked_work": null,
         "session": "session 7d3e",
         "options": [
           {
@@ -267,6 +268,7 @@
         "question": "Does the 0.1.0 release ship Board.app for iPhone as well as the Mac?",
         "asked": "2026-11-22T23:20:00Z",
         "blocks": "/changes/release-board-0-1-0",
+        "blocked_work": "/tasks/board-010-release.md",
         "session": "session 4f1a",
         "options": [
           {
@@ -341,7 +343,8 @@
         "waits_on": null,
         "owner": false,
         "workspace": null,
-        "touched": "2026-11-23T01:18:00Z"
+        "touched": "2026-11-23T01:18:00Z",
+        "task": null
       },
       {
         "path": "/changes/a-task-names-its-records-in-a-typed-refs-list",
@@ -352,7 +355,8 @@
         "waits_on": "your approval",
         "owner": true,
         "workspace": null,
-        "touched": "2026-11-22T03:00:00Z"
+        "touched": "2026-11-22T03:00:00Z",
+        "task": null
       },
       {
         "path": "/changes/autosync-after-a-secret-scan",
@@ -363,7 +367,8 @@
         "waits_on": null,
         "owner": false,
         "workspace": "board-autosync",
-        "touched": "2026-11-23T01:22:00Z"
+        "touched": "2026-11-23T01:22:00Z",
+        "task": null
       },
       {
         "path": "/changes/a-rules-checker-passes-at-zero",
@@ -374,7 +379,8 @@
         "waits_on": null,
         "owner": false,
         "workspace": null,
-        "touched": "2026-11-22T23:30:00Z"
+        "touched": "2026-11-22T23:30:00Z",
+        "task": null
       },
       {
         "path": "/changes/a-project-is-a-typed-record",
@@ -385,7 +391,8 @@
         "waits_on": "PR 0 to land first",
         "owner": false,
         "workspace": null,
-        "touched": "2026-11-22T02:00:00Z"
+        "touched": "2026-11-22T02:00:00Z",
+        "task": null
       },
       {
         "path": "/changes/launcher-in-system-colours",
@@ -396,7 +403,8 @@
         "waits_on": "a reviewer",
         "owner": false,
         "workspace": null,
-        "touched": "2026-11-22T22:30:00Z"
+        "touched": "2026-11-22T22:30:00Z",
+        "task": null
       },
       {
         "path": "/changes/put-writes-markdown",
@@ -407,7 +415,8 @@
         "waits_on": null,
         "owner": false,
         "workspace": null,
-        "touched": "2026-11-20T17:55:00Z"
+        "touched": "2026-11-20T17:55:00Z",
+        "task": null
       },
       {
         "path": "/changes/brief-hook",
@@ -418,7 +427,56 @@
         "waits_on": null,
         "owner": false,
         "workspace": null,
-        "touched": "2026-11-20T23:00:00Z"
+        "touched": "2026-11-20T23:00:00Z",
+        "task": null
+      },
+      {
+        "path": "/changes/check-names-each-degraded-entry",
+        "title": "board check names each degraded entry",
+        "phase": "done",
+        "repository": "/repositories/crumbkit/board",
+        "pull_request": 262,
+        "waits_on": null,
+        "owner": false,
+        "workspace": null,
+        "touched": "2026-11-21T10:00:00Z",
+        "task": null
+      },
+      {
+        "path": "/changes/get-reads-a-markdown-record",
+        "title": "board get reads a Markdown record's frontmatter",
+        "phase": "done",
+        "repository": "/repositories/crumbkit/board",
+        "pull_request": 265,
+        "waits_on": null,
+        "owner": false,
+        "workspace": null,
+        "touched": "2026-11-21T16:30:00Z",
+        "task": null
+      },
+      {
+        "path": "/changes/mount-update-follows-a-branch",
+        "title": "board mount update follows a branch",
+        "phase": "done",
+        "repository": "/repositories/crumbkit/board",
+        "pull_request": 270,
+        "waits_on": null,
+        "owner": false,
+        "workspace": null,
+        "touched": "2026-11-22T09:15:00Z",
+        "task": null
+      },
+      {
+        "path": "/changes/search-filters-by-type",
+        "title": "board search filters by record type",
+        "phase": "done",
+        "repository": "/repositories/crumbkit/board",
+        "pull_request": 272,
+        "waits_on": null,
+        "owner": false,
+        "workspace": null,
+        "touched": "2026-11-22T14:40:00Z",
+        "task": null
       }
     ],
     "evals": {

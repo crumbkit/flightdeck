@@ -71,44 +71,79 @@ export function Seg<T extends string>({
 /** Board's code of an approval the owner refused at the Touch ID prompt. */
 const APPROVE_REFUSED = "board::settings::refused";
 
-/**
- * Returns the outcome of a `changes approve` step that exited 0, read from
- * Board's `state`: the Touch ID request is still open (`asked`), the owner
- * refused it (`refused`), or the change is approved; or null for any other
- * step, or an approval with no state.
- */
-function approval(
-  step: Step,
-): { state: "asked" | "refused" | "approved"; change: string; code: string } | null {
-  if (!step.ok || step.argv[1] !== "changes" || step.argv[2] !== "approve") {
-    return null;
-  }
-  const output = typeof step.output === "object" && step.output !== null ? step.output : {};
-  const state = "state" in output ? output.state : null;
-  if (state !== "asked" && state !== "refused" && state !== "approved") {
-    return null;
-  }
-  const path = "path" in output && typeof output.path === "string" ? output.path : null;
-  const code = "code" in output && typeof output.code === "string" ? output.code : APPROVE_REFUSED;
-  return { state, change: path ?? step.argv[step.argv.length - 1] ?? "", code };
+/** What a `changes approve` step's output says. */
+type Approval = {
+  /** Board's `state`: `asked`, `refused`, `approved`, another word, or null when it printed none. */
+  state: string | null;
+  /** The change, from the output's `path` or the step's last word. */
+  change: string;
+  /** The pending effect that the owner answers, from the output's `effect`, or null. */
+  effect: string | null;
+  /** The step's code, or Board's code of a refusal. */
+  code: string;
+};
+
+/** Returns the string field `key` of `output`, or null. */
+function field(output: object, key: string): string | null {
+  const value: unknown = Reflect.get(output, key);
+  return typeof value === "string" ? value : null;
 }
 
-/** Returns whether a step's line reads as a failure: a failed step, or a refused approval. */
+/** Returns what a `changes approve` step's output says, or null for any other step. */
+function approval(step: Step): Approval | null {
+  if (step.argv[1] !== "changes" || step.argv[2] !== "approve") {
+    return null;
+  }
+  if (typeof step.output !== "object" || step.output === null) {
+    return step.ok ? { state: null, change: step.argv.at(-1) ?? "", effect: null, code: "" } : null;
+  }
+  const output = step.output;
+  if (!step.ok && field(output, "state") !== "refused") {
+    return null;
+  }
+  return {
+    state: field(output, "state"),
+    change: field(output, "path") ?? step.argv.at(-1) ?? "",
+    effect: field(output, "effect"),
+    code: step.code ?? field(output, "code") ?? APPROVE_REFUSED,
+  };
+}
+
+/**
+ * Returns whether a step's line reads as a failure: a failed step, a
+ * refused approval, or an approval in a state flightdeck does not know.
+ */
 function failed(step: Step): boolean {
-  return !step.ok || approval(step)?.state === "refused";
+  const approved = approval(step);
+  if (approved !== null) {
+    return approved.state !== "asked" && approved.state !== "approved";
+  }
+  return !step.ok;
+}
+
+/** Returns the line of an approval: what Board did with it and what the owner does next. */
+function approvalWords(approved: Approval): string {
+  switch (approved.state) {
+    case "asked":
+      return approved.effect === null
+        ? `Board has asked for your approval of ${approved.change}; answer its pending effect with board answer, which asks for Touch ID.`
+        : `Board has asked for your approval of ${approved.change}; answer it with board answer ${approved.effect} approve, which asks for Touch ID.`;
+    case "refused":
+      return `The approval of ${approved.change} was refused (${approved.code}). The change is not approved.`;
+    case "approved":
+      return `Approved ${approved.change}.`;
+    case null:
+      return "Board answered changes approve with no state; the change may not be approved.";
+    default:
+      return `Board answered changes approve with state ${approved.state}, which flightdeck does not know; the change may not be approved.`;
+  }
 }
 
 /** Returns what a step's result says: done, an approval's outcome, or Board's code and words. */
 function stepWords(step: Step): string {
   const approved = approval(step);
-  if (approved?.state === "asked") {
-    return `Board is waiting for your Touch ID to approve ${approved.change}.`;
-  }
-  if (approved?.state === "refused") {
-    return `The approval of ${approved.change} was refused (${approved.code}). The change is not approved.`;
-  }
-  if (approved?.state === "approved") {
-    return `Approved ${approved.change}.`;
+  if (approved !== null) {
+    return approvalWords(approved);
   }
   if (step.ok) {
     return `Ran ${step.argv.join(" ")}.`;
@@ -214,7 +249,8 @@ export function Act({ action, children, confirm = false, primary = false }: ActP
  * A section that Board returned as `{unavailable: code}`: one card that
  * names the section, its state, what fills it and the code. A failure on
  * this poll offers Try again, and the last good items, when the page has
- * them, follow as `last`.
+ * them, follow as `last`, with how long ago they were read as `lastAgo`,
+ * such as `3 min ago`.
  */
 export function GapCard({
   title,
@@ -222,12 +258,14 @@ export function GapCard({
   code,
   onRetry,
   last,
+  lastAgo,
 }: {
   title: string;
   what: string;
   code: string;
   onRetry?: (() => void) | undefined;
   last?: ReactNode;
+  lastAgo?: string | undefined;
 }) {
   const gap: Gap = gapOf(code, what);
   return (
@@ -239,7 +277,10 @@ export function GapCard({
           </Lab>
           <div className="pj-lede">
             {gap.fills}
-            {last !== undefined && " The last good list is below."}
+            {last !== undefined &&
+              (lastAgo === undefined
+                ? " The last good list is below."
+                : ` The last good list, from ${lastAgo}, is below.`)}
           </div>
         </div>
         <div className="pj-row">

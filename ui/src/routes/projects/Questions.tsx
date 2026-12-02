@@ -64,7 +64,7 @@ function QuestionCard({
           {question.options.map((each) => {
             const recommended = each.id === question.recommendation;
             return (
-              <label key={each.id} className={`pj-opt${recommended ? "pj-opt-rec" : ""}`}>
+              <label key={each.id} className={recommended ? "pj-opt pj-opt-rec" : "pj-opt"}>
                 <input
                   type="radio"
                   name={field}

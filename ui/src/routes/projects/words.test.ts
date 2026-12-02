@@ -40,6 +40,7 @@ const change = (over: Partial<Change>): Change => ({
   owner: false,
   workspace: null,
   touched: null,
+  task: null,
   ...over,
 });
 
@@ -147,6 +148,7 @@ describe("words", () => {
       question: path,
       asked,
       blocks,
+      blocked_work: null,
       session: null,
       options: [],
       recommendation: null,
@@ -162,6 +164,25 @@ describe("words", () => {
         [change({ path: "/changes/x", title: "the typed refs change" })],
       ),
     ).toBe("2 questions in board wait on you; the oldest blocks the typed refs change");
+    const typed = { ...question("/q/old", "2026-11-21T00:00:00Z", "/changes/x") };
+    typed.question = "Approve the plan for typed refs on tasks?";
+    expect(
+      questionsHeadline(
+        "board",
+        [typed],
+        [change({ path: "/changes/x", title: "A task names its records in a typed refs list" })],
+      ),
+    ).toBe("1 question in board waits on you; it blocks the typed refs change");
+    typed.question = "Which surface hosts it?";
+    expect(
+      questionsHeadline(
+        "board",
+        [typed],
+        [change({ path: "/changes/x", title: "A task names its records in a typed refs list" })],
+      ),
+    ).toBe(
+      "1 question in board waits on you; it blocks a task names its records in a typed refs list",
+    );
     expect(questionsHeadline("board", [], null)).toBe("No question in board waits on you");
   });
 
@@ -170,8 +191,9 @@ describe("words", () => {
     expect(isLater("projects::changes::unlinked")).toBe(true);
     expect(gapOf("plans::open::timeout", "questions")).toEqual({
       state: "could not be read on this poll",
-      fills: "Board could not read the questions on this poll.",
+      fills: "Board's plans plugin failed, so this poll has no questions.",
     });
+    expect(gapOf("", "questions").fills).toBe("Board could not read the questions on this poll.");
     expect(isLater("plans::open::timeout")).toBe(false);
   });
 });

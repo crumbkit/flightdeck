@@ -215,7 +215,12 @@ fn fake_document(name: &str) -> Value {
 /// first release leaves out; the fakes keep them until the owner decides
 /// whether Board adds them or the pages go without them.
 const KNOWN_GAPS: &[&str] = &[
-    // Until changes name their project.
+    // Until changes name their project. Board leaves the whole changes
+    // section unavailable, so the test cannot reach its items; among them
+    // the fake's `changes[].task`, the task a change was started for, is a
+    // field Board does not print, which the Selected task panel reads.
+    // Once Board fills the section, the test reports it as a departure and
+    // `show.data.output.changes[].task` joins this list.
     "list.data.output.projects[].counts.changes",
     "show.data.output.counts.changes",
     // Shown by the signed artboards; the projects plugin does not print them.
@@ -265,6 +270,7 @@ fn the_fake_projects_documents_have_the_fields_and_types_a_real_board_prints() {
     for name in [
         "board.json",
         "flightdeck.json",
+        "flightdeck_first.json",
         "team_weekly-list.json",
         "home.json",
     ] {

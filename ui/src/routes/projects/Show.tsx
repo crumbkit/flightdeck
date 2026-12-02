@@ -141,7 +141,7 @@ export function MissingTask({ task, project }: { task: Task; project: string }) 
   );
 }
 
-/** The Task tree card: the first trees, each with its open count, and the tasks that cannot be read. */
+/** The Task tree card: every root with its open count, the first open, and the tasks that cannot be read. */
 function TaskTree({ shown, board }: { shown: ProjectShow; board: string | null }) {
   const tasks = itemsOf(shown.tasks) ?? [];
   const tree = hrefOf({
@@ -158,22 +158,22 @@ function TaskTree({ shown, board }: { shown: ProjectShow; board: string | null }
     const end = rest.findIndex((task) => task.depth === 0);
     return end === -1 ? rest : rest.slice(0, end);
   };
+  // Every root shows; the rows left of the card's five go to the first
+  // root's open children, in the tree's order.
+  const room = Math.max(0, 5 - roots.length);
   const rows: { task: Task; depth: number; open: boolean; count: number | null }[] = [];
   roots.forEach((root, index) => {
     const descendants = below(root);
-    rows.push({
-      task: root,
-      depth: 0,
-      open: index === 0,
-      count: descendants.filter(isOpen).length,
-    });
-    if (index === 0) {
-      for (const child of descendants.filter((task) => task.depth === 1 && isOpen(task))) {
+    const children = descendants.filter((task) => task.depth === 1 && isOpen(task));
+    const open = index === 0 && room > 0 && children.length > 0;
+    rows.push({ task: root, depth: 0, open, count: descendants.filter(isOpen).length });
+    if (open) {
+      for (const child of children.slice(0, room)) {
         rows.push({ task: child, depth: 1, open: false, count: null });
       }
     }
   });
-  const shownRows = rows.slice(0, 5);
+  const shownRows = rows;
   const missing = tasks.filter((task) => task.missing);
   const total = shown.counts.tasks_open + shown.counts.tasks_done;
   return (
@@ -333,7 +333,8 @@ type Props = {
  * section.
  */
 export function Show({ shown, board, at, refetch }: Props) {
-  const now = useNow(10_000, true);
+  // The clock ticks every 10 s, so a reply can be newer than its last tick.
+  const now = Math.max(useNow(10_000, true), at);
   const [brief, setBrief] = useState(false);
   const [allDecisions, setAllDecisions] = useState(false);
   const lastQuestions = useLastGood(shown.questions, at);
@@ -341,7 +342,9 @@ export function Show({ shown, board, at, refetch }: Props) {
   const place = (page: "tasks" | "changes" | "questions", selected: string | null = null) =>
     hrefOf({ view: "project", name, board, page, selected });
   const gaps = codeOf(shown.changes) !== null;
-  const questions = itemsOf(shown.questions);
+  const asked = itemsOf(shown.questions);
+  const questions =
+    asked === null ? null : [...asked].sort((a, b) => b.asked.localeCompare(a.asked));
   const changes = itemsOf(shown.changes);
   const decisions = itemsOf(shown.decisions);
   const children = itemsOf(shown.children);
@@ -354,6 +357,9 @@ export function Show({ shown, board, at, refetch }: Props) {
       what="questions"
       code={codeOf(shown.questions) ?? ""}
       onRetry={refetch}
+      lastAgo={
+        lastQuestions === null ? undefined : ago(new Date(lastQuestions.at).toISOString(), now)
+      }
       last={
         lastQuestions === null ? undefined : (
           <div className="pj-item">

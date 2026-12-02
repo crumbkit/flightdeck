@@ -3,7 +3,7 @@ import { codeOf, itemsOf, type ProjectShow, type Task } from "@/api/projects";
 import { go, hrefOf } from "@/lib/place";
 import { Crumbs } from "./Frame";
 import { Act, Card, Chip, GapCard, Lab, Seg } from "./parts";
-import { counted, dayOf, isOpen, joined, livesIn, mountNameOf, tasksHeadline } from "./words";
+import { counted, dayOf, isOpen, livesIn, mountNameOf, tasksHeadline } from "./words";
 
 /** The tone of each task status's chip. */
 const taskTone: Record<string, "blue" | "amber" | "green" | undefined> = {
@@ -60,6 +60,19 @@ export function visibleTasks(
   return kept;
 }
 
+/** Returns the roots the tree folds at first: those with nothing claimed or blocked below them. */
+export function quietRoots(tasks: Task[]): Set<string> {
+  const quiet = new Set<string>();
+  tasks.forEach((task, at) => {
+    const below = belowOf(tasks, at);
+    const busy = below.some((each) => each.status === "claimed" || each.status === "blocked");
+    if (task.depth === 0 && !task.missing && below.length > 0 && !busy) {
+      quiet.add(task.path);
+    }
+  });
+  return quiet;
+}
+
 /** The words of a task's Claimed by cell. */
 function claimedWords(task: Task): string {
   return task.claimed_by === null ? "nobody" : task.claimed_by;
@@ -72,8 +85,16 @@ function Selected({ task, tasks, shown }: { task: Task; tasks: Task[]; shown: Pr
   const below = belowOf(tasks, at).filter(isOpen);
   const blocked = below.filter((each) => each.status === "blocked").length;
   const questions = (itemsOf(shown.questions) ?? []).filter(
-    (question) => question.blocks === task.path,
+    (question) => question.blocks === task.path || question.blocked_work === task.path,
   );
+  const changes = itemsOf(shown.changes);
+  const started = changes?.find((change) => change.task === task.path) ?? null;
+  let changeWords = "not linked yet";
+  if (started !== null) {
+    changeWords = started.title;
+  } else if (changes !== null) {
+    changeWords = "none started";
+  }
   const mount = (itemsOf(shown.repos) ?? []).flatMap((repo) => repo.mounts)[0]?.path ?? null;
   const name = shown.project.name;
   const roots = tasks.filter((each) => each.depth === 0 && !each.missing);
@@ -94,14 +115,11 @@ function Selected({ task, tasks, shown }: { task: Task; tasks: Task[]; shown: Pr
         <dd>{rootWords}</dd>
         <dt>Open below it</dt>
         <dd>
-          {below.length === 0
-            ? "none"
-            : joined(
-                [
-                  counted(below.length, "task", "tasks"),
-                  blocked > 0 ? `${blocked} blocked` : "",
-                ].filter((part) => part !== ""),
-              )}
+          {below.length === 0 && "none"}
+          {below.length > 0 &&
+            [counted(below.length, "task", "tasks"), blocked > 0 ? `${blocked} blocked` : ""]
+              .filter((part) => part !== "")
+              .join(", ")}
         </dd>
         <dt>Change</dt>
         <dd>
@@ -114,7 +132,7 @@ function Selected({ task, tasks, shown }: { task: Task; tasks: Task[]; shown: Pr
               selected: null,
             })}
           >
-            {codeOf(shown.changes) === null ? "the project's changes" : "not linked yet"}
+            {changeWords}
           </a>
         </dd>
         <dt>Questions</dt>
@@ -232,8 +250,8 @@ type Props = {
 export function Tasks({ shown, board, selected, refetch }: Props) {
   const [which, setWhich] = useState<Which>("open");
   const [words, setWords] = useState("");
-  const [folded, setFolded] = useState<Set<string>>(() => new Set());
   const tasks = itemsOf(shown.tasks);
+  const [folded, setFolded] = useState<Set<string>>(() => quietRoots(tasks ?? []));
   const name = shown.project.name;
   if (tasks === null) {
     return (

@@ -129,6 +129,7 @@ const Question = z.object({
   question: z.string(),
   asked: z.string(),
   blocks: z.string().nullable(),
+  blocked_work: z.string().nullable(),
   session: z.string().nullable(),
   options: z.array(Choice),
   recommendation: z.string().nullable(),
@@ -163,6 +164,7 @@ const Change = z.object({
   owner: z.boolean(),
   workspace: z.string().nullable(),
   touched: z.string().nullable(),
+  task: z.string().nullable(),
 });
 export type Change = z.infer<typeof Change>;
 

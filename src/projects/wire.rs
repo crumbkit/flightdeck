@@ -315,6 +315,10 @@ pub struct Question {
     /// The record it blocks, or null.
     #[serde(default)]
     pub blocks: Option<String>,
+    /// The work that waits on the answer, such as the task a blocked
+    /// change carries out, or null.
+    #[serde(default)]
+    pub blocked_work: Option<String>,
     /// The session that asked it, or null.
     #[serde(default)]
     pub session: Option<String>,
@@ -398,6 +402,9 @@ pub struct Change {
     /// When the change last moved.
     #[serde(default)]
     pub touched: Option<String>,
+    /// The task the change carries out, or null.
+    #[serde(default)]
+    pub task: Option<String>,
 }
 
 /// A repository as Board prints it: its remote is null, with the

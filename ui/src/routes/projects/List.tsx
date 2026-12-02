@@ -66,7 +66,9 @@ function Row({ row, now }: { row: ProjectRow; now: number }) {
         <Chip tone={statusTone[row.status]}>{row.status}</Chip>
       </td>
       <td className="pj-addr">
-        {row.repositories.length === 0 ? "no repository" : row.repositories.join(", ")}
+        {row.repositories.length === 0
+          ? "no repository"
+          : row.repositories.map((remote) => remote.split("/").at(-1) ?? remote).join(", ")}
       </td>
       <td className="pj-num">{row.open_tasks}</td>
       <td className="pj-num">

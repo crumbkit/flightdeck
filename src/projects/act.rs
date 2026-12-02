@@ -204,6 +204,10 @@ fn check_approves(
     }
 }
 
+/// Board's code of an approval the owner refused, which `changes approve`
+/// reports as `state: refused` with exit code 0.
+const APPROVE_REFUSED: &str = "board::settings::refused";
+
 /// The code of a write that printed no document flightdeck can read.
 const NO_DOCUMENT: &str = "flightdeck::projects::no_document";
 
@@ -358,6 +362,19 @@ fn step_of(write: &BoardWrite, result: Option<Result<Finished, SpawnError>>) -> 
     }
     let data = document.get("data").cloned().unwrap_or(Value::Null);
     let output = data.get("output").cloned().unwrap_or(data);
+    // `changes approve` exits 0 when the owner refused at the Touch ID
+    // prompt, with `state: refused`; the step is no success.
+    if matches!(write, BoardWrite::Approve { .. })
+        && output.get("state").and_then(Value::as_str) == Some("refused")
+    {
+        return Step {
+            argv,
+            ok: false,
+            code: Some(APPROVE_REFUSED.to_owned()),
+            message: Some("the owner refused the approval".to_owned()),
+            output: Some(output),
+        };
+    }
     Step {
         ok: matches!(finished.exit(), Exit::Code(0)),
         code: None,

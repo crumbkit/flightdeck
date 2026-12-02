@@ -703,6 +703,14 @@
           "description": "The repository record's path.",
           "type": "string"
         },
+        "task": {
+          "description": "The task the change carries out, or null.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
         "title": {
           "description": "The change's title.",
           "type": "string"
@@ -741,7 +749,8 @@
         "waits_on",
         "owner",
         "workspace",
-        "touched"
+        "touched",
+        "task"
       ]
     },
     "ChangeCounts": {
@@ -1118,6 +1127,14 @@
           "description": "When it was asked.",
           "type": "string"
         },
+        "blocked_work": {
+          "description": "The work that waits on the answer, such as the task a blocked\nchange carries out, or null.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
         "blocks": {
           "description": "The record it blocks, or null.",
           "type": [
@@ -1172,6 +1189,7 @@
         "question",
         "asked",
         "blocks",
+        "blocked_work",
         "session",
         "options",
         "recommendation",

@@ -1853,7 +1853,63 @@ fn an_approval_passes_boards_state_through_to_the_page() {
                 approve["output"]["path"],
                 "/changes/a-task-names-its-records-in-a-typed-refs-list"
             );
+            assert_eq!(approve["output"]["effect"], "20261202T0105Z-7c3e");
+            assert_eq!(
+                approve["output"]["answer"],
+                "/projects/board/answers/typed-refs-plan"
+            );
+            // A refused approval is no success, for any caller of the route.
+            assert_eq!(approve["ok"], state != "refused", "{approve}");
+            if state == "refused" {
+                assert_eq!(approve["code"], "board::settings::refused");
+            } else {
+                assert_eq!(approve["code"], Value::Null);
+            }
             Then::Stop
         });
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn the_fake_board_moves_its_times_to_now_when_asked() {
+    let setup = Setup::without_tool().board_env("FAKE_BOARD_NOW", "1");
+    serving(setup, |running| {
+        let token = running.token();
+
+        let show = get(running, "/api/projects/board", &token);
+
+        let last = show.json()["data"]["last_activity"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let at: jiff::Timestamp = last.parse().unwrap();
+        let age = jiff::Timestamp::now().as_second() - at.as_second();
+        // The board project's last activity is 12 minutes before the
+        // artboards' moment.
+        assert!((11 * 60..=13 * 60).contains(&age), "{last} is {age} s old");
+        Then::Stop
+    });
+}
+
+#[test]
+fn the_fake_board_answers_the_first_poll_of_a_project_and_then_fails_its_questions_when_asked() {
+    let state = tempfile::tempdir().unwrap();
+    let setup = Setup::without_tool().board_env("FAKE_BOARD_STATE", state.path().as_os_str());
+    serving(setup, |running| {
+        let token = running.token();
+
+        let first = get(running, "/api/projects/flightdeck", &token);
+        let second = get(running, "/api/projects/flightdeck", &token);
+
+        assert_eq!(
+            first.json()["data"]["questions"].as_array().map(Vec::len),
+            Some(2)
+        );
+        assert_eq!(
+            second.json()["data"]["questions"]["unavailable"],
+            "plans::open::timeout"
+        );
+        Then::Stop
+    });
 }

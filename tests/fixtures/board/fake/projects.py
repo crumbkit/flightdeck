@@ -114,6 +114,7 @@ board_questions = [
         "question": "Approve the plan for typed refs on tasks?",
         "asked": "2026-11-21T23:10:00Z",
         "blocks": "/changes/a-task-names-its-records-in-a-typed-refs-list",
+        "blocked_work": None,
         "session": "session 7d3e",
         "options": [
             {"id": "a", "text": "Approve the plan for /changes/a-task-names-its-records-in-a-typed-refs-list",
@@ -128,6 +129,7 @@ board_questions = [
         "question": "Does the 0.1.0 release ship Board.app for iPhone as well as the Mac?",
         "asked": "2026-11-22T23:20:00Z",
         "blocks": "/changes/release-board-0-1-0",
+        "blocked_work": "/tasks/board-010-release.md",
         "session": "session 4f1a",
         "options": [
             {"id": "a", "text": "Mac only; iPhone follows in 0.2.0"},
@@ -160,6 +162,7 @@ def change(path, title, phase, repo, pr=None, waits_on=None, owner=False, worksp
         "owner": owner,
         "workspace": workspace,
         "touched": touched,
+        "task": None,
     }
 
 
@@ -178,6 +181,10 @@ board_changes = [
     change("/changes/launcher-in-system-colours", "Board.app shows the launcher in system colours", "review", "board-app", 41, "a reviewer", touched="2026-11-22T22:30:00Z"),
     change("/changes/put-writes-markdown", "board put writes a Markdown path as a file", "done", "board", 268, touched="2026-11-20T17:55:00Z"),
     change("/changes/brief-hook", "The brief hook leaves prompts alone", "done", "board", 248, touched="2026-11-20T23:00:00Z"),
+    change("/changes/check-names-each-degraded-entry", "board check names each degraded entry", "done", "board", 262, touched="2026-11-21T10:00:00Z"),
+    change("/changes/get-reads-a-markdown-record", "board get reads a Markdown record's frontmatter", "done", "board", 265, touched="2026-11-21T16:30:00Z"),
+    change("/changes/mount-update-follows-a-branch", "board mount update follows a branch", "done", "board", 270, touched="2026-11-22T09:15:00Z"),
+    change("/changes/search-filters-by-type", "board search filters by record type", "done", "board", 272, touched="2026-11-22T14:40:00Z"),
 ]
 board_show = {
     "project": {
@@ -398,6 +405,19 @@ projects = [
 write("list.json", report("list", {"projects": projects, "unreadable": []}))
 write("board.json", report("show", board_show))
 write("flightdeck.json", report("show", flightdeck_show))
+# The flightdeck project as Board shows it on a poll whose plans plugin
+# answered: its two questions, which FAKE_BOARD_STATE gives on the first
+# show only, so the page has a last good list once they time out.
+flightdeck_questions = [
+    {"path": "/projects/flightdeck/questions/project-page-surface", "question": "Which surface hosts the project page?",
+     "asked": "2026-11-22T21:00:00Z", "blocks": None, "blocked_work": None, "session": "session 2b7c",
+     "options": [{"id": "a", "text": "Flightdeck"}, {"id": "b", "text": "Board.app"}], "recommendation": "a", "why": None},
+    {"path": "/projects/flightdeck/questions/eval-in-production", "question": "What does an eval in production mean?",
+     "asked": "2026-11-22T22:10:00Z", "blocks": None, "blocked_work": None, "session": "session 2b7c",
+     "options": [{"id": "a", "text": "A suite run on the deployed build"}, {"id": "b", "text": "Not yet decided"}],
+     "recommendation": None, "why": None},
+]
+write("flightdeck_first.json", report("show", dict(flightdeck_show, questions=flightdeck_questions)))
 write("team_weekly-list.json", report("show", weekly_show))
 write("home.json", report("show", home_show))
 
