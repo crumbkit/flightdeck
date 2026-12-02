@@ -268,7 +268,9 @@ pub fn host_digest() -> Option<String> {
     }
 }
 
-/// Returns the first 16 hex digits of the SHA-256 of `name`.
+/// Returns the first 16 hex digits of the SHA-256 of `name`. Only Unix
+/// reads a machine name, so other builds compile it for the tests alone.
+#[cfg(any(unix, test))]
 fn host_digest_of(name: &str) -> String {
     use sha2::Digest as _;
 
