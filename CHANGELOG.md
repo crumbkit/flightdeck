@@ -31,7 +31,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   each joined row's members and each cell's worst member state. A
   `one_row` group no report carries fails the build with
   `flightdeck::compliance::group_unknown`, unless a sent report cannot be
-  read and so may carry it, and two that share a rule with
+  read, such as a rules/report/v1 report or one that is not JSON, and so
+  may carry it, and two that share a rule with
   `flightdeck::compliance::group_overlap`; nothing is written.
 - The Compliance page shows each repository's own value under each chip,
   heads each column with the repository's name under its organisation,

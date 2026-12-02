@@ -232,8 +232,9 @@
   - A `one_row` group that no report carries, neither in its `groups` nor
     in a rule's `groups`, fails with `flightdeck::compliance::group_unknown`
     and the line that names it. When a configured repository sent a report
-    the build cannot read, such as one older than v3, that report may carry
-    the group, so the build writes the page and names that report instead.
+    the build cannot read, such as a rules/report/v1 report or one that is
+    not JSON, that report may carry the group, so the build writes the page
+    and names that report instead.
   - An imposed rule in two `one_row` groups fails with
     `flightdeck::compliance::group_overlap`, naming the rule and both
     groups.
