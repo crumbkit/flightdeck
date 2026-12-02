@@ -1747,7 +1747,7 @@
           ]
         },
         "field": {
-          "description": "The path of the field that made the report invalid, such as\n`rules[0].result`, or `$type` for a report older than\n`rules/report/v3`; null otherwise.",
+          "description": "The path of the field that made the report invalid, such as\n`rules[0].result`, or `$type` for a `rules/report/v1` report or one\nof another `$type`; null otherwise.",
           "type": [
             "string",
             "null"
@@ -1768,7 +1768,7 @@
           ]
         },
         "message": {
-          "description": "What made the report invalid, which for an older report names its\n`$type`, the Board that wrote it and Board 0.1.10, the first release\nthat writes `rules/report/v3`; null otherwise.",
+          "description": "What made the report invalid, which for a `rules/report/v1` report\nnames its `$type`, the Board that wrote it, the two versions the\nbuild reads, `rules/report/v2` and `rules/report/v3`, and a Board\nthat writes each; null otherwise.",
           "type": [
             "string",
             "null"

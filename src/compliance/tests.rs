@@ -14,6 +14,7 @@ use super::report::{self, OwedBy, Pin, Report, RuleResult, RuleSource, Target, U
 use super::state::{self, CellState};
 
 mod trial;
+mod v2;
 mod v3;
 
 /// The config of the fixtures.
@@ -1683,9 +1684,11 @@ fn a_failed_board_fetch_beside_a_report_reads_no_report_with_boards_code_and_the
 }
 
 #[test]
-fn a_failed_board_fetch_beside_a_report_older_than_v3_reads_an_invalid_report_at_its_type() {
+fn a_failed_board_fetch_beside_a_v1_report_reads_an_invalid_report_at_its_type() {
+    // A v2 report reads until the owner's board runs Board 0.1.10, so v1 is
+    // the version older than any the build reads.
     let mut older = value(CI);
-    older["$type"] = json!("rules/report/v2");
+    older["$type"] = json!("rules/report/v1");
     let document = board_built(Read {
         report: read(&older),
         fetch: Ok(Some(board_refused("board::query::timeout").into())),

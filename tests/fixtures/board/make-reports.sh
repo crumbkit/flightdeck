@@ -2,8 +2,11 @@
 # Writes the rules/report/v3 documents under tests/fixtures/compliance/reports
 # from a real `board rules report`, and the copy of the report's v3 schema at
 # tests/fixtures/board/rules-report-v3.schema.json, so the compliance build's
-# tests read what Board prints. Run it with the Board that
-# scripts/install-test-tools.sh pins:
+# tests read what Board prints. The rules/report/v2 documents under
+# tests/fixtures/compliance/reports-v2 and the copy of the v2 schema at
+# tests/fixtures/board/rules-report-v2.schema.json came from Board 0.1.7,
+# and stay as they are until the v2 reader is removed. Run it with the Board
+# that scripts/install-test-tools.sh pins:
 #
 #   tests/fixtures/board/make-reports.sh target/test-tools/bin/board
 #

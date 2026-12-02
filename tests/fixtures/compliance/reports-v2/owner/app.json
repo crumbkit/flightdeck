@@ -1,0 +1,506 @@
+{
+  "$type": "rules/report/v2",
+  "board": {
+    "rules_commit": "5a1823e5191c3322c92f2656886a6559db38ab70",
+    "rules_from": "owner/controls",
+    "version": "0.1.7"
+  },
+  "drift": {
+    "differs": [
+      {
+        "fields": [
+          "requirement"
+        ],
+        "id": "/rules/rust/server"
+      }
+    ],
+    "extra": [
+      "/rules/app/handlers"
+    ],
+    "not_reached": [
+      "/rules/go/vet"
+    ]
+  },
+  "generated": "2026-11-28T19:23:37Z",
+  "groups": [
+    {
+      "counts": {
+        "behind": 0,
+        "missing_measure": 0,
+        "no_run": 0,
+        "not_zero": 0,
+        "over": 0,
+        "stale": 0,
+        "unmeasured": 0,
+        "unreadable": 0,
+        "within": 2,
+        "written": 3,
+        "zero": 0
+      },
+      "id": "/rules/groups/rust",
+      "state": "passing",
+      "suites": {
+        "fail": 0,
+        "no_run": 0,
+        "pass": 0
+      },
+      "title": "Rust"
+    },
+    {
+      "counts": {
+        "behind": 0,
+        "missing_measure": 0,
+        "no_run": 0,
+        "not_zero": 1,
+        "over": 0,
+        "stale": 0,
+        "unmeasured": 0,
+        "unreadable": 0,
+        "within": 0,
+        "written": 3,
+        "zero": 0
+      },
+      "id": "/rules/groups/server",
+      "state": "failing",
+      "suites": {
+        "fail": 0,
+        "no_run": 0,
+        "pass": 0
+      },
+      "title": "Server"
+    }
+  ],
+  "imposed": {
+    "root": "/rules"
+  },
+  "refused": [
+    {
+      "code": "board::ref::dangling",
+      "message": "Board marks the rule /rules/writing/plain degraded with board::ref::dangling; run `board check /rules/writing/plain` for why",
+      "rules": [
+        "/rules/writing/plain"
+      ],
+      "severity": "refusal"
+    }
+  ],
+  "repository": {
+    "commit": "ec78d4ff6dbabf8ca27e7fc93fc127e98dfee4e7",
+    "committed": "2026-11-20T09:00:00Z",
+    "name": "owner/app",
+    "uncommitted": false
+  },
+  "rules": [
+    {
+      "behind": [],
+      "checker": {
+        "check": "zero",
+        "measures": [
+          "remaining"
+        ],
+        "suite": "/suites/signer-callers",
+        "within_days": 7
+      },
+      "code": null,
+      "files": [],
+      "groups": [
+        "/rules/groups/server"
+      ],
+      "id": "/rules/payments/v1-signer",
+      "judged_by": null,
+      "kind": "standing",
+      "max": null,
+      "omitted": {
+        "behind": 0,
+        "files": 0,
+        "over": 0,
+        "pins": 0
+      },
+      "over": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": "The v1 signer can be removed.",
+      "requirement": "No service still calls the v1 webhook signer.",
+      "result": "not_zero",
+      "show": "failing",
+      "source": "imposed",
+      "targets": [
+        "file"
+      ],
+      "used": null,
+      "zero": {
+        "age_s": 378001,
+        "measures": {
+          "remaining": 2
+        },
+        "run": "/suites/signer-callers/runs/20261124T1018Z",
+        "suite": "/suites/signer-callers"
+      }
+    },
+    {
+      "behind": [],
+      "checker": null,
+      "code": null,
+      "files": [],
+      "groups": [
+        "/rules/groups/server"
+      ],
+      "id": "/rules/payments/v1-signer-owed",
+      "judged_by": null,
+      "kind": "obligation",
+      "max": null,
+      "omitted": {
+        "behind": 0,
+        "files": 0,
+        "over": 0,
+        "pins": 0
+      },
+      "over": [],
+      "owed_by": {
+        "number": 1460,
+        "ref": "/github/owner/app/pulls/1460",
+        "type": "github/pull/v1",
+        "url": "https://github.com/owner/app/pull/1460"
+      },
+      "pins": [],
+      "purpose": "The v1 signer can be removed.",
+      "requirement": "Remove the v1 webhook signer once every caller has moved.",
+      "result": "written",
+      "show": "start",
+      "source": "imposed",
+      "targets": [
+        "file"
+      ],
+      "used": null,
+      "zero": null
+    },
+    {
+      "behind": [],
+      "checker": {
+        "check": "pattern",
+        "file": "/patterns/customers.txt",
+        "quote": "match-only"
+      },
+      "code": null,
+      "files": [],
+      "groups": [],
+      "id": "/rules/privacy/customer-names",
+      "judged_by": null,
+      "kind": "standing",
+      "max": null,
+      "omitted": {
+        "behind": 0,
+        "files": 0,
+        "over": 0,
+        "pins": 0
+      },
+      "over": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": "Pull requests are read outside the company.",
+      "requirement": "No pull request body names a customer.",
+      "result": "written",
+      "show": "edit",
+      "source": "imposed",
+      "targets": [
+        "body"
+      ],
+      "used": null,
+      "zero": null
+    },
+    {
+      "behind": [],
+      "checker": null,
+      "code": null,
+      "files": [],
+      "groups": [
+        "/rules/groups/rust"
+      ],
+      "id": "/rules/rust/docs",
+      "judged_by": "/suites/review",
+      "kind": "standing",
+      "max": null,
+      "omitted": {
+        "behind": 0,
+        "files": 0,
+        "over": 0,
+        "pins": 0
+      },
+      "over": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": "A reader learns an item from its page.",
+      "requirement": "Document each public item.",
+      "result": "written",
+      "show": "edit",
+      "source": "imposed",
+      "targets": [
+        "file"
+      ],
+      "used": null,
+      "zero": null
+    },
+    {
+      "behind": [],
+      "checker": {
+        "check": "budget",
+        "max": 60,
+        "per": "file",
+        "unit": "bytes"
+      },
+      "code": null,
+      "files": [
+        "/src/main.rs"
+      ],
+      "groups": [
+        "/rules/groups/rust"
+      ],
+      "id": "/rules/rust/file-size",
+      "judged_by": null,
+      "kind": "standing",
+      "max": 60,
+      "omitted": {
+        "behind": 0,
+        "files": 0,
+        "over": 0,
+        "pins": 0
+      },
+      "over": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": "A reader takes in a small file whole.",
+      "requirement": "Keep each Rust file under 60 bytes.",
+      "result": "within",
+      "show": "failing",
+      "source": "imposed",
+      "targets": [
+        "file"
+      ],
+      "used": 13,
+      "zero": null
+    },
+    {
+      "behind": [],
+      "checker": null,
+      "code": null,
+      "files": [],
+      "groups": [
+        "/rules/groups/rust",
+        "/rules/groups/server"
+      ],
+      "id": "/rules/rust/server",
+      "judged_by": null,
+      "kind": "standing",
+      "max": null,
+      "omitted": {
+        "behind": 0,
+        "files": 0,
+        "over": 0,
+        "pins": 0
+      },
+      "over": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": "A reader finds the handler of a route.",
+      "requirement": "Name each server handler after its route.",
+      "result": "written",
+      "show": "edit",
+      "source": "imposed",
+      "targets": [
+        "file"
+      ],
+      "used": null,
+      "zero": null
+    },
+    {
+      "behind": [],
+      "checker": {
+        "at_least": "1.99",
+        "capture": "channel = \"([0-9.]+)\"",
+        "check": "version"
+      },
+      "code": null,
+      "files": [
+        "/rust-toolchain.toml"
+      ],
+      "groups": [
+        "/rules/groups/rust"
+      ],
+      "id": "/rules/toolchains/rust",
+      "judged_by": null,
+      "kind": "standing",
+      "max": null,
+      "omitted": {
+        "behind": 0,
+        "files": 0,
+        "over": 0,
+        "pins": 0
+      },
+      "over": [],
+      "owed_by": null,
+      "pins": [
+        {
+          "file": "/rust-toolchain.toml",
+          "found": "1.100.0",
+          "line": 1
+        }
+      ],
+      "purpose": "Every repository builds on one toolchain.",
+      "requirement": "Pin Rust 1.99 or later.",
+      "result": "within",
+      "show": "failing",
+      "source": "imposed",
+      "targets": [
+        "file"
+      ],
+      "used": null,
+      "zero": null
+    },
+    {
+      "behind": [],
+      "checker": {
+        "check": "judged",
+        "rubric": "/rubrics/missing.md"
+      },
+      "code": "board::ref::dangling",
+      "files": [],
+      "groups": [],
+      "id": "/rules/writing/plain",
+      "judged_by": null,
+      "kind": "standing",
+      "max": null,
+      "omitted": {
+        "behind": 0,
+        "files": 0,
+        "over": 0,
+        "pins": 0
+      },
+      "over": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": "Readers skim it.",
+      "requirement": "Write the README plainly.",
+      "result": "unreadable",
+      "show": "edit",
+      "source": "imposed",
+      "targets": [
+        "file"
+      ],
+      "used": null,
+      "zero": null
+    },
+    {
+      "behind": [],
+      "checker": {
+        "check": "judged",
+        "rubric": "/rubrics/plain.md"
+      },
+      "code": null,
+      "files": [],
+      "groups": [],
+      "id": "/rules/writing/plain-pr",
+      "judged_by": null,
+      "kind": "standing",
+      "max": null,
+      "omitted": {
+        "behind": 0,
+        "files": 0,
+        "over": 0,
+        "pins": 0
+      },
+      "over": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": "Reviewers skim it.",
+      "requirement": "Write each pull request body plainly.",
+      "result": "written",
+      "show": "edit",
+      "source": "imposed",
+      "targets": [
+        "body"
+      ],
+      "used": null,
+      "zero": null
+    },
+    {
+      "behind": [],
+      "checker": null,
+      "code": null,
+      "files": [],
+      "groups": [],
+      "id": "/rules/app/handlers",
+      "judged_by": null,
+      "kind": "standing",
+      "max": null,
+      "omitted": {
+        "behind": 0,
+        "files": 0,
+        "over": 0,
+        "pins": 0
+      },
+      "over": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": "Only this repository wants it.",
+      "requirement": "Keep the app's handlers in src.",
+      "result": "written",
+      "show": "edit",
+      "source": "repository",
+      "targets": [
+        "file"
+      ],
+      "used": null,
+      "zero": null
+    },
+    {
+      "behind": [],
+      "checker": null,
+      "code": null,
+      "files": [],
+      "groups": [
+        "/rules/groups/rust",
+        "/rules/groups/server"
+      ],
+      "id": "/rules/rust/server",
+      "judged_by": null,
+      "kind": "standing",
+      "max": null,
+      "omitted": {
+        "behind": 0,
+        "files": 0,
+        "over": 0,
+        "pins": 0
+      },
+      "over": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": "A reader finds the handler of a route.",
+      "requirement": "Name server handlers after their route.",
+      "result": "written",
+      "show": "edit",
+      "source": "repository",
+      "targets": [
+        "file"
+      ],
+      "used": null,
+      "zero": null
+    }
+  ],
+  "source_run": null,
+  "suites": [
+    {
+      "cases": 2,
+      "code": null,
+      "groups": [],
+      "id": "/suites/app-rust-standard",
+      "run": {
+        "commit": "9d46d0f0b40c1bf936725358986b2382018a96c3",
+        "commits_since": 1,
+        "commits_since_code": null,
+        "failed": [],
+        "finished": "2026-11-25T10:23:36Z",
+        "id": "/suites/app-rust-standard/runs/20261125T0953Z",
+        "outcome": "pass"
+      }
+    }
+  ]
+}

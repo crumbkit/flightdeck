@@ -214,22 +214,22 @@ pub struct Omitted {
 // a Board on main before the contains checker needs lives here alone.
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub(crate) struct CountsRead {
-    within: u64,
-    over: u64,
-    behind: u64,
-    zero: u64,
-    not_zero: u64,
-    no_run: u64,
-    stale: u64,
-    missing_measure: u64,
-    matched: u64,
-    unlinked: u64,
-    missing: u64,
+    pub(super) within: u64,
+    pub(super) over: u64,
+    pub(super) behind: u64,
+    pub(super) zero: u64,
+    pub(super) not_zero: u64,
+    pub(super) no_run: u64,
+    pub(super) stale: u64,
+    pub(super) missing_measure: u64,
+    pub(super) matched: u64,
+    pub(super) unlinked: u64,
+    pub(super) missing: u64,
     #[serde(default)]
-    lacking: u64,
-    written: u64,
-    unmeasured: u64,
-    unreadable: u64,
+    pub(super) lacking: u64,
+    pub(super) written: u64,
+    pub(super) unmeasured: u64,
+    pub(super) unreadable: u64,
 }
 
 impl From<CountsRead> for ResultCounts {
@@ -257,17 +257,17 @@ impl From<CountsRead> for ResultCounts {
 /// [`Omitted`] as a report holds it, where `lacking` may be absent.
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub(crate) struct OmittedRead {
-    files: u64,
-    over: u64,
-    behind: u64,
-    pins: u64,
-    findings: u64,
-    over_level: u64,
-    too_deep: u64,
-    unreached: u64,
-    broken_links: u64,
+    pub(super) files: u64,
+    pub(super) over: u64,
+    pub(super) behind: u64,
+    pub(super) pins: u64,
+    pub(super) findings: u64,
+    pub(super) over_level: u64,
+    pub(super) too_deep: u64,
+    pub(super) unreached: u64,
+    pub(super) broken_links: u64,
     #[serde(default)]
-    lacking: u64,
+    pub(super) lacking: u64,
 }
 
 impl From<OmittedRead> for Omitted {
