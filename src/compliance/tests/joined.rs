@@ -111,7 +111,7 @@ fn checked(matrix: &str) -> Result<(), super::super::config::ConfigProblem> {
     let reports = grouped_reports();
     let read: Vec<Report> = reports.iter().map(|report| read(report).unwrap()).collect();
     let reports: Vec<&Report> = read.iter().collect();
-    joined::check(&config.matrix, &reports)
+    joined::check(&config.matrix, &reports, false)
 }
 
 #[test]

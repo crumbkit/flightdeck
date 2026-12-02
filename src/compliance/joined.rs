@@ -75,15 +75,22 @@ pub struct JoinedCell {
 }
 
 /// Checks the groups `matrix` names in `one_row` against `reports`, the
-/// reports the build read.
+/// reports the build read. `unreadable` says a configured repository sent a
+/// report the build could not read, such as one older than v3; that report
+/// may carry a group, so no group is then refused as unknown.
 ///
 /// # Errors
 ///
 /// Returns a [`ProblemKind::GroupUnknown`] problem at the group's line when
-/// no report carries a group `one_row` names, and a
+/// no report carries a group `one_row` names and every report that was sent
+/// could be read, and a
 /// [`ProblemKind::GroupOverlap`] problem at the second group's line when an
 /// imposed rule is in two of them.
-pub(crate) fn check(matrix: &Matrix, reports: &[&Report]) -> Result<(), ConfigProblem> {
+pub(crate) fn check(
+    matrix: &Matrix,
+    reports: &[&Report],
+    unreadable: bool,
+) -> Result<(), ConfigProblem> {
     let mut carried: BTreeSet<&str> = BTreeSet::new();
     let mut groups_of: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for report in reports {
@@ -101,7 +108,7 @@ pub(crate) fn check(matrix: &Matrix, reports: &[&Report]) -> Result<(), ConfigPr
         }
     }
     for one in &matrix.one_row {
-        if !carried.contains(one.group.as_str()) {
+        if !unreadable && !carried.contains(one.group.as_str()) {
             return Err(ConfigProblem {
                 kind: ProblemKind::GroupUnknown,
                 line: Some(one.line),

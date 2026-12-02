@@ -545,6 +545,15 @@ fn rules_commit_marks_a_report_of_another_commit_behind_and_refuses_a_value_that
 /// the output, the site directory and the line of the config that holds
 /// `marker`.
 fn build_with_matrix(matrix: &str, marker: &str) -> (Output, tempfile::TempDir, usize) {
+    build_with_matrix_from(matrix, marker, &reports())
+}
+
+/// Builds as [`build_with_matrix`] does, reading the reports in `reports`.
+fn build_with_matrix_from(
+    matrix: &str,
+    marker: &str,
+    reports: &Path,
+) -> (Output, tempfile::TempDir, usize) {
     let dir = tempfile::tempdir().unwrap();
     let text = format!("{}\n{matrix}", std::fs::read_to_string(config()).unwrap());
     let line = text
@@ -555,8 +564,7 @@ fn build_with_matrix(matrix: &str, marker: &str) -> (Output, tempfile::TempDir, 
     std::fs::write(&path, text).unwrap();
     let out = dir.path().join("site");
     std::fs::create_dir(&out).unwrap();
-    let reports = reports();
-    let at = built_at_of(&reports);
+    let at = built_at_of(reports);
     let output = flightdeck(&[
         "compliance",
         "build",
@@ -605,6 +613,40 @@ fn an_unknown_one_row_group_exits_1_and_writes_nothing() {
         "{failure}"
     );
     assert_eq!(site_files(&dir), 0, "nothing was written");
+}
+
+#[test]
+fn an_unknown_one_row_group_builds_when_a_report_cannot_be_read() {
+    // A report the build cannot read, such as one older than v3, may carry
+    // the group, so the build writes the page and names that report.
+    let copied = tempfile::tempdir().unwrap();
+    let owner = copied.path().join("owner");
+    std::fs::create_dir(&owner).unwrap();
+    for entry in std::fs::read_dir(reports().join("owner")).unwrap() {
+        let path = entry.unwrap().path();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let text = if path.ends_with("app.json") {
+            text.replacen("rules/report/v3", "rules/report/v2", 1)
+        } else {
+            text
+        };
+        std::fs::write(owner.join(path.file_name().unwrap()), text).unwrap();
+    }
+    let (output, dir, _) = build_with_matrix_from(
+        "[matrix]\none_row = [\"/rules/groups/toolchain\"]\n",
+        "one_row",
+        copied.path(),
+    );
+    assert_exit(&output, 0);
+    let written = json_file(&dir.path().join("site/compliance.json"));
+    let app = written["data"]["repositories"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|column| column["name"] == "owner/app")
+        .unwrap()
+        .clone();
+    assert_eq!(app["report"], "invalid_report", "{app}");
 }
 
 #[test]

@@ -276,7 +276,15 @@ pub fn build(request: &BuildRequest) -> Result<ComplianceDocument, ComplianceErr
         .iter()
         .filter_map(|read| read.report.as_ref().ok())
         .collect();
-    joined::check(&config.matrix, &reports).map_err(problem_error)?;
+    // A missing report carries nothing, but one that is present and
+    // unreadable may carry a group the config names.
+    let unreadable = reads.iter().any(|read| {
+        matches!(
+            read.report,
+            Err(report::Unread::Older { .. } | report::Unread::Invalid { .. })
+        )
+    });
+    joined::check(&config.matrix, &reports, unreadable).map_err(problem_error)?;
     let inputs = document::Inputs {
         built_at: request.built_at,
         build_run: request.build_run.clone(),
