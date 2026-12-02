@@ -9,9 +9,10 @@
 //! the Board that `scripts/install-test-tools.sh` installs.
 //!
 //! `tests/fixtures/board/rules-report-v3-lacking.schema.json` is Board's
-//! v3 schema with the contains checker's `lacking` result, which Board's
-//! main does not yet print, so the pinned Board installs the copy without
-//! it. A report with a lacking contains rule is checked against it.
+//! v3 schema with the contains checker's `lacking` result, copied from
+//! crumbkit/board#486 at 9ca5b2cc. Board's main does not yet print it, so
+//! the pinned Board installs the copy without it. A report with a lacking
+//! contains rule is checked against it.
 
 #![cfg(test)]
 #![expect(
