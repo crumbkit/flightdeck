@@ -259,6 +259,14 @@
           ],
           "default": null
         },
+        "board": {
+          "description": "The board's directory, for the `board` kind, from the config's\ndirectory, which `board -C` opens.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
         "branch": {
           "description": "The branch whose runs count, such as `main`.",
           "type": [
@@ -278,11 +286,11 @@
           "minimum": 1
         },
         "kind": {
-          "description": "`github-artifact`, `path` or `url`.",
+          "description": "`github-artifact`, `path`, `board` or `url`.",
           "$ref": "#/$defs/SourceKind"
         },
         "path": {
-          "description": "The report's path, for the `path` kind, from the config's directory.",
+          "description": "The report's path, for the `path` kind, from the config's directory;\nor for the `board` kind the board path to report on, such as `/` for\nthe board itself, `/` when left out.",
           "type": [
             "string",
             "null"
@@ -323,6 +331,11 @@
           "description": "A file.",
           "type": "string",
           "const": "path"
+        },
+        {
+          "description": "A board, whose `board rules report` the fetch runs.",
+          "type": "string",
+          "const": "board"
         },
         {
           "description": "An address that serves the report.",

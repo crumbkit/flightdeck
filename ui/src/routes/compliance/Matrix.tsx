@@ -4,6 +4,7 @@
 // under its chip, a line for each hidden category, and the trial rows of
 // signed artboard 60. A joined row's cell opens the group panel; any other
 // cell links to its rule on the repository's page.
+import { columnsCounted, isBoard, matrixHeading } from "@crumbkit/flightdeck-headless/board";
 import { captionKey } from "@crumbkit/flightdeck-headless/compliance";
 import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
 import type { MatrixRow } from "@crumbkit/flightdeck-headless/matrix";
@@ -14,7 +15,7 @@ import { counted } from "@crumbkit/ui/a11y";
 import { Fragment, useState } from "react";
 import { type Filters, shownRows, shownTrialRows } from "./filters.ts";
 import { MatrixHead } from "./MatrixHead.tsx";
-import { chipClass, repositoryHash, StateChip, TrialTag } from "./parts.tsx";
+import { chipClass, PhraseText, repositoryHash, StateChip, TrialTag } from "./parts.tsx";
 import type { StoredView } from "./stored.ts";
 import { TrialSection } from "./TrialSection.tsx";
 
@@ -119,20 +120,24 @@ const PLAIN_CAPTION =
 
 /**
  * A cell in a column with no report: a trial row's dashed chip, a grouped
- * page's "no report" chip (artboard 74), or the cell's word in grey on a page
- * without [matrix] (signed artboard 54).
+ * page's "no report" chip (artboard 74), the word in the stale colour's chip
+ * for a board whose newest report Board refused (artboard 65), or the cell's
+ * word in grey on a page without [matrix] (signed artboard 54).
  */
 function NoReportCell({
   row,
   word,
   grouped,
+  refused,
 }: {
   readonly row: MatrixRow;
   readonly word: string;
   readonly grouped: boolean;
+  readonly refused: boolean;
 }) {
   if (row.trial) return <StateChip word={word} trial />;
   if (grouped) return <span className={chipClass("stale")}>no report</span>;
+  if (refused) return <span className={chipClass("stale")}>{word}</span>;
   return <span className="cs-cap">{word}</span>;
 }
 
@@ -167,7 +172,9 @@ function MatrixLine({
         const column = document.repositories[index];
         if (cell === undefined || column === undefined) return <td key={index} className="cs-r" />;
         // A column added on this visit keeps its tint down every cell (artboard 68).
-        const r = added.includes(column.name) ? "cs-r cs-added" : "cs-r";
+        // A board's own column is tinted down every cell (artboard 63).
+        const tint = isBoard(column) ? "cs-r cs-boardcol" : "cs-r";
+        const r = added.includes(column.name) ? `${tint} cs-added` : tint;
         if (cell.state === "absent") {
           return (
             <td key={cell.repository} className={`${r} cs-dash`}>
@@ -179,7 +186,12 @@ function MatrixLine({
         if (column.report === "no_report" || column.report === "invalid_report") {
           return (
             <td key={cell.repository} className={r}>
-              <NoReportCell row={row} word={cell.word} grouped={grouped} />
+              <NoReportCell
+                row={row}
+                word={cell.word}
+                grouped={grouped}
+                refused={(column.fetch_failure ?? null) !== null}
+              />
             </td>
           );
         }
@@ -370,14 +382,10 @@ export function MatrixCard({
     <section className={dim ? "cs-card cs-dim" : "cs-card"} aria-labelledby="matrix-heading">
       <div className="cs-head">
         <h2 className="cs-lab" id="matrix-heading">
-          <span className="cs-wide-only">
-            Rules and checks by repository · {counted(columns.length, "repository", "repositories")}
-          </span>
+          <span className="cs-wide-only">{matrixHeading(document, columns)}</span>
           <span className="cs-narrow-only">
             By repository ·{" "}
-            {phoneShared
-              ? counted(layout.drawn, "shared row")
-              : counted(columns.length, "repository", "repositories")}
+            {phoneShared ? counted(layout.drawn, "shared row") : columnsCounted(document, columns)}
           </span>
         </h2>
         {grouped && layout.caption === "" ? null : (
@@ -485,6 +493,15 @@ export function MatrixCard({
           ) : null}
         </table>
       </div>
+      {view.boards.flatMap(({ index, note }) =>
+        note === null || !columns.includes(index)
+          ? []
+          : [
+              <div key={index} className="cs-cap">
+                <PhraseText phrase={note} />
+              </div>,
+            ],
+      )}
       {key.length === 0 ? null : (
         <dl className="cs-key" aria-label="What a failing caption says">
           {key.map((entry) => (

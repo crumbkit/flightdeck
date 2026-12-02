@@ -41,6 +41,29 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Reset change which repositories and categories it shows, and the browser
   keeps the choice for the next visit. The headline, tiles and lists count
   only the shown repositories.
+- A compliance config source can be `kind = "board"`. `compliance fetch`
+  runs `board rules report` on that board and writes its report beside a
+  `flightdeck/compliance-board-fetch/v1` record that names the machine it
+  ran on by a digest of its name. A failure keeps the older report and
+  records the code, or removes the older report when the record cannot be
+  written. When the owner's directory cannot be written at all, the row
+  fails but the older report stays, so its column keeps reading current. A board
+  source with no board or a board path without a leading `/` makes the
+  config invalid. The fetch's new codes are
+  `flightdeck::compliance::no_board`,
+  `flightdeck::compliance::board_failed` and
+  `flightdeck::output::over_budget`, and a fetched board's row reads
+  `reported`.
+- `compliance build` and `compliance fetch` take `--config board:<path>`,
+  which reads the config from a record in the board, and fail with
+  `flightdeck::compliance::no_config` when the record is missing. A
+  record's `path` and `board` values may not be absolute or hold `..`.
+- The compliance document gives a board's column `place`, `board_path`,
+  `fetch_failure` and `fetched_here`, and names a board config in
+  `config`. The
+  Compliance page draws the board as the first, tinted column, with a card
+  for its report, an amber chip on the cells of a refused fetch, and a
+  note under the matrix.
 
 ### Changed
 

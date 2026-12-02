@@ -4,7 +4,9 @@ Usage: flightdeck compliance build [OPTIONS] --config <FILE> --reports <DIR>
 
 Options:
       --config <FILE>
-          The flightdeck/compliance-config/v1 file
+          The config: a file, or board:<path>.
+          
+          The flightdeck/compliance-config/v1 file, or board:<path> for a record in the board that FLIGHTDECK_BOARD names, or the personal board.
 
       --reports <DIR>
           The directory of the reports, one at <owner>/<repo>.json each

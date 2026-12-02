@@ -56,6 +56,10 @@ const NEEDS_TEMPLATE: &str = "Only a flightdeck whose embedded page lacks the do
 /// The reason that no command line provokes the code of a missing gh.
 const NEEDS_NO_GH: &str = "Only a PATH without gh provokes it, and a command line sets no variable; tests/compliance_fetch.rs provokes it.";
 
+/// The reason that no command line provokes the codes of a config record
+/// the board lacks and of a missing Board.
+const NEEDS_CONFIG_BOARD: &str = "Only a board that lacks the config record, or a PATH without Board, provokes it, and a command line sets no variable; tests/compliance_fetch.rs provokes it with a fake board.";
+
 /// The reason that no command line provokes a workflows code in the
 /// convention tests: each needs a board that the test sets up.
 const NEEDS_BOARD: &str = "Only a Board that is missing, fails or lacks the graph provokes it, and a command line sets no variable; tests/workflows.rs provokes it with a fake board.";
@@ -105,6 +109,14 @@ const UNPROVOKED_RECOVERIES: &[Unprovoked<'_>] = &[
     Unprovoked::new(crumbkit_flightdeck::compliance::OUT_FAILED, NEEDS_FILES),
     Unprovoked::new(crumbkit_flightdeck::compliance::NO_PAGE, NEEDS_TEMPLATE),
     Unprovoked::new(crumbkit_flightdeck::compliance::fetch::NO_GH, NEEDS_NO_GH),
+    Unprovoked::new(
+        crumbkit_flightdeck::compliance::NO_CONFIG,
+        NEEDS_CONFIG_BOARD,
+    ),
+    Unprovoked::new(
+        crumbkit_flightdeck::compliance::NO_BOARD,
+        NEEDS_CONFIG_BOARD,
+    ),
     Unprovoked::new(crumbkit_flightdeck::workspaces::MXV_MISSING, NEEDS_MXV),
     Unprovoked::new(crumbkit_flightdeck::workspaces::MXV_FAILED, NEEDS_MXV),
     Unprovoked::new(
@@ -176,6 +188,14 @@ const UNTWINNED: &[Unprovoked<'_>] = &[
     Unprovoked::new(crumbkit_flightdeck::compliance::OUT_FAILED, NEEDS_FILES),
     Unprovoked::new(crumbkit_flightdeck::compliance::NO_PAGE, NEEDS_TEMPLATE),
     Unprovoked::new(crumbkit_flightdeck::compliance::fetch::NO_GH, NEEDS_NO_GH),
+    Unprovoked::new(
+        crumbkit_flightdeck::compliance::NO_CONFIG,
+        NEEDS_CONFIG_BOARD,
+    ),
+    Unprovoked::new(
+        crumbkit_flightdeck::compliance::NO_BOARD,
+        NEEDS_CONFIG_BOARD,
+    ),
     Unprovoked::new(crumbkit_flightdeck::workspaces::MXV_MISSING, NEEDS_MXV),
     Unprovoked::new(crumbkit_flightdeck::workspaces::MXV_FAILED, NEEDS_MXV),
     Unprovoked::new(

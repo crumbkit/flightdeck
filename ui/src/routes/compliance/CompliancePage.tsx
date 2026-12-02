@@ -6,12 +6,18 @@
 // the trial note, the In trial tile, the In trial section of the matrix, the
 // Trial list and the roll-up of the groups that hold a trial member. A
 // failing pattern, tree, exists or contains rule's caption and the key under
-// the matrix that explains it follow artboard 72. The matrix, the live
-// controls that add and remove repositories and hide categories, the
+// the matrix that explains it follow artboard 72. A board's own column
+// (artboards 63 to 65) comes first and tinted, headed "this board" with its
+// board path, named "this board" in the lists, and described in the "This
+// board's report" card; a board column that nothing reaches, or whose newest
+// report Board refused, gets a sentence under the matrix. The matrix, the
+// live controls that add and remove repositories and hide categories, the
 // shared-rules filter and the group panel follow artboards 66 to 74. The
 // headless view supplies every word.
 
+import { placeName } from "@crumbkit/flightdeck-headless/board";
 import {
+  type BoardView,
   type CheckItem,
   type ComplianceView,
   complianceAddress,
@@ -58,7 +64,7 @@ function CheckLine({
         {item.repositories.map((name, at) => (
           <Fragment key={name}>
             {at === 0 ? null : ", "}
-            <RepositoryLink name={name} rule={item.rule} />
+            <RepositoryLink name={name} rule={item.rule} label={placeName(document, name)} />
           </Fragment>
         ))}{" "}
         · {item.name}
@@ -99,7 +105,8 @@ function MissingLine({
   return (
     <div className="cs-item">
       <div>
-        <RepositoryLink name={item.repository} /> · {item.word}
+        <RepositoryLink name={item.repository} label={placeName(document, item.repository)} /> ·{" "}
+        {item.word}
         <div className="cs-cap">{item.detail}</div>
         {column?.report === "invalid_report" && column.code !== null ? (
           <div className="cs-cap cs-mono">{column.code}</div>
@@ -107,6 +114,28 @@ function MissingLine({
       </div>
       {item.run === null ? null : <RunLink column={column} label={item.run} className="cs-cap" />}
     </div>
+  );
+}
+
+/** The "This board's report" card of a board's own column (artboard 63). */
+function BoardReportCard({ board }: { readonly board: BoardView }) {
+  const id = `board-report-${board.index}`;
+  return (
+    <section className="cs-card" aria-labelledby={id}>
+      <h2 className="cs-lab" id={id}>
+        {board.report.heading}
+      </h2>
+      <dl className="cs-kv">
+        {board.report.rows.map((row) => (
+          <Fragment key={row.term}>
+            <dt>{row.term}</dt>
+            <dd>
+              <PhraseText phrase={row.phrase} />
+            </dd>
+          </Fragment>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -257,6 +286,7 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
       dim={adding}
     />
   );
+  const shownBoards = view.boards.filter((board) => columns.includes(board.index));
   return (
     <>
       <div>
@@ -435,6 +465,9 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
               ))}
             </section>
           )}
+          {shownBoards.map((board) => (
+            <BoardReportCard key={board.index} board={board} />
+          ))}
           {trial === null ? null : (
             <section
               className="cs-card cs-list"

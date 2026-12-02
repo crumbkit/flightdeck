@@ -79,17 +79,19 @@ export function repositoryHash(name: string, rule: string | null = null): string
   return placeHash({ page: "repository", name }, search);
 }
 
-/** A link to a repository's page, in the mono face. */
+/** A link to a repository's page, in the mono face, showing `label`, such as "this board", in place of its name when given. */
 export function RepositoryLink({
   name,
   rule = null,
+  label = name,
 }: {
   readonly name: string;
   readonly rule?: string | null;
+  readonly label?: string;
 }) {
   return (
     <a className="cs-mono" href={repositoryHash(name, rule)}>
-      {name}
+      {label}
     </a>
   );
 }

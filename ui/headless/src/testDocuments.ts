@@ -413,3 +413,119 @@ export function withJoined(
   });
   return { ...document, joined };
 }
+
+/** Returns `document`, the fixture by default, with the column of `name` read from a board at `/`, as a board source gives it. */
+export function withBoardColumn(
+  name: string,
+  document: ComplianceDocument = fixtureDocument(),
+): ComplianceDocument {
+  return withColumn(name, { place: "board", board_path: "/" }, document);
+}
+
+/** Returns `document`, the fixture by default, with the board column of `name` reaching none of the rows. */
+export function withEmptyBoard(
+  name: string,
+  document: ComplianceDocument = fixtureDocument(),
+): ComplianceDocument {
+  const board = withBoardColumn(name, document);
+  const index = board.repositories.findIndex((column) => column.name === name);
+  const rows = board.rows.map((row) => ({
+    ...row,
+    cells: row.cells.map((cell, at) =>
+      at === index
+        ? {
+            ...cell,
+            state: "absent" as const,
+            code: null,
+            result: null,
+            facts: null,
+            run: null,
+            age_s: null,
+          }
+        : cell,
+    ),
+  }));
+  return recount({ ...board, rows });
+}
+
+/** Returns `document`, the fixture by default, with every repository's report current and every cell that reaches one current. */
+export function withEveryCheckCurrent(
+  document: ComplianceDocument = fixtureDocument(),
+): ComplianceDocument {
+  const repositories = document.repositories.map((column) => ({
+    ...column,
+    report: "current" as const,
+    code: null,
+  }));
+  const rows = document.rows.map((row) => ({
+    ...row,
+    cells: row.cells.map((cell) =>
+      cell.state === "absent" ? cell : { ...cell, state: "current" as const, code: null },
+    ),
+  }));
+  return recount({ ...document, repositories, rows });
+}
+
+/** The code Board refuses a report with in `withFailedBoardFetch`. */
+export const BOARD_TIMEOUT = "board::query::timeout";
+
+/**
+ * Returns `document`, the fixture by default, as a build writes it when
+ * Board refused the newest report of the board column `name` and its last
+ * report is still beside the record: the column reads no report with
+ * Board's code and that report's time, and each cell its report held reads
+ * no report.
+ */
+export function withFailedBoardFetch(
+  name: string,
+  document: ComplianceDocument = fixtureDocument(),
+): ComplianceDocument {
+  const board = withBoardColumn(name, document);
+  const kept = board.repositories.find((column) => column.name === name);
+  const generated = kept?.generated ?? null;
+  const index = board.repositories.findIndex((column) => column.name === name);
+  const code = "flightdeck::compliance::no_report";
+  const repositories = board.repositories.map((column, at) =>
+    at === index
+      ? {
+          ...column,
+          report: "no_report" as const,
+          code,
+          generated: null,
+          age_s: null,
+          commit: null,
+          committed: null,
+          uncommitted: null,
+          board_version: null,
+          rules_from: null,
+          rules_commit: null,
+          source_run: null,
+          drift: null,
+          fetch_failure: {
+            code: BOARD_TIMEOUT,
+            fetched_at: "2026-11-29T03:18:00Z",
+            report_generated: generated,
+            report_commit: kept?.commit ?? null,
+            report_uncommitted: kept?.uncommitted ?? null,
+          },
+        }
+      : column,
+  );
+  const rows = board.rows.map((row) => ({
+    ...row,
+    cells: row.cells.map((cell, at) =>
+      at === index && cell.state !== "absent"
+        ? {
+            ...cell,
+            state: "not_readable" as const,
+            code,
+            result: null,
+            facts: null,
+            run: null,
+            age_s: null,
+          }
+        : cell,
+    ),
+  }));
+  return recount({ ...board, repositories, rows });
+}

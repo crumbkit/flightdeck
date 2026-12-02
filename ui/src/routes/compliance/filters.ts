@@ -5,6 +5,7 @@
 // group, and Rows, which keeps the rows that reach two or more shown
 // repositories or every row. All three live in the page's address.
 
+import { columnOrder } from "@crumbkit/flightdeck-headless/board";
 import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
 import type { MatrixRow } from "@crumbkit/flightdeck-headless/matrix";
 import { defineAddress, oneOf, text } from "@crumbkit/ui/address";
@@ -31,13 +32,13 @@ export function groupsOf(document: ComplianceDocument): string[] {
   return groups;
 }
 
-/** Returns the indexes of the repositories the filters keep and the reader has not removed, in the document's order. */
+/** Returns the indexes of the repositories the filters keep and the reader has not removed: a board's own column first (artboard 63), then the rest in the document's order. */
 export function shownColumns(
   document: ComplianceDocument,
   filters: Filters,
   removed: readonly string[] = [],
 ): number[] {
-  return document.repositories.flatMap((column, index) => {
+  const kept = document.repositories.flatMap((column, index) => {
     if (removed.includes(column.name)) return [];
     if (filters.group !== "" && column.group !== filters.group) return [];
     if (
@@ -49,6 +50,7 @@ export function shownColumns(
     }
     return [index];
   });
+  return columnOrder(document, kept);
 }
 
 /** Returns the counted rows the tile keeps: those with a cell in its state among `columns`, every row for All and No report, and none for In trial. */

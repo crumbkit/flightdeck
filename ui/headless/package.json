@@ -22,6 +22,7 @@
     "./words": "./src/words.ts",
     "./compliance": "./src/compliance.ts",
     "./matrix": "./src/matrix.ts",
+    "./board": "./src/board.ts",
     "./repository": "./src/repository.ts",
     "./rules": "./src/rules.ts",
     "./control": "./src/control.ts",
@@ -53,6 +54,10 @@
       "./matrix": {
         "types": "./dist/matrix.d.ts",
         "default": "./dist/matrix.js"
+      },
+      "./board": {
+        "types": "./dist/board.d.ts",
+        "default": "./dist/board.js"
       },
       "./repository": {
         "types": "./dist/repository.d.ts",

@@ -1,7 +1,13 @@
 // The matrix of rules and checks by repository that the Compliance page
 // draws (artboards 46 and 54): one row per rule, one row per suite that each
 // repository runs as its own copy, and a cell per repository.
+//
+// A board's own column heads with "this board" and its tag, from
+// ./board.ts. The page draws every board column before the repositories'
+// columns (`columnOrder` in ./board.ts), and any regrouping of the matrix
+// keeps that order.
 
+import { boardTag, isBoard, THIS_BOARD } from "./board.ts";
 import { cellCaption } from "./cells.ts";
 import {
   CELL_STATES_WORST_FIRST,
@@ -31,9 +37,15 @@ import {
   spokenState,
 } from "./words.ts";
 
-/** One column's heading: the repository and the age of its report. */
+/** One column's heading: the repository, or "this board" with its tag, and the age of its report. */
 export interface ColumnHead {
   readonly name: string;
+  /** The heading's link: the repository's name, or "this board" for a board's own column. */
+  readonly label: string;
+  /** Under a board's heading, such as "board · /"; null for a repository. */
+  readonly tag: string | null;
+  /** Whether the column is a board's own, which the page draws first and tinted. */
+  readonly board: boolean;
   /** Under the name: "report 3 h", "no report" or "invalid report". */
   readonly caption: string;
   /** Whether the report is older than the window. */
@@ -92,12 +104,18 @@ export function columnHeads(document: ComplianceDocument): ColumnHead[] {
         ? `report ${ageWord(column.age_s)}`
         : reportWord(column.report);
     const stale = column.report === "stale";
+    const board = isBoard(column);
+    const tag = boardTag(column);
+    const named = board ? `${THIS_BOARD}, ${column.name}, ${tag}` : column.name;
     return {
       name: column.name,
+      label: board ? THIS_BOARD : column.name,
+      tag,
+      board,
       caption,
       stale,
       read: column.report === "current" || column.report === "stale",
-      spoken: `${column.name}, ${caption}${stale ? ", stale" : ""}`,
+      spoken: `${named}, ${caption}${stale ? ", stale" : ""}`,
     };
   });
 }

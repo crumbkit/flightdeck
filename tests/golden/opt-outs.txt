@@ -47,7 +47,7 @@ path-budget/command: flightdeck skills print
   Reason: Its output is the whole skill, which crumbkit-skills prints, and the root's page lists every resource.
   Cost: An agent that finds and runs the command can read 1100 bytes more than the default, about 275 tokens.
 
-flightdeck has 21 declarations.
+flightdeck has 22 declarations.
 
 root-verbs: flightdeck open
   Declares: Each command sits directly under the root as a verb, and root help lists it under the heading Verbs.
@@ -112,3 +112,6 @@ document-name: flightdeck compliance fetch
 
 example-precondition: flightdeck compliance fetch --config compliance.toml --reports reports
   Declares: The example runs only in a test run that provides gh.
+
+example-precondition: flightdeck compliance fetch --config board:/projects/compliance/compliance.toml --reports reports
+  Declares: The example runs only in a test run that provides board.

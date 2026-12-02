@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "flightdeck/compliance-board-fetch/v1",
+  "description": "The record beside a board source's last report that compliance fetch wrote when Board refused its newest report: Board's code and when the fetch ran.",
+  "$ref": "#/$defs/BoardFetchRecord",
+  "$defs": {
+    "BoardFetchRecord": {
+      "title": "flightdeck/compliance-board-fetch/v1",
+      "description": "A board fetch, written beside the report: one that read the report, or\none that Board refused or whose report flightdeck could not take, beside\nthe report it kept.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Board's code, such as `board::query::timeout`, or flightdeck's own,\nsuch as `flightdeck::output::over_budget`; left out when the fetch\nread the report.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fetched_at": {
+          "description": "When the fetch ran, in UTC.",
+          "type": "string"
+        },
+        "host_digest": {
+          "description": "The first 16 hex digits of the SHA-256 of the name of the machine\nthe fetch ran on, which the build compares with its own; left out\nwhen the name could not be read.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "The board path the report covers, such as `/`.",
+          "type": "string"
+        },
+        "report_host_digest": {
+          "description": "For a fetch with a code, the digest of the machine that read the\nreport it kept, from that fetch's record; left out otherwise.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "repository": {
+          "description": "The repository, `owner/repo`, whose name the board's origin gives.",
+          "type": "string"
+        },
+        "schema": {
+          "description": "`flightdeck/compliance-board-fetch/v1`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "repository",
+        "fetched_at",
+        "path"
+      ]
+    }
+  }
+}
