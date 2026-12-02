@@ -105,11 +105,21 @@
 ## Reading the reports
 
 - The build reads `rules/report/v3`, which Board main writes and Board
-  0.1.10 is the first release to write. A `rules/report/v1` or
-  `rules/report/v2` report makes the repository's column `invalid_report`
-  at the field `$type`, with a message that names the type, the Board
-  version the report names and Board 0.1.10. Any other `$type` makes the
-  column `invalid_report` with a message that names `rules/report/v3`. A
+  0.1.10 is the first release to write. Until the owner's board runs Board
+  0.1.10, it also reads the `rules/report/v2` that Board 0.1.9 and earlier
+  write, and columns of both versions can sit on one page. A v2 report
+  reads as Flightdeck 0.5 read it: its cells keep the results and facts it
+  gives, v3's lists read empty and 0, and its groups count 0 for v3's
+  results. A v2 report measures no pattern rule, so each of its rules but
+  a budget, version or zero rule is a written rule. When a v3 report
+  beside it puts a pattern rule with the measured rules, the v2 cell's
+  measure reads `written`. The v2 reader is removed once the owner's board
+  runs Board 0.1.10.
+- A `rules/report/v1` report makes the repository's column
+  `invalid_report` at the field `$type`, with a message that names the
+  type, the Board version the report names, both versions the build reads
+  and Board 0.1.10. Any other `$type` makes the column `invalid_report`
+  with a message that names `rules/report/v2` and `rules/report/v3`. A
   field of the wrong type does the same, with the field's path in `field`.
 - A v3 report gives pattern, doc-tree, exists and contains rules results
   of their own: `matched`, `unlinked`, `missing` and `lacking`. Each reads
@@ -123,8 +133,9 @@
   still quotes what matched. Flightdeck drops the matched text of a rule
   that quotes `match-only` or names no quote as its own policy, and keeps
   the file and line, so the page never shows that text.
-- A pattern, doc-tree, exists or contains rule that reaches a file is a
-  measured rule. One whose only target is `body` stays a written rule.
+- A pattern, doc-tree, exists or contains rule from a v3 report that
+  reaches a file is a measured rule, whichever column comes first. One
+  whose only target is `body` stays a written rule.
 - Each row gains its rule's `targets` (`file`, `body`, or `unknown` for a
   value this build does not know), the `judged_by` suite of a written rule,
   and the `owed_by` record of an obligation, with a pull request's `number`

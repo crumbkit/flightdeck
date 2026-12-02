@@ -279,6 +279,10 @@ export function findingMeasured(row: Row, cell: Cell): Phrase | null {
   const kind = checkKind(row.checker);
   const results = V3_RESULTS[kind];
   if (results === undefined) return null;
+  // A rules/report/v2 report, from Board 0.1.9 or earlier, lists a pattern
+  // rule as written and measures nothing, which reads as Flightdeck 0.5 drew
+  // it. The build reads v2 only until the owner's board runs Board 0.1.10.
+  if (cell.result === "written") return ["written"];
   if (cell.result === null || !results.includes(cell.result)) {
     return [`not readable: result ${cell.result ?? "none"}`];
   }

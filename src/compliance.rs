@@ -1,5 +1,6 @@
 //! `flightdeck compliance build`: one compliance document from the
-//! `rules/report/v3` file that each repository's CI run publishes, and a
+//! `rules/report/v3` file that each repository's CI run publishes, or the
+//! `rules/report/v2` file of a Board before 0.1.10, and a
 //! config that names the repositories and the imposed rule set.
 //! `flightdeck compliance fetch` ([`fetch()`]) writes those files from
 //! GitHub.

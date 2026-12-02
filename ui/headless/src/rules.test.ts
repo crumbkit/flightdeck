@@ -262,7 +262,7 @@ describe("rulesView's filters and sort, held in the address", () => {
 
   it("says that a rule is stale when a repository it reaches has a stale report or none, that an unreadable rule is in no tile, and which rules v3 measures", () => {
     expect(rulesView(fixtureDocument(), all).note).toBe(
-      "A measured rule fails when any repository's report fails it, and is stale when a repository it reaches has a stale report or none. A rule a report could not read is in no tile. Budget, version, pattern, doc-tree, exists and contains rules that reach a file are measured. Judged and written rules, and a pattern rule applied only to a body, are stated: a report lists them and measures nothing.",
+      "A measured rule fails when any repository's report fails it, and is stale when a repository it reaches has a stale report or none. A rule a report could not read is in no tile. Budget, version, pattern, doc-tree, exists and contains rules from a rules/report/v3 report that reach a file are measured. Judged and written rules, and a pattern rule applied only to a body, are stated: a report lists them and measures nothing.",
     );
   });
 });
