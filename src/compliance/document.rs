@@ -678,13 +678,14 @@ fn section_of(
 }
 
 /// Returns a row for each rule and suite of `reports`, which come in the
-/// order whose first report that holds a rule describes its row.
-fn rows_of<'a>(reports: impl Iterator<Item = &'a Report>) -> BTreeMap<RowKey, Row> {
+/// order whose first report that holds a rule describes its row, each with
+/// whether the columns draw its cells; a superseded report's are not.
+fn rows_of<'a>(reports: impl Iterator<Item = (&'a Report, bool)>) -> BTreeMap<RowKey, Row> {
     let mut rows: BTreeMap<RowKey, Row> = BTreeMap::new();
     // The rows a v2 rule made Written that a v3 report would measure, whose
     // section a later v3 report that measures the rule decides.
     let mut v2_written: BTreeSet<RowKey> = BTreeSet::new();
-    for report in reports {
+    for (report, drawn) in reports {
         for rule in &report.rules {
             let key = (rule.id.clone(), Some(rule.source));
             let measured_by_v3 =
@@ -694,8 +695,10 @@ fn rows_of<'a>(reports: impl Iterator<Item = &'a Report>) -> BTreeMap<RowKey, Ro
             }
             // A v2 report measures no pattern, tree, exists or contains rule,
             // so a v3 report that measures one puts its row with the
-            // measured rules, whichever column comes first.
-            if rule.version == Version::V3
+            // measured rules, whichever column comes first. A superseded
+            // report draws no cell, so it moves no row.
+            if drawn
+                && rule.version == Version::V3
                 && measured_by_v3
                 && v2_written.remove(&key)
                 && let Some(row) = rows.get_mut(&key)
@@ -748,7 +751,13 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
     // targets, judged_by and owed_by; a superseded report takes no part.
     let mut by_name: Vec<&Report> = readable.iter().flatten().copied().collect();
     by_name.sort_by_key(|report| report.repository.name.to_ascii_lowercase());
-    let mut rows = rows_of(current.into_iter().chain(others).chain(superseded));
+    let mut rows = rows_of(
+        current
+            .into_iter()
+            .chain(others)
+            .map(|report| (report, true))
+            .chain(superseded.map(|report| (report, false))),
+    );
     let warnings = described(&mut rows, &by_name);
     let mut rows: Vec<Row> = rows.into_values().collect();
     for row in &mut rows {

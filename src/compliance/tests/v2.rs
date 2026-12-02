@@ -6,7 +6,10 @@
 use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
 
-use super::{API, APP, built, cell, group, missing, read, row, rule_at, rule_state, value};
+use super::{
+    API, APP, built, built_from, cell, fetched, group, missing, read, row, rule_at, rule_state,
+    run, value, with_record,
+};
 use crate::compliance::document::{Inputs, ReportState, Section};
 use crate::compliance::report::{ResultCounts, RuleResult, RuleSource, Unread};
 use crate::compliance::state::CellState;
@@ -401,4 +404,35 @@ fn a_rule_a_v3_report_measures_sits_with_the_measured_rules_when_the_v3_column_c
     assert_eq!(cell(pattern, "owner/app").state, CellState::Current);
     assert_eq!(cell(pattern, "owner/api").state, CellState::Written);
     assert_eq!(cell(pattern, "owner/api").result, Some(RuleResult::Written));
+}
+
+#[test]
+fn a_superseded_v3_report_leaves_a_rule_a_v2_report_lists_as_written_with_the_written_rules() {
+    let app = with_v2_pattern_row(APP_V2);
+    let api = value(API);
+    let commit = api["repository"]["commit"].as_str().unwrap().to_owned();
+    // owner/api's newest run uploaded no report, so its v3 report is
+    // superseded and its cells read no report.
+    let record = fetched(
+        "owner/api",
+        Some(run("owner/api", 9102, 12, &"e".repeat(40), false)),
+        Some(run("owner/api", 9101, 11, &commit, true)),
+        Some(2),
+    );
+    let document = built_from(
+        [
+            read(&app).into(),
+            with_record(read(&api), record),
+            missing().into(),
+            missing().into(),
+        ],
+        &after(&[APP_V2, API]),
+    );
+    let pattern = row(
+        &document,
+        "/rules/rust/no-serve-all",
+        Some(RuleSource::Imposed),
+    );
+    assert_eq!(pattern.section, Section::Written);
+    assert_eq!(cell(pattern, "owner/app").state, CellState::Written);
 }
