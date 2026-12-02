@@ -49,7 +49,9 @@ use serde::{Deserialize, Serialize};
 use self::record::{BoardFetchRecord, FetchRecord, FetchedRun, RUN_URL_PREFIX};
 use super::config::{Repository, RepositoryName, Source, SourceKind};
 use super::{BoardAccess, ComplianceError, ConfigSource};
-use crate::spawn::{Exit, GhQuery, Program, SpawnError, Stdout, branch_name, plain_name, run_gh};
+use crate::spawn::{
+    Exit, GhQuery, Program, ReportLimits, SpawnError, Stdout, branch_name, plain_name, run_gh,
+};
 
 mod board;
 
@@ -362,6 +364,7 @@ fn fetch_one(
             sources.base,
             sources.board,
             fetched_at,
+            ReportLimits::new(),
         ),
         SourceKind::GithubArtifact => {
             let gh = sources

@@ -930,3 +930,174 @@ fn a_config_record_without_board_on_path_fails_with_no_board_and_writes_nothing(
     );
     assert_eq!(std::fs::read_dir(place.reports()).unwrap().count(), 0);
 }
+
+/// The config of owner/home's board alone, with its source replaced by
+/// `source`.
+fn one_board(source: &str) -> String {
+    format!(
+        "schema = \"flightdeck/compliance-config/v1\"\ntitle = \"Compliance\"\n\n[imposed]\nname = \"controls\"\nfrom = \"owner/controls\"\n\n[[repositories]]\nname = \"owner/home\"\nsource = {source}\n"
+    )
+}
+
+#[test]
+fn a_board_that_answers_without_a_rules_report_fails_its_row_with_board_failed_and_keeps_the_old_report()
+ {
+    for board in ["garbage", "notreport", "nocode"] {
+        let place = Place::new(&one_board(&format!(
+            "{{ kind = \"board\", board = \"{board}\" }}"
+        )));
+        place.seed("owner/home.json", "old report\n");
+        let output = place.board_fetch(&place.config_text(), true);
+        assert_exit(&output, 1);
+        let rows = rows(&output);
+        let home = row(&rows, "owner/home");
+        assert_eq!(home["state"], "failed", "{board}: {home}");
+        assert_eq!(
+            home["code"], "flightdeck::compliance::board_failed",
+            "{board}: {home}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(place.report("owner/home.json")).unwrap(),
+            "old report\n",
+            "{board}"
+        );
+        let record = place.json("owner/home.fetch.json");
+        assert_eq!(
+            record["code"], "flightdeck::compliance::board_failed",
+            "{board}"
+        );
+    }
+}
+
+#[test]
+fn a_board_that_answers_with_a_rules_report_replaces_the_old_report() {
+    let place = Place::new(&one_board("{ kind = \"board\", board = \"home\" }"));
+    place.seed("owner/home.json", "old report\n");
+    assert_exit(&place.board_fetch(&place.config_text(), true), 0);
+    assert_eq!(
+        std::fs::read(place.report("owner/home.json")).unwrap(),
+        home_report()
+    );
+}
+
+#[test]
+fn a_board_source_whose_path_or_board_is_not_usable_fails_the_whole_config_and_writes_nothing() {
+    for source in [
+        "{ kind = \"board\", board = \"home\", path = \"projects\" }",
+        "{ kind = \"board\" }",
+        "{ kind = \"board\", board = \"\" }",
+    ] {
+        let place = Place::new(&one_board(source));
+        place.seed("owner/home.json", "old report\n");
+        for output in [
+            place.board_fetch(&place.config_text(), true),
+            place.board_build(&place.config_text()),
+        ] {
+            assert_exit(&output, 1);
+            let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
+            assert_eq!(
+                failure["code"], "flightdeck::compliance::config_invalid",
+                "{source}: {failure}"
+            );
+            // The line of the repository whose source it is.
+            assert_eq!(failure["fields"]["line"], 8, "{source}: {failure}");
+        }
+        assert_eq!(place.board_log(), "", "{source}");
+        assert_eq!(
+            std::fs::read_to_string(place.report("owner/home.json")).unwrap(),
+            "old report\n"
+        );
+    }
+}
+
+#[test]
+fn a_board_source_with_a_board_and_a_path_under_the_root_is_a_usable_config() {
+    let place = Place::new(&one_board(
+        "{ kind = \"board\", board = \"home\", path = \"/projects\" }",
+    ));
+    assert_exit(&place.board_fetch(&place.config_text(), true), 0);
+    assert!(place.board_log().contains("rules report --path /projects"));
+}
+
+#[test]
+fn a_refusal_whose_record_cannot_be_written_removes_the_kept_report_so_the_build_reads_no_report() {
+    let place = Place::new(&one_board("{ kind = \"board\", board = \"timeout\" }"));
+    place.seed(
+        "owner/home.json",
+        &String::from_utf8(home_report()).unwrap(),
+    );
+    // A directory where the record goes, which no file can replace.
+    place.seed("owner/home.fetch.json/blocker", "x\n");
+    let output = place.board_fetch(&place.config_text(), true);
+    assert_exit(&output, 1);
+    assert_eq!(
+        row(&rows(&output), "owner/home")["code"],
+        "board::query::timeout"
+    );
+    assert!(
+        !place.report("owner/home.json").exists(),
+        "a refusal with no record keeps no report"
+    );
+    let built = place.board_build(&place.config_text());
+    assert_exit(&built, 0);
+    let document: Value = serde_json::from_slice(&built.stdout).unwrap();
+    assert_ne!(column(&document, "owner/home")["report"], "current");
+}
+
+#[test]
+fn a_refusal_whose_record_is_written_keeps_the_report_beside_it() {
+    let place = Place::new(&one_board("{ kind = \"board\", board = \"timeout\" }"));
+    place.seed(
+        "owner/home.json",
+        &String::from_utf8(home_report()).unwrap(),
+    );
+    assert_exit(&place.board_fetch(&place.config_text(), true), 1);
+    assert!(place.report("owner/home.json").exists());
+    assert!(place.report("owner/home.fetch.json").is_file());
+}
+
+#[test]
+fn a_build_from_a_config_file_ignores_a_flightdeck_variable_it_does_not_need() {
+    let place = Place::new(&one_board("{ kind = \"board\", board = \"home\" }"));
+    let reports = place.reports();
+    let output = Command::new(env!("CARGO_BIN_EXE_flightdeck"))
+        .args([
+            "compliance",
+            "build",
+            "--config",
+            &place.config_text(),
+            "--reports",
+            reports.to_str().unwrap(),
+            "--json",
+        ])
+        .env("FLIGHTDECK_PORT", "abc")
+        .output()
+        .unwrap();
+    assert_exit(&output, 0);
+}
+
+#[test]
+fn a_build_from_a_config_record_still_refuses_a_flightdeck_variable_that_does_not_parse() {
+    let place = Place::new(BOARD_CONFIG);
+    let reports = place.reports();
+    let output = Command::new(env!("CARGO_BIN_EXE_flightdeck"))
+        .args([
+            "compliance",
+            "build",
+            "--config",
+            CONFIG_RECORD,
+            "--reports",
+            reports.to_str().unwrap(),
+            "--json",
+        ])
+        .current_dir(place.root.path())
+        .env("FLIGHTDECK_PORT", "abc")
+        .output()
+        .unwrap();
+    assert_exit(&output, 1);
+    let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        failure["code"], "flightdeck::environment::invalid",
+        "{failure}"
+    );
+}

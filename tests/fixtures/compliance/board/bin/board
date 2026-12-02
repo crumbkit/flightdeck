@@ -6,7 +6,10 @@
 # - `-C <dir> rules report --path <path>` replays ../home.json when the
 #   directory is named home, prints Board's refusal of a query that timed out
 #   when it is named timeout, prints more than flightdeck reads when it is
-#   named huge, and refuses any other board;
+#   named huge, prints text that is not JSON and exits 0 when it is named
+#   garbage, prints a JSON document that is not a rules report and exits 0
+#   when it is named notreport, exits 3 with no code line when it is named
+#   nocode, and refuses any other board;
 # - `<board> get <path> --json --no-input` prints ../get-config.json for
 #   /projects/flightdeck/compliance/crumbverse.toml, and Board's not-found
 #   report for any other path.
@@ -31,6 +34,12 @@ case "$1 $2" in
         exit 1
         ;;
       huge) head -c 17000000 /dev/zero | tr '\000' ' ' ;;
+      garbage) printf 'not json\n' ;;
+      notreport) printf '{"schema":"board/call-report/v2","data":[]}\n' ;;
+      nocode)
+        printf 'error: something went wrong\n' >&2
+        exit 3
+        ;;
       *)
         printf 'error: no board at %s\n  code:  board::board::not_found\n' "$dir" >&2
         exit 1

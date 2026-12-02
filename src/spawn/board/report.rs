@@ -69,6 +69,12 @@ impl ReportLimits {
         self
     }
 
+    /// Returns the time within which the report ends.
+    #[must_use]
+    pub const fn time_limit(&self) -> Duration {
+        self.time
+    }
+
     /// Returns the limits with `stdout` bytes of standard output.
     #[must_use]
     pub const fn stdout(mut self, stdout: usize) -> Self {

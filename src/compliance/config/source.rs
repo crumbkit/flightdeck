@@ -8,7 +8,7 @@ use crumbkit_process::Cancel;
 use serde::Deserialize;
 
 use super::super::{BOARD_CONFIG_PREFIX, ComplianceError};
-use super::{Config, ProblemKind};
+use super::{Config, Origin, ProblemKind};
 use crate::spawn::{self, BoardAt, BoardLimits, BoardPath, BoardQuery, Exit, Program, Stdout};
 
 /// Where the config comes from: a file, or a record in the board.
@@ -104,7 +104,12 @@ pub(in crate::compliance) fn read_config(
             (text, base, Some(path.as_str().to_owned()))
         }
     };
-    let config = Config::parse(&text).map_err(|problem| match problem.kind {
+    let origin = if record.is_some() {
+        Origin::Record
+    } else {
+        Origin::File
+    };
+    let config = Config::parse_from(&text, origin).map_err(|problem| match problem.kind {
         ProblemKind::Invalid => ComplianceError::ConfigInvalid {
             line: problem.line,
             message: problem.message,

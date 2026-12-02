@@ -82,16 +82,25 @@ where
         Resource::Plugin { command } => plugin_command(run, &command, vars),
         Resource::Compliance {
             command: ComplianceCommand::Build(args),
-        } => match Environment::from_vars(vars.iter().cloned()) {
-            Ok(environment) => {
-                let result = compliance_build(&args, &environment);
-                crumbkit::finish(run, compliance::COMPLIANCE_BUILD, result)
+        } => {
+            // A config file needs no Board, so only a config record reads
+            // the environment that finds one.
+            let board = match &args.config {
+                compliance::ConfigSource::File(_) => Ok(compliance::BoardAccess::none()),
+                compliance::ConfigSource::Board(_) => Environment::from_vars(vars.iter().cloned())
+                    .map(|environment| board_access(&environment)),
+            };
+            match board {
+                Ok(board) => {
+                    let result = compliance_build(&args, board);
+                    crumbkit::finish(run, compliance::COMPLIANCE_BUILD, result)
+                }
+                Err(error) => run.fail(
+                    &mut crumbkit::Sink::standard(),
+                    &OpenError::Environment(error),
+                ),
             }
-            Err(error) => run.fail(
-                &mut crumbkit::Sink::standard(),
-                &OpenError::Environment(error),
-            ),
-        },
+        }
         Resource::Compliance {
             command: ComplianceCommand::Fetch(args),
         } => compliance_fetch(run, &args, vars),
@@ -146,11 +155,11 @@ where
 /// disagree about a rule prints in the note too, on its own line.
 fn compliance_build(
     args: &ComplianceBuildArgs,
-    environment: &Environment,
+    board: compliance::BoardAccess,
 ) -> Result<crumbkit::Prose<compliance::ComplianceDocument>, compliance::ComplianceError> {
     let request = compliance::BuildRequest {
         config: args.config.clone(),
-        board: board_access(environment),
+        board,
         reports: args.reports.clone(),
         built_at: args.built_at.unwrap_or_else(jiff::Timestamp::now),
         build_run: args.build_run.clone(),

@@ -37,18 +37,28 @@
   `board` on `PATH`. `board` is the board's directory, from the config's
   directory, and `path` is the board path, `/` for the board itself when
   left out. `src/spawn/board/report.rs` states the run's limits.
-  - On success it writes the report and removes any record beside it, and
-    the row reads `reported`.
-  - On a refusal it keeps the older report and writes a
-    `flightdeck/compliance-board-fetch/v1` record beside it, with Board's
-    code and the time. A Board that does not start fails the row with
-    `flightdeck::compliance::no_board`, a run that times out or prints no
-    report with `flightdeck::compliance::board_failed`, and a report over
-    16 MiB with `flightdeck::output::over_budget`.
+  - A board source with no `board`, or a `path` that does not start with
+    `/`, fails the whole config with `flightdeck::compliance::config_invalid`
+    and the repository's line, so the build fails too.
+  - On success, when the output is a JSON object whose `$type` starts with
+    `rules/report/`, it writes the report and removes any record beside
+    it, and the row reads `reported`.
+  - On any failure it keeps the older report and writes a
+    `flightdeck/compliance-board-fetch/v1` record beside it, with the code
+    and the time. A Board that does not start fails the row with
+    `flightdeck::compliance::no_board`; a run that times out, prints no
+    rules report, or refuses with no `code:` line with
+    `flightdeck::compliance::board_failed`; a report over 16 MiB with
+    `flightdeck::output::over_budget`; and any other refusal with Board's
+    code. When the record cannot be written, it removes the older report,
+    so the build reads no report.
 - `--config board:<path>` reads the config from a record in the board that
   `FLIGHTDECK_BOARD` names, or the personal board, such as
   `board:/projects/compliance/compliance.toml`. A `path` or `board` source
-  in it is then relative to the directory flightdeck started in. A path
+  in it is then relative to the directory flightdeck started in, and the
+  config is invalid when one is absolute or holds `..`, because a record is
+  shared. Only a config record reads `FLIGHTDECK_*` variables for the
+  build. A path
   that is not in the board fails with `flightdeck::compliance::no_config`,
   and a Board that does not start with `flightdeck::compliance::no_board`.
 - The config may not list both `<owner>/<repo>` and `<owner>/<repo>.fetch`,

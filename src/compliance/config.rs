@@ -16,6 +16,7 @@ use toml::Spanned;
 
 use super::report::RuleSource;
 
+mod checks;
 pub(super) mod source;
 
 /// The id that the config's `schema` key must hold.
@@ -305,6 +306,17 @@ impl fmt::Display for RepositoryName {
     }
 }
 
+/// Where a config's text comes from, which decides what its sources may
+/// name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Origin {
+    /// A local file, whose sources may name any path.
+    File,
+    /// A record in a board, which is shared, so its `path` and `board`
+    /// values stay under the directory flightdeck started in.
+    Record,
+}
+
 /// Why a config cannot be used, with the line of the text it concerns.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ConfigProblem {
@@ -385,7 +397,20 @@ impl Config {
     /// twice, one repository's report is another's fetch record, as for
     /// `owner/app` and `owner/app.fetch`, or `[imposed] trial` is not under
     /// `[imposed] root`.
+    #[cfg(test)]
     pub(crate) fn parse(text: &str) -> Result<Self, ConfigProblem> {
+        Self::parse_from(text, Origin::File)
+    }
+
+    /// Reads `text`, a `flightdeck/compliance-config/v1` file or record
+    /// from `origin`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Config::parse`], and also when a `board` source names no board
+    /// or a path that is not a board path, or a record's `path` or `board`
+    /// is absolute or holds `..`.
+    pub(crate) fn parse_from(text: &str, origin: Origin) -> Result<Self, ConfigProblem> {
         let file: ConfigFile = toml::from_str(text).map_err(|error| {
             ConfigProblem::invalid(
                 error.span().map(|span| line_of(text, span.start)),
@@ -470,6 +495,12 @@ impl Config {
                 ));
             }
             let source = repository.source.or_else(|| file.source.clone());
+            if let Some(message) = source
+                .as_ref()
+                .and_then(|source| checks::problem(source, origin))
+            {
+                return Err(ConfigProblem::invalid(line, message));
+            }
             let every_hours = source
                 .as_ref()
                 .and_then(|source| source.every_hours.as_ref())
