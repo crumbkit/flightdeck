@@ -277,7 +277,6 @@ export function findingMeasured(row: Row, cell: Cell): Phrase | null {
   const kind = checkKind(row.checker);
   const results = V3_RESULTS[kind];
   if (results === undefined) return null;
-  if (cell.result === "unknown") return ["not readable: a result this build does not know"];
   if (cell.result === null || !results.includes(cell.result)) {
     return [`not readable: result ${cell.result ?? "none"}`];
   }

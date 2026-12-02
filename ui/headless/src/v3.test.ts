@@ -270,6 +270,30 @@ describe("what a repository's page shows a v3 rule whose result it cannot read",
   });
 });
 
+describe("what a repository's page shows a budget, version or zero rule whose result it cannot read", () => {
+  const VERSION = ruleWith({ check: "version", at_least: "1.99" });
+  const BUDGET = ruleWith({ check: "budget", unit: "words", max: 100 });
+  const ZERO = ruleWith({ check: "zero", measures: ["remaining"], within_days: 7 });
+  const facts: Partial<RuleFacts> = {
+    files: ["/rust-toolchain.toml"],
+    used: 40,
+    max: 100,
+    zero: { suite: "/suites/x", run: "/suites/x/runs/1", age_s: 3600, measures: { remaining: 0 } },
+  };
+
+  it("never says such a rule is met when its result is one this build does not know", () => {
+    const unknown = { ...failing("unknown", facts), state: "not_readable" as const };
+    for (const row of [VERSION, BUDGET, ZERO]) {
+      expect(measuredText(row, unknown)).toBe("not readable: a result this build does not know");
+    }
+  });
+
+  it("still says what a version rule within its minimum pins, beside its unknown twin", () => {
+    const within = { ...failing("within", facts), state: "current" as const };
+    expect(measuredText(VERSION, within)).toBe("rust-toolchain.toml pins at least 1.99");
+  });
+});
+
 describe("the checker words of a v3 rule", () => {
   it("names a match-only pattern, a doc tree, an exists rule and a contains rule", () => {
     expect(checkerWord(MATCH_ONLY.checker, false)).toBe("pattern · match-only");

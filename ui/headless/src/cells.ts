@@ -241,6 +241,9 @@ export function measuredPhrase(row: Row, cell: Cell): Phrase {
   const facts = cell.facts;
   if (cell.result === "unmeasured") return ["not measured"];
   if (cell.result === "unreadable") return phrase("not readable: ", mono(cell.code ?? "unknown"));
+  // A result a later Board adds reads as unknown for every checker, so no
+  // rule's facts are read as if it passed.
+  if (cell.result === "unknown") return ["not readable: a result this build does not know"];
   if (facts === null) return ["–"];
   const found = findingMeasured(row, cell);
   if (found !== null) return found;
