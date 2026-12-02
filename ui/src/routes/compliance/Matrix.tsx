@@ -12,8 +12,8 @@ import { shortName } from "@crumbkit/flightdeck-headless/words";
 import type { useCompliance } from "@crumbkit/flightdeck-react/useCompliance";
 import { counted } from "@crumbkit/ui/a11y";
 import { Fragment, useState } from "react";
-import { ColumnMenu } from "./ColumnMenu.tsx";
 import { type Filters, shownRows, shownTrialRows } from "./filters.ts";
+import { MatrixHead } from "./MatrixHead.tsx";
 import { chipClass, repositoryHash, StateChip, TrialTag } from "./parts.tsx";
 import type { StoredView } from "./stored.ts";
 
@@ -70,6 +70,8 @@ function orgRuns(document: ComplianceDocument, columns: readonly number[]): OrgR
 /** What every line of the matrix is given. */
 interface LineProps {
   readonly document: ComplianceDocument;
+  /** Whether the document draws groups as rows, which artboards 66 to 74 draw; otherwise signed artboard 54. */
+  readonly grouped: boolean;
   readonly columns: readonly number[];
   readonly panel: PanelPlace | null;
   readonly openPanel: (place: PanelPlace | null) => void;
@@ -95,9 +97,33 @@ function RowName({ row, panel }: { readonly row: MatrixRow; readonly panel: bool
   );
 }
 
+/** Over a page without [matrix]: what sits under each column's name (signed artboard 54). */
+const PLAIN_CAPTION =
+  "Under each name: the age of its newest report at the snapshot. Under a suite's state: run age · commits since.";
+
+/**
+ * A cell in a column with no report: a trial row's dashed chip, a grouped
+ * page's "no report" chip (artboard 74), or the cell's word in grey on a page
+ * without [matrix] (signed artboard 54).
+ */
+function NoReportCell({
+  row,
+  word,
+  grouped,
+}: {
+  readonly row: MatrixRow;
+  readonly word: string;
+  readonly grouped: boolean;
+}) {
+  if (row.trial) return <StateChip word={word} trial />;
+  if (grouped) return <span className={chipClass("stale")}>no report</span>;
+  return <span className="cs-cap">{word}</span>;
+}
+
 /** One row of the matrix, with a cell for each shown repository. */
 function MatrixLine({
   document,
+  grouped,
   row,
   columns,
   panel,
@@ -134,11 +160,7 @@ function MatrixLine({
         if (column.report === "no_report" || column.report === "invalid_report") {
           return (
             <td key={cell.repository} className="cs-r">
-              {row.trial ? (
-                <StateChip word={cell.word} trial />
-              ) : (
-                <span className={chipClass("stale")}>no report</span>
-              )}
+              <NoReportCell row={row} word={cell.word} grouped={grouped} />
             </td>
           );
         }
@@ -254,8 +276,9 @@ export function MatrixCard({
   const key = captionKey(view);
   const [menu, setMenu] = useState<string | null>(null);
   const span = columns.length + (panel === null ? 2 : 1);
-  const line = { document, columns, panel, openPanel };
-  const grouped = view.written.rows.some((row) => row.joined !== null);
+  const grouped = (document.joined ?? []).length > 0;
+  const line = { document, grouped, columns, panel, openPanel };
+  const writtenJoined = view.written.rows.some((row) => row.joined !== null);
   const trial = view.trial;
   const hiddenLine = (category: Category) => {
     const hidden = layout.hidden.find((each) => each.category === category);
@@ -284,7 +307,7 @@ export function MatrixCard({
     return (
       <Fragment key={key}>
         <SectionHeading
-          heading={HEADINGS[key] ?? { long: key, short: key }}
+          heading={heading(key)}
           span={span}
           onHide={() => stored.toggle(found.category)}
         />
@@ -293,6 +316,15 @@ export function MatrixCard({
         ))}
       </Fragment>
     );
+  };
+  // A page without [matrix] keeps signed artboard 54's section headings.
+  const heading = (key: string) => {
+    const own = HEADINGS[key] ?? { long: key, short: key };
+    const plain =
+      key === "written"
+        ? view.written.heading
+        : view.sections.find((each) => each.key === key)?.heading;
+    return grouped || plain === undefined ? own : { ...own, long: plain };
   };
   const orgs = orgRuns(document, columns);
   const writtenSection = layout.sections.find((each) => each.key === "written");
@@ -321,10 +353,12 @@ export function MatrixCard({
           <span className="cs-narrow-only">By repository</span> ·{" "}
           {counted(columns.length, "repository", "repositories")}
         </h2>
-        {layout.caption === "" ? null : <span className="cs-cap">{layout.caption}</span>}
+        {grouped && layout.caption === "" ? null : (
+          <span className="cs-cap">{grouped ? layout.caption : PLAIN_CAPTION}</span>
+        )}
       </div>
       <div className="cs-scroll" style={menu === null ? undefined : { overflow: "visible" }}>
-        <table className={(document.joined ?? []).length > 0 ? "cs-mx cs-grouped" : "cs-mx"}>
+        <table className={grouped ? "cs-mx cs-grouped" : "cs-mx"}>
           <thead>
             {orgs.some((run) => run.owner !== "") ? (
               <tr className="cs-orgs">
@@ -342,46 +376,17 @@ export function MatrixCard({
                 ))}
               </tr>
             ) : null}
-            <tr className="cs-names">
-              <th className="cs-name" scope="col">
-                <span className="cs-wide-only">Rule, group or check</span>
-                <span className="cs-narrow-only">Rule or group</span>
-              </th>
-              {panel === null ? (
-                <th scope="col" className="cs-kind-head">
-                  Checker
-                </th>
-              ) : null}
-              {columns.map((index) => {
-                const column = document.repositories[index];
-                if (column === undefined) return null;
-                const name = column.name;
-                const added = stored.added.includes(name);
-                const open = menu === name;
-                return (
-                  <th key={name} className={added ? "cs-r cs-added" : "cs-r"} scope="col">
-                    <span className="cs-hcell">
-                      <a
-                        href={repositoryHash(name)}
-                        aria-label={view.columns[index]?.spoken ?? name}
-                      >
-                        {shortName(name)}
-                      </a>
-                      <ColumnMenu
-                        name={name}
-                        href={repositoryHash(name)}
-                        open={open}
-                        setOpen={(next) => setMenu(next ? name : null)}
-                        onRemove={() => {
-                          if (panel !== null && panel.index === index) openPanel(null);
-                          stored.remove(name);
-                        }}
-                      />
-                    </span>
-                  </th>
-                );
-              })}
-            </tr>
+            <MatrixHead
+              document={document}
+              view={view}
+              columns={columns}
+              grouped={grouped}
+              stored={stored}
+              panel={panel}
+              openPanel={openPanel}
+              menu={menu}
+              setMenu={setMenu}
+            />
           </thead>
           <tbody>
             {section("measured")}
@@ -389,7 +394,7 @@ export function MatrixCard({
             {hiddenLine("measured")}
             {section("suite")}
             {hiddenLine("suites")}
-            {written.length === 0 || !grouped ? null : (
+            {written.length === 0 || !writtenJoined ? null : (
               <>
                 <SectionHeading
                   heading={HEADINGS.grouped ?? { long: "", short: "" }}
@@ -401,10 +406,10 @@ export function MatrixCard({
                 ))}
               </>
             )}
-            {written.length === 0 || grouped ? null : (
+            {written.length === 0 || writtenJoined ? null : (
               <>
                 <SectionHeading
-                  heading={HEADINGS.written ?? { long: "", short: "" }}
+                  heading={heading("written")}
                   span={span}
                   onHide={() => stored.toggle("written")}
                 />
@@ -424,7 +429,7 @@ export function MatrixCard({
             )}
             {hiddenLine("written")}
           </tbody>
-          {written.length === 0 || grouped ? null : (
+          {written.length === 0 || writtenJoined ? null : (
             <tbody {...page.getWrittenRegionProps()}>
               {written.map((row) => (
                 <MatrixLine key={row.key} row={row} {...line} />
@@ -477,7 +482,7 @@ export function MatrixCard({
           ))}
         </dl>
       )}
-      {degraded.map((column) => (
+      {(grouped ? degraded : []).map((column) => (
         <div key={column.name} className="cs-cap">
           <span className="cs-mono">{column.name}</span>
           {column.report === "invalid_report" ? (
@@ -497,11 +502,15 @@ export function MatrixCard({
           It stays on this page {stays} until you remove it.
         </div>
       ))}
-      <div className="cs-cap">
-        Under a version rule: the pinned version. Under a budget: used / limit. Under a suite: age
-        of its newest clean run, and the commits since.
-        {grouped ? " A written cell counts the group's rules that reach the repository." : ""}
-      </div>
+      {grouped ? (
+        <div className="cs-cap">
+          Under a version rule: the pinned version. Under a budget: used / limit. Under a suite: age
+          of its newest clean run, and the commits since.
+          {writtenJoined
+            ? " A written cell counts the group's rules that reach the repository."
+            : ""}
+        </div>
+      ) : null}
       <div className="cs-row">
         <span className="cs-cap">{view.staleNote}</span>
       </div>

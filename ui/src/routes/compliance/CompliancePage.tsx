@@ -27,6 +27,7 @@ import { counted } from "@crumbkit/ui/a11y";
 import { Fragment, useMemo, useRef, useState } from "react";
 import { joinSearch, sharedSource } from "@/compliance-site/address";
 import { AddRepository, Categories } from "./Controls.tsx";
+import { GroupFilter, RowsFilter, ShowFilter } from "./FilterButtons.tsx";
 import { type Filters, filtersAddress, groupsOf, shownColumns } from "./filters.ts";
 import { GroupPanel } from "./GroupPanel.tsx";
 import { MatrixCard, type PanelPlace } from "./Matrix.tsx";
@@ -191,6 +192,8 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
     [search, filtersSearch, navigate],
   );
   const stored = useStoredView(document);
+  // A page without [matrix] keeps signed artboard 54's Show and Group row.
+  const grouped = (document.joined ?? []).length > 0;
   // The No report tile narrows only the matrix's columns; the headline, the
   // tiles and the lists count the repositories the reader chose.
   const counting = shownColumns(document, { ...filters, tile: "all" }, stored.removed);
@@ -278,6 +281,15 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
         </div>
       )}
 
+      {grouped ? null : (
+        <div className="cs-row cs-between cs-nowrap">
+          <div className="cs-row cs-nowrap">
+            <ShowFilter page={page} />
+            <span className="cs-cap">Filters run in the page, and they change nothing.</span>
+          </div>
+          <GroupFilter groups={groups} chosen={filters.group} change={change} />
+        </div>
+      )}
       <div className="cs-row cs-between cs-controls">
         <div className="cs-row">
           <AddRepository document={document} stored={stored} open={adding} setOpen={setAdding} />
@@ -302,63 +314,11 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
           />
         </div>
         <div className="cs-row">
-          {layout.sharing ? (
-            <>
-              <span className="cs-cap cs-wide-only" id="rows-label">
-                Rows
-              </span>
-              {/* biome-ignore lint/a11y/useSemanticElements: a group of toggle buttons, as the Show filter's are. */}
-              <div className="cs-seg" role="group" aria-label="Rows">
-                <button
-                  type="button"
-                  aria-pressed={filters.rows === "shared"}
-                  onClick={() => change({ rows: "shared" })}
-                >
-                  Shared rules
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={filters.rows === "all"}
-                  onClick={() => change({ rows: "all" })}
-                >
-                  All rules
-                </button>
-              </div>
-            </>
-          ) : null}
-          <span className="cs-cap cs-wide-only" id="show-label">
-            Show
-          </span>
-          {/* biome-ignore lint/a11y/useSemanticElements: a group of toggle buttons, as the Rules page's filters are. */}
-          <div className="cs-seg cs-wide-only" role="group" aria-labelledby="show-label">
-            {page.showOptions.map(({ option, label }) => (
-              <button key={option} {...page.getShowProps(option)}>
-                {label}
-              </button>
-            ))}
-          </div>
+          {layout.sharing ? <RowsFilter rows={filters.rows} change={change} /> : null}
+          {grouped ? <ShowFilter page={page} wide /> : null}
         </div>
       </div>
-      {groups.length === 0 ? null : (
-        <div className="cs-row cs-nowrap">
-          <span className="cs-cap" id="group-label">
-            Group
-          </span>
-          {/* biome-ignore lint/a11y/useSemanticElements: a group of toggle buttons. */}
-          <div className="cs-seg" role="group" aria-labelledby="group-label">
-            {["", ...groups].map((group) => (
-              <button
-                key={group}
-                type="button"
-                aria-pressed={filters.group === group}
-                onClick={() => change({ group })}
-              >
-                {group === "" ? "All" : group}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      {grouped ? <GroupFilter groups={groups} chosen={filters.group} change={change} /> : null}
 
       {/* biome-ignore lint/a11y/useSemanticElements: the tiles are toggle buttons that narrow the matrix. */}
       <div

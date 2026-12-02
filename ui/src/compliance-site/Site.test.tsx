@@ -423,11 +423,7 @@ describe("a document with a refused report and an unknown checker", () => {
   it("shows a refused report's code in its column and still draws the other columns", async () => {
     await drawAt("#/", refusedSampleJson());
     const head = within(matrix()).getByRole("link", { name: /^legacy-cron, invalid report/ });
-    expect(head).toHaveTextContent("legacy-cron");
-    const card = screen.getByRole("region", { name: /Rules and checks by repository/ });
-    expect(card).toHaveTextContent(
-      /legacy-cron: the newest report could not be read \(flightdeck::compliance::invalid_report/,
-    );
+    expect(present(head.closest("th") ?? undefined)).toHaveTextContent("invalid_report");
     const missing = screen.getByRole("region", { name: /Repositories without a current report/ });
     expect(missing).toHaveTextContent("flightdeck::compliance::invalid_report");
     const row = within(matrix())
@@ -773,5 +769,63 @@ describe("a column header's menu", () => {
     await user.click(within(matrix()).getByRole("button", { name: "Options for payments-api" }));
     await user.click(within(matrix()).getByRole("menuitem", { name: "Remove from this page" }));
     expect(within(matrix()).queryByRole("link", { name: /^payments-api/ })).toBeNull();
+  });
+});
+
+describe("the Compliance page of a document without [matrix] (signed artboard 54)", () => {
+  /** Returns the matrix's header cell of the column named `name`. */
+  function columnHead(name: string): HTMLElement {
+    const heads = within(matrix()).getAllByRole("columnheader");
+    return present(heads.find((head) => head.querySelector("a")?.textContent === name));
+  }
+
+  it("heads each column with its name in the mono face and its report's age, a stale chip or a no report chip", async () => {
+    await drawAt("#/");
+    expect(columnHead("payments-api")).toHaveTextContent(/^payments-api.*report 3 h$/);
+    const stale = columnHead("identity-service");
+    expect(stale).toHaveTextContent("report 9 d");
+    expect(within(stale).getByText("stale", { selector: "span.cs-chip" })).toBeInTheDocument();
+    const missing = columnHead("mobile-app");
+    expect(
+      within(missing).getByText("no report", { selector: "span.cs-chip" }),
+    ).toBeInTheDocument();
+    expect(columnHead("payments-api").querySelector("a")).toHaveAccessibleName(
+      "payments-api, report 3 h",
+    );
+  });
+
+  it("captions the matrix with what sits under each name and heads its first column Rule or check", async () => {
+    await drawAt("#/");
+    const card = screen.getByRole("region", { name: /Rules and checks by repository/ });
+    expect(card.querySelector(".cs-head")).toHaveTextContent(
+      "Under each name: the age of its newest report at the snapshot. Under a suite's state: run age · commits since.",
+    );
+    expect(within(matrix()).getAllByRole("columnheader")[0]?.textContent).toBe("Rule or check");
+  });
+
+  it("draws Show and its note on the left and Group on the right of one row above the tiles", async () => {
+    await drawAt("#/");
+    const note = screen.getByText("Filters run in the page, and they change nothing.");
+    const row = present(note.parentElement?.parentElement ?? undefined);
+    expect(within(row).getByRole("group", { name: "Show" })).toBeInTheDocument();
+    expect(within(row).getByRole("group", { name: "Group" })).toBeInTheDocument();
+    expect(within(row).queryByRole("group", { name: "Rows" })).toBeNull();
+  });
+
+  it("writes each cell of a column with no report as plain grey text", async () => {
+    await drawAt("#/?rows=all");
+    const rows = within(matrix()).getAllByRole("row");
+    const agentRow = present(rows.find((row) => row.textContent?.startsWith("Agent context")));
+    const cell = present(within(agentRow).getAllByRole("cell")[6]);
+    expect(cell.querySelector(".cs-chip")).toBeNull();
+    expect(cell.querySelector(".cs-cap")?.textContent).toBe("no report");
+  });
+
+  it("draws under the matrix the key and the stale line, with no legend of values and no note on the missing column", async () => {
+    await drawAt("#/");
+    const card = screen.getByRole("region", { name: /Rules and checks by repository/ });
+    expect(card).not.toHaveTextContent("Under a version rule");
+    expect(card).not.toHaveTextContent("It stays on this page");
+    expect(card).toHaveTextContent(/Stale means/);
   });
 });

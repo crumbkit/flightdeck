@@ -636,6 +636,9 @@ dl.cs-key dd {
   border-bottom: 1px solid var(--border);
 }
 .cs-kind-head {
+  width: 196px;
+}
+.cs-mx.cs-grouped .cs-kind-head {
   width: 150px;
 }
 /* Artboard 66 draws the grouped matrix's repository columns 96 px wide. */
@@ -718,7 +721,7 @@ dl.cs-key dd {
   padding: 4px 10px 2px;
   margin: 0;
 }
-.cs-mx th.cs-r .cs-hcell > a {
+.cs-mx.cs-grouped th.cs-r .cs-hcell > a {
   font-family: var(--sans);
   font-size: 13px;
 }
