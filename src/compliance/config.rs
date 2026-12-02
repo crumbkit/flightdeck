@@ -64,6 +64,56 @@ pub(crate) struct ConfigFile {
     /// pages show them.
     #[schemars(with = "Vec<RepositoryFile>")]
     repositories: Vec<Spanned<RepositoryFile>>,
+    /// How the Compliance page's matrix draws groups of rules; each group's
+    /// rule draws in a row of its own when left out.
+    #[serde(default)]
+    matrix: Option<MatrixFile>,
+}
+
+/// How the matrix draws groups of rules, as a person writes it.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct MatrixFile {
+    /// The paths of the groups whose members draw as one row, such as
+    /// `/rules/groups/toolchains`, in the order the matrix lists them. A
+    /// report must carry each group, and no rule may be in two of them.
+    #[serde(default)]
+    #[schemars(with = "Vec<String>")]
+    one_row: Vec<Spanned<String>>,
+    /// `per-rule`, the default, draws each written rule in a row of its
+    /// own; `per-group` draws the written rules of each group as one row.
+    #[serde(default)]
+    #[schemars(with = "Option<Written>")]
+    written: Option<Spanned<String>>,
+}
+
+/// How the matrix draws written rules.
+#[derive(Clone, Copy, Debug, Default, JsonSchema, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Written {
+    /// Each written rule in a row of its own.
+    #[default]
+    PerRule,
+    /// The written rules of each group as one row.
+    PerGroup,
+}
+
+/// How the matrix draws groups of rules, once read.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Matrix {
+    /// The groups whose members draw as one row, in the config's order.
+    pub(crate) one_row: Vec<OneRow>,
+    /// How the written rules draw.
+    pub(crate) written: Written,
+}
+
+/// A group the config names in `[matrix] one_row`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct OneRow {
+    /// The group's path.
+    pub(crate) group: String,
+    /// The line of the config that names it, from 1.
+    pub(crate) line: usize,
 }
 
 /// Where a report comes from, which `flightdeck compliance fetch` reads.
@@ -194,6 +244,8 @@ pub(crate) struct Config {
     pub(crate) imposed: Imposed,
     /// Each repository, in the config's order.
     pub(crate) repositories: Vec<Repository>,
+    /// How the matrix draws groups of rules.
+    pub(crate) matrix: Matrix,
 }
 
 /// The imposed rule set that drift is measured against.
@@ -298,6 +350,10 @@ pub(crate) enum ProblemKind {
     Invalid,
     /// `[imposed] trial` is not a folder under `[imposed] root`.
     TrialOutsideRoot,
+    /// `[matrix] one_row` names a group that no report carries.
+    GroupUnknown,
+    /// A rule is in two of the groups `[matrix] one_row` names.
+    GroupOverlap,
 }
 
 impl ConfigProblem {
@@ -459,6 +515,11 @@ impl Config {
         }
         let root = file.imposed.root.unwrap_or_else(|| DEFAULT_ROOT.to_owned());
         let trial = trial_folder(text, &root, file.imposed.trial.as_ref())?;
+        let matrix = file
+            .matrix
+            .map(|matrix| matrix_of(text, matrix))
+            .transpose()?
+            .unwrap_or_default();
         Ok(Self {
             title: file.title,
             stale_after_days,
@@ -470,8 +531,40 @@ impl Config {
                 trial,
             },
             repositories,
+            matrix,
         })
     }
+}
+
+/// Reads the `[matrix]` table of `text`.
+///
+/// # Errors
+///
+/// Returns an invalid config at the key's line when `written` is neither
+/// `per-rule` nor `per-group`.
+fn matrix_of(text: &str, matrix: MatrixFile) -> Result<Matrix, ConfigProblem> {
+    let written = match matrix.written {
+        None => Written::PerRule,
+        Some(word) => match word.get_ref().as_str() {
+            "per-rule" => Written::PerRule,
+            "per-group" => Written::PerGroup,
+            other => {
+                return Err(ConfigProblem::invalid(
+                    Some(line_of(text, word.span().start)),
+                    format!("[matrix] written is {other}, and it must be per-rule or per-group"),
+                ));
+            }
+        },
+    };
+    let one_row = matrix
+        .one_row
+        .into_iter()
+        .map(|group| OneRow {
+            line: line_of(text, group.span().start),
+            group: group.into_inner(),
+        })
+        .collect();
+    Ok(Matrix { one_row, written })
 }
 
 /// Returns the line, from 1, that holds the byte at `offset` of `text`.

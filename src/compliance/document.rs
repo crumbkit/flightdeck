@@ -39,6 +39,7 @@ use super::config::Config;
 use super::drift::Drift;
 use super::fetch::record::{FetchRecord, FetchedRun};
 use super::groups::{self, Group};
+use super::joined::{self, JoinedRow};
 use super::report::{
     self, OwedBy, Refused, Report, RuleFacts, RuleResult, RuleRow, RuleSource, SourceRun, SuiteRow,
     SuiteRun, Target, Unread,
@@ -93,6 +94,12 @@ pub struct ComplianceDocument {
     pub rows: Vec<Row>,
     /// Each group of rules and its roll-up, by path.
     pub groups: Vec<Group>,
+    /// Each matrix row that stands for several rules, as the config's
+    /// `[matrix]` asks: the `one_row` groups in the config's order, then the
+    /// written groups by path; absent when the config asks for none. The
+    /// members keep their own rows in `rows`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub joined: Vec<JoinedRow>,
     /// Each place where two reports disagree about a rule, in the order the
     /// build met them; absent when there is none. A warning leaves the exit
     /// code at 0.
@@ -678,6 +685,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
             .collect();
     }
     let groups = groups::roll_up(&names, &readable, &rows);
+    let joined = joined::join(&config.matrix, &names, &groups, &rows);
     let mut counts = StateCounts::default();
     let mut trial_counts = rows.iter().any(|row| row.trial).then(StateCounts::default);
     let mut report_counts = ReportCounts::default();
@@ -765,6 +773,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
         repositories,
         rows,
         groups,
+        joined,
         warnings,
         site: None,
     }
