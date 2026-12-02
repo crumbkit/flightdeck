@@ -16,6 +16,8 @@ use toml::Spanned;
 
 use super::report::RuleSource;
 
+pub(super) mod source;
+
 /// The id that the config's `schema` key must hold.
 pub(crate) const SCHEMA: &str = "flightdeck/compliance-config/v1";
 

@@ -11,6 +11,7 @@
 // reaches, or whose newest report Board refused, gets a sentence under the
 // matrix. The headless view supplies every word.
 
+import { isBoard, matrixHeading, placeName } from "@crumbkit/flightdeck-headless/board";
 import {
   type BoardView,
   type CheckItem,
@@ -18,12 +19,7 @@ import {
   type MissingItem,
 } from "@crumbkit/flightdeck-headless/compliance";
 import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
-import {
-  isBoard,
-  type MatrixRow,
-  matrixHeading,
-  placeName,
-} from "@crumbkit/flightdeck-headless/matrix";
+import type { MatrixRow } from "@crumbkit/flightdeck-headless/matrix";
 import type { TrialRollUp } from "@crumbkit/flightdeck-headless/trial";
 import { shortName } from "@crumbkit/flightdeck-headless/words";
 import { useCompliance } from "@crumbkit/flightdeck-react/useCompliance";

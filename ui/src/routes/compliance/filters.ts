@@ -4,8 +4,9 @@
 // the trial rows alone, and the Group chips, which keep the repositories of
 // one group. Both live in the page's address.
 
+import { columnOrder } from "@crumbkit/flightdeck-headless/board";
 import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
-import { columnOrder, type MatrixRow } from "@crumbkit/flightdeck-headless/matrix";
+import type { MatrixRow } from "@crumbkit/flightdeck-headless/matrix";
 import { defineAddress, oneOf, text } from "@crumbkit/ui/address";
 
 /** The tiles that narrow the matrix. */

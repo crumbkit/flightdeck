@@ -1,13 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { boardNote, boardReport, columnOrder, matrixHeading, placeName } from "./board.ts";
 import { complianceAddress, complianceView } from "./compliance.ts";
-import {
-  boardNote,
-  boardReport,
-  columnHeads,
-  columnOrder,
-  matrixHeading,
-  placeName,
-} from "./matrix.ts";
+import { columnHeads } from "./matrix.ts";
 import {
   BOARD_TIMEOUT,
   fixtureDocument,

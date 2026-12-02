@@ -3,8 +3,9 @@
 // repository's report, the Kind, Checker, Shown and State filters, the
 // sortable table of rules and the counts by checker, by when an agent is
 // shown a rule and by kind.
+
+import { boardTag } from "@crumbkit/flightdeck-headless/board";
 import type { RepositoryColumn } from "@crumbkit/flightdeck-headless/document";
-import { boardTag } from "@crumbkit/flightdeck-headless/matrix";
 import type { RuleEntry } from "@crumbkit/flightdeck-headless/rules";
 import { shortCommit } from "@crumbkit/flightdeck-headless/words";
 import {

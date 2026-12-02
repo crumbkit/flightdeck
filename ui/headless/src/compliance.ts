@@ -8,20 +8,10 @@
 // that hold a trial member; the counted figures leave the trial rows out.
 import { counted } from "@crumbkit/ui/a11y";
 import { defineAddress, oneOf } from "@crumbkit/ui/address";
-
+import { type BoardReport, boardNote, boardReport, isBoard, matrixHeading } from "./board.ts";
 import { failurePhrase, staleAge, stalePhrase } from "./cells.ts";
 import type { Cell, ComplianceDocument, RepositoryColumn, Row } from "./document.ts";
-import {
-  type BoardReport,
-  boardNote,
-  boardReport,
-  type ColumnHead,
-  columnHeads,
-  isBoard,
-  type MatrixRow,
-  matrixHeading,
-  matrixRows,
-} from "./matrix.ts";
+import { type ColumnHead, columnHeads, type MatrixRow, matrixRows } from "./matrix.ts";
 import { NO_UPLOAD, namedRun, notRunSentence, noUpload, runName, superseded } from "./runs.ts";
 import { type Snapshot, snapshotOf } from "./snapshot.ts";
 import {
