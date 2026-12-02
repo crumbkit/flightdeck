@@ -1,0 +1,32 @@
+{
+ "schema": "board/get-report/v2",
+ "data": [
+  {
+   "location": {
+    "display": "/projects/board/questions/typed-refs-rework"
+   },
+   "record": {
+    "$type": "plans/question/v2",
+    "by": {
+     "session": "local_0a1b"
+    },
+    "status": "open",
+    "question": "Approve the plan for typed refs, or rework it?",
+    "asked": "2026-11-22T23:40:00Z",
+    "options": [
+     {
+      "id": "a",
+      "text": "Approve the plan",
+      "approves": "/changes/a-task-names-its-records-in-a-typed-refs-list/plans/20261121T2310Z.md"
+     },
+     {
+      "id": "b",
+      "text": "No, rework /changes/typed-refs-rework first"
+     }
+    ],
+    "recommendation": "a"
+   }
+  }
+ ],
+ "failures": []
+}

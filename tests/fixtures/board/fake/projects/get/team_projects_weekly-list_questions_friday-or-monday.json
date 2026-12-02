@@ -1,0 +1,30 @@
+{
+ "schema": "board/get-report/v2",
+ "data": [
+  {
+   "location": {
+    "display": "/team/projects/weekly-list/questions/friday-or-monday"
+   },
+   "record": {
+    "$type": "plans/question/v2",
+    "by": {
+     "session": "local_0a1b"
+    },
+    "status": "open",
+    "question": "Does the list publish on Friday or Monday?",
+    "asked": "2026-11-22T23:30:00Z",
+    "options": [
+     {
+      "id": "friday",
+      "text": "Friday"
+     },
+     {
+      "id": "monday",
+      "text": "Monday"
+     }
+    ]
+   }
+  }
+ ],
+ "failures": []
+}

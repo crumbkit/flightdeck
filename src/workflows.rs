@@ -230,7 +230,7 @@ impl Board {
 
     /// Returns the file name of the program, for a failure that names it,
     /// so a reply never holds a directory of the person's machine.
-    fn shown(&self) -> String {
+    pub(crate) fn shown(&self) -> String {
         self.program.as_ref().map_or_else(
             || BOARD.to_owned(),
             |program| {
@@ -244,9 +244,31 @@ impl Board {
         )
     }
 
+    /// Returns the budget of a call that starts now.
+    pub(crate) fn budget(&self) -> spawn::BoardBudget {
+        self.limits.start()
+    }
+
+    /// Runs `write` within [`spawn::WRITE_TIME_LIMIT`] until `stop`, or
+    /// returns `None` when Board cannot be looked up.
+    pub(crate) fn write(
+        &self,
+        write: &spawn::BoardWrite,
+        stop: &Cancel,
+    ) -> Option<Result<Finished, SpawnError>> {
+        let program = self.program.as_ref()?;
+        Some(spawn::run_board_write(
+            program,
+            &self.at,
+            write,
+            spawn::WRITE_TIME_LIMIT,
+            stop,
+        ))
+    }
+
     /// Runs `queries` within `budget` and returns each one's result in
     /// order, or the error of a Board that cannot be looked up.
-    fn run(
+    pub(crate) fn run(
         &self,
         queries: &[BoardQuery],
         budget: spawn::BoardBudget,
@@ -1063,7 +1085,7 @@ fn limit_passed(graph: &WorkflowGraph) -> Option<String> {
 
 /// Why a query gave no document of the kind it asks for.
 #[derive(Debug)]
-enum Answer {
+pub(crate) enum Answer {
     /// Board did not start.
     Missing,
     /// Board printed a failure document, or flightdeck's words for a query
@@ -1109,7 +1131,7 @@ impl Answer {
 
 /// Reads the document whose schema id is `schema` from a query's result,
 /// or says why there is none.
-fn read<T: DeserializeOwned>(
+pub(crate) fn read<T: DeserializeOwned>(
     result: Option<Result<Finished, SpawnError>>,
     schema: &str,
 ) -> Result<T, Answer> {

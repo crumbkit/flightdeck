@@ -1,8 +1,10 @@
 #!/bin/sh
-# A fake board for the workflows tests. It answers the two queries and the
-# log that flightdeck runs with the documents beside it, as Board prints
-# them with --json. make.py writes them. Every change, commit and title in
-# them is invented.
+# A fake board for the workflows and projects tests. It answers the two
+# queries and the log that flightdeck runs, `projects list`,
+# `projects show --path` and `get` of a question, with the documents beside it, as Board prints
+# them with --json. make.py and projects.py write them. Every project,
+# change, commit and title in them is invented. It answers each command
+# that a project page's button runs with a plugin call's report.
 #
 # These variables change what it does:
 #
@@ -13,7 +15,32 @@
 # - FAKE_BOARD_GRAPHS names a query report that answers the graphs query in
 #   place of graphs.json.
 # - FAKE_BOARD_SLEEP=<seconds> waits that long before it answers.
+# - FAKE_BOARD_PROJECTS=missing answers `projects` as a Board without the
+#   projects plugin: a usage failure and exit code 2.
+# - FAKE_BOARD_REFUSE=<code> answers each button's command with a failure
+#   of that code and exit code 1.
+# - FAKE_BOARD_APPROVE=<state> answers `changes approve` as Board does when
+#   it exits 0, with the approval's state: asked, refused or approved, the
+#   default, or any other word; `none` leaves the state out. The reply
+#   names the change, its plan, the attached answer and the effect that
+#   asks the owner.
+# - FAKE_BOARD_NOW=1 moves every time in the projects documents so that
+#   2026-11-23T01:30:00Z, when the artboards were drawn, is now.
+# - FAKE_BOARD_STATE=<dir> answers the first show of a project that has a
+#   <name>_first.json with that document, and later shows with <name>.json,
+#   as a Board whose plans plugin answered once and then timed out. It
+#   keeps a marker per project in <dir>.
 here=$(dirname "$0")
+
+# Prints the document $1, with its times moved to now when FAKE_BOARD_NOW
+# is set.
+emit() {
+  if [ -n "${FAKE_BOARD_NOW:-}" ]; then
+    python3 "$here/shift.py" <"$1"
+  else
+    cat "$1"
+  fi
+}
 
 if [ -n "${FAKE_BOARD_LOG:-}" ]; then
   echo "$*" >>"$FAKE_BOARD_LOG"
@@ -50,8 +77,56 @@ log)
     echo '{"schema":"board/log-report/v2","data":[],"truncated":false,"summary":{"at":"c0ffee0000000000000000000000000000000000","walked":40,"complete":true,"location":null}}'
   fi
   ;;
+projects)
+  if [ "${FAKE_BOARD_PROJECTS:-}" = missing ]; then
+    echo '{"schema":"board/failure/v1","code":"board::cli::usage","message":"unrecognized subcommand '"'"'projects'"'"'","fields":{"subcommand":"projects"},"recovery":{"kind":"run","call":"board -h"}}'
+    exit 2
+  fi
+  case "$2" in
+  list) emit "$here/projects/list.json" ;;
+  show)
+    key=$(printf '%s' "${4#/}" | sed -e 's|projects/||' -e 's|\.md$||' | tr / _)
+    if [ -n "${FAKE_BOARD_STATE:-}" ] && [ -f "$here/projects/${key}_first.json" ] &&
+      [ ! -e "$FAKE_BOARD_STATE/$key-shown" ]; then
+      : >"$FAKE_BOARD_STATE/$key-shown"
+      emit "$here/projects/${key}_first.json"
+    elif [ -f "$here/projects/$key.json" ]; then
+      emit "$here/projects/$key.json"
+    else
+      echo '{"schema":"board/failure/v1","code":"board::path::not_found","message":"nothing is at '"$4"'","recovery":{"kind":"run","call":"board ls /projects"}}'
+      exit 1
+    fi
+    ;;
+  *) write=1 ;;
+  esac
+  ;;
+get)
+  key=$(printf '%s' "${2#/}" | tr / _)
+  if [ -f "$here/projects/get/$key.json" ]; then
+    cat "$here/projects/get/$key.json"
+  else
+    echo '{"schema":"board/failure/v1","code":"board::path::not_found","message":"nothing is at '"$2"'","recovery":{"kind":"run","call":"board ls /"}}'
+    exit 1
+  fi
+  ;;
+plans | changes | tasks | github | mount) write=1 ;;
 *)
   echo '{"schema":"board/failure/v1","code":"board::cli::usage","message":"the fake board answers query and log only","recovery":{"kind":"hint","text":"run query or log"}}'
   exit 2
   ;;
 esac
+if [ -n "${write:-}" ]; then
+  if [ -n "${FAKE_BOARD_REFUSE:-}" ]; then
+    echo '{"schema":"board/failure/v1","code":"'"$FAKE_BOARD_REFUSE"'","message":"the fake board refuses '"$1 $2"'","recovery":{"kind":"retry"}}'
+    exit 1
+  fi
+  if [ "$1 $2" = "changes approve" ]; then
+    state=',"state":"'"${FAKE_BOARD_APPROVE:-approved}"'"'
+    if [ "${FAKE_BOARD_APPROVE:-}" = none ]; then
+      state=''
+    fi
+    echo '{"schema":"board/call-report/v2","data":{"capability":"approve","output":{"path":"'"$4"'","plan":"'"$4"'/plans/20261121T2310Z.md","answer":"/projects/board/answers/typed-refs-plan","effect":"20261202T0105Z-7c3e"'"$state"'}}}'
+    exit 0
+  fi
+  echo '{"schema":"board/call-report/v2","data":{"capability":"'"$2"'","output":{"done":true}}}'
+fi

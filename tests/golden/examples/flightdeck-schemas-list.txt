@@ -4,6 +4,8 @@ flightdeck/workspaces-list/v1        output  document  Each local mxv workspace 
 flightdeck/workspaces-show/v1        output  document  One local mxv workspace with each checkout's branch, commit and changes, and each unit's state, ports and routes.
 flightdeck/workflows-list/v1         output  document  Each workflow graph record under /workflow-graphs/ in the board, with its title, subject, node count and whether Flightdeck draws it.
 flightdeck/workflows-show/v1         output  document  One workflow graph with its problems, the live records each binding places on it, its earlier readings and whether its subject changed since.
+flightdeck/projects-list/v1          output  document  Each project of the board and its nested boards, grouped by realm with each child after its parent, and the counts of what waits on the owner.
+flightdeck/projects-show/v1          output  document  One project with its repositories, task tree, questions, decisions, answers, changes and child projects as Board sends them, and the headline that says what waits on the owner.
 flightdeck/plugin-install/v1         output  document  Where the flightdeck Board plugin was written, and whether it replaced an earlier one.
 flightdeck/compliance/v1             output  document  Each repository's report as a column and each rule and suite as a row, with each cell's state, each group's roll-up and where each repository differs from the imposed rule set.
 flightdeck/compliance-fetched/v1     output  document  Each repository the config names, failed ones first, with what the fetch wrote for it: its newest run, the run its report came from and the commits since, or why it failed.

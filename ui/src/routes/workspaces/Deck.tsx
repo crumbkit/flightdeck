@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { cn } from "cn";
 import { lazy, type ReactNode, Suspense, useState } from "react";
 import { ApiError } from "@/api/client";
+import { projectsQuery } from "@/api/projects";
 import { workflowsQuery } from "@/api/workflows";
 import { workspacesQuery } from "@/api/workspaces";
 import { hrefOf, type Place } from "@/lib/place";
@@ -15,6 +16,9 @@ import { Workspaces } from "./Workspaces";
 // The Workflows page loads in its own file the first time it shows, so the
 // workspaces pages stay within their size budget.
 const Workflows = lazy(() => import("@/routes/workflows/Workflows"));
+
+// The project pages load in their own file the first time one shows.
+const Projects = lazy(() => import("@/routes/projects/Projects"));
 
 /**
  * One link of the rail, filled when it names what is on screen, with an
@@ -31,7 +35,7 @@ function RailLink({
   href: string;
   on: boolean;
   current?: "page" | "true";
-  count?: number | undefined;
+  count?: number | string | undefined;
   children: ReactNode;
 }) {
   return (
@@ -49,8 +53,15 @@ function RailLink({
   );
 }
 
-/** The page of `place`: the Workflows page, one workspace or the workspaces list. */
+/** The page of `place`: a project page, the Workflows page, one workspace or the workspaces list. */
 function Page({ place, onSignedOut }: { place: Place; onSignedOut: () => void }) {
+  if (place.view === "projects" || place.view === "project") {
+    return (
+      <Suspense fallback={<Loading />}>
+        <Projects place={place} onSignedOut={onSignedOut} />
+      </Suspense>
+    );
+  }
   if (place.view === "workflows") {
     return (
       <Suspense fallback={<Loading />}>
@@ -64,7 +75,7 @@ function Page({ place, onSignedOut }: { place: Place; onSignedOut: () => void })
   return <Workspaces onSignedOut={onSignedOut} />;
 }
 
-/** Returns whether `error` is the list's answer that the board program will not start. */
+/** Returns whether `error` is a list's answer that the board program will not start. */
 function boardWillNotStart(error: Error | null): boolean {
   return (
     error instanceof ApiError &&
@@ -91,13 +102,18 @@ type Props = {
  * page's last answer, so the One workspace page does not ask mxv about
  * every workspace. The Workflows entry shows, with the number of graphs,
  * when the server reads a board, until the list says that the board
- * program will not start. On a phone the Workflows page keeps the rail
+ * program will not start. The Projects entry comes first, with the number
+ * of questions that wait on you, on the same terms. On a phone the Workflows page keeps the rail
  * behind a Views button.
  */
 export default function Deck({ place, tool, board, onSignedOut }: Props) {
   const list = useQuery({ ...workspacesQuery(), enabled: false });
   const graphs = useQuery({ ...workflowsQuery(), enabled: board });
+  const projects = useQuery({ ...projectsQuery(), enabled: board });
   const startsBoard = board && !boardWillNotStart(graphs.error);
+  const listsProjects = board && !boardWillNotStart(projects.error);
+  const forYou = projects.data?.summary.questions;
+  const onProjects = place.view === "projects" || place.view === "project";
   const count = list.data?.summary.workspaces;
   const listHref = hrefOf({ view: "workspaces" });
   const workflows = place.view === "workflows";
@@ -134,7 +150,16 @@ export default function Deck({ place, tool, board, onSignedOut }: Props) {
           <Label>
             <span className="px-2">View</span>
           </Label>
-          <RailLink href={listHref} on={!workflows} count={count}>
+          {listsProjects && (
+            <RailLink
+              href={hrefOf({ view: "projects", board: null, status: null })}
+              on={onProjects}
+              count={forYou === undefined ? undefined : `${forYou} for you`}
+            >
+              Projects
+            </RailLink>
+          )}
+          <RailLink href={listHref} on={!workflows && !onProjects} count={count}>
             Workspaces
           </RailLink>
           {startsBoard && (

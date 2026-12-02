@@ -1489,3 +1489,439 @@ fn the_deck_answers_at_once_while_a_slow_workflows_query_holds_the_turn() {
         Then::Wait
     });
 }
+
+// The projects routes, `GET /api/projects`, `GET /api/projects/<name>` and
+// `POST /api/projects/actions`, against the fake board in
+// tests/fixtures/board/fake.
+
+/// Returns the golden document `name` of tests/golden/projects/, which
+/// tests/projects.rs keeps equal to what the commands print.
+#[cfg(unix)]
+fn projects_golden(name: &str) -> Value {
+    let golden = std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/golden/projects")
+            .join(name),
+    )
+    .unwrap();
+    serde_json::from_slice(&golden).unwrap()
+}
+
+#[cfg(unix)]
+#[test]
+fn the_projects_routes_send_the_documents_that_projects_list_and_show_print() {
+    serving(Setup::without_tool(), |running| {
+        let token = running.token();
+
+        let list = get(running, "/api/projects", &token);
+        let show = get(running, "/api/projects/board", &token);
+        let nested = get(running, "/api/projects/weekly-list?board=%2Fteam", &token);
+
+        assert_eq!((list.status, show.status, nested.status), (200, 200, 200));
+        assert_eq!(list.json(), projects_golden("list.json"));
+        assert_eq!(show.json(), projects_golden("show-board.json"));
+        assert_eq!(
+            nested.json()["data"]["project"]["path"],
+            "/team/projects/weekly-list.md"
+        );
+        Then::Stop
+    });
+}
+
+#[cfg(unix)]
+#[test]
+fn the_api_refuses_a_project_name_that_is_not_a_slug_before_board_runs() {
+    let directory = tempfile::tempdir().unwrap();
+    let log = directory.path().join("runs");
+    let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
+    serving(setup, |running| {
+        let token = running.token();
+
+        for path in [
+            "/api/projects/Board",
+            "/api/projects/-rf",
+            "/api/projects/a%2Fb",
+            "/api/projects/..",
+            "/api/projects/board?board=team",
+            "/api/projects/board?board=%2F..%2Fx",
+            "/api/projects/board?board=%2Fte%41m",
+        ] {
+            let reply = get(running, path, &token);
+
+            assert_eq!(reply.status, 422, "{path}");
+            assert_eq!(reply.code(), "flightdeck::projects::name", "{path}");
+        }
+        Then::Stop
+    });
+    assert!(!log.exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_project_with_no_record_gets_404_and_a_board_without_the_plugin_gets_502() {
+    serving(
+        Setup::without_tool().board_env("FAKE_BOARD_PROJECTS", "missing"),
+        |running| {
+            let token = running.token();
+
+            let reply = get(running, "/api/projects", &token);
+
+            assert_eq!(reply.status, 502);
+            assert_eq!(reply.code(), "flightdeck::projects::no_plugin");
+            Then::Stop
+        },
+    );
+    serving(Setup::without_tool(), |running| {
+        let token = running.token();
+
+        let reply = get(running, "/api/projects/no-such-project", &token);
+
+        assert_eq!(reply.status, 404);
+        assert_eq!(reply.code(), "flightdeck::projects::not_found");
+        Then::Stop
+    });
+}
+
+#[cfg(unix)]
+#[test]
+fn a_button_runs_its_board_command_and_an_approving_answer_asks_changes_approve() {
+    let directory = tempfile::tempdir().unwrap();
+    let log = directory.path().join("runs");
+    let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
+    serving(setup, |running| {
+        let token = running.token();
+        let answer = json!({
+            "action": "answer",
+            "question": "/projects/board/questions/typed-refs-plan",
+            "option": "a",
+            "approves": "/changes/a-task-names-its-records-in-a-typed-refs-list",
+        });
+
+        let reply = Call::post(running.port, "/api/projects/actions", &answer.to_string())
+            .bearer(&token)
+            .send(running.port);
+
+        assert_eq!(reply.status, 200, "{}", reply.json());
+        let argv: Vec<String> = reply.json()["steps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|step| {
+                step["argv"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|word| word.as_str().unwrap())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+            .collect();
+        assert_eq!(
+            argv,
+            [
+                "board plans answer --path /projects/board/questions/typed-refs-plan --option a",
+                "board changes approve --path /changes/a-task-names-its-records-in-a-typed-refs-list",
+            ]
+        );
+        Then::Stop
+    });
+    // `board get` of the question, then the answer and the approval.
+    let runs = std::fs::read_to_string(&log).unwrap();
+    assert_eq!(runs.lines().count(), 3, "{runs}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_button_body_that_is_no_action_gets_422_and_starts_no_board() {
+    let directory = tempfile::tempdir().unwrap();
+    let log = directory.path().join("runs");
+    let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
+    serving(setup, |running| {
+        let token = running.token();
+
+        for body in [
+            r#"{"action":"put","path":"/x"}"#,
+            r#"{"action":"claim","task":"/tasks/x.md","extra":1}"#,
+            r#"{"action":"claim","task":"tasks/x.md"}"#,
+            "not json",
+        ] {
+            let reply = Call::post(running.port, "/api/projects/actions", body)
+                .bearer(&token)
+                .send(running.port);
+
+            assert_eq!(reply.status, 422, "{body}");
+            assert_eq!(reply.code(), "flightdeck::projects::action", "{body}");
+        }
+        Then::Stop
+    });
+    assert!(!log.exists());
+}
+
+/// Sends `body` to `POST /api/projects/actions` with `token`.
+#[cfg(unix)]
+fn act(running: &Running<'_>, token: &str, body: &Value) -> Reply {
+    Call::post(running.port, "/api/projects/actions", &body.to_string())
+        .bearer(token)
+        .send(running.port)
+}
+
+/// Each button body that writes to the board, by the action it names.
+#[cfg(unix)]
+fn write_actions() -> Vec<(&'static str, Value)> {
+    vec![
+        (
+            "merge",
+            json!({"action": "merge", "change": "/changes/changes-open-within-budget"}),
+        ),
+        (
+            "remove_task",
+            json!({"action": "remove_task", "project": "/projects/board.md", "task": "/repos/notes-shared/tasks/tidy-the-plugin-index.md"}),
+        ),
+        (
+            "start_change",
+            json!({"action": "start_change", "mount": "/repos/board", "task": "/tasks/board-010-plan.md", "title": "Plan the release"}),
+        ),
+        (
+            "answer",
+            json!({"action": "answer", "question": "/projects/board/questions/ios-in-010", "option": "a"}),
+        ),
+        (
+            "approve",
+            json!({"action": "answer", "question": "/projects/board/questions/typed-refs-plan", "option": "a", "approves": "/changes/a-task-names-its-records-in-a-typed-refs-list"}),
+        ),
+        (
+            "claim",
+            json!({"action": "claim", "task": "/tasks/board-010-plan.md"}),
+        ),
+        (
+            "mount",
+            json!({"action": "mount", "repository": "/repositories/crumbkit/homebrew-tap"}),
+        ),
+    ]
+}
+
+#[cfg(unix)]
+#[test]
+fn a_read_only_server_refuses_each_board_write_with_403_and_starts_no_board() {
+    for (name, body) in write_actions() {
+        let directory = tempfile::tempdir().unwrap();
+        let log = directory.path().join("runs");
+        let setup = Setup::without_tool()
+            .read_only()
+            .board_env("FAKE_BOARD_LOG", log.as_os_str());
+        serving(setup, |running| {
+            let token = running.token();
+
+            let reply = act(running, &token, &body);
+
+            assert_eq!(reply.status, 403, "{name}: {}", reply.json());
+            assert_eq!(reply.code(), "flightdeck::projects::read_only", "{name}");
+            Then::Stop
+        });
+        assert!(!log.exists(), "{name} started Board");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_full_server_runs_each_board_write_that_a_read_only_one_refuses() {
+    for (name, body) in write_actions() {
+        let directory = tempfile::tempdir().unwrap();
+        let log = directory.path().join("runs");
+        let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
+        serving(setup, |running| {
+            let token = running.token();
+
+            let reply = act(running, &token, &body);
+
+            assert_eq!(reply.status, 200, "{name}: {}", reply.json());
+            assert!(reply.json()["steps"][0]["ok"].as_bool().unwrap(), "{name}");
+            Then::Stop
+        });
+        let runs = std::fs::read_to_string(&log).unwrap();
+        assert!(
+            runs.lines().any(|line| !line.contains(" get ")),
+            "{name} ran no Board write: {runs}"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_read_only_server_still_shows_a_changes_next_step() {
+    let directory = tempfile::tempdir().unwrap();
+    let log = directory.path().join("runs");
+    let setup = Setup::without_tool()
+        .read_only()
+        .board_env("FAKE_BOARD_LOG", log.as_os_str());
+    serving(setup, |running| {
+        let token = running.token();
+
+        let reply = act(
+            running,
+            &token,
+            &json!({"action": "next", "change": "/changes/changes-open-within-budget"}),
+        );
+
+        assert_eq!(reply.status, 200, "{}", reply.json());
+        Then::Stop
+    });
+    let runs = std::fs::read_to_string(&log).unwrap();
+    assert!(runs.contains("changes next"), "{runs}");
+}
+
+#[cfg(unix)]
+#[test]
+fn an_approve_of_a_change_that_only_an_options_text_mentions_is_refused_before_any_write() {
+    let directory = tempfile::tempdir().unwrap();
+    let log = directory.path().join("runs");
+    let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
+    serving(setup, |running| {
+        let token = running.token();
+
+        // Option b of this question reads "No, rework
+        // /changes/typed-refs-rework first" and approves nothing; option a
+        // approves the plan of a-task-names-its-records-in-a-typed-refs-list.
+        for (option, approves) in [
+            ("b", "/changes/typed-refs-rework"),
+            ("a", "/changes/typed-refs-rework"),
+        ] {
+            let reply = act(
+                running,
+                &token,
+                &json!({"action": "answer", "question": "/projects/board/questions/typed-refs-rework", "option": option, "approves": approves}),
+            );
+
+            assert_eq!(reply.status, 422, "{option}: {}", reply.json());
+            assert_eq!(reply.code(), "flightdeck::projects::action", "{option}");
+        }
+        Then::Stop
+    });
+    let runs = std::fs::read_to_string(&log).unwrap_or_default();
+    assert!(
+        runs.lines().all(|line| line.contains(" get ")),
+        "a write ran: {runs}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn an_approve_of_the_change_the_chosen_options_approves_field_names_runs() {
+    let directory = tempfile::tempdir().unwrap();
+    let log = directory.path().join("runs");
+    let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
+    serving(setup, |running| {
+        let token = running.token();
+
+        let reply = act(
+            running,
+            &token,
+            &json!({"action": "answer", "question": "/projects/board/questions/typed-refs-rework", "option": "a", "approves": "/changes/a-task-names-its-records-in-a-typed-refs-list"}),
+        );
+
+        assert_eq!(reply.status, 200, "{}", reply.json());
+        assert_eq!(reply.json()["steps"].as_array().unwrap().len(), 2);
+        Then::Stop
+    });
+    let runs = std::fs::read_to_string(&log).unwrap();
+    assert!(
+        runs.contains(
+            "changes approve --path /changes/a-task-names-its-records-in-a-typed-refs-list"
+        ),
+        "{runs}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn an_approval_passes_boards_state_through_to_the_page() {
+    for state in ["asked", "refused", "approved", "expired", "none"] {
+        let setup = Setup::without_tool().board_env("FAKE_BOARD_APPROVE", state);
+        serving(setup, |running| {
+            let token = running.token();
+
+            let reply = act(
+                running,
+                &token,
+                &json!({"action": "answer", "question": "/projects/board/questions/typed-refs-plan", "option": "a", "approves": "/changes/a-task-names-its-records-in-a-typed-refs-list"}),
+            );
+
+            assert_eq!(reply.status, 200, "{state}: {}", reply.json());
+            let approve = &reply.json()["steps"][1];
+            if state == "none" {
+                assert_eq!(approve["output"].get("state"), None, "{approve}");
+            } else {
+                assert_eq!(approve["output"]["state"], state, "{approve}");
+            }
+            assert_eq!(
+                approve["output"]["path"],
+                "/changes/a-task-names-its-records-in-a-typed-refs-list"
+            );
+            assert_eq!(approve["output"]["effect"], "20261202T0105Z-7c3e");
+            assert_eq!(
+                approve["output"]["answer"],
+                "/projects/board/answers/typed-refs-plan"
+            );
+            // Only an asked or approved approval is a success, for any
+            // caller of the route; a refusal, a state flightdeck does not
+            // know and no state are not.
+            let ok = state == "asked" || state == "approved";
+            assert_eq!(approve["ok"], ok, "{approve}");
+            match state {
+                "refused" => assert_eq!(approve["code"], "board::settings::refused"),
+                "expired" | "none" => {
+                    assert_eq!(approve["code"], "flightdeck::projects::approve_state");
+                }
+                _ => assert_eq!(approve["code"], Value::Null),
+            }
+            Then::Stop
+        });
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn the_fake_board_moves_its_times_to_now_when_asked() {
+    let setup = Setup::without_tool().board_env("FAKE_BOARD_NOW", "1");
+    serving(setup, |running| {
+        let token = running.token();
+
+        let show = get(running, "/api/projects/board", &token);
+
+        let last = show.json()["data"]["last_activity"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let at: jiff::Timestamp = last.parse().unwrap();
+        let age = jiff::Timestamp::now().as_second() - at.as_second();
+        // The board project's last activity is 12 minutes before the
+        // artboards' moment.
+        assert!((11 * 60..=13 * 60).contains(&age), "{last} is {age} s old");
+        Then::Stop
+    });
+}
+
+// The fake board keeps its marker under a path a Windows shell may not
+// write, as the other tests that hand it a scratch path do.
+#[cfg(unix)]
+#[test]
+fn the_fake_board_answers_the_first_poll_of_a_project_and_then_fails_its_questions_when_asked() {
+    let state = tempfile::tempdir().unwrap();
+    let setup = Setup::without_tool().board_env("FAKE_BOARD_STATE", state.path().as_os_str());
+    serving(setup, |running| {
+        let token = running.token();
+
+        let first = get(running, "/api/projects/flightdeck", &token);
+        let second = get(running, "/api/projects/flightdeck", &token);
+
+        assert_eq!(
+            first.json()["data"]["questions"].as_array().map(Vec::len),
+            Some(2)
+        );
+        assert_eq!(
+            second.json()["data"]["questions"]["unavailable"],
+            "plans::open::timeout"
+        );
+        Then::Stop
+    });
+}

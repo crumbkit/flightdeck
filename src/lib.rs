@@ -17,6 +17,7 @@ pub mod model;
 mod open;
 pub mod opener;
 pub mod plugin;
+pub mod projects;
 pub mod runner;
 pub mod server;
 pub mod spawn;
@@ -33,8 +34,8 @@ use starmap::Env as _;
 pub use crate::cli::{Cli, TOOL};
 use crate::cli::{
     CommandsCommand, CompletionCommand, ComplianceBuildArgs, ComplianceCommand,
-    ComplianceFetchArgs, EnvironmentVerb, PluginCommand, Resource, SKILL, SchemasCommand,
-    SelfCommand, WorkflowsCommand, WorkspacesCommand,
+    ComplianceFetchArgs, EnvironmentVerb, PluginCommand, ProjectsCommand, Resource, SKILL,
+    SchemasCommand, SelfCommand, WorkflowsCommand, WorkspacesCommand,
 };
 use crate::environment::Environment;
 pub use crate::open::{ENVIRONMENT_INVALID, OpenError, SERVER_FAILED, TOOL_SEARCH_PATH};
@@ -46,6 +47,7 @@ pub const CODES: &[&[crumbkit::Code<'static>]] = &[
     model::LoadError::CODES,
     OpenError::CODES,
     plugin::InstallError::CODES,
+    projects::ProjectsError::CODES,
     runner::RunFailure::CODES,
     runner::EndFailure::CODES,
     workflows::WorkflowsError::CODES,
@@ -76,6 +78,7 @@ where
         Resource::Open(args) => open::run(&mut run, &args, vars),
         Resource::Workspaces { command } => workspaces_command(run, &command, vars),
         Resource::Workflows { command } => workflows_command(run, &command, vars),
+        Resource::Projects { command } => projects_command(run, &command, vars),
         Resource::Plugin { command } => plugin_command(run, &command, vars),
         Resource::Compliance {
             command: ComplianceCommand::Build(args),
@@ -254,6 +257,49 @@ fn workflows_command(
         WorkflowsCommand::Show(args) => {
             let result = workflows::show(&board, &args.slug, &stop).map(crumbkit::Prose::new);
             crumbkit::finish(run, workflows::WORKFLOWS_SHOW, result)
+        }
+    }
+}
+
+/// Runs `flightdeck projects list` or `show` against the Board that
+/// `FLIGHTDECK_BOARD_PROGRAM` names, or `board` on `PATH`, on the board
+/// that `FLIGHTDECK_BOARD` names, or the personal board, and prints its
+/// document.
+fn projects_command(
+    mut run: crumbkit::Run,
+    command: &ProjectsCommand,
+    vars: &[(OsString, OsString)],
+) -> ExitCode {
+    let environment = match Environment::from_vars(vars.iter().cloned()) {
+        Ok(environment) => environment,
+        Err(error) => {
+            return run.fail(
+                &mut crumbkit::Sink::standard(),
+                &OpenError::Environment(error),
+            );
+        }
+    };
+    let launch = open::launch_directory();
+    let board = workflows::Board::at_launch(
+        environment.board_program(),
+        environment.board(),
+        launch.as_deref(),
+        environment.path(),
+    );
+    let stop = crumbkit_process::Cancel::new();
+    match command {
+        ProjectsCommand::List => {
+            let result = projects::list(&board, &stop).map(projects::ProjectsList::listing);
+            crumbkit::finish(run, projects::PROJECTS_LIST, result)
+        }
+        ProjectsCommand::Show(args) => {
+            let mount = args
+                .mount
+                .clone()
+                .unwrap_or_else(projects::BoardMount::root);
+            let result =
+                projects::show(&board, &mount, &args.name, &stop).map(crumbkit::Prose::new);
+            crumbkit::finish(run, projects::PROJECTS_SHOW, result)
         }
     }
 }

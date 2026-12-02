@@ -1,0 +1,45 @@
+List the projects by realm with what waits on you in each
+
+Usage: flightdeck projects list [OPTIONS]
+
+Options:
+      --json
+          Print the result as a JSON document. The default prints text.
+
+      --fields <FIELD>
+          Print only these comma-separated fields, in this order. The default prints the compact columns.
+
+      --long
+          Add the long columns after the compact ones. The default prints only the compact columns.
+
+      --full
+          With --json, print every field of every row. The default prints only the fields of the columns.
+
+      --no-input
+          Fail instead of asking a question
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Examples:
+  flightdeck projects list
+          List the projects of the personal board and its nested boards
+
+  flightdeck projects list --json --full
+          Print the document that the Projects page and the rail's count read
+
+Columns:
+  name        The project's name.
+  status      the owner's intent.
+  open_tasks  The open tasks.
+  questions   The questions waiting on the owner.
+  changes     The open changes, or null until changes name their project.
+  title       What the project is for.
+
+Columns that --long adds:
+  board          The mount of the board that holds it, `/` for the board itself.
+  realm          The realm's path, which heads the project's card.
+  depth          How far below the realm the row sits: 0 for the realm itself.
+  last_activity  When something in the project last changed, or null.
+
+Effects: read-only, closed-world.

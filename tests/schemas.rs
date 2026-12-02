@@ -347,6 +347,21 @@ fn the_workflows_documents_match_the_schemas_that_flightdeck_publishes() {
     }
 }
 
+#[test]
+fn the_projects_documents_match_the_schemas_that_flightdeck_publishes() {
+    // The documents are the golden output of tests/projects.rs.
+    for (schema, document) in [
+        ("flightdeck-projects-list-v1", "list"),
+        ("flightdeck-projects-show-v1", "show-board"),
+        ("flightdeck-projects-show-v1", "show-flightdeck"),
+    ] {
+        assert_valid(
+            &checked_in(&format!("tests/golden/schemas/{schema}.json")),
+            &checked_in(&format!("tests/golden/projects/{document}.json")),
+        );
+    }
+}
+
 /// Runs the pinned Board with `args` in `board`, with every XDG directory
 /// under `home`, and returns what it printed.
 #[cfg(unix)]

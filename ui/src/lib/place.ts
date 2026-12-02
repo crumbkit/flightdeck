@@ -1,9 +1,17 @@
 import { useSyncExternalStore } from "react";
 
+/** The pages of one project: the project itself and a page per section. */
+export const projectPages = ["show", "tasks", "changes", "questions"] as const;
+export type ProjectPage = (typeof projectPages)[number];
+
 /**
  * Where the page is: the start, which is the tool's page when flightdeck
  * holds a tool and the workspaces list otherwise, the workspaces list, one
- * workspace, or the Workflows page. The Workflows page names a graph by
+ * workspace, the Projects page, one project's pages, or the Workflows page.
+ * The Projects page keeps its Board and Status filters, and a project's
+ * pages name the nested board that holds the project, `null` for the board
+ * itself, and what is selected: a task's or a question's path. The
+ * Workflows page names a graph by
  * its slug, or the first graph when it names none, and may name what is
  * selected: a node's id, a group's id or a change's path, the last for a
  * change page's link. The address's fragment holds it, so the browser's
@@ -13,7 +21,46 @@ export type Place =
   | { view: "start" }
   | { view: "workspaces" }
   | { view: "workspace"; name: string }
-  | { view: "workflows"; slug: string | null; selected: string | null };
+  | { view: "workflows"; slug: string | null; selected: string | null }
+  | { view: "projects"; board: string | null; status: string | null }
+  | {
+      view: "project";
+      name: string;
+      board: string | null;
+      page: ProjectPage;
+      selected: string | null;
+    };
+
+const projectsPrefix = "#/projects";
+
+const slug = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/** Returns the value of `key` in `query`, or null when it is absent or empty. */
+function param(query: URLSearchParams, key: string): string | null {
+  const value = query.get(key);
+  return value === null || value === "" ? null : value;
+}
+
+/** Returns the place of the fragment's rest after `#/projects`. */
+function projectsOf(rest: string): Place {
+  const [path = "", text = ""] = rest.split("?", 2);
+  const query = new URLSearchParams(text);
+  const board = param(query, "board");
+  const [name = "", page = "show"] = path.replace(/^\//, "").split("/", 2);
+  if (name === "" || !slug.test(name)) {
+    return { view: "projects", board, status: param(query, "status") };
+  }
+  const known = projectPages.find((each) => each === page) ?? "show";
+  return { view: "project", name, board, page: known, selected: param(query, "selected") };
+}
+
+/** Returns `path` with the query of the non-null `values`. */
+function withQuery(path: string, values: Record<string, string | null>): string {
+  const kept = Object.entries(values).filter(
+    (entry): entry is [string, string] => entry[1] !== null,
+  );
+  return kept.length === 0 ? path : `${path}?${new URLSearchParams(kept).toString()}`;
+}
 
 const prefix = "#/workspaces";
 
@@ -22,17 +69,21 @@ const workflowsPrefix = "#/workflows";
 /** Returns the Workflows place of the fragment's rest after `#/workflows`. */
 function workflowsOf(rest: string): Place {
   const [path = "", query = ""] = rest.split("?", 2);
-  const slug = path.replace(/^\//, "");
+  const name = path.replace(/^\//, "");
   const selected = new URLSearchParams(query).get("selected");
   return {
     view: "workflows",
-    slug: /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) ? slug : null,
+    slug: slug.test(name) ? name : null,
     selected: selected === "" ? null : selected,
   };
 }
 
 /** Returns the place that the fragment `hash` names. */
 export function placeOf(hash: string): Place {
+  const projects = /^#\/projects([/?].*)?$/.exec(hash);
+  if (projects !== null) {
+    return projectsOf(projects[1] ?? "");
+  }
   const workflows = /^#\/workflows([/?].*)?$/.exec(hash);
   if (workflows !== null) {
     return workflowsOf(workflows[1] ?? "");
@@ -51,6 +102,16 @@ export function placeOf(hash: string): Place {
 
 /** Returns the fragment of `place`, for a link's `href`. */
 export function hrefOf(place: Place): string {
+  if (place.view === "projects") {
+    return withQuery(projectsPrefix, { board: place.board, status: place.status });
+  }
+  if (place.view === "project") {
+    const page = place.page === "show" ? "" : `/${place.page}`;
+    return withQuery(`${projectsPrefix}/${place.name}${page}`, {
+      board: place.board,
+      selected: place.selected,
+    });
+  }
   if (place.view === "workflows") {
     const path = place.slug === null ? workflowsPrefix : `${workflowsPrefix}/${place.slug}`;
     return place.selected === null

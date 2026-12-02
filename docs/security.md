@@ -66,8 +66,8 @@ neither of them.
   command and its values, confirmations, programs that a command runs, and
   the run's directory.
 - [Guards on the read-only routes and the Board plugin](security/guards-read.md):
-  the workspaces, workflows, choices and weight routes, and `flightdeck
-  plugin`.
+  the workspaces, workflows, projects, choices and weight routes, the
+  projects buttons, and `flightdeck plugin`.
 - [The run routes](security/run-routes.md): each route's body and reply,
   the failure codes and the stream's events.
 - [The choices route](security/choices-route.md): what the IDs chooser's

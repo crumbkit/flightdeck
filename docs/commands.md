@@ -11,6 +11,7 @@ Start a local web page for a crumbkit tool
 - [`flightdeck open`](#flightdeck-open): Open a local web page of the mxv workspaces and a tool's commands
 - [`flightdeck workspaces`](#flightdeck-workspaces): Read the local mxv workspaces
 - [`flightdeck workflows`](#flightdeck-workflows): Read the workflow graphs of a board
+- [`flightdeck projects`](#flightdeck-projects): Read the projects of a board
 - [`flightdeck plugin`](#flightdeck-plugin): Install the flightdeck Board plugin, or answer Board's call of it
 - [`flightdeck compliance`](#flightdeck-compliance): Fetch the repositories' rules reports and build the compliance document
 - [`flightdeck commands`](#flightdeck-commands): Explore flightdeck's commands
@@ -181,6 +182,76 @@ Print the document that the Workflows page draws for the development flow.
 
 ```sh
 flightdeck workflows show development-flow --json
+```
+
+Effects: read-only, closed-world.
+
+## `flightdeck projects`
+
+Read the projects of a board
+
+### Commands
+
+- [`flightdeck projects list`](#flightdeck-projects-list): List the projects by realm with what waits on you in each
+- [`flightdeck projects show`](#flightdeck-projects-show): Show one project with its repositories, task tree, questions and changes
+
+## `flightdeck projects list`
+
+List the projects by realm with what waits on you in each
+
+### Examples
+
+List the projects of the personal board and its nested boards.
+
+```sh
+flightdeck projects list
+```
+
+Print the document that the Projects page and the rail's count read.
+
+```sh
+flightdeck projects list --json --full
+```
+
+### Columns
+
+- `name`: The project's name.
+- `status`: the owner's intent.
+- `open_tasks`: The open tasks.
+- `questions`: The questions waiting on the owner.
+- `changes`: The open changes, or null until changes name their project.
+- `title`: What the project is for.
+
+### Columns that `--long` adds
+
+- `board`: The mount of the board that holds it, `/` for the board itself.
+- `realm`: The realm's path, which heads the project's card.
+- `depth`: How far below the realm the row sits: 0 for the realm itself.
+- `last_activity`: When something in the project last changed, or null.
+
+Effects: read-only, closed-world.
+
+## `flightdeck projects show`
+
+Show one project with its repositories, task tree, questions and changes
+
+### Arguments
+
+- `<NAME>`: The project's name, as `flightdeck projects list` prints it. Required.
+- `--mount <MOUNT>`: The mount of the nested board that holds the project, such as /team; the board itself when left out
+
+### Examples
+
+Print the document that the page of the project board draws.
+
+```sh
+flightdeck projects show board --json
+```
+
+Show the project weekly-list of the board mounted at /team.
+
+```sh
+flightdeck projects show weekly-list --mount /team
 ```
 
 Effects: read-only, closed-world.

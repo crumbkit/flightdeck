@@ -1,0 +1,201 @@
+{
+ "schema": "board/call-report/v2",
+ "data": {
+  "capability": "show",
+  "output": {
+   "project": {
+    "path": "/projects/flightdeck.md",
+    "name": "flightdeck",
+    "title": "Flightdeck runs and inspects everything from one place",
+    "status": "active",
+    "reason": null,
+    "parent": "/projects/crumbverse.md",
+    "board": "/",
+    "realm": "/projects/crumbverse.md",
+    "ancestors": [
+     {
+      "path": "/projects/crumbverse.md",
+      "name": "crumbverse",
+      "title": "Crumbverse tools"
+     }
+    ],
+    "body": null
+   },
+   "repositories": [
+    {
+     "path": "/repositories/crumbkit/flightdeck",
+     "remote": "crumbkit/flightdeck",
+     "code": null,
+     "mounts": [
+      {
+       "path": "/repos/flightdeck",
+       "checkout": "/srv/checkouts/flightdeck",
+       "follow": null
+      }
+     ]
+    },
+    {
+     "path": "/repositories/crumbkit/jumpgate",
+     "remote": "crumbkit/jumpgate",
+     "code": null,
+     "mounts": []
+    }
+   ],
+   "children": [],
+   "tasks": [
+    {
+     "path": "/tasks/flightdeck-projects.md",
+     "title": "Flightdeck shows each project",
+     "status": "open",
+     "depth": 0,
+     "parent": null,
+     "through": null,
+     "code": null
+    },
+    {
+     "path": "/tasks/flightdeck-projects-list.md",
+     "title": "The Projects page lists every realm",
+     "status": "open",
+     "depth": 1,
+     "parent": "/tasks/flightdeck-projects.md",
+     "through": null,
+     "code": null
+    },
+    {
+     "path": "/tasks/flightdeck-projects-show.md",
+     "title": "The project page reads one call",
+     "status": "open",
+     "depth": 1,
+     "parent": "/tasks/flightdeck-projects.md",
+     "through": null,
+     "code": null
+    },
+    {
+     "path": "/tasks/flightdeck-phone.md",
+     "title": "The project pages fit a phone",
+     "status": "open",
+     "depth": 1,
+     "parent": "/tasks/flightdeck-projects.md",
+     "through": null,
+     "code": null
+    },
+    {
+     "path": "/tasks/flightdeck-workflows.md",
+     "title": "Flightdeck draws each workflow",
+     "status": "open",
+     "depth": 0,
+     "parent": null,
+     "through": null,
+     "code": null
+    },
+    {
+     "path": "/tasks/flightdeck-workflow-dots.md",
+     "title": "Each open change is a dot on its phase",
+     "status": "open",
+     "depth": 1,
+     "parent": "/tasks/flightdeck-workflows.md",
+     "through": null,
+     "code": null
+    },
+    {
+     "path": "/tasks/flightdeck-workflow-phone.md",
+     "title": "The run sheet fits a phone",
+     "status": "open",
+     "depth": 1,
+     "parent": "/tasks/flightdeck-workflows.md",
+     "through": null,
+     "code": null
+    },
+    {
+     "path": "/tasks/flightdeck-compliance.md",
+     "title": "Flightdeck shows each repository's rules",
+     "status": "open",
+     "depth": 0,
+     "parent": null,
+     "through": null,
+     "code": null
+    },
+    {
+     "path": "/tasks/flightdeck-compliance-runs.md",
+     "title": "Each run shows its failing rules",
+     "status": "open",
+     "depth": 1,
+     "parent": "/tasks/flightdeck-compliance.md",
+     "through": null,
+     "code": null
+    },
+    {
+     "path": "/repos/notes-shared/tasks/flightdeck-cost-card.md",
+     "title": null,
+     "status": null,
+     "depth": 0,
+     "parent": null,
+     "through": null,
+     "code": "board::ref::dangling"
+    }
+   ],
+   "questions": [
+    {
+     "path": "/projects/flightdeck/questions/project-page-surface",
+     "question": "Which surface hosts the project page?",
+     "asked": "2026-11-22T21:00:00Z",
+     "blocks": null,
+     "blocked_work": null,
+     "session": "session 2b7c",
+     "options": [
+      {
+       "id": "a",
+       "text": "Flightdeck"
+      },
+      {
+       "id": "b",
+       "text": "Board.app"
+      }
+     ],
+     "recommendation": "a",
+     "why": null
+    },
+    {
+     "path": "/projects/flightdeck/questions/eval-in-production",
+     "question": "What does an eval in production mean?",
+     "asked": "2026-11-22T22:10:00Z",
+     "blocks": null,
+     "blocked_work": null,
+     "session": "session 2b7c",
+     "options": [
+      {
+       "id": "a",
+       "text": "A suite run on the deployed build"
+      },
+      {
+       "id": "b",
+       "text": "Not yet decided"
+      }
+     ],
+     "recommendation": null,
+     "why": null
+    }
+   ],
+   "decisions": [],
+   "answers": [],
+   "records": [],
+   "changes": {
+    "unavailable": "projects::changes::unlinked"
+   },
+   "evals": {
+    "unavailable": "projects::evals::unlinked"
+   },
+   "workspaces": {
+    "unavailable": "projects::workspaces::unlinked"
+   },
+   "counts": {
+    "tasks_open": 9,
+    "tasks_done": 0,
+    "questions": 2,
+    "decisions": 0,
+    "changes": null
+   },
+   "last_activity": "2026-11-23T00:30:00Z"
+  }
+ }
+}

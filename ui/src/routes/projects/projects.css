@@ -1,0 +1,539 @@
+/* The layout of the project pages, in the measures of artboards 40 to 45.
+   It loads with the pages' own file, so it adds nothing to the first load.
+   Colours come from the roles in index.css. */
+
+.pj {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100%;
+  font-size: 14px;
+}
+
+.pj h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.pj-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pj-sub {
+  color: var(--muted-foreground);
+}
+
+.pj-cap {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.pj-lede {
+  font-size: 13px;
+  color: var(--foreground);
+}
+
+.pj-mono {
+  font-family: var(--mono);
+}
+
+.pj-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pj-between {
+  justify-content: space-between;
+}
+
+.pj-lab {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.pj-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.pj-cardhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pj-realm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pj-realm h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pj-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--pill);
+  background: var(--card);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.pj-chip-blue {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.pj-chip-amber {
+  border-color: var(--additive-soft);
+  background: var(--additive-soft);
+  color: var(--additive-ink);
+}
+
+.pj-chip-red {
+  border-color: var(--destructive-soft);
+  background: var(--destructive-soft);
+  color: var(--destructive-ink);
+}
+
+.pj-chip-green,
+.pj-chip-soft {
+  border-color: var(--read-only-soft);
+  background: var(--read-only-soft);
+  color: var(--read-only-ink);
+}
+
+.pj-chip-grey {
+  border-color: var(--hair);
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+.pj-ref {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--rail);
+  font: 12px var(--mono);
+  white-space: nowrap;
+}
+
+.pj-addr {
+  font: 12px var(--mono);
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.pj-code {
+  font: 12px var(--mono);
+  color: var(--additive-ink);
+}
+
+.pj-ghost,
+.pj-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  font: 13px var(--sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pj-ghost {
+  border: 1px solid var(--input);
+  background: var(--card);
+  color: var(--foreground);
+}
+
+.pj-ghost:hover {
+  background: var(--muted);
+}
+
+.pj-btn {
+  border: 0;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 500;
+}
+
+.pj-btn:hover {
+  background: var(--primary-hover);
+}
+
+.pj-ghost:disabled,
+.pj-btn:disabled {
+  border-color: transparent;
+  background: var(--muted);
+  color: var(--faint-foreground);
+  cursor: not-allowed;
+}
+
+.pj-seg {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.pj-seg button {
+  padding: 5px 10px;
+  border: 0;
+  border-right: 1px solid var(--border);
+  background: transparent;
+  color: var(--foreground);
+  font: 12px var(--sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pj-seg button:last-child {
+  border-right: 0;
+}
+
+.pj-seg button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-weight: 500;
+}
+
+.pj-field {
+  min-width: 240px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--foreground);
+  font: 13px var(--sans);
+}
+
+.pj-field::placeholder {
+  color: var(--muted-foreground);
+}
+
+.pj table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.pj th {
+  padding: 2px 8px 4px 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.pj td {
+  padding: 3px 8px 3px 0;
+  border-bottom: 1px solid var(--hair);
+  vertical-align: middle;
+}
+
+.pj .pj-num {
+  font: 12px var(--mono);
+  text-align: right;
+}
+
+.pj-rt,
+.pj-tt {
+  table-layout: fixed;
+}
+
+.pj-rt td {
+  overflow: hidden;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  text-overflow: ellipsis;
+}
+
+.pj-rt th:nth-child(2) {
+  width: 84px;
+}
+.pj-rt th:nth-child(3) {
+  width: 230px;
+}
+.pj-rt th:nth-child(4) {
+  width: 84px;
+}
+.pj-rt th:nth-child(5) {
+  width: 110px;
+}
+.pj-rt th:nth-child(6) {
+  width: 120px;
+}
+.pj-rt th:nth-child(7) {
+  width: 190px;
+}
+
+.pj-tt th:nth-child(2) {
+  width: 84px;
+}
+.pj-tt th:nth-child(3) {
+  width: 104px;
+}
+.pj-tt th:nth-child(4) {
+  width: 64px;
+}
+.pj-tt th:nth-child(5) {
+  width: 170px;
+}
+
+.pj-tt td:nth-child(n + 3) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pj-tt .pj-miss td {
+  overflow: visible;
+  color: var(--muted-foreground);
+  white-space: normal;
+}
+
+.pj-sel {
+  background: var(--accent);
+}
+
+/* A twisty is 24 px square, the smallest target WCAG 2.2 allows. */
+.pj-tw {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  vertical-align: middle;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--faint-foreground);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.pj-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--hair);
+}
+
+.pj-item:last-child {
+  border-bottom: 0;
+}
+
+.pj-item > div:first-child {
+  min-width: 0;
+}
+
+.pj-clip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pj-grid,
+.pj-split {
+  display: grid;
+  gap: 12px;
+}
+
+.pj-colm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+@media (min-width: 64rem) {
+  .pj-grid {
+    grid-template-columns: minmax(0, 1fr) 430px;
+  }
+
+  .pj-split {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+}
+
+.pj-kv {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  column-gap: 10px;
+  row-gap: 6px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.pj-kv dt {
+  color: var(--muted-foreground);
+}
+
+.pj-kv dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pj-phases {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pj-ph {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.pj-ph b {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.pj-gap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pj-opt {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.pj-opt-rec {
+  background: var(--read-only-soft);
+}
+
+.pj-opt input {
+  width: 14px;
+  height: 14px;
+  margin: 3px 0 0;
+  accent-color: var(--primary);
+}
+
+.pj-why {
+  font-size: 13px;
+}
+
+.pj-result {
+  margin: 0;
+  font-size: 12px;
+}
+
+.pj-result-bad {
+  color: var(--destructive-ink);
+}
+
+.pj-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--rail);
+}
+
+.pj-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pj-small {
+  font-size: 12px;
+}
+
+.pj-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pj-link:hover {
+  color: var(--primary-hover);
+}
+
+.pj-confirm code,
+.pj-brief {
+  font: 12px var(--mono);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.pj-foot {
+  margin-top: auto;
+}
+
+.pj a {
+  color: var(--primary);
+  text-decoration: none;
+}
+
+/* A link inside a line of text is underlined, so it stands apart without colour. */
+.pj-cap a,
+.pj-kv a,
+.pj-lede a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.pj a:hover {
+  color: var(--primary-hover);
+}
+
+/* Last, since it outranks the table rules above. */
+.pj tr:last-child td {
+  border-bottom: 0;
+}

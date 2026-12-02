@@ -7,6 +7,25 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `flightdeck projects list` and `flightdeck projects show NAME [--mount
+  MOUNT]` read `board projects list` and `board projects show` and print
+  `flightdeck/projects-list/v1`, with the projects grouped by realm and
+  each child after its parent, and `flightdeck/projects-show/v1`, with
+  every section of the project as Board sends it and a headline taken from
+  Board's counts. A Board without the projects plugin fails with
+  `flightdeck::projects::no_plugin`.
+- The page's rail shows Projects, with the questions waiting on you, and
+  the Projects, One project, Task tree, Changes and Questions pages draw
+  the signed artboards 40 to 45. `GET /api/projects` and
+  `GET /api/projects/<name>` send the commands' documents, and
+  `POST /api/projects/actions` runs the one Board command that a button
+  names: `plans answer`, then `changes approve` when the chosen option
+  names a change, `projects edit --remove-task`, `github merge`,
+  `tasks claim`, `changes start`, `mount add` or `changes next`, or opens
+  a mounted checkout.
+
 ## [0.5.0] - 2026-12-01
 
 ### Added

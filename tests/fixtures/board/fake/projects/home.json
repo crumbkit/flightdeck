@@ -1,0 +1,53 @@
+{
+ "schema": "board/call-report/v2",
+ "data": {
+  "capability": "show",
+  "output": {
+   "project": {
+    "path": "/projects/home.md",
+    "name": "home",
+    "title": "Home",
+    "status": "active",
+    "reason": null,
+    "parent": null,
+    "board": "/",
+    "realm": "/projects/home.md",
+    "ancestors": [],
+    "body": "# Home\n"
+   },
+   "repositories": [],
+   "children": [
+    {
+     "path": "/projects/dotfiles.md",
+     "name": "dotfiles",
+     "title": "Dotfiles set up a new Mac in one run",
+     "status": "active",
+     "tasks_open": 3,
+     "questions": 0
+    }
+   ],
+   "tasks": [],
+   "questions": [],
+   "decisions": [],
+   "answers": [],
+   "records": [],
+   "changes": {
+    "unavailable": "projects::changes::unlinked"
+   },
+   "evals": {
+    "unavailable": "projects::evals::unlinked"
+   },
+   "workspaces": {
+    "unavailable": "projects::workspaces::unlinked"
+   },
+   "counts": {
+    "tasks_open": 0,
+    "tasks_done": 0,
+    "questions": 0,
+    "decisions": 0,
+    "changes": null
+   },
+   "last_activity": null
+  }
+ }
+}

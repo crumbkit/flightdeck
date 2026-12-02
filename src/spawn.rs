@@ -3,14 +3,16 @@
 //! This module and its children are the only places that start a process
 //! (PROC-1). Every thread of flightdeck starts here, where the owner of each
 //! run joins it, or in a `std::thread::scope` that joins it, as the
-//! server's do (SVC-1). The module has seven operations. [`open_browser`]
-//! opens the opener page in the default browser, and its module states its
-//! five items of PROC-2. `stream` runs one command that the runner checked
+//! server's do (SVC-1). The module has nine operations. [`open_browser`]
+//! opens the opener page in the default browser, and [`open_checkout`]
+//! opens a repository's checkout in the system's file browser; their
+//! module states their five items of PROC-2. `stream` runs one command that the runner checked
 //! against the tool's model, `mxv` runs the read-only queries of mxv that
 //! the workspaces pages read, `gh` runs the queries of GitHub that
-//! `compliance fetch` makes, and `board` runs the read-only queries of
-//! Board that the workflows pages and the plugin's check read; each module
-//! states its own five items of PROC-2. `measure_help` measures a tool's help pages, as its module says.
+//! `compliance fetch` makes, `board` runs the read-only queries of Board
+//! that the workflows and projects pages and the plugin's check read, and
+//! `board::write` runs the one Board command that a project page's button
+//! names; each module states its own five items of PROC-2. `measure_help` measures a tool's help pages, as its module says.
 //! `describe` runs one of the fixed queries that read a tool's
 //! description of itself. Each query of `describe` states these five items
 //! of PROC-2:
@@ -71,11 +73,15 @@ mod stream;
 mod tests;
 
 pub(crate) use self::board::run_all as run_board;
+pub(crate) use self::board::write::run_write as run_board_write;
+pub use self::board::write::{
+    BoardWrite, OptionId, WORDS_LIMIT, WRITE_STDOUT_LIMIT, WRITE_TIME_LIMIT, Words,
+};
 pub use self::board::{
     BOARD_AT_ONCE, BOARD_STDOUT_LIMIT, BOARD_TIME_LIMIT, BoardAt, BoardBudget, BoardLimits,
     BoardPath, BoardQuery, Commit, GRAPHS_UNDER, RecordType,
 };
-pub use self::browser::{BROWSER_TIME_LIMIT, open_browser};
+pub use self::browser::{BROWSER_TIME_LIMIT, checkout_path, open_browser, open_checkout};
 pub use self::gh::{GH_DOWNLOAD_LIMIT, GH_TIME_LIMIT, RUNS_LISTED};
 pub(crate) use self::gh::{GhQuery, branch_name, gh, plain_name, run_gh};
 pub(crate) use self::help::measure_help;

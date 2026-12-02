@@ -18,6 +18,7 @@ use crumbkit_skills::{Skill, skills_command};
 use crate::compliance::fetch::{COMPLIANCE_FETCH, COMPLIANCE_FETCH_RECORD};
 use crate::compliance::{COMPLIANCE_BUILD, COMPLIANCE_CONFIG};
 use crate::plugin::PLUGIN_INSTALL;
+use crate::projects::{BoardMount, PROJECTS_LIST, PROJECTS_SHOW, ProjectName};
 use crate::workflows::{Slug, WORKFLOWS_LIST, WORKFLOWS_SHOW};
 use crate::workspaces::{WORKSPACES_LIST, WORKSPACES_SHOW, WorkspaceName};
 
@@ -103,6 +104,33 @@ pub const TOOL: Tool = Tool::new()
                 .needs(&["board"])])
                 .effects(Effects::read_only())
                 .document(WORKFLOWS_SHOW),
+            Leaf::new(&["projects", "list"])
+                .examples(&[
+                    Example::new(&[], "List the projects of the personal board and its nested boards")
+                        .needs(&["board"]),
+                    Example::new(
+                        &["--json", "--full"],
+                        "Print the document that the Projects page and the rail's count read",
+                    )
+                    .needs(&["board"]),
+                ])
+                .effects(Effects::read_only())
+                .document(PROJECTS_LIST),
+            Leaf::new(&["projects", "show"])
+                .examples(&[
+                    Example::new(
+                        &["board", "--json"],
+                        "Print the document that the page of the project board draws",
+                    )
+                    .needs(&["board"]),
+                    Example::new(
+                        &["weekly-list", "--mount", "/team"],
+                        "Show the project weekly-list of the board mounted at /team",
+                    )
+                    .needs(&["board"]),
+                ])
+                .effects(Effects::read_only())
+                .document(PROJECTS_SHOW),
             Leaf::new(&["plugin", "install"])
                 .examples(&[Example::new(
                     &[],
@@ -238,6 +266,12 @@ pub(crate) enum Resource {
         #[command(subcommand)]
         command: WorkflowsCommand,
     },
+    /// Read the projects of a board.
+    Projects {
+        /// What to do with the projects.
+        #[command(subcommand)]
+        command: ProjectsCommand,
+    },
     /// Install the flightdeck Board plugin, or answer Board's call of it.
     Plugin {
         /// What to do with the plugin.
@@ -333,6 +367,26 @@ pub(crate) struct WorkflowsShowArgs {
     /// The graph's slug, as `flightdeck workflows list` prints it.
     #[arg(value_name = "SLUG")]
     pub(crate) slug: Slug,
+}
+
+/// The commands that read a board's projects.
+#[derive(Debug, Subcommand)]
+pub(crate) enum ProjectsCommand {
+    /// List the projects by realm with what waits on you in each.
+    List,
+    /// Show one project with its repositories, task tree, questions and changes.
+    Show(ProjectsShowArgs),
+}
+
+/// The arguments of `flightdeck projects show`.
+#[derive(Debug, Args)]
+pub(crate) struct ProjectsShowArgs {
+    /// The project's name, as `flightdeck projects list` prints it.
+    #[arg(value_name = "NAME")]
+    pub(crate) name: ProjectName,
+    /// The mount of the nested board that holds the project, such as /team; the board itself when left out.
+    #[arg(long, value_name = "MOUNT")]
+    pub(crate) mount: Option<BoardMount>,
 }
 
 /// The commands of the flightdeck Board plugin.
