@@ -789,6 +789,31 @@ fn a_repository_named_twice_is_refused_at_its_second_entry() {
 }
 
 #[test]
+fn a_repository_name_that_starts_with_the_fetchs_temporary_prefix_is_refused() {
+    for name in ["owner/.fetch-notes", "owner/.FETCH-notes"] {
+        let text = format!("{CONFIG}\n[[repositories]]\nname = \"{name}\"\n");
+        let ConfigProblem { line, message, .. } = Config::parse(&text).unwrap_err();
+        assert!(message.contains(".fetch-"), "{message}");
+        assert_eq!(line, Some(CONFIG.lines().count() + 2), "{message}");
+    }
+}
+
+#[test]
+fn a_repository_name_that_starts_with_a_dot_but_not_the_temporary_prefix_is_accepted() {
+    for name in ["owner/.github", "owner/notes.fetch-x", "owner/.fetch"] {
+        let text = format!("{CONFIG}\n[[repositories]]\nname = \"{name}\"\n");
+        let config = Config::parse(&text).unwrap();
+        assert!(
+            config
+                .repositories
+                .iter()
+                .any(|repository| repository.name.to_string() == name),
+            "{name}"
+        );
+    }
+}
+
+#[test]
 fn a_repository_name_that_leaves_the_reports_directory_is_refused() {
     let text = format!("{CONFIG}\n[[repositories]]\nname = \"owner/..\"\n");
     let problem = Config::parse(&text).unwrap_err();

@@ -25,10 +25,14 @@
   - When no listed run holds the artifact, it writes the record and
     removes any older report, so the build reads no report for it.
   - A failed query of GitHub fails that repository's row and leaves its
-    files as they were. When the record cannot be written, the fetch puts
-    the old report back.
+    files as they were. While the record is written, the old report waits
+    in a `.fetch-*` temporary directory of its own, apart from the
+    downloaded artifact, and when the record cannot be written, the fetch
+    puts the old report back.
   - A fetch first removes the `.fetch-*` temporary files and directories
-    that a killed fetch left in the owner's directory.
+    that a killed fetch left in the owner's directory. The config
+    therefore refuses a repository whose name starts with `.fetch-`, in
+    any case.
 - For a `path` source, it copies the file at that path, relative to the
   config's directory, and removes any record beside the report. A `url`
   source fails its row.

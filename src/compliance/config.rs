@@ -468,6 +468,22 @@ impl Config {
                     ),
                 )
             })?;
+            // The fetch removes every file in the owner's directory whose
+            // name starts with its temporary prefix, which would be this
+            // repository's report and record.
+            if name
+                .repo()
+                .to_ascii_lowercase()
+                .starts_with(super::fetch::TEMPORARY_PREFIX)
+            {
+                return Err(ConfigProblem::invalid(
+                    line,
+                    format!(
+                        "repository {name} starts with {}, the prefix of the fetch's temporary files, which the fetch removes",
+                        super::fetch::TEMPORARY_PREFIX
+                    ),
+                ));
+            }
             // GitHub names differ only in case for one repository.
             let lower = name.to_string().to_ascii_lowercase();
             // The report of `<repo>.fetch` would be the fetch record of
