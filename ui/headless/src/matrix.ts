@@ -277,7 +277,7 @@ function joinedRow(document: ComplianceDocument, joined: JoinedRow): MatrixRow {
  * measured rules list the worst first, as artboard 54 lists its failing
  * rules above its stale ones and those above the current ones, and keep the
  * document's order between rows of one state. Each joined row in the
- * document takes the place of its members, at the place of its first member,
+ * document takes the place of its members, drawn first in its section,
  * unless `joined` is false, as for the Failing and Stale lists, which name
  * each rule.
  */

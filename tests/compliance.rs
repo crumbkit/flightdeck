@@ -666,13 +666,14 @@ fn a_known_group_builds() {
 
 #[test]
 fn a_rule_in_two_one_row_groups_exits_1() {
-    let (output, dir, _) = build_with_matrix(
+    let (output, dir, line) = build_with_matrix(
         "[matrix]\none_row = [\"/rules/groups/rust\", \"/rules/groups/server\"]\n",
         "one_row",
     );
     assert_exit(&output, 1);
     let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(failure["code"], "flightdeck::compliance::group_overlap");
+    assert_eq!(failure["fields"]["line"], line, "{failure}");
     assert!(
         failure["message"].as_str().unwrap().contains(
             "/rules/rust/server is in two one_row groups, /rules/groups/rust and /rules/groups/server"
