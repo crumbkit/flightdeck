@@ -238,3 +238,21 @@ describe("the pages beside the Compliance page", () => {
     expect(view?.headline).toBe("owner/api fails 6 rules and 1 audit");
   });
 });
+
+describe("the trial headline over the shown repositories", () => {
+  it("counts only the shown repositories when no counted check fails", () => {
+    const view = complianceView(trialFixture(withoutRepository("owner/gone")), every, [0]);
+    expect(view.headline).toMatch(/^No counted check fails in 1 repository,/);
+  });
+
+  it("names a shown column with no report, and leaves out one that is not shown", () => {
+    const document = trialFixture();
+    const gone = document.repositories.findIndex((column) => column.name === "owner/gone");
+    const shown = complianceView(document, every, [0, gone]);
+    expect(shown.headline).toBe(
+      "No counted check fails in 1 repository, and 1 has no current report",
+    );
+    const without = complianceView(document, every, [0]);
+    expect(without.headline).not.toContain("no current report");
+  });
+});

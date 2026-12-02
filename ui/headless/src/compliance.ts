@@ -254,8 +254,8 @@ export function shownCounts(
 function headline(document: ComplianceDocument, columns: readonly number[]): string {
   const { counted: counts, failingIn } = shownCounts(document, columns);
   const failing = counts.failing;
-  if (failing === 0 && hasTrial(document)) return trialHeadline(document);
   const stale = counts.stale;
+  if (failing === 0 && hasTrial(document)) return trialHeadline(document, columns, stale);
   const noReport = columns.filter((index) => {
     const report = document.repositories[index]?.report;
     return report === "no_report" || report === "invalid_report";
