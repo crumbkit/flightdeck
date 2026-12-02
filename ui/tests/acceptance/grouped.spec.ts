@@ -434,11 +434,17 @@ test("a column whose newest report cannot be read says no report and stays, and 
   await expect(toolchains).toContainText("not readable");
   await expect(toolchains).toContainText("python unreadable");
   await expect(toolchains.locator(".cs-chip").last()).toHaveText("no report");
-  // The no-report column reaches the rows it would fill, so the budgets row
-  // it shares with flare stays on Shared rules.
+  // The shared-rules filter counts only read columns, so the budgets row,
+  // which reaches flare alone among them, shows under All rules, where the
+  // no-report column says so in its cell.
   const budgets = matrix(page)
     .locator("tr")
     .filter({ hasText: /^Documentation budgets/ });
+  await expect(budgets).toHaveCount(0);
+  await page
+    .getByRole("group", { name: "Rows" })
+    .getByRole("button", { name: "All rules" })
+    .click();
   await expect(budgets.locator(".cs-chip")).toHaveText(["failing", "no report"]);
   await expect(matrix(page)).toContainText(
     "crumbkit/service-contracts: the newest report could not be read (flightdeck::compliance::invalid_report at rows[4].result). It stays on this page for your next visit until you remove it.",

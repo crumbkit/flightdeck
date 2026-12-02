@@ -34,14 +34,26 @@ describe("the shared-rules filter over the shown repositories (artboard 69)", ()
     expect(layout.single).toEqual([]);
   });
 
-  it("a column with no report reaches each row it would fill, so it shares them (artboard 74)", () => {
-    const view = complianceView(document, every, [0, 3]);
-    const layout = matrixLayout(view, { columns: [0, 3], rows: "shared", hidden: [] });
-    const filled = [...view.sections.flatMap((section) => section.rows), ...view.written.rows]
-      .filter((row) => row.cells[0]?.state !== "absent" && row.cells[3]?.state !== "absent")
-      .map((row) => row.key);
-    expect(filled.length).toBeGreaterThan(0);
-    expect(drawn(layout)).toEqual(filled);
+  it("a column with no report reaches no row, so the rows that reach one read column stay out", () => {
+    const shared = matrixLayout(view, { columns: [0, 1], rows: "shared", hidden: [] });
+    const withGone = matrixLayout(complianceView(document, every, [0, 1, 3]), {
+      columns: [0, 1, 3],
+      rows: "shared",
+      hidden: [],
+    });
+    expect(withGone.single.map((item) => item.key)).toContain("/rules/app/handlers repository");
+    expect(withGone.single.map((item) => item.key)).toEqual(shared.single.map((item) => item.key));
+    expect(drawn(withGone)).toEqual(drawn(shared));
+    expect(shared.single).toHaveLength(3);
+  });
+
+  it("stops filtering when fewer than two shown columns have a readable report", () => {
+    const one = complianceView(document, every, [0, 3]);
+    const layout = matrixLayout(one, { columns: [0, 3], rows: "shared", hidden: [] });
+    const all = matrixLayout(one, { columns: [0, 3], rows: "all", hidden: [] });
+    expect(layout.single).toEqual([]);
+    expect(drawn(layout)).toEqual(drawn(all));
+    expect(layout.caption).toBe("");
   });
 
   it("with more than two repositories, names the rows that reach one of them", () => {
@@ -154,25 +166,6 @@ describe("counts over the shown repositories (artboards 68 and 70)", () => {
     const line = layout.hidden.find((each) => each.category === "written");
     const rows = Number(/· (\d+) rows?/.exec(line?.text ?? "")?.[1]);
     expect(layout.caption).toContain(`${rows} rows are in hidden categories.`);
-  });
-
-  it("a_column_with_no_report_reaches_no_row_its_cells_leave_absent", () => {
-    const view = complianceView(document, every, [0, 3]);
-    const blank = {
-      ...view,
-      sections: view.sections.map((section) => ({
-        ...section,
-        rows: section.rows.map((row) => ({
-          ...row,
-          cells: row.cells.map((cell, index) =>
-            index === 3 ? { ...cell, state: "absent" as const, word: "–" } : cell,
-          ),
-        })),
-      })),
-      written: { ...view.written, rows: [] },
-    };
-    const layout = matrixLayout(blank, { columns: [0, 3], rows: "shared", hidden: [] });
-    expect(drawn(layout)).toEqual([]);
   });
 
   it("a_read_column_reaches_its_rows_whatever_its_cells_are_called", () => {

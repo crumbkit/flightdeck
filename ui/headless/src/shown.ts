@@ -147,9 +147,10 @@ export function categoryOf(row: MatrixRow): Category {
 }
 
 /**
- * Returns the indexes of `columns` where `row` has a cell. A column with no
- * readable report reaches each row it would fill, as artboard 74's
- * service-contracts says "no report" in Documentation budgets.
+ * Returns the indexes of `columns` where `row` has a cell. The caller passes
+ * only the columns whose report the build read: a column with no report or
+ * an unreadable one has a not-readable cell in every row, its own rules and
+ * other repositories' alike, so it would make every row look shared.
  */
 function reached(row: MatrixRow, columns: readonly number[]): number[] {
   return columns.filter((index) => {
@@ -195,17 +196,20 @@ export function sharedCaption(drawn: number, shown: number, single: number): str
 export function matrixLayout(view: ComplianceView, choice: LayoutChoice): MatrixLayout {
   const { columns } = choice;
   const sharing = columns.length >= 2;
-  const filtering = sharing && choice.rows === "shared";
+  // The filter counts only columns whose report the build read, and stops
+  // when fewer than two of them are shown.
+  const read = columns.filter((index) => view.columns[index]?.read === true);
+  const filtering = sharing && choice.rows === "shared" && read.length >= 2;
   const parts = [
     ...view.sections.map((section) => ({ key: section.key, rows: section.rows })),
     { key: "written" as const, rows: view.written.rows },
   ];
   const trialRows = view.trial === null ? [] : [...view.trial.rows, ...view.trial.written.rows];
-  const keeps = (row: MatrixRow) => !filtering || reached(row, columns).length >= 2;
+  const keeps = (row: MatrixRow) => !filtering || reached(row, read).length >= 2;
   const singles: { row: MatrixRow; item: SingleItem; rules: number }[] = [];
   if (filtering) {
     for (const row of parts.flatMap((section) => section.rows)) {
-      const at = reached(row, columns);
+      const at = reached(row, read);
       const index = at[0];
       const cell = index === undefined ? undefined : row.cells[index];
       if (at.length !== 1 || index === undefined || cell === undefined) continue;
