@@ -984,9 +984,31 @@ a.cs-btn:hover {
   .cs-mx td.cs-r .cs-vals-narrow {
     display: block;
   }
+  /* Add repository and Categories share the first row, the Rows choice takes
+     the second at full width, and the Showing caption comes last. */
   .cs-controls {
-    flex-direction: column;
-    align-items: stretch;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px 8px;
+  }
+  .cs-controls > .cs-row {
+    display: contents;
+  }
+  .cs-controls .cs-ctl-add {
+    grid-area: 1 / 1;
+  }
+  .cs-controls .cs-ctl-categories {
+    grid-area: 1 / 2;
+    justify-self: start;
+  }
+  .cs-controls > .cs-row > .cs-seg {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .cs-controls .cs-ctl-showing {
+    grid-column: 1 / -1;
+    grid-row: 3;
   }
   .cs-controls .cs-seg {
     display: flex;
@@ -1025,6 +1047,9 @@ a.cs-btn:hover {
   .cs-mx.cs-grouped.cs-cols-wide th.cs-r,
   .cs-mx.cs-grouped.cs-cols-wide td.cs-r {
     width: 96px;
+  }
+  .cs-ids {
+    font-family: var(--sans);
   }
   .cs-pop {
     width: min(358px, calc(100vw - 32px));

@@ -126,6 +126,8 @@ export interface MatrixLayout {
   readonly categories: readonly CategoryEntry[];
   /** Over the matrix, such as "13 rows reach two or more of them." */
   readonly caption: string;
+  /** How many rows the counted sections draw, which a phone's heading names, as "6 shared rows" (artboard 73). */
+  readonly drawn: number;
   /** Whether the Rows choice applies: two or more repositories are shown. */
   readonly sharing: boolean;
 }
@@ -267,6 +269,7 @@ export function matrixLayout(view: ComplianceView, choice: LayoutChoice): Matrix
     reachOne: reachOne(singles, columns, view),
     categories,
     caption,
+    drawn,
     sharing,
   };
 }

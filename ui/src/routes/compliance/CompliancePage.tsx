@@ -292,9 +292,11 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
       )}
       <div className="cs-row cs-between cs-controls">
         <div className="cs-row">
-          <AddRepository document={document} stored={stored} open={adding} setOpen={setAdding} />
+          <span className="cs-ctl-add">
+            <AddRepository document={document} stored={stored} open={adding} setOpen={setAdding} />
+          </span>
           {stored.removed.length === 0 ? null : (
-            <span className="cs-cap">
+            <span className="cs-cap cs-ctl-showing">
               Showing {columns.length} of the config's{" "}
               {counted(total, "repository", "repositories")}
               <span className="cs-narrow-only">. {stored.keptNote}</span>
@@ -306,12 +308,14 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
             </button>
           )}
           <span className="cs-cap cs-wide-only">Categories</span>
-          <Categories
-            categories={layout.categories}
-            stored={stored}
-            open={choosing}
-            setOpen={setChoosing}
-          />
+          <span className="cs-ctl-categories">
+            <Categories
+              categories={layout.categories}
+              stored={stored}
+              open={choosing}
+              setOpen={setChoosing}
+            />
+          </span>
         </div>
         <div className="cs-row">
           {layout.sharing ? <RowsFilter rows={filters.rows} change={change} /> : null}
@@ -397,7 +401,8 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
           {columns.length !== 2 ||
           filters.rows !== "shared" ||
           layout.single.length === 0 ? null : (
-            <section className="cs-card cs-list" aria-labelledby="single-heading">
+            // A phone says how many rows reach one under the matrix instead (artboard 73).
+            <section className="cs-card cs-list cs-wide-only" aria-labelledby="single-heading">
               <div className="cs-head">
                 <h2 className="cs-lab" id="single-heading">
                   Reach only one of them · {counted(layout.single.length, "row")}

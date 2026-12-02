@@ -940,6 +940,36 @@ describe("a grouped Compliance page (artboards 66 to 74)", () => {
     ]);
   });
 
+  it("gives a phone the shared row count in the heading, group titles alone and one line on the rows left out, as artboard 73 does", async () => {
+    const two = [...OTHERS, "board", "flightdeck", "crumbkit", "multiverse", "starmap"].map(
+      (name) => `crumbkit/${name}`,
+    );
+    await drawGrouped(two);
+    const card = screen.getByRole("region", { name: /by repository/i });
+    expect(card.querySelector("h2 .cs-narrow-only")?.textContent).toBe(
+      "By repository · 6 shared rows",
+    );
+    expect(card.querySelector(".cs-head > .cs-cap")).toHaveClass("cs-wide-only");
+    const line = within(card).getByText("5 rows reach only one of them. All rules shows them.");
+    expect(line).toHaveClass("cs-narrow-only");
+    const written = present(
+      within(matrix())
+        .getAllByRole("row")
+        .find((row) => row.textContent?.startsWith("Publication boundaries")),
+    );
+    expect(written.querySelector(".cs-ids")).toHaveClass("cs-wide-only");
+    const toolchains = present(
+      within(matrix())
+        .getAllByRole("row")
+        .find((row) => row.textContent?.startsWith("Toolchains")),
+    );
+    expect(toolchains.querySelector(".cs-ids")).not.toHaveClass("cs-wide-only");
+    const single = screen.getByRole("region", { name: /^Reach only one of them/ });
+    expect(single).toHaveClass("cs-wide-only");
+    const orgs = present(matrix().querySelector("tr.cs-orgs") ?? undefined);
+    expect([...orgs.children].map((cell) => cell.className)).toEqual(["", "cs-kind", "cs-org"]);
+  });
+
   it("folds the In trial section into one line with its row count and Show", async () => {
     const user = userEvent.setup();
     await drawGrouped();

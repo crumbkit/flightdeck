@@ -103,7 +103,8 @@ function RowName({ row, panel }: { readonly row: MatrixRow; readonly panel: bool
       {row.name}
       {row.trial ? <TrialTag /> : null}
       {ids === null ? null : (
-        <span className="cs-ids">
+        // A phone draws a written group's title alone (artboard 73).
+        <span className={row.section === "written" ? "cs-ids cs-wide-only" : "cs-ids"}>
           {count}
           {panel ? ` · ${row.checker}` : <span className="cs-ids-names">{names}</span>}
         </span>
@@ -363,16 +364,27 @@ export function MatrixCard({
       : [];
   });
   const stays = stored.kept ? "for your next visit" : "for this visit";
+  const phoneShared = grouped && layout.sharing && filters.rows === "shared";
+  const left = layout.single.length;
   return (
     <section className={dim ? "cs-card cs-dim" : "cs-card"} aria-labelledby="matrix-heading">
       <div className="cs-head">
         <h2 className="cs-lab" id="matrix-heading">
-          <span className="cs-wide-only">Rules and checks by repository</span>
-          <span className="cs-narrow-only">By repository</span> ·{" "}
-          {counted(columns.length, "repository", "repositories")}
+          <span className="cs-wide-only">
+            Rules and checks by repository · {counted(columns.length, "repository", "repositories")}
+          </span>
+          <span className="cs-narrow-only">
+            By repository ·{" "}
+            {phoneShared
+              ? counted(layout.drawn, "shared row")
+              : counted(columns.length, "repository", "repositories")}
+          </span>
         </h2>
         {grouped && layout.caption === "" ? null : (
-          <span className="cs-cap">{grouped ? layout.caption : PLAIN_CAPTION}</span>
+          // A phone names the shared rows in the heading instead (artboard 73).
+          <span className={grouped ? "cs-cap cs-wide-only" : "cs-cap"}>
+            {grouped ? layout.caption : PLAIN_CAPTION}
+          </span>
         )}
       </div>
       <div className="cs-scroll" style={menu === null ? undefined : { overflow: "visible" }}>
@@ -381,7 +393,8 @@ export function MatrixCard({
             {orgs.some((run) => run.owner !== "") ? (
               <tr className="cs-orgs">
                 <td />
-                {panel === null ? <td /> : null}
+                {/* The Checker column's place, which a phone drops with the column. */}
+                {panel === null ? <td className="cs-kind" /> : null}
                 {orgs.map((run, at) => (
                   <td
                     // biome-ignore lint/suspicious/noArrayIndexKey: an owner's runs are told apart by their place.
@@ -502,8 +515,14 @@ export function MatrixCard({
           It stays on this page {stays} until you remove it.
         </div>
       ))}
+      {grouped && left > 0 ? (
+        <div className="cs-cap cs-narrow-only">
+          {counted(left, "row")} {left === 1 ? "reaches" : "reach"} only one of them. All rules
+          shows them.
+        </div>
+      ) : null}
       {grouped ? (
-        <div className="cs-cap">
+        <div className="cs-cap cs-wide-only">
           Under a version rule: the pinned version. Under a budget: used / limit. Under a suite: age
           of its newest clean run, and the commits since.
           {writtenJoined
@@ -511,7 +530,7 @@ export function MatrixCard({
             : ""}
         </div>
       ) : null}
-      <div className="cs-row">
+      <div className={grouped ? "cs-row cs-wide-only" : "cs-row"}>
         <span className="cs-cap">{view.staleNote}</span>
       </div>
     </section>
