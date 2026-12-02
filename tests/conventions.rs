@@ -146,6 +146,14 @@ const UNPROVOKED_RECOVERIES: &[Unprovoked<'_>] = &[
         ACTION_FROM_PAGE,
     ),
     Unprovoked::new(crumbkit_flightdeck::projects::READ_ONLY, ACTION_FROM_PAGE),
+    Unprovoked::new(
+        crumbkit_flightdeck::projects::NEEDS_CONFIRMATION,
+        ACTION_FROM_PAGE,
+    ),
+    Unprovoked::new(
+        crumbkit_flightdeck::projects::CONFIRMATION,
+        ACTION_FROM_PAGE,
+    ),
     Unprovoked::new(crumbkit_flightdeck::plugin::NO_DATA_HOME, NEEDS_DATA_HOME),
     Unprovoked::new(crumbkit_flightdeck::plugin::INSTALL_FAILED, NEEDS_DATA_HOME),
     Unprovoked::area("flightdeck", "run", NO_RUN),
@@ -223,6 +231,14 @@ const UNTWINNED: &[Unprovoked<'_>] = &[
         ACTION_FROM_PAGE,
     ),
     Unprovoked::new(crumbkit_flightdeck::projects::READ_ONLY, ACTION_FROM_PAGE),
+    Unprovoked::new(
+        crumbkit_flightdeck::projects::NEEDS_CONFIRMATION,
+        ACTION_FROM_PAGE,
+    ),
+    Unprovoked::new(
+        crumbkit_flightdeck::projects::CONFIRMATION,
+        ACTION_FROM_PAGE,
+    ),
     Unprovoked::new(crumbkit_flightdeck::plugin::NO_DATA_HOME, NEEDS_DATA_HOME),
     Unprovoked::new(crumbkit_flightdeck::plugin::INSTALL_FAILED, NEEDS_DATA_HOME),
     Unprovoked::area("flightdeck", "run", NO_RUN),

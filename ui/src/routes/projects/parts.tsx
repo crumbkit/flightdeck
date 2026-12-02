@@ -2,7 +2,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { cn } from "cn";
 import { type ReactNode, useState } from "react";
 import { describeFailure } from "@/api/failure";
-import { type Action, type ActionReply, runAction, type Step } from "@/api/projects";
+import {
+  type Action,
+  type ActionReply,
+  confirmationOf,
+  runAction,
+  type Step,
+} from "@/api/projects";
 import { type Gap, gapOf, lineOf } from "./words";
 
 /** A chip: a status, a phase or a count, in one of the mockup's tones. */
@@ -174,13 +180,15 @@ export function Result({ reply }: { reply: ActionReply }) {
 }
 
 /**
- * Runs `action` once and keeps its reply; after a command that succeeded
+ * Runs an action once, with its confirmation id when it has one, and keeps
+ * its reply; after a command that succeeded
  * the project's queries ask Board again.
  */
 export function useAct() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (action: Action) => runAction(action, new AbortController().signal),
+    mutationFn: ([action, confirmation]: [Action, string]) =>
+      runAction(action, new AbortController().signal, confirmation),
     onSuccess: async (reply) => {
       if (reply.steps.some((step) => step.ok)) {
         await client.invalidateQueries({ queryKey: ["projects"] });
@@ -202,29 +210,39 @@ type ActProps = {
 
 /**
  * A button that runs one Board command. Its title shows the command, and a
- * button that asks first shows it again with Run and Cancel. The result
- * says what ran, or Board's code when Board refused.
+ * button that asks first shows it again with Run and Cancel. Merge and
+ * Remove from project ask the server for a preview first, and Run sends
+ * the confirmation id it issued, without which the server runs neither.
+ * The result says what ran, or Board's code when Board refused.
  */
 export function Act({ action, children, confirm = false, primary = false }: ActProps) {
   const act = useAct();
-  const [asking, setAsking] = useState(false);
+  // false while not asking; the confirmation id, or "" for an action the
+  // server runs without one, while asking.
+  const [asking, setAsking] = useState<string | false>(false);
+  const preview = useMutation({
+    mutationFn: () => confirmationOf(action, new AbortController().signal),
+    onSuccess: setAsking,
+  });
   const line = lineOf(action);
   const run = () => {
     setAsking(false);
-    act.mutate(action);
+    act.mutate([action, asking || ""]);
   };
+  const ask = () => preview.mutate();
+  const failure = act.error ?? preview.error;
   return (
     <span className="inline-flex flex-col items-end gap-1 text-left">
       <button
         type="button"
         className={primary ? "pj-btn" : "pj-ghost"}
         title={`argv: ${line}`}
-        disabled={act.isPending}
-        onClick={() => (confirm ? setAsking(true) : run())}
+        disabled={act.isPending || preview.isPending}
+        onClick={confirm ? ask : run}
       >
         {act.isPending ? "Running…" : children}
       </button>
-      {asking && (
+      {asking !== false && (
         <fieldset aria-label="Confirm the command" className="pj-confirm m-0">
           <span>This runs:</span>
           <code>{line}</code>
@@ -239,9 +257,9 @@ export function Act({ action, children, confirm = false, primary = false }: ActP
         </fieldset>
       )}
       {act.data !== undefined && <Result reply={act.data} />}
-      {act.error !== null && (
+      {failure !== null && (
         <p role="status" className="pj-result pj-result-bad">
-          {describeFailure(act.error)}
+          {describeFailure(failure)}
         </p>
       )}
     </span>

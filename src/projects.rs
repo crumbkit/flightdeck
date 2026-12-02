@@ -29,7 +29,7 @@ use crate::workflows::{Answer, Board, read};
 mod act;
 mod wire;
 
-pub use self::act::{Action, ActionReply, Step, act};
+pub use self::act::{Action, ActionReply, Guarded, Preview, Step, act};
 pub use self::wire::{
     Answered, Change, ChangeCounts, Child, Choice, Decision, Member, Mount, Named, Project,
     Question, Repository, SECTION_MISSING, Section, ShowCounts, Status, Task,
@@ -64,6 +64,15 @@ pub const ACTION_REFUSED: Code = Code::from_spelling("flightdeck::projects::acti
 /// The code of a button that writes to the board, which a page served with
 /// `--read-only` refuses before Board starts.
 pub const READ_ONLY: Code = Code::from_spelling("flightdeck::projects::read_only");
+
+/// The code of a Merge or Remove from project sent without the
+/// confirmation id that a preview of its command line issues.
+pub const NEEDS_CONFIRMATION: Code =
+    Code::from_spelling("flightdeck::projects::needs_confirmation");
+
+/// The code of a confirmation id that is unknown, used, expired or issued
+/// for another command line.
+pub const CONFIRMATION: Code = Code::from_spelling("flightdeck::projects::confirmation");
 
 /// Board's code of a command line it cannot parse, which a Board without
 /// the projects plugin prints for `board projects`.
@@ -307,6 +316,26 @@ pub enum ProjectsError {
         /// The action the button named, such as `merge`.
         action: &'static str,
     },
+    /// A Merge or Remove from project sent without a confirmation id.
+    #[failure(
+        code = NEEDS_CONFIRMATION,
+        hint = "preview the action at POST /api/projects/previews, then send it with the confirmation id that the preview returns",
+        field(action = *action),
+    )]
+    NeedsConfirmation {
+        /// The action the button named, such as `merge`.
+        action: &'static str,
+    },
+    /// The confirmation id does not confirm this action's command line.
+    #[failure(
+        code = CONFIRMATION,
+        hint = "preview the action again for a new confirmation id",
+        field(reason = problem.name()),
+    )]
+    Confirmation {
+        /// What is wrong with the id.
+        problem: crate::runner::ConfirmationProblem,
+    },
 }
 
 impl fmt::Display for ProjectsError {
@@ -335,6 +364,19 @@ impl fmt::Display for ProjectsError {
                 f,
                 "this page is read-only, so flightdeck runs no {action}, which writes to the board"
             ),
+            Self::NeedsConfirmation { action } => write!(
+                f,
+                "{action} runs only after a preview and a confirmation with the id it issued"
+            ),
+            Self::Confirmation { problem } => f.write_str(match problem {
+                crate::runner::ConfirmationProblem::Unknown => {
+                    "the confirmation id is unknown or already used"
+                }
+                crate::runner::ConfirmationProblem::Expired => "the confirmation id has expired",
+                crate::runner::ConfirmationProblem::Mismatch => {
+                    "the confirmation id was issued for another command line"
+                }
+            }),
         }
     }
 }

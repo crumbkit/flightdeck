@@ -11,6 +11,12 @@
 //! answer` succeeds, flightdeck runs `board changes approve` of it, which
 //! asks the owner for Touch ID. Flightdeck never approves a change itself,
 //! and writes no decision.
+//!
+//! Merge and Remove from project run only with a confirmation id. The
+//! server's preview route issues one for the action's argv, which
+//! [`Action::guarded`] returns, and the action route runs the action only
+//! when its `confirmation` names that id, as the runner's preview and
+//! confirmation do for a destructive command.
 
 use std::path::Path;
 
@@ -50,11 +56,19 @@ pub enum Action {
         project: String,
         /// The task's path.
         task: String,
+        /// The confirmation id that a preview of this action issued, or
+        /// null for the preview itself.
+        #[serde(default)]
+        confirmation: Option<String>,
     },
     /// Merge a change whose every gate passes.
     Merge {
         /// The change's path.
         change: String,
+        /// The confirmation id that a preview of this action issued, or
+        /// null for the preview itself.
+        #[serde(default)]
+        confirmation: Option<String>,
     },
     /// Claim a task.
     Claim {
@@ -112,6 +126,37 @@ pub struct Step {
 pub struct ActionReply {
     /// Each command that ran.
     pub steps: Vec<Step>,
+}
+
+/// The reply to a preview of Merge or Remove from project: the command
+/// that the action runs and the id that confirms it.
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+pub struct Preview {
+    /// The command, as [`Step::argv`] will name it.
+    pub argv: Vec<String>,
+    /// The confirmation id, 32 lowercase hex digits, which works once, for
+    /// this argv alone, within 10 minutes.
+    pub confirmation: String,
+}
+
+impl Preview {
+    /// Returns the reply as JSON.
+    #[must_use]
+    pub fn to_json(&self) -> Vec<u8> {
+        // serde_json fails only on a map key that is not a string, and the
+        // reply's keys are all strings.
+        serde_json::to_vec(self).unwrap_or_default()
+    }
+}
+
+/// What a confirmation binds for an action that runs only with one: the
+/// argv that the action runs, and the id that the request carries.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Guarded<'a> {
+    /// The command, as [`Step::argv`] names it.
+    pub argv: Vec<String>,
+    /// The confirmation id as the page sent it, or `None`.
+    pub confirmation: Option<&'a str>,
 }
 
 impl ActionReply {
@@ -248,6 +293,28 @@ impl Action {
         }
     }
 
+    /// Returns the argv and the confirmation id of Merge and Remove from
+    /// project, which run only with an id that a preview of the same argv
+    /// issued, or `None` for every other action.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ProjectsError::Action`] when the action names a path that
+    /// no Board command takes.
+    pub fn guarded(&self) -> Result<Option<Guarded<'_>>, ProjectsError> {
+        let confirmation = match self {
+            Self::Merge { confirmation, .. } | Self::RemoveTask { confirmation, .. } => {
+                confirmation.as_deref()
+            }
+            _ => return Ok(None),
+        };
+        let Plan::Board(writes) = self.plan()? else {
+            return Ok(None);
+        };
+        let argv = writes.iter().flat_map(argv_of).collect();
+        Ok(Some(Guarded { argv, confirmation }))
+    }
+
     /// Returns the commands that the action runs, or why it is refused.
     fn plan(&self) -> Result<Plan, ProjectsError> {
         Ok(Plan::Board(match self {
@@ -279,11 +346,11 @@ impl Action {
                 }
                 writes
             }
-            Self::RemoveTask { project, task } => vec![BoardWrite::RemoveTask {
+            Self::RemoveTask { project, task, .. } => vec![BoardWrite::RemoveTask {
                 project: board_path(project, "the project is no board path")?,
                 task: board_path(task, "the task is no board path")?,
             }],
-            Self::Merge { change } => vec![BoardWrite::Merge {
+            Self::Merge { change, .. } => vec![BoardWrite::Merge {
                 change: board_path(change, "the change is no board path")?,
             }],
             Self::Claim { task } => vec![BoardWrite::Claim {
@@ -307,10 +374,17 @@ impl Action {
     }
 }
 
-/// Returns the step of `write`, which ended as `result`.
-fn step_of(write: &BoardWrite, result: Option<Result<Finished, SpawnError>>) -> Step {
+/// Returns the command of `write` as a person would type it, such as
+/// `board github merge --change /changes/x`.
+fn argv_of(write: &BoardWrite) -> Vec<String> {
     let mut argv = vec!["board".to_owned()];
     argv.extend(write.words());
+    argv
+}
+
+/// Returns the step of `write`, which ended as `result`.
+fn step_of(write: &BoardWrite, result: Option<Result<Finished, SpawnError>>) -> Step {
+    let argv = argv_of(write);
     let failed = |code: &str, message: String| Step {
         argv: argv.clone(),
         ok: false,

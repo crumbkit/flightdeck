@@ -5,6 +5,12 @@
 //! that the commands call, and `POST /api/projects/actions` runs the one
 //! Board command that a page's button names.
 //!
+//! Merge and Remove from project run only with a confirmation id: `POST
+//! /api/projects/previews` of the action runs nothing and answers with its
+//! argv and an id bound to that argv, and the action route runs the action
+//! only when its `confirmation` is that id, unused and less than 10 minutes
+//! old. The id store is the runner's, so an id works once, for one argv.
+//!
 //! One projects read runs at a time, and a request that arrives while one
 //! runs waits for it, so the page's polls run at most one Board process at
 //! once and hold Board's index only lightly while agents write. One button
@@ -17,6 +23,7 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::time::Instant;
 
 use crumbkit::Failure;
 use crumbkit_process::Cancel;
@@ -25,8 +32,9 @@ use super::document;
 use super::reply::Reply;
 use crate::lock::lock;
 use crate::projects::{
-    self, Action, BoardMount, NameError, ProjectName, ProjectShow, ProjectsError,
+    self, Action, BoardMount, NameError, Preview, ProjectName, ProjectShow, ProjectsError,
 };
+use crate::runner::{CONFIRMATION_LIFE, ConfirmationId, ConfirmationProblem, Confirmations};
 use crate::spawn;
 use crate::workflows::Board;
 
@@ -40,6 +48,7 @@ pub(super) struct Projects {
     read_turn: Mutex<()>,
     write_turn: Mutex<()>,
     checkouts: Mutex<BTreeSet<PathBuf>>,
+    confirmations: Confirmations<Vec<String>>,
 }
 
 #[cfg(unix)]
@@ -75,6 +84,7 @@ impl Projects {
             read_turn: Mutex::new(()),
             write_turn: Mutex::new(()),
             checkouts: Mutex::new(BTreeSet::new()),
+            confirmations: Confirmations::new(CONFIRMATION_LIFE),
         }
     }
 
@@ -102,21 +112,95 @@ impl Projects {
         )
     }
 
-    /// Answers `POST /api/projects/actions` with the button's `body`. A body
-    /// that is no action gets 422, as does an action whose path, option or
-    /// text no Board command takes, and neither starts Board. On a
-    /// read-only page, an action that writes to the board gets 403 and
-    /// starts no Board.
-    pub(super) fn act(&self, body: &[u8]) -> Reply {
-        let Ok(action) = serde_json::from_slice::<Action>(body) else {
-            return reply(Err(ProjectsError::Action {
-                reason: "the body is no action the project pages send",
-            }));
+    /// Answers `POST /api/projects/previews` with the button's `body` at
+    /// `now`: the argv of a Merge or Remove from project and a new id bound
+    /// to it. It runs nothing. Any other action, or a body that is no
+    /// action, gets 422; on a read-only page the action gets 403 and no id.
+    pub(super) fn preview(&self, body: &[u8], now: Instant) -> Reply {
+        let action = match self.parsed(body) {
+            Ok(action) => action,
+            Err(refused) => return reply(Err(refused)),
         };
+        let guarded = match action.guarded() {
+            Ok(Some(guarded)) => guarded,
+            Ok(None) => {
+                return reply(Err(ProjectsError::Action {
+                    reason: "only merge and remove_task take a preview",
+                }));
+            }
+            Err(refused) => return reply(Err(refused)),
+        };
+        let argv = guarded.argv;
+        match self.confirmations.issue(argv.clone(), now) {
+            Ok(id) => Reply::Json(
+                Preview {
+                    argv,
+                    confirmation: id.to_string(),
+                }
+                .to_json(),
+            ),
+            // The runner's code of a system that gave no random bytes for
+            // an id, with the runner's status.
+            Err(source) => Reply::Failure {
+                status: 500,
+                document: document::to_json(
+                    &crate::runner::RunFailure::Random { source } as &dyn Failure
+                ),
+            },
+        }
+    }
+
+    /// Returns the action of `body`, or the refusal of a body that is no
+    /// action, or of an action that writes to the board on a read-only
+    /// page.
+    fn parsed(&self, body: &[u8]) -> Result<Action, ProjectsError> {
+        let action = serde_json::from_slice::<Action>(body).map_err(|_| ProjectsError::Action {
+            reason: "the body is no action the project pages send",
+        })?;
         if self.read_only
             && let Some(name) = action.write_name()
         {
-            return reply(Err(ProjectsError::ReadOnly { action: name }));
+            return Err(ProjectsError::ReadOnly { action: name });
+        }
+        Ok(action)
+    }
+
+    /// Uses up the confirmation id of a Merge or Remove from project at
+    /// `now`, and refuses the action when it carries none, or one that a
+    /// preview of its argv did not issue, or one used or expired. Every
+    /// other action passes.
+    fn confirmed(&self, action: &Action, now: Instant) -> Result<(), ProjectsError> {
+        let Some(guarded) = action.guarded()? else {
+            return Ok(());
+        };
+        let Some(text) = guarded.confirmation else {
+            return Err(ProjectsError::NeedsConfirmation {
+                action: action.write_name().unwrap_or("merge"),
+            });
+        };
+        let unknown = ProjectsError::Confirmation {
+            problem: ConfirmationProblem::Unknown,
+        };
+        let id: ConfirmationId = text.parse().map_err(|_| unknown)?;
+        self.confirmations
+            .take(&id, &guarded.argv, now)
+            .map_err(|problem| ProjectsError::Confirmation { problem })
+    }
+
+    /// Answers `POST /api/projects/actions` with the button's `body` at
+    /// `now`. A body that is no action gets 422, as does an action whose
+    /// path, option or text no Board command takes, and neither starts
+    /// Board. On a read-only page, an action that writes to the board gets
+    /// 403 and starts no Board. A Merge or Remove from project without the
+    /// confirmation id that a preview of its argv issued gets 422 and
+    /// starts no Board.
+    pub(super) fn act(&self, body: &[u8], now: Instant) -> Reply {
+        let action = match self.parsed(body) {
+            Ok(action) => action,
+            Err(refused) => return reply(Err(refused)),
+        };
+        if let Err(refused) = self.confirmed(&action, now) {
+            return reply(Err(refused));
         }
         let action = match action {
             Action::OpenCheckout { checkout } => {
@@ -171,13 +255,16 @@ fn reply(result: Result<Vec<u8>, ProjectsError>) -> Reply {
     }
 }
 
-/// Returns the HTTP status of a projects failure: 422 for a name or a
-/// button that flightdeck refuses, 403 for a write on a read-only page, 404 for a name with no project, 500 for
+/// Returns the HTTP status of a projects failure: 422 for a name, a
+/// button or a confirmation that flightdeck refuses, 403 for a write on a read-only page, 404 for a name with no project, 500 for
 /// a Board that will not start, and 502 for a Board that has no projects
 /// plugin or whose call failed.
 const fn status_of(error: &ProjectsError) -> u16 {
     match error {
-        ProjectsError::Name { .. } | ProjectsError::Action { .. } => 422,
+        ProjectsError::Name { .. }
+        | ProjectsError::Action { .. }
+        | ProjectsError::NeedsConfirmation { .. }
+        | ProjectsError::Confirmation { .. } => 422,
         ProjectsError::ReadOnly { .. } => 403,
         ProjectsError::NotFound { .. } => 404,
         ProjectsError::BoardMissing { .. } => 500,

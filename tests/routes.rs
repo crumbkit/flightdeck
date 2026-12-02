@@ -1700,6 +1700,198 @@ fn write_actions() -> Vec<(&'static str, Value)> {
     ]
 }
 
+/// The two buttons that run only with a confirmation id, each with the
+/// argv its preview binds the id to.
+#[cfg(unix)]
+fn guarded_actions() -> Vec<(Value, &'static str)> {
+    vec![
+        (
+            json!({"action": "merge", "change": "/changes/changes-open-within-budget"}),
+            "board github merge --change /changes/changes-open-within-budget",
+        ),
+        (
+            json!({"action": "remove_task", "project": "/projects/board.md", "task": "/repos/notes-shared/tasks/tidy-the-plugin-index.md"}),
+            "board projects edit --path /projects/board.md --remove-task /repos/notes-shared/tasks/tidy-the-plugin-index.md",
+        ),
+    ]
+}
+
+/// Sends `body` to `POST /api/projects/previews` with `token`.
+#[cfg(unix)]
+fn preview(running: &Running<'_>, token: &str, body: &Value) -> Reply {
+    Call::post(running.port, "/api/projects/previews", &body.to_string())
+        .bearer(token)
+        .send(running.port)
+}
+
+/// Previews `body` and returns the confirmation id that the preview issued.
+#[cfg(unix)]
+fn issued(running: &Running<'_>, token: &str, body: &Value) -> String {
+    let reply = preview(running, token, body);
+    assert_eq!(reply.status, 200, "{}", reply.json());
+    reply.json()["confirmation"].as_str().unwrap().to_owned()
+}
+
+/// Returns `body` with `confirmation` set to `id`.
+#[cfg(unix)]
+fn confirmed(body: &Value, id: &str) -> Value {
+    let mut body = body.clone();
+    body["confirmation"] = json!(id);
+    body
+}
+
+#[cfg(unix)]
+#[test]
+fn a_merge_or_remove_without_a_confirmation_id_is_refused_and_starts_no_board() {
+    for (body, line) in guarded_actions() {
+        let directory = tempfile::tempdir().unwrap();
+        let log = directory.path().join("runs");
+        let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
+        serving(setup, |running| {
+            let token = running.token();
+
+            let reply = act(running, &token, &body);
+
+            assert_eq!(reply.status, 422, "{line}: {}", reply.json());
+            assert_eq!(
+                reply.code(),
+                "flightdeck::projects::needs_confirmation",
+                "{line}"
+            );
+            Then::Stop
+        });
+        assert!(!log.exists(), "{line} started Board");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_merge_or_remove_runs_once_with_the_id_that_its_preview_issued() {
+    for (body, line) in guarded_actions() {
+        let directory = tempfile::tempdir().unwrap();
+        let log = directory.path().join("runs");
+        let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
+        serving(setup, |running| {
+            let token = running.token();
+
+            let previewed = preview(running, &token, &body);
+            assert_eq!(previewed.status, 200, "{line}: {}", previewed.json());
+            let document = previewed.json();
+            let argv: Vec<&str> = document["argv"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|word| word.as_str().unwrap())
+                .collect();
+            assert_eq!(argv.join(" "), line);
+            assert!(!log.exists(), "the preview of {line} started Board");
+            let id = previewed.json()["confirmation"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+            assert_eq!(id.len(), 32, "{id}");
+
+            let ran = act(running, &token, &confirmed(&body, &id));
+            assert_eq!(ran.status, 200, "{line}: {}", ran.json());
+            assert!(ran.json()["steps"][0]["ok"].as_bool().unwrap(), "{line}");
+
+            let again = act(running, &token, &confirmed(&body, &id));
+            assert_eq!(again.status, 422, "{line}: {}", again.json());
+            assert_eq!(again.code(), "flightdeck::projects::confirmation");
+            assert_eq!(again.json()["fields"]["reason"], "unknown");
+            Then::Stop
+        });
+        let runs = std::fs::read_to_string(&log).unwrap();
+        assert_eq!(runs.lines().count(), 1, "{line}: {runs}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_confirmation_id_issued_for_another_argv_is_refused_and_starts_no_board() {
+    let directory = tempfile::tempdir().unwrap();
+    let log = directory.path().join("runs");
+    let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
+    let other = json!({"action": "merge", "change": "/changes/typed-refs-rework"});
+    let remove = &guarded_actions()[1].0;
+    serving(setup, |running| {
+        let token = running.token();
+
+        for body in [&other, remove] {
+            let id = issued(
+                running,
+                &token,
+                &json!({"action": "merge", "change": "/changes/changes-open-within-budget"}),
+            );
+
+            let reply = act(running, &token, &confirmed(body, &id));
+
+            assert_eq!(reply.status, 422, "{body}: {}", reply.json());
+            assert_eq!(reply.code(), "flightdeck::projects::confirmation");
+            assert_eq!(reply.json()["fields"]["reason"], "mismatch");
+        }
+        let not_an_id = act(running, &token, &confirmed(&other, "not-an-id"));
+        assert_eq!(not_an_id.status, 422, "{}", not_an_id.json());
+        assert_eq!(not_an_id.json()["fields"]["reason"], "unknown");
+        assert!(!log.exists(), "a mismatched id started Board");
+
+        // The admitted twin: the id that the same argv's preview issued.
+        let id = issued(running, &token, &other);
+        let reply = act(running, &token, &confirmed(&other, &id));
+        assert_eq!(reply.status, 200, "{}", reply.json());
+        Then::Stop
+    });
+    let runs = std::fs::read_to_string(&log).unwrap();
+    assert!(
+        runs.contains("github merge --change /changes/typed-refs-rework"),
+        "{runs}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_projects_preview_takes_only_merge_and_remove_and_issues_no_id_on_a_read_only_page() {
+    let directory = tempfile::tempdir().unwrap();
+    let log = directory.path().join("runs");
+    let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
+    serving(setup, |running| {
+        let token = running.token();
+
+        let claim = preview(
+            running,
+            &token,
+            &json!({"action": "claim", "task": "/tasks/board-010-plan.md"}),
+        );
+        assert_eq!(claim.status, 422, "{}", claim.json());
+        assert_eq!(claim.code(), "flightdeck::projects::action");
+        let bad = preview(
+            running,
+            &token,
+            &json!({"action": "merge", "change": "changes/x"}),
+        );
+        assert_eq!(bad.status, 422, "{}", bad.json());
+        assert_eq!(bad.code(), "flightdeck::projects::action");
+        Then::Stop
+    });
+    assert!(!log.exists());
+
+    let setup = Setup::without_tool()
+        .read_only()
+        .board_env("FAKE_BOARD_LOG", log.as_os_str());
+    serving(setup, |running| {
+        let token = running.token();
+
+        for (body, line) in guarded_actions() {
+            let reply = preview(running, &token, &body);
+
+            assert_eq!(reply.status, 403, "{line}: {}", reply.json());
+            assert_eq!(reply.code(), "flightdeck::projects::read_only");
+        }
+        Then::Stop
+    });
+    assert!(!log.exists());
+}
+
 #[cfg(unix)]
 #[test]
 fn a_read_only_server_refuses_each_board_write_with_403_and_starts_no_board() {
@@ -1731,6 +1923,11 @@ fn a_full_server_runs_each_board_write_that_a_read_only_one_refuses() {
         let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
         serving(setup, |running| {
             let token = running.token();
+            let body = if matches!(name, "merge" | "remove_task") {
+                confirmed(&body, &issued(running, &token, &body))
+            } else {
+                body.clone()
+            };
 
             let reply = act(running, &token, &body);
 
