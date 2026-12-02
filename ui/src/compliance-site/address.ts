@@ -1,7 +1,9 @@
 // The Compliance site's address, held in the page's hash so the one file
 // needs no server: "#/" is the Compliance page, "#/rules" the Rules page and
 // "#/repositories/<name>" one repository's page, each with its filters as a
-// query, such as "#/rules?kind=standing". The browser stores nothing else.
+// query, such as "#/rules?kind=standing". The Compliance page's removed
+// repositories and hidden categories are kept apart from the address, by
+// the storage owner, src/storage.ts.
 import type { AddressSource } from "@crumbkit/ui/react";
 import { useCallback, useSyncExternalStore } from "react";
 
