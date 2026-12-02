@@ -632,7 +632,7 @@ test("the Compliance page's v3 captions, key and sentences match artboard 72", a
   // The key entries whose label and meaning the sample shares with the
   // artboard, compared by their pixels.
   const SHARED = ["missing", "3 unlinked", "1 over level", "1 too deep"];
-  const drawnKey = [];
+  const drawnKey: Buffer[] = [];
   for (const label of SHARED)
     drawnKey.push(await page.locator(".key div").filter({ hasText: label }).screenshot());
   const sentences = await page.locator(".item .cap").allInnerTexts();
