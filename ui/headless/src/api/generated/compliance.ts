@@ -132,7 +132,7 @@ export const RuleFactsSchema = z.object({
 /** What a rule found, as `rules/report/v3` lists the values. Board adds
  * values to v3 in place, as it added `lacking`, and its schema asks a reader
  * to read a value it does not know as unknown, so such a value reads as
- * [`RuleResult::Unknown`] and never fails the report. */
+ * `unknown` and never fails the report. */
 export const RuleResultSchema = z.enum(["within", "over", "behind", "zero", "not_zero", "no_run", "stale", "missing_measure", "matched", "unlinked", "missing", "lacking", "written", "unmeasured", "unreadable", "unknown"]);
 
 /** One case that failed or erred. */
