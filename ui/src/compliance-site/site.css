@@ -1002,16 +1002,14 @@ a.cs-btn:hover {
     grid-area: 1 / 2;
     justify-self: start;
   }
-  .cs-controls > .cs-row > .cs-seg {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
   .cs-controls .cs-ctl-showing {
     grid-column: 1 / -1;
     grid-row: 3;
   }
   .cs-controls .cs-seg {
     display: flex;
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
   .cs-controls .cs-seg.cs-wide-only {
     display: none;
