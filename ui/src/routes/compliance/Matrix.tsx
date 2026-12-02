@@ -119,10 +119,11 @@ const PLAIN_CAPTION =
   "Under each name: the age of its newest report at the snapshot. Under a suite's state: run age · commits since.";
 
 /**
- * A cell in a column with no report: a trial row's dashed chip, a grouped
- * page's "no report" chip (artboard 74), the word in the stale colour's chip
- * for a board whose newest report Board refused (artboard 65), or the cell's
- * word in grey on a page without [matrix] (signed artboard 54).
+ * A cell in a column with no report: a trial row's dashed chip, the word in
+ * the stale colour's chip for a board whose newest report Board refused
+ * (artboard 65), on any page, a grouped page's "no report" chip (artboard
+ * 74), or the cell's word in grey on a page without [matrix] (signed
+ * artboard 54).
  */
 function NoReportCell({
   row,
@@ -136,8 +137,8 @@ function NoReportCell({
   readonly refused: boolean;
 }) {
   if (row.trial) return <StateChip word={word} trial />;
-  if (grouped) return <span className={chipClass("stale")}>no report</span>;
   if (refused) return <span className={chipClass("stale")}>{word}</span>;
+  if (grouped) return <span className={chipClass("stale")}>no report</span>;
   return <span className="cs-cap">{word}</span>;
 }
 
@@ -368,9 +369,11 @@ export function MatrixCard({
     );
   const trialRows = trial === null ? [] : drawnTrial(trial.rows);
   const trialWritten = trial === null ? [] : drawnTrial(trial.written.rows);
+  // A board's own column is left out: its note under the matrix speaks for it.
   const degraded = columns.flatMap((index) => {
     const column = document.repositories[index];
     return column !== undefined &&
+      !isBoard(column) &&
       (column.report === "no_report" || column.report === "invalid_report")
       ? [column]
       : [];

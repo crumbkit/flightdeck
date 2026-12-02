@@ -3,7 +3,12 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { GROUPED_SET, groupedSampleJson, OTHERS } from "../../tests/fixtures/compliance/grouped.ts";
+import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
+import { withJoined } from "../../headless/src/testDocuments.ts";
 import {
+  BOARD_COLUMN,
+  boardSampleJson,
+  failedBoardSampleJson,
   REFUSAL_CODE,
   refusedSampleJson,
   sampleJson,
@@ -1029,5 +1034,60 @@ describe("the lists over the repositories the reader keeps", () => {
       each.textContent?.includes("v1 webhook signer"),
     );
     expect(item?.textContent).toMatch(/^payments-api, billing-worker · No service/);
+  });
+});
+
+describe("a grouped Compliance page with the board's own column", () => {
+  /** Returns `json` with its first two counted rows in one group, joined as the build joins a `one_row` group. */
+  function grouped(json: unknown): unknown {
+    const { data, ...rest } = json as { readonly data: ComplianceDocument };
+    const group = "/rules/groups/sample";
+    let left = 2;
+    const rows = data.rows.map((row) => {
+      if (left === 0 || row.source !== "imposed" || row.trial === true || row.section === "written")
+        return row;
+      left -= 1;
+      return { ...row, groups: [group] };
+    });
+    const document = withJoined([{ group, title: "Sample", by: "one_row" }], { ...data, rows });
+    return { ...rest, data: document };
+  }
+
+  /** Returns the matrix card's sentences that say a column's report is missing or unreadable. */
+  function reportSentences() {
+    const card = screen.getByRole("region", { name: /Rules and checks by repository/ });
+    return within(card)
+      .queryAllByText(/no report was found for it|could not be read/)
+      .map((each) => (each.closest(".cs-cap")?.textContent ?? "").replace(/\s+/g, " ").trim());
+  }
+
+  it("says the refused board's sentence once, without a degraded line under its repository name", async () => {
+    await drawAt("#/", grouped(failedBoardSampleJson()));
+    const board = reportSentences().filter(
+      (each) => each.includes("This board") || each.includes(BOARD_COLUMN),
+    );
+    expect(board).toHaveLength(1);
+    expect(board[0]).toMatch(/^This board's report could not be read: board::query::timeout\./);
+    // A repository that sent no report keeps its degraded line.
+    expect(reportSentences().some((each) => each.startsWith("mobile-app"))).toBe(true);
+  });
+
+  it("draws the refused board's kept cells with artboard 65's chip of each cell's word", async () => {
+    await drawAt("#/", grouped(failedBoardSampleJson()));
+    const chips = [...matrix().querySelectorAll("td.cs-boardcol .cs-chip")];
+    expect(chips.length).toBeGreaterThan(0);
+    for (const chip of chips) {
+      expect(chip).toHaveClass("cs-stale");
+      expect(chip.textContent).toBe("no report");
+    }
+  });
+
+  it("says nothing about a board whose report was read", async () => {
+    await drawAt("#/", grouped(boardSampleJson()));
+    expect(
+      reportSentences().filter(
+        (each) => each.includes("This board") || each.includes(BOARD_COLUMN),
+      ),
+    ).toEqual([]);
   });
 });
