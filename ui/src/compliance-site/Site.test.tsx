@@ -984,3 +984,50 @@ describe("a grouped Compliance page (artboards 66 to 74)", () => {
     expect(matrix().querySelectorAll("tr:has(.cs-tag-trial)")).toHaveLength(count);
   });
 });
+
+describe("the lists over the repositories the reader keeps", () => {
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  /** Draws the sample with `removed` stored as the reader's choice. */
+  async function drawWithout(removed: readonly string[]) {
+    window.localStorage.setItem(
+      "flightdeck.compliance.view.platform-standard",
+      JSON.stringify({ v: 1, removed, hidden: [] }),
+    );
+    return drawAt("#/");
+  }
+
+  it("counts only the shown repositories without a current report in that list's heading", async () => {
+    await drawWithout(["mobile-app"]);
+    expect(
+      screen.getByRole("heading", { name: /^Repositories without a current report/ }).textContent,
+    ).toBe("Repositories without a current report · 1");
+  });
+
+  it("counts every repository without a current report when none is removed", async () => {
+    await drawWithout([]);
+    expect(
+      screen.getByRole("heading", { name: /^Repositories without a current report/ }).textContent,
+    ).toBe("Repositories without a current report · 2");
+  });
+
+  it("names only the shown repositories in a Failing item that groups several", async () => {
+    await drawWithout(["billing-worker"]);
+    const failing = screen.getByRole("region", { name: /^Failing · / });
+    const item = [...failing.querySelectorAll(".cs-item")].find((each) =>
+      each.textContent?.includes("v1 webhook signer"),
+    );
+    expect(item?.textContent).toMatch(/^payments-api · No service/);
+  });
+
+  it("names every repository of a grouped Failing item when none is removed", async () => {
+    await drawWithout([]);
+    const failing = screen.getByRole("region", { name: /^Failing · / });
+    const item = [...failing.querySelectorAll(".cs-item")].find((each) =>
+      each.textContent?.includes("v1 webhook signer"),
+    );
+    expect(item?.textContent).toMatch(/^payments-api, billing-worker · No service/);
+  });
+});

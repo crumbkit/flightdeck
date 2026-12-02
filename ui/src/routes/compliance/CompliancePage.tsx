@@ -214,11 +214,19 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
   const shownNames = new Set(counting.map((index) => document.repositories[index]?.name));
   const keeps = (names: readonly string[]) => names.some((name) => shownNames.has(name));
   const groups = groupsOf(document);
-  const failing = view.failing.items.filter((item) => keeps(item.repositories));
-  const stale = view.stale.items.filter((item) => keeps(item.repositories));
+  // An item that groups several repositories names only the shown ones.
+  const shownOnly = (items: readonly CheckItem[]) =>
+    items
+      .filter((item) => keeps(item.repositories))
+      .map((item) => ({
+        ...item,
+        repositories: item.repositories.filter((name) => shownNames.has(name)),
+      }));
+  const failing = shownOnly(view.failing.items);
+  const stale = shownOnly(view.stale.items);
   const missing = view.missing.items.filter((item) => shownNames.has(item.repository));
   const trial = view.trial;
-  const trialItems = trial === null ? [] : trial.items.filter((item) => keeps(item.repositories));
+  const trialItems = trial === null ? [] : shownOnly(trial.items);
   const trialList = useRef<HTMLElement>(null);
   const imposed = document.imposed;
   const total = document.repositories.length;
@@ -449,7 +457,7 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
           <section className="cs-card cs-list" aria-labelledby="missing-heading">
             <div className="cs-head">
               <h2 className="cs-lab" id="missing-heading">
-                Repositories without a current report · {view.missing.count}
+                Repositories without a current report · {missing.length}
               </h2>
             </div>
             {missing.map((item) => (
