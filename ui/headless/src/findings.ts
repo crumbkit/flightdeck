@@ -126,7 +126,9 @@ function partCaption(kind: FindingKind, facts: RuleFacts): string {
 /**
  * Returns each part of a failing v3 cell's caption, or none for any other
  * cell. A tree rule gives one part for each kind of problem it reports, in
- * the key's order: docs over their level, docs too deep, then unlinked docs.
+ * the order the repository page's measured line uses: docs over their level,
+ * docs too deep, then unlinked docs. The key under the matrix keeps artboard
+ * 72's order, FINDING_KINDS, which puts unlinked docs first.
  */
 export function findingParts(row: Row, cell: Cell): FindingPart[] {
   const finding = found(row, cell);
