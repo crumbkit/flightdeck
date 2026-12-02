@@ -237,6 +237,15 @@ function worstRank(row: MatrixRow): number {
   return Math.min(CELL_STATES_WORST_FIRST.length, ...ranks.filter((rank) => rank >= 0));
 }
 
+/** Returns the v3 caption parts of the members of `joined` that reach the cell at `index`. */
+function memberFindings(joined: JoinedRow, members: readonly Row[], index: number): FindingPart[] {
+  const reaching = joined.cells[index]?.reaching ?? [];
+  return members.flatMap((member) => {
+    const cell = member.cells[index];
+    return cell === undefined || !reaching.includes(member.id) ? [] : findingParts(member, cell);
+  });
+}
+
 /** Returns the matrix row of a joined row, whose cells read the members' rows. */
 function joinedRow(document: ComplianceDocument, joined: JoinedRow): MatrixRow {
   const members = memberRows(document, joined);
@@ -254,7 +263,9 @@ function joinedRow(document: ComplianceDocument, joined: JoinedRow): MatrixRow {
       ...joinedCell(joined, members, index, column),
       caption: null,
       finding: null,
-      findings: [],
+      // Each reaching member's v3 caption parts, so the key under the
+      // matrix explains the captions the joined cell shows.
+      findings: memberFindings(joined, members, index),
     })),
   };
 }

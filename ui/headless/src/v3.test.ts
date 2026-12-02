@@ -5,7 +5,7 @@ import { cellCaption, failureDetail, failurePhrase, measuredText } from "./cells
 import { captionKey, complianceView } from "./compliance.ts";
 import type { Cell, RepositoryColumn, Row, RuleFacts } from "./document.ts";
 import { findingMeaning } from "./findings.ts";
-import { fixtureDocument } from "./testDocuments.ts";
+import { fixtureDocument, withJoined } from "./testDocuments.ts";
 import { checkerWord } from "./words.ts";
 
 const empty: RuleFacts = {
@@ -327,6 +327,24 @@ describe("the key under the matrix (artboard 72)", () => {
     expect(findingMeaning("missing", EXISTS)).toBe(
       "An exists rule found no file at any path it looks for.",
     );
+  });
+
+  it("keeps the captions of a doc-tree rule drawn inside a joined row", () => {
+    const plain = fixtureDocument();
+    const docs = "/rules/groups/docs";
+    const grouped = {
+      ...plain,
+      rows: plain.rows.map((row) =>
+        row.id === "/rules/docs/tree" || row.id === "/rules/rust/file-size"
+          ? { ...row, groups: [...row.groups, docs] }
+          : row,
+      ),
+    };
+    const joined = withJoined([{ group: docs, title: "Docs", by: "one_row" }], grouped);
+    const before = captionKey(complianceView(plain, { show: "every" }));
+    const after = captionKey(complianceView(joined, { show: "every" }));
+    expect(after.map((entry) => entry.caption)).toEqual(before.map((entry) => entry.caption));
+    expect(after.map((entry) => entry.meaning)).toEqual(before.map((entry) => entry.meaning));
   });
 
   it("is empty for a matrix with no v3 caption, beside the fixture's twin that has them", () => {

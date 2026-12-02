@@ -10,7 +10,7 @@ import { counted } from "@crumbkit/ui/a11y";
 import { defineAddress, oneOf } from "@crumbkit/ui/address";
 import { failurePhrase, staleAge, stalePhrase } from "./cells.ts";
 import type { Cell, ComplianceDocument, RepositoryColumn, Row, StateCounts } from "./document.ts";
-import { FINDING_KINDS, findingMeaning } from "./findings.ts";
+import { FINDING_KINDS, findingMeaning, findingParts } from "./findings.ts";
 import { type ColumnHead, columnHeads, type MatrixRow, matrixRows } from "./matrix.ts";
 import { NO_UPLOAD, namedRun, notRunSentence, noUpload, runName, superseded } from "./runs.ts";
 import { type Snapshot, snapshotOf } from "./snapshot.ts";
@@ -186,18 +186,30 @@ export interface KeyEntry {
  */
 export function captionKey(view: ComplianceView): KeyEntry[] {
   const rows = [...view.sections.flatMap((section) => section.rows), ...(view.trial?.rows ?? [])];
-  const first = new Map<string, { caption: string; row: MatrixRow }>();
+  const first = new Map<string, { caption: string; rule: Row | undefined }>();
   for (const row of rows) {
-    for (const cell of row.cells) {
+    for (const [index, cell] of row.cells.entries()) {
       for (const part of cell.findings) {
-        if (!first.has(part.kind)) first.set(part.kind, { caption: part.caption, row });
+        if (first.has(part.kind)) continue;
+        // A joined row's meaning comes from the member whose caption it is.
+        const rule =
+          row.joined === null
+            ? row.rows[0]
+            : (row.rows.find((member) => {
+                const own = member.cells[index];
+                return (
+                  own !== undefined &&
+                  findingParts(member, own).some((each) => each.kind === part.kind)
+                );
+              }) ?? row.rows[0]);
+        first.set(part.kind, { caption: part.caption, rule });
       }
     }
   }
   return FINDING_KINDS.flatMap((kind) => {
     const seen = first.get(kind);
     if (seen === undefined) return [];
-    return [{ caption: seen.caption, meaning: findingMeaning(kind, seen.row.rows[0]) }];
+    return [{ caption: seen.caption, meaning: findingMeaning(kind, seen.rule) }];
   });
 }
 
