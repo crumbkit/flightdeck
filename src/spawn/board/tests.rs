@@ -83,7 +83,6 @@ fn each_query_names_its_board_and_has_a_fixed_argument_vector() {
 fn a_path_that_could_read_as_a_flag_is_no_board_path() {
     assert_eq!(BoardPath::new("--all"), None);
     assert_eq!(BoardPath::new("/a\nb"), None);
-    assert_eq!(Commit::new("HEAD"), None);
 }
 
 #[test]

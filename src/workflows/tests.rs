@@ -176,6 +176,19 @@ fn a_reading_whose_commit_is_not_a_full_commit_id_is_unchecked_and_says_why() {
 }
 
 #[test]
+fn a_reading_at_a_sha256_commit_is_checked_against_the_board() {
+    let (_directory, graphs) =
+        weekly_read_at("3d0e85285b4819d32b04cd569fe57a925558359d3d0e85285b4819d32b04cd56");
+
+    let shown = shown(
+        &board(&[("FAKE_BOARD_GRAPHS", graphs.to_str().unwrap())]),
+        "weekly-suite-loop",
+    );
+
+    assert_eq!(shown.freshness, Freshness::Changed);
+}
+
+#[test]
 fn a_flow_graph_is_not_checked_against_the_running_flow() {
     let shown = shown(&board(&[]), "small-flow");
 

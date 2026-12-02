@@ -10,6 +10,7 @@
 
 mod cli;
 pub mod clock;
+pub mod commit;
 pub mod compliance;
 mod environment;
 mod lock;
@@ -164,7 +165,7 @@ fn compliance_build(
         built_at: args.built_at.unwrap_or_else(jiff::Timestamp::now),
         build_run: args.build_run.clone(),
         build_url: args.build_url.clone(),
-        rules_commit: args.rules_commit.clone(),
+        rules_commit: args.rules_commit.clone().map(commit::Commit::into_string),
         rules_branch: args.rules_branch.clone(),
         host_digest: compliance::host_digest(),
     };
