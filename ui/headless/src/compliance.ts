@@ -8,9 +8,20 @@
 // that hold a trial member; the counted figures leave the trial rows out.
 import { counted } from "@crumbkit/ui/a11y";
 import { defineAddress, oneOf } from "@crumbkit/ui/address";
+
 import { failurePhrase, staleAge, stalePhrase } from "./cells.ts";
 import type { Cell, ComplianceDocument, RepositoryColumn, Row } from "./document.ts";
-import { type ColumnHead, columnHeads, type MatrixRow, matrixRows } from "./matrix.ts";
+import {
+  type BoardReport,
+  boardNote,
+  boardReport,
+  type ColumnHead,
+  columnHeads,
+  isBoard,
+  type MatrixRow,
+  matrixHeading,
+  matrixRows,
+} from "./matrix.ts";
 import { NO_UPLOAD, namedRun, notRunSentence, noUpload, runName, superseded } from "./runs.ts";
 import { type Snapshot, snapshotOf } from "./snapshot.ts";
 import {
@@ -129,6 +140,14 @@ export interface RepositorySummary {
   readonly spoken: string;
 }
 
+/** A board's own column: its index in the document's repositories, its report card and the sentence under the matrix. */
+export interface BoardView {
+  readonly index: number;
+  readonly report: BoardReport;
+  /** Board's code when it refused the newest report, or that nothing reaches the board; null otherwise. */
+  readonly note: Phrase | null;
+}
+
 /** Everything the Compliance page shows. */
 export interface ComplianceView {
   readonly title: string;
@@ -137,6 +156,10 @@ export interface ComplianceView {
   readonly show: ComplianceAddress["show"];
   readonly tiles: readonly Tile[];
   readonly columns: readonly ColumnHead[];
+  /** Such as "Rules and checks by repository · 1 board and 2 repositories", over every column. */
+  readonly matrixHeading: string;
+  /** Each board's own column, in the document's order; none for a document with no board. */
+  readonly boards: readonly BoardView[];
   readonly sections: readonly MatrixSection[];
   /** The written rules, which the matrix shows only once the reader opens them. */
   readonly written: {
@@ -385,6 +408,10 @@ function noReportDetail(
   column: RepositoryColumn,
   index: number,
 ): string {
+  const failure = column.fetch_failure ?? null;
+  if (failure !== null) {
+    return `Its report could not be read: ${failure.code}, so its rules and suites have no state.`;
+  }
   const run = namedRun(column);
   if (run === null || !noUpload(column)) {
     return "No report was found for it, so its rules and suites have no state.";
@@ -569,6 +596,14 @@ export function complianceView(
       ...trialTile,
     ],
     columns: heads,
+    matrixHeading: matrixHeading(
+      document,
+      document.repositories.map((_, index) => index),
+    ),
+    boards: document.repositories.flatMap((column, index) => {
+      const report = isBoard(column) ? boardReport(document, index) : null;
+      return report === null ? [] : [{ index, report, note: boardNote(document, index) }];
+    }),
     sections,
     written: {
       heading: "Written rules, judged by an audit",

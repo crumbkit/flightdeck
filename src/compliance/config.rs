@@ -26,6 +26,10 @@ const DEFAULT_ROOT: &str = "/rules";
 /// none, as answered on 28 November.
 const DEFAULT_TRIAL: &str = "imposed/trial";
 
+/// The board path a `board` source reports on when it names none: the
+/// board itself.
+const DEFAULT_BOARD_PATH: &str = "/";
+
 /// The age in days after which a run reads stale when the config names
 /// none, as answered on 23 November.
 const DEFAULT_STALE_AFTER_DAYS: u32 = 7;
@@ -70,7 +74,7 @@ pub(crate) struct ConfigFile {
 #[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Source {
-    /// `github-artifact`, `path` or `url`.
+    /// `github-artifact`, `path`, `board` or `url`.
     pub(crate) kind: SourceKind,
     /// The workflow file whose newest finished run on the branch holds the
     /// artifact, such as `ci.yml`.
@@ -82,9 +86,15 @@ pub(crate) struct Source {
     /// The branch whose runs count, such as `main`.
     #[serde(default)]
     pub(crate) branch: Option<String>,
-    /// The report's path, for the `path` kind, from the config's directory.
+    /// The report's path, for the `path` kind, from the config's directory;
+    /// or for the `board` kind the board path to report on, such as `/` for
+    /// the board itself, `/` when left out.
     #[serde(default)]
     pub(crate) path: Option<String>,
+    /// The board's directory, for the `board` kind, from the config's
+    /// directory, which `board -C` opens.
+    #[serde(default)]
+    pub(crate) board: Option<String>,
     /// The report's address, for the `url` kind, which `fetch` does not
     /// read yet.
     #[serde(default)]
@@ -105,6 +115,8 @@ pub(crate) enum SourceKind {
     GithubArtifact,
     /// A file.
     Path,
+    /// A board, whose `board rules report` the fetch runs.
+    Board,
     /// An address that serves the report.
     Url,
 }
@@ -241,6 +253,17 @@ pub(crate) struct Repository {
 pub(crate) struct RepositoryName {
     owner: String,
     repo: String,
+}
+
+impl Repository {
+    /// Returns the board path its report covers when its source is a board,
+    /// `/` when the source names none, or `None` for any other source.
+    pub(crate) fn board_path(&self) -> Option<&str> {
+        self.source
+            .as_ref()
+            .filter(|source| source.kind == SourceKind::Board)
+            .map(|source| source.path.as_deref().unwrap_or(DEFAULT_BOARD_PATH))
+    }
 }
 
 impl RepositoryName {

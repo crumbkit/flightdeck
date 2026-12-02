@@ -3,6 +3,8 @@
 // repository's report, the Kind, Checker, Shown and State filters, the
 // sortable table of rules and the counts by checker, by when an agent is
 // shown a rule and by kind.
+import type { RepositoryColumn } from "@crumbkit/flightdeck-headless/document";
+import { boardTag } from "@crumbkit/flightdeck-headless/matrix";
 import type { RuleEntry } from "@crumbkit/flightdeck-headless/rules";
 import { shortCommit } from "@crumbkit/flightdeck-headless/words";
 import {
@@ -17,6 +19,31 @@ import type { PressedButtonProps } from "@crumbkit/ui/react";
 import { useId, useMemo, useRef } from "react";
 import type { PageProps } from "./CompliancePage.tsx";
 import { RunLink, StateChip, TrialTag } from "./parts.tsx";
+
+/**
+ * Where a report on the Rules page came from: a board's own report names its
+ * board path, such as "board · /", where a repository's names its run, and a
+ * report from no run shows a dash.
+ */
+function ReportPlace({
+  board,
+  report,
+  column,
+}: {
+  readonly board: string | null;
+  readonly report: { readonly run: string | null; readonly branch: string | null };
+  readonly column: RepositoryColumn | undefined;
+}) {
+  if (board !== null) {
+    return (
+      <span className="cs-mono" style={{ fontSize: 12 }}>
+        {board}
+      </span>
+    );
+  }
+  if (report.run === null) return <span className="cs-dash">–</span>;
+  return <RunLink column={column} label={`${report.branch ?? "main"} ${report.run}`} />;
+}
 
 /** One set of chips: its label and its chips. */
 function Filter<T extends string>({
@@ -158,17 +185,15 @@ export function RulesPage({ document, search, navigate }: PageProps) {
           <tbody>
             {view.reports.map((report) => {
               const column = document.repositories.find((each) => each.name === report.name);
+              // A board's own report names its board path where a repository's names its run.
+              const board = column === undefined ? null : boardTag(column);
               return (
                 <tr key={report.name}>
                   <td className="cs-mono" style={{ fontSize: 13 }}>
                     {report.name}
                   </td>
                   <td>
-                    {report.run === null ? (
-                      <span className="cs-dash">–</span>
-                    ) : (
-                      <RunLink column={column} label={`${report.branch ?? "main"} ${report.run}`} />
-                    )}
+                    <ReportPlace board={board} report={report} column={column} />
                     {report.runNote === null ? null : (
                       <span className="cs-cap"> · {report.runNote}</span>
                     )}

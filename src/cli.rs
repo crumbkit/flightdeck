@@ -15,8 +15,10 @@ use crumbkit::tool::Failures;
 use crumbkit::{NoInput, Tool, ViewFlags};
 use crumbkit_skills::{Skill, skills_command};
 
-use crate::compliance::fetch::{COMPLIANCE_FETCH, COMPLIANCE_FETCH_RECORD};
-use crate::compliance::{COMPLIANCE_BUILD, COMPLIANCE_CONFIG};
+use crate::compliance::fetch::{
+    COMPLIANCE_BOARD_FETCH_RECORD, COMPLIANCE_FETCH, COMPLIANCE_FETCH_RECORD,
+};
+use crate::compliance::{COMPLIANCE_BUILD, COMPLIANCE_CONFIG, ConfigSource};
 use crate::plugin::PLUGIN_INSTALL;
 use crate::projects::{BoardMount, PROJECTS_LIST, PROJECTS_SHOW, ProjectName};
 use crate::workflows::{Slug, WORKFLOWS_LIST, WORKFLOWS_SHOW};
@@ -45,7 +47,11 @@ pub const TOOL: Tool = Tool::new()
     .failures(Failures::new().exits(&crate::open::FORCED_EXITS))
     .help(
     Help::new()
-        .file_formats(&[COMPLIANCE_CONFIG, COMPLIANCE_FETCH_RECORD])
+        .file_formats(&[
+            COMPLIANCE_CONFIG,
+            COMPLIANCE_FETCH_RECORD,
+            COMPLIANCE_BOARD_FETCH_RECORD,
+        ])
         .root_verbs(
             &["open"],
             "flightdeck opens a page for a tool, and a tool is no resource of flightdeck's own.",
@@ -173,11 +179,23 @@ pub const TOOL: Tool = Tool::new()
                 .effects(Effects::additive().idempotent())
                 .document(COMPLIANCE_BUILD),
             Leaf::new(&["compliance", "fetch"])
-                .examples(&[Example::new(
-                    &["--config", "compliance.toml", "--reports", "reports"],
-                    "Write each repository's newest report from GitHub and the record of its runs, and print one line per repository, failed ones first",
-                )
-                .needs(&["gh"])])
+                .examples(&[
+                    Example::new(
+                        &["--config", "compliance.toml", "--reports", "reports"],
+                        "Write each repository's newest report from GitHub and the record of its runs, and print one line per repository, failed ones first",
+                    )
+                    .needs(&["gh"]),
+                    Example::new(
+                        &[
+                            "--config",
+                            "board:/projects/compliance/compliance.toml",
+                            "--reports",
+                            "reports",
+                        ],
+                        "Read the config from the board's record, and write each report, a board source's from board rules report",
+                    )
+                    .needs(&["board"]),
+                ])
                 .effects(Effects::additive().idempotent().open_world())
                 .document(COMPLIANCE_FETCH),
             Leaf::new(&["commands", "list"])
@@ -411,9 +429,10 @@ pub(crate) enum ComplianceCommand {
 #[derive(Debug, Args)]
 pub(crate) struct ComplianceFetchArgs {
     /// The flightdeck/compliance-config/v1 file, whose sources say where
-    /// each report comes from.
+    /// each report comes from, or board:<path> for a record in the board
+    /// that FLIGHTDECK_BOARD names, or the personal board.
     #[arg(long, value_name = "FILE")]
-    pub(crate) config: PathBuf,
+    pub(crate) config: ConfigSource,
 
     /// The directory to write each report into, at <owner>/<repo>.json,
     /// with its record at <owner>/<repo>.fetch.json.
@@ -424,9 +443,13 @@ pub(crate) struct ComplianceFetchArgs {
 /// The arguments of `flightdeck compliance build`.
 #[derive(Debug, Args)]
 pub(crate) struct ComplianceBuildArgs {
-    /// The flightdeck/compliance-config/v1 file.
+    /// The config: a file, or board:<path>.
+    ///
+    /// The flightdeck/compliance-config/v1 file, or board:<path> for a
+    /// record in the board that FLIGHTDECK_BOARD names, or the personal
+    /// board.
     #[arg(long, value_name = "FILE")]
-    pub(crate) config: PathBuf,
+    pub(crate) config: ConfigSource,
 
     /// The directory of the reports, one at <owner>/<repo>.json each.
     #[arg(long, value_name = "DIR")]

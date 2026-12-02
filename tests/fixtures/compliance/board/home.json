@@ -1,0 +1,108 @@
+{
+  "$type": "rules/report/v2",
+  "board": {
+    "rules_commit": "eba31c9f436ebd461e342364f4c119b9e1304b01",
+    "rules_from": "owner/home",
+    "version": "0.1.9"
+  },
+  "drift": {
+    "differs": [],
+    "extra": [],
+    "not_reached": []
+  },
+  "generated": "2026-12-02T03:52:48Z",
+  "groups": [],
+  "imposed": {
+    "root": "/rules"
+  },
+  "refused": [],
+  "repository": {
+    "commit": "eba31c9f436ebd461e342364f4c119b9e1304b01",
+    "committed": "2026-11-20T09:00:00Z",
+    "name": "owner/home",
+    "uncommitted": false
+  },
+  "rules": [
+    {
+      "behind": [],
+      "checker": {
+        "check": "budget",
+        "max": 200,
+        "per": "file",
+        "unit": "bytes"
+      },
+      "code": null,
+      "files": [
+        "/projects/lead/handoff.md"
+      ],
+      "groups": [],
+      "id": "/rules/handoff/lead-handoff-budget",
+      "judged_by": null,
+      "kind": "standing",
+      "max": 200,
+      "omitted": {
+        "behind": 0,
+        "files": 0,
+        "over": 0,
+        "pins": 0
+      },
+      "over": [
+        {
+          "file": "/projects/lead/handoff.md",
+          "used": 313
+        }
+      ],
+      "owed_by": null,
+      "pins": [],
+      "purpose": "A fresh lead takes over from one short record.",
+      "requirement": "A handoff record holds at most 200 bytes.",
+      "result": "over",
+      "show": "failing",
+      "source": "imposed",
+      "targets": [
+        "file"
+      ],
+      "used": 313,
+      "zero": null
+    },
+    {
+      "behind": [],
+      "checker": {
+        "check": "budget",
+        "max": 650,
+        "per": "file",
+        "unit": "words"
+      },
+      "code": null,
+      "files": [
+        "/README.md"
+      ],
+      "groups": [],
+      "id": "/rules/standards/readme",
+      "judged_by": null,
+      "kind": "standing",
+      "max": 650,
+      "omitted": {
+        "behind": 0,
+        "files": 0,
+        "over": 0,
+        "pins": 0
+      },
+      "over": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": "A reader takes in the README whole.",
+      "requirement": "A README.md has at most 650 words.",
+      "result": "within",
+      "show": "failing",
+      "source": "imposed",
+      "targets": [
+        "file"
+      ],
+      "used": 3,
+      "zero": null
+    }
+  ],
+  "source_run": null,
+  "suites": []
+}

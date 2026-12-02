@@ -32,6 +32,25 @@
 - For a `path` source, it copies the file at that path, relative to the
   config's directory, and removes any record beside the report. A `url`
   source fails its row.
+- For a `board` source, it runs `board -C <board> rules report --path
+  <path>`, through the Board that `FLIGHTDECK_BOARD_PROGRAM` names or
+  `board` on `PATH`. `board` is the board's directory, from the config's
+  directory, and `path` is the board path, `/` for the board itself when
+  left out. `src/spawn/board/report.rs` states the run's limits.
+  - On success it writes the report and removes any record beside it, and
+    the row reads `reported`.
+  - On a refusal it keeps the older report and writes a
+    `flightdeck/compliance-board-fetch/v1` record beside it, with Board's
+    code and the time. A Board that does not start fails the row with
+    `flightdeck::compliance::no_board`, a run that times out or prints no
+    report with `flightdeck::compliance::board_failed`, and a report over
+    16 MiB with `flightdeck::output::over_budget`.
+- `--config board:<path>` reads the config from a record in the board that
+  `FLIGHTDECK_BOARD` names, or the personal board, such as
+  `board:/projects/compliance/compliance.toml`. A `path` or `board` source
+  in it is then relative to the directory flightdeck started in. A path
+  that is not in the board fails with `flightdeck::compliance::no_config`,
+  and a Board that does not start with `flightdeck::compliance::no_board`.
 - The config may not list both `<owner>/<repo>` and `<owner>/<repo>.fetch`,
   because the report of the second is the record of the first.
 - It prints one row per repository, with the failed rows first. A failed
@@ -49,6 +68,10 @@
     gains the `paths` its rule applies to.
   - `compliance build --rules-branch <NAME>` writes the imposed set's
     branch as `imposed.branch`.
+  - A board source's column has `place: "board"` and its `board_path`.
+    A board-fetch record gives it `fetch_failure`, with the code, the time
+    and the kept report's time as `report_generated`, and its cells read `no_report`
+    where the kept report holds the rule. The document names a board config in `config`.
   - A build with no fetch records writes no `newest_run`, `report_run`,
     `commits_since` or `commits_since_code`. It writes `every_hours`,
     `imposed.branch` and `paths` only when the config, the
@@ -164,6 +187,12 @@
   - `#/repositories/<name>`: one repository's page. It shows its report,
     the commits on the branch since the report's run, its measured rules, its rules with nothing to measure, its suites, its
     written rules, the detail of the selected rule and a legend.
+- A board source's column comes first in the matrix, tinted, with its
+  label "this board" and a `board · /` tag. A card at the top of the right
+  column names the board's report and the command that writes it. A
+  refused fetch gives the column's cells an amber chip and a note under
+  the matrix with Board's code. The Rules page and a repository's page
+  name the report as "Report from board · /".
 - Filters, the sort and the selected rule live in the address, so a reload
   or a shared link opens the same view.
 - The page follows the system's light or dark appearance.

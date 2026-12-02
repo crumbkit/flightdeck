@@ -13,7 +13,12 @@
 //! temporary file that it renames only once the file is whole, so a failed
 //! write leaves the earlier file as it was.
 //!
-//! The build reads only files. It needs no Board, network or token.
+//! The config is a file, or with `--config board:<path>` a record that the
+//! build and the fetch read with `board get` from the board that
+//! `FLIGHTDECK_BOARD` names, or the personal board. A config read from a
+//! file needs no Board, network or token. A config record's `path` sources
+//! and `board` directories are read from the directory flightdeck started
+//! in, because a record has no directory of its own.
 
 mod config;
 mod document;
@@ -30,17 +35,22 @@ mod tests;
 use std::fmt;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 
 use crumbkit::help::FileFormat;
 use crumbkit::{Code, Document, Failure, Prose};
+use crumbkit_process::Cancel;
+use serde::Deserialize;
+
+use crate::spawn::{self, BoardAt, BoardLimits, BoardPath, BoardQuery, Exit, Program, Stdout};
 
 pub use self::document::{
-    BuildRun, BuildWarning, Cell, ComplianceDocument, INVALID_REPORT, ImposedSet, NO_REPORT,
-    REPORTS_DISAGREE, ReportCounts, ReportState, RepositoryColumn, Row, Section, SiteFiles,
-    StateCounts,
+    BuildRun, BuildWarning, Cell, ComplianceDocument, FetchFailure, INVALID_REPORT, ImposedSet,
+    NO_REPORT, Place, REPORTS_DISAGREE, ReportCounts, ReportState, RepositoryColumn, Row, Section,
+    SiteFiles, StateCounts,
 };
 pub use self::drift::Drift;
-pub use self::fetch::record::{FetchRecord, FetchedRun};
+pub use self::fetch::record::{BoardFetchRecord, FetchRecord, FetchedRun};
 pub use self::fetch::{FetchRequest, FetchRow, FetchState, fetch};
 pub use self::groups::{Group, GroupCell};
 pub use self::report::{
@@ -65,6 +75,17 @@ pub const OUT_FAILED: Code = Code::from_spelling("flightdeck::compliance::out_fa
 /// document, so `--out` writes only `compliance.json`.
 pub const NO_PAGE: Code = Code::from_spelling("flightdeck::compliance::no_page");
 
+/// The code of a config record that the board does not hold, or that Board
+/// refused to read.
+pub const NO_CONFIG: Code = Code::from_spelling("flightdeck::compliance::no_config");
+
+/// The code of a config record, or a `board` source, whose Board cannot be
+/// found or started.
+pub const NO_BOARD: Code = Code::from_spelling("flightdeck::compliance::no_board");
+
+/// The prefix of `--config` that names a record in the board.
+pub const BOARD_CONFIG_PREFIX: &str = "board:";
+
 /// The name of the document that `--out` writes.
 pub const OUT_FILE: &str = "compliance.json";
 
@@ -86,11 +107,66 @@ pub(crate) const COMPLIANCE_CONFIG: FileFormat = FileFormat::new(
     ),
 );
 
-/// What `flightdeck compliance build` is given.
+/// Where the config comes from: a file, or a record in the board.
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ConfigSource {
+    /// A file.
+    File(PathBuf),
+    /// A record in the board, such as
+    /// `/projects/flightdeck/compliance/crumbverse.toml`.
+    Board(BoardPath),
+}
+
+impl FromStr for ConfigSource {
+    type Err = String;
+
+    /// Reads `board:<path>` as a record in the board, whose path starts
+    /// with `/`, and anything else as a file. A file whose name starts with
+    /// `board:` is named `./board:<name>`.
+    fn from_str(text: &str) -> Result<Self, String> {
+        match text.strip_prefix(BOARD_CONFIG_PREFIX) {
+            Some(path) => BoardPath::new(path).map(Self::Board).ok_or_else(|| {
+                format!("{BOARD_CONFIG_PREFIX} names a board path, which starts with /, such as board:/projects/compliance.toml")
+            }),
+            None => Ok(Self::File(PathBuf::from(text))),
+        }
+    }
+}
+
+/// The Board that a build or a fetch runs, and the board a config record is
+/// read from.
+#[derive(Clone, Debug)]
+pub struct BoardAccess {
+    /// Board, or `None` when it cannot be found the same way from every
+    /// directory.
+    pub program: Option<Program>,
+    /// The board a config record is read from.
+    pub at: BoardAt,
+    /// The directory flightdeck started in, which a config record's paths
+    /// are read from; the current directory when `None`.
+    pub launch: Option<PathBuf>,
+}
+
+impl BoardAccess {
+    /// No Board, for a build or a fetch whose config is a file and names no
+    /// board source.
+    #[must_use]
+    pub const fn none() -> Self {
+        Self {
+            program: None,
+            at: BoardAt::Personal,
+            launch: None,
+        }
+    }
+}
+
+/// What `flightdeck compliance build` is given.
+#[derive(Clone, Debug)]
 pub struct BuildRequest {
-    /// The config file.
-    pub config: PathBuf,
+    /// The config file or record.
+    pub config: ConfigSource,
+    /// The Board that reads a config record.
+    pub board: BoardAccess,
     /// The directory that holds `<owner>/<repo>.json` for each repository.
     pub reports: PathBuf,
     /// When the build runs.
@@ -150,6 +226,29 @@ pub enum ComplianceError {
         hint = "run `pnpm run build` in ui/, which writes the page with its marker, then build flightdeck again; compliance.json was written",
     )]
     NoPage,
+    /// The board does not hold the config record, or Board refused to read
+    /// it. Nothing was written.
+    #[failure(
+        code = NO_CONFIG,
+        hint = "put the config record in the board, or name the one it holds, then run again; nothing was written",
+        field(board_code = code.as_deref().map_or(crumbkit::FieldValue::Null, crumbkit::FieldValue::from)),
+    )]
+    NoConfig {
+        /// Board's code, when it printed one.
+        code: Option<String>,
+        /// What is wrong.
+        message: String,
+    },
+    /// Board, which reads the config record, cannot be found or started.
+    /// Nothing was written.
+    #[failure(
+        code = NO_BOARD,
+        hint = "install Board, or set FLIGHTDECK_BOARD_PROGRAM to its path, then run again; nothing was written",
+    )]
+    NoBoard {
+        /// What failed.
+        message: String,
+    },
     /// gh, which the fetch reads GitHub through, does not start. Nothing
     /// was written.
     #[failure(
@@ -187,6 +286,8 @@ impl fmt::Display for ComplianceError {
                 "the page embedded in flightdeck has no place for the document, so only {OUT_FILE} was written"
             ),
             Self::NoGh { message } => write!(f, "gh does not start: {message}"),
+            Self::NoConfig { message, .. } => f.write_str(message),
+            Self::NoBoard { message } => write!(f, "Board does not start: {message}"),
         }
     }
 }
@@ -202,7 +303,8 @@ impl std::error::Error for ComplianceError {}
 /// folder is not under its root. A report that is missing or invalid gives its column a
 /// code and is no error.
 pub fn build(request: &BuildRequest) -> Result<ComplianceDocument, ComplianceError> {
-    let config = read_config(&request.config)?;
+    let loaded = read_config(&request.config, &request.board)?;
+    let config = loaded.config;
     let reads: Vec<_> = config
         .repositories
         .iter()
@@ -223,22 +325,49 @@ pub fn build(request: &BuildRequest) -> Result<ComplianceDocument, ComplianceErr
         build_url: request.build_url.clone(),
         rules_commit: request.rules_commit.clone(),
         rules_branch: request.rules_branch.clone(),
+        config: loaded.record,
     };
     Ok(document::build(&config, &reads, &inputs))
 }
 
-/// Reads the config at `path`.
+/// A config the build or the fetch can use, with the directory its paths
+/// are read from and the record it came from.
+struct Loaded {
+    config: config::Config,
+    /// The directory that `path` sources and `board` directories are read
+    /// from.
+    base: PathBuf,
+    /// The board path of the config record; `None` for a file.
+    record: Option<String>,
+}
+
+/// Reads the config that `source` names, through `board` for a record.
 ///
 /// # Errors
 ///
 /// Returns [`ComplianceError::ConfigInvalid`] when the config cannot be
-/// read or used.
-fn read_config(path: &Path) -> Result<config::Config, ComplianceError> {
-    let text = std::fs::read_to_string(path).map_err(|error| ComplianceError::ConfigInvalid {
-        line: None,
-        message: format!("the config cannot be read: {error}"),
-    })?;
-    config::Config::parse(&text).map_err(|problem| match problem.kind {
+/// read or used, [`ComplianceError::TrialOutsideRoot`] when its trial
+/// folder is not under its root, [`ComplianceError::NoConfig`] when the
+/// board does not hold the record or Board refuses it, and
+/// [`ComplianceError::NoBoard`] when Board does not start.
+fn read_config(source: &ConfigSource, board: &BoardAccess) -> Result<Loaded, ComplianceError> {
+    let (text, base, record) = match source {
+        ConfigSource::File(path) => {
+            let text =
+                std::fs::read_to_string(path).map_err(|error| ComplianceError::ConfigInvalid {
+                    line: None,
+                    message: format!("the config cannot be read: {error}"),
+                })?;
+            let base = path.parent().map_or_else(PathBuf::new, Path::to_path_buf);
+            (text, base, None)
+        }
+        ConfigSource::Board(path) => {
+            let text = config_record(path, board)?;
+            let base = board.launch.clone().unwrap_or_default();
+            (text, base, Some(path.as_str().to_owned()))
+        }
+    };
+    let config = config::Config::parse(&text).map_err(|problem| match problem.kind {
         config::ProblemKind::Invalid => ComplianceError::ConfigInvalid {
             line: problem.line,
             message: problem.message,
@@ -247,7 +376,137 @@ fn read_config(path: &Path) -> Result<config::Config, ComplianceError> {
             line: problem.line,
             message: problem.message,
         },
+    })?;
+    Ok(Loaded {
+        config,
+        base,
+        record,
     })
+}
+
+/// What `board get --json` prints: each record's text, and each failure.
+#[derive(Deserialize)]
+struct GetReport {
+    schema: String,
+    #[serde(default)]
+    data: Vec<GotRecord>,
+    #[serde(default)]
+    failures: Vec<GetFailure>,
+}
+
+/// One record that `board get` read.
+#[derive(Deserialize)]
+struct GotRecord {
+    text: Option<String>,
+}
+
+/// One path that `board get` could not read.
+#[derive(Deserialize)]
+struct GetFailure {
+    code: String,
+    message: String,
+}
+
+/// The schema id of what `board get --json` prints.
+const GET_REPORT: &str = "board/get-report/v2";
+
+/// Reads the text of the config record at `path` with `board get`.
+fn config_record(path: &BoardPath, board: &BoardAccess) -> Result<String, ComplianceError> {
+    let shown = match &board.at {
+        BoardAt::Personal => "the personal board".to_owned(),
+        BoardAt::Directory(directory) => format!("the board at {}", directory.display()),
+    };
+    let no_config =
+        |code: Option<String>, message: String| ComplianceError::NoConfig { code, message };
+    let program = board.program.as_ref().ok_or_else(|| ComplianceError::NoBoard {
+        message: "PATH holds a relative directory, so board cannot be found the same way from every directory".to_owned(),
+    })?;
+    let results = spawn::run_board(
+        program,
+        &board.at,
+        &[BoardQuery::Get(path.clone())],
+        BoardLimits::new().start(),
+        &Cancel::new(),
+    );
+    let finished = match results.into_iter().next() {
+        Some(Ok(finished)) => finished,
+        Some(Err(spawn::SpawnError::Start(error))) => {
+            return Err(ComplianceError::NoBoard {
+                message: error.to_string(),
+            });
+        }
+        Some(Err(spawn::SpawnError::Run(error))) => {
+            return Err(no_config(
+                None,
+                format!(
+                    "flightdeck could not follow board get {} to its end: {error}",
+                    path.as_str()
+                ),
+            ));
+        }
+        None => return Err(no_config(None, "board get did not run".to_owned())),
+    };
+    let bytes = match (finished.exit(), finished.stdout()) {
+        (Exit::TimedOut, _) => {
+            return Err(no_config(
+                None,
+                format!(
+                    "board get {} did not answer within {} seconds",
+                    path.as_str(),
+                    spawn::BOARD_TIME_LIMIT.as_secs()
+                ),
+            ));
+        }
+        (_, Stdout::OverLimit) => {
+            return Err(no_config(
+                None,
+                format!(
+                    "board get {} printed more than flightdeck reads",
+                    path.as_str()
+                ),
+            ));
+        }
+        (_, Stdout::Whole(bytes)) => bytes,
+    };
+    let report = serde_json::from_slice::<GetReport>(bytes)
+        .ok()
+        .filter(|report| report.schema == GET_REPORT);
+    let Some(report) = report else {
+        return Err(no_config(
+            None,
+            format!(
+                "board get {} printed no {GET_REPORT} document, so {} is not read",
+                path.as_str(),
+                path.as_str()
+            ),
+        ));
+    };
+    if let Some(failure) = report.failures.into_iter().next() {
+        let message = if failure.code == "board::path::not_found" {
+            format!("{} is not in {shown}", path.as_str())
+        } else {
+            format!(
+                "Board refused to read {} in {shown}: {}",
+                path.as_str(),
+                failure.message
+            )
+        };
+        return Err(no_config(Some(failure.code), message));
+    }
+    report
+        .data
+        .into_iter()
+        .next()
+        .and_then(|record| record.text)
+        .ok_or_else(|| {
+            no_config(
+                None,
+                format!(
+                    "{} in {shown} holds no text that flightdeck reads",
+                    path.as_str()
+                ),
+            )
+        })
 }
 
 impl ComplianceDocument {

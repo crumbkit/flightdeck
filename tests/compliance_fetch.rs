@@ -588,3 +588,345 @@ fn fetch_removes_the_temporary_files_a_killed_fetch_left_in_an_owners_directory(
     assert!(left.is_empty(), "{left:?}");
     assert!(place.report("owner/keep.json").exists());
 }
+
+// A board source, against the fake board in
+// tests/fixtures/compliance/board/bin, which replays the report a real
+// `board rules report --path /` printed for owner/home and Board's refusals.
+
+/// The config of the board tests: owner/home's board, a board whose report
+/// times out, a board that prints more than flightdeck reads, and a path
+/// source. Each board's directory is named from the config's directory.
+const BOARD_CONFIG: &str = r#"schema = "flightdeck/compliance-config/v1"
+title = "Compliance"
+
+[imposed]
+name = "controls"
+from = "owner/controls"
+
+[[repositories]]
+name = "owner/home"
+source = { kind = "board", board = "home" }
+
+[[repositories]]
+name = "owner/slow"
+source = { kind = "board", board = "timeout", path = "/" }
+
+[[repositories]]
+name = "owner/huge"
+source = { kind = "board", board = "huge" }
+
+[[repositories]]
+name = "owner/local"
+source = { kind = "path", path = "local.json" }
+"#;
+
+/// The config record the fake board holds.
+const CONFIG_RECORD: &str = "board:/projects/flightdeck/compliance/crumbverse.toml";
+
+/// The bytes of the report the fake board replays for owner/home.
+fn home_report() -> Vec<u8> {
+    std::fs::read(here("tests/fixtures/compliance/board/home.json")).unwrap()
+}
+
+impl Place {
+    /// The arguments the fake board was started with, one run per line,
+    /// each ending with the bytes it read on standard input.
+    fn board_log(&self) -> String {
+        std::fs::read_to_string(self.root.path().join("board.log")).unwrap_or_default()
+    }
+
+    /// Runs flightdeck with `args` in the place's directory, with the fake
+    /// board on `PATH` when `with_board` is true, and the place's directory
+    /// as `FLIGHTDECK_BOARD`. Its standard input holds a line it never
+    /// closes before flightdeck ends, which a child that inherited it would
+    /// read.
+    fn with_board(&self, args: &[&str], with_board: bool) -> Output {
+        use std::io::Write as _;
+
+        let bin = if with_board {
+            here("tests/fixtures/compliance/board/bin")
+        } else {
+            let empty = self.root.path().join("empty-bin");
+            std::fs::create_dir_all(&empty).unwrap();
+            empty
+        };
+        let mut child = Command::new(env!("CARGO_BIN_EXE_flightdeck"))
+            .args(args)
+            .current_dir(self.root.path())
+            .env_clear()
+            .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+            .env("XDG_STATE_HOME", self.root.path().join("state"))
+            .env("FLIGHTDECK_BOARD", self.root.path())
+            .env("BOARD_LOG", self.root.path().join("board.log"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut stdin = child.stdin.take().unwrap();
+        stdin.write_all(b"a line no child may read\n").unwrap();
+        let output = child.wait_with_output().unwrap();
+        drop(stdin);
+        output
+    }
+
+    /// Runs `flightdeck compliance fetch --json --full` with `config`, the
+    /// place's file or a `board:` record.
+    fn board_fetch(&self, config: &str, with_board: bool) -> Output {
+        let reports = self.reports();
+        self.with_board(
+            &[
+                "compliance",
+                "fetch",
+                "--config",
+                config,
+                "--reports",
+                reports.to_str().unwrap(),
+                "--json",
+                "--full",
+            ],
+            with_board,
+        )
+    }
+
+    /// Runs `flightdeck compliance build --json` with `config`.
+    fn board_build(&self, config: &str) -> Output {
+        let reports = self.reports();
+        self.with_board(
+            &[
+                "compliance",
+                "build",
+                "--config",
+                config,
+                "--reports",
+                reports.to_str().unwrap(),
+                "--built-at",
+                "2026-12-02T06:00:00Z",
+                "--json",
+            ],
+            true,
+        )
+    }
+
+    /// The config file's path, as text.
+    fn config_text(&self) -> String {
+        self.config().to_str().unwrap().to_owned()
+    }
+}
+
+/// The column of `name` in a built document.
+fn column(document: &Value, name: &str) -> Value {
+    document["data"]["repositories"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|column| column["name"] == name)
+        .unwrap_or_else(|| panic!("no column {name}"))
+        .clone()
+}
+
+#[test]
+fn a_board_source_runs_rules_report_on_its_board_with_stdin_closed_and_writes_the_report() {
+    // The config with owner/home alone.
+    let home = BOARD_CONFIG
+        .split("[[repositories]]")
+        .take(2)
+        .collect::<Vec<_>>()
+        .join("[[repositories]]");
+    let place = Place::new(&home);
+    place.seed("owner/home.fetch.json", "a record of a failed fetch\n");
+    let output = place.board_fetch(&place.config_text(), true);
+    assert_exit(&output, 0);
+    assert_eq!(
+        std::fs::read(place.report("owner/home.json")).unwrap(),
+        home_report(),
+        "the report is written unchanged"
+    );
+    assert!(
+        !place.report("owner/home.fetch.json").exists(),
+        "a report that was read leaves no record of a failure"
+    );
+    assert_eq!(
+        place.board_log(),
+        format!(
+            "-C {} rules report --path / stdin=0\n",
+            place.root.path().join("home").display()
+        )
+    );
+    let rows = rows(&output);
+    assert_eq!(row(&rows, "owner/home")["state"], "reported");
+    assert_eq!(row(&rows, "owner/home")["code"], Value::Null);
+}
+
+#[test]
+fn a_board_that_refuses_the_report_fails_its_row_with_boards_code_and_keeps_the_old_report() {
+    let place = Place::new(BOARD_CONFIG);
+    place.seed("owner/slow.json", "old report\n");
+    let output = place.board_fetch(&place.config_text(), true);
+    assert_exit(&output, 1);
+    let rows = rows(&output);
+    let slow = row(&rows, "owner/slow");
+    assert_eq!(slow["state"], "failed");
+    assert_eq!(slow["code"], "board::query::timeout", "{slow}");
+    assert_eq!(
+        std::fs::read_to_string(place.report("owner/slow.json")).unwrap(),
+        "old report\n"
+    );
+    let record = place.json("owner/slow.fetch.json");
+    assert_eq!(record["schema"], "flightdeck/compliance-board-fetch/v1");
+    assert_eq!(record["repository"], "owner/slow");
+    assert_eq!(record["path"], "/");
+    assert_eq!(record["code"], "board::query::timeout");
+    assert_eq!(row(&rows, "owner/home")["state"], "reported");
+    assert_eq!(row(&rows, "owner/local")["state"], "copied");
+}
+
+#[test]
+fn without_board_on_path_a_board_row_fails_with_no_board_and_the_other_rows_fetch() {
+    let place = Place::new(BOARD_CONFIG);
+    let output = place.board_fetch(&place.config_text(), false);
+    assert_exit(&output, 1);
+    let rows = rows(&output);
+    for name in ["owner/home", "owner/slow", "owner/huge"] {
+        assert_eq!(
+            row(&rows, name)["code"],
+            "flightdeck::compliance::no_board",
+            "{name}"
+        );
+    }
+    assert_eq!(row(&rows, "owner/local")["state"], "copied");
+    assert!(!place.report("owner/home.json").exists());
+}
+
+#[test]
+fn a_report_over_the_output_limit_fails_its_row_with_over_budget_and_keeps_the_old_report() {
+    let place = Place::new(BOARD_CONFIG);
+    place.seed("owner/huge.json", "old report\n");
+    let output = place.board_fetch(&place.config_text(), true);
+    assert_exit(&output, 1);
+    let rows = rows(&output);
+    assert_eq!(
+        row(&rows, "owner/huge")["code"],
+        "flightdeck::output::over_budget"
+    );
+    assert_eq!(
+        std::fs::read_to_string(place.report("owner/huge.json")).unwrap(),
+        "old report\n"
+    );
+}
+
+#[test]
+fn a_board_report_that_cannot_be_written_fails_its_row_and_leaves_the_old_report() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let place = Place::new(BOARD_CONFIG);
+    place.seed("owner/home.json", "old report\n");
+    let owner = place.report("owner");
+    std::fs::set_permissions(&owner, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let output = place.board_fetch(&place.config_text(), true);
+    std::fs::set_permissions(&owner, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_exit(&output, 1);
+    let rows = rows(&output);
+    assert_eq!(
+        row(&rows, "owner/home")["code"],
+        "flightdeck::compliance::write_failed"
+    );
+    assert_eq!(
+        std::fs::read_to_string(place.report("owner/home.json")).unwrap(),
+        "old report\n"
+    );
+}
+
+#[test]
+fn a_build_after_a_failed_board_fetch_reads_no_report_with_boards_code_and_the_last_reports_time() {
+    let place = Place::new(BOARD_CONFIG);
+    assert_exit(&place.board_fetch(&place.config_text(), true), 1);
+    // The board now refuses owner/home's report, so the fetch keeps the
+    // one it wrote.
+    std::fs::write(
+        place.config(),
+        BOARD_CONFIG.replace("board = \"home\"", "board = \"timeout\""),
+    )
+    .unwrap();
+    assert_exit(&place.board_fetch(&place.config_text(), true), 1);
+    let output = place.board_build(&place.config_text());
+    assert_exit(&output, 0);
+    let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let home = column(&document, "owner/home");
+    assert_eq!(home["place"], "board");
+    assert_eq!(home["board_path"], "/");
+    assert_eq!(home["report"], "no_report");
+    assert_eq!(home["fetch_failure"]["code"], "board::query::timeout");
+    let report: Value = serde_json::from_slice(&home_report()).unwrap();
+    assert_eq!(
+        home["fetch_failure"]["report_generated"],
+        report["generated"]
+    );
+    assert!(column(&document, "owner/local").get("place").is_none());
+}
+
+#[test]
+fn a_config_record_in_the_board_configures_the_fetch_and_the_build() {
+    let place = Place::new("not the config\n");
+    let fetched = place.board_fetch(CONFIG_RECORD, true);
+    assert_exit(&fetched, 0);
+    assert_eq!(
+        std::fs::read(place.report("owner/home.json")).unwrap(),
+        home_report()
+    );
+    assert_eq!(
+        std::fs::read_to_string(place.report("owner/local.json")).unwrap(),
+        "{\"local\": true}\n",
+        "a path source is read from the directory flightdeck started in"
+    );
+    let get = format!(
+        "-C {} get /projects/flightdeck/compliance/crumbverse.toml --json --no-input stdin=0",
+        place.root.path().display()
+    );
+    assert_eq!(place.board_log().lines().next(), Some(get.as_str()));
+    let built = place.board_build(CONFIG_RECORD);
+    assert_exit(&built, 0);
+    let document: Value = serde_json::from_slice(&built.stdout).unwrap();
+    assert_eq!(
+        document["data"]["config"],
+        "/projects/flightdeck/compliance/crumbverse.toml"
+    );
+    let home = column(&document, "owner/home");
+    assert_eq!(home["place"], "board");
+    assert_eq!(home["report"], "current");
+}
+
+#[test]
+fn a_config_record_the_board_does_not_hold_fails_with_no_config_and_writes_nothing() {
+    let place = Place::new(BOARD_CONFIG);
+    let missing = "board:/projects/flightdeck/compliance/gone.toml";
+    for output in [place.board_fetch(missing, true), place.board_build(missing)] {
+        assert_exit(&output, 1);
+        let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(
+            failure["code"], "flightdeck::compliance::no_config",
+            "{failure}"
+        );
+        assert!(
+            failure["message"]
+                .as_str()
+                .unwrap()
+                .contains("/projects/flightdeck/compliance/gone.toml"),
+            "{failure}"
+        );
+    }
+    assert_eq!(std::fs::read_dir(place.reports()).unwrap().count(), 0);
+}
+
+#[test]
+fn a_config_record_without_board_on_path_fails_with_no_board_and_writes_nothing() {
+    let place = Place::new(BOARD_CONFIG);
+    let output = place.board_fetch(CONFIG_RECORD, false);
+    assert_exit(&output, 1);
+    let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        failure["code"], "flightdeck::compliance::no_board",
+        "{failure}"
+    );
+    assert_eq!(std::fs::read_dir(place.reports()).unwrap().count(), 0);
+}

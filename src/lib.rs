@@ -82,10 +82,16 @@ where
         Resource::Plugin { command } => plugin_command(run, &command, vars),
         Resource::Compliance {
             command: ComplianceCommand::Build(args),
-        } => {
-            let result = compliance_build(&args);
-            crumbkit::finish(run, compliance::COMPLIANCE_BUILD, result)
-        }
+        } => match Environment::from_vars(vars.iter().cloned()) {
+            Ok(environment) => {
+                let result = compliance_build(&args, &environment);
+                crumbkit::finish(run, compliance::COMPLIANCE_BUILD, result)
+            }
+            Err(error) => run.fail(
+                &mut crumbkit::Sink::standard(),
+                &OpenError::Environment(error),
+            ),
+        },
         Resource::Compliance {
             command: ComplianceCommand::Fetch(args),
         } => compliance_fetch(run, &args, vars),
@@ -140,9 +146,11 @@ where
 /// disagree about a rule prints in the note too, on its own line.
 fn compliance_build(
     args: &ComplianceBuildArgs,
+    environment: &Environment,
 ) -> Result<crumbkit::Prose<compliance::ComplianceDocument>, compliance::ComplianceError> {
     let request = compliance::BuildRequest {
         config: args.config.clone(),
+        board: board_access(environment),
         reports: args.reports.clone(),
         built_at: args.built_at.unwrap_or_else(jiff::Timestamp::now),
         build_run: args.build_run.clone(),
@@ -184,12 +192,38 @@ fn compliance_fetch(
     let launch = open::launch_directory();
     let request = compliance::FetchRequest {
         config: args.config.clone(),
+        board: board_access(&environment),
         reports: args.reports.clone(),
         gh: spawn::Program::at_launch("gh", launch.as_deref(), environment.path()),
         fetched_at: jiff::Timestamp::now(),
     };
     let result = compliance::fetch(&request);
     crumbkit::finish(run, compliance::fetch::COMPLIANCE_FETCH, result)
+}
+
+/// Returns the Board that a compliance build or fetch runs: the one that
+/// `FLIGHTDECK_BOARD_PROGRAM` names, or `board` on `PATH`, on the board that
+/// `FLIGHTDECK_BOARD` names, or the personal board, as the workflows pages
+/// find it.
+fn board_access(environment: &Environment) -> compliance::BoardAccess {
+    let launch = open::launch_directory();
+    let name = environment
+        .board_program()
+        .unwrap_or_else(|| std::ffi::OsStr::new("board"));
+    let at = environment
+        .board()
+        .map_or(spawn::BoardAt::Personal, |directory| {
+            let directory = std::path::PathBuf::from(directory);
+            spawn::BoardAt::Directory(match launch.as_deref() {
+                Some(launch) if directory.is_relative() => launch.join(directory),
+                _ => directory,
+            })
+        });
+    compliance::BoardAccess {
+        program: spawn::Program::at_launch(name, launch.as_deref(), environment.path()),
+        at,
+        launch,
+    }
 }
 
 /// Runs `flightdeck workspaces list` or `show` against the mxv that

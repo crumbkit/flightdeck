@@ -5,7 +5,7 @@
 // one group. Both live in the page's address.
 
 import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
-import type { MatrixRow } from "@crumbkit/flightdeck-headless/matrix";
+import { columnOrder, type MatrixRow } from "@crumbkit/flightdeck-headless/matrix";
 import { defineAddress, oneOf, text } from "@crumbkit/ui/address";
 
 /** The tiles that narrow the matrix. */
@@ -29,9 +29,9 @@ export function groupsOf(document: ComplianceDocument): string[] {
   return groups;
 }
 
-/** Returns the indexes of the repositories the filters keep, in the document's order. */
+/** Returns the indexes of the repositories the filters keep: a board's own column first (artboard 63), then the rest in the document's order. */
 export function shownColumns(document: ComplianceDocument, filters: Filters): number[] {
-  return document.repositories.flatMap((column, index) => {
+  const kept = document.repositories.flatMap((column, index) => {
     if (filters.group !== "" && column.group !== filters.group) return [];
     if (
       filters.tile === "no_report" &&
@@ -42,6 +42,7 @@ export function shownColumns(document: ComplianceDocument, filters: Filters): nu
     }
     return [index];
   });
+  return columnOrder(document, kept);
 }
 
 /** Returns the counted rows the tile keeps: those with a cell in its state among `columns`, every row for All and No report, and none for In trial. */

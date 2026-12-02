@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "flightdeck/compliance-board-fetch/v1",
+  "description": "The record beside a board source's last report that compliance fetch wrote when Board refused its newest report: Board's code and when the fetch ran.",
+  "$ref": "#/$defs/BoardFetchRecord",
+  "$defs": {
+    "BoardFetchRecord": {
+      "title": "flightdeck/compliance-board-fetch/v1",
+      "description": "A board fetch that Board refused, or whose report flightdeck could not\ntake, written beside the report it kept.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Board's code, such as `board::query::timeout`, or flightdeck's own,\nsuch as `flightdeck::output::over_budget`.",
+          "type": "string"
+        },
+        "fetched_at": {
+          "description": "When the fetch ran, in UTC.",
+          "type": "string"
+        },
+        "path": {
+          "description": "The board path the report covers, such as `/`.",
+          "type": "string"
+        },
+        "repository": {
+          "description": "The repository, `owner/repo`, whose name the board's origin gives.",
+          "type": "string"
+        },
+        "schema": {
+          "description": "`flightdeck/compliance-board-fetch/v1`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "repository",
+        "fetched_at",
+        "path",
+        "code"
+      ]
+    }
+  }
+}

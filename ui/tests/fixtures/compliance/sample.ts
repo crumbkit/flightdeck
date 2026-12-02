@@ -2,7 +2,13 @@
 // rules and suites of the signed artboards 52, 54 and 55, as a compliance
 // build would write them.
 import { type ComplianceDocument, parseDocument } from "@crumbkit/flightdeck-headless/document";
-import { withPassing, withTrial } from "../../../headless/src/testDocuments.ts";
+import {
+  withBoardColumn,
+  withEmptyBoard,
+  withFailedBoardFetch,
+  withPassing,
+  withTrial,
+} from "../../../headless/src/testDocuments.ts";
 import sample from "./sample.json" with { type: "json" };
 
 /** The sample as compliance.json holds it. */
@@ -157,4 +163,34 @@ export function olderTrialSampleJson(): unknown {
     failures: sample.failures,
     data: trialSampleDocument(OLDER_REPOSITORY),
   };
+}
+
+/** The column the board samples draw as the board's own (artboards 63 to 65), which is not the document's first. */
+export const BOARD_COLUMN = "billing-worker";
+
+/** The config record the board samples' build read. */
+export const BOARD_CONFIG = "/projects/compliance/compliance.toml";
+
+/** Returns `data` as compliance.json holds it, with the config record the build read. */
+function boardJson(data: ComplianceDocument): unknown {
+  return {
+    schema: sample.schema,
+    failures: sample.failures,
+    data: { ...data, config: BOARD_CONFIG },
+  };
+}
+
+/** Returns the sample with BOARD_COLUMN read from the board itself (artboard 63). */
+export function boardSampleJson(): unknown {
+  return boardJson(withBoardColumn(BOARD_COLUMN, sampleDocument()));
+}
+
+/** Returns the sample with BOARD_COLUMN a board that no rule or suite reaches (artboard 64). */
+export function emptyBoardSampleJson(): unknown {
+  return boardJson(withEmptyBoard(BOARD_COLUMN, sampleDocument()));
+}
+
+/** Returns the sample with BOARD_COLUMN a board whose newest report Board refused (artboard 65). */
+export function failedBoardSampleJson(): unknown {
+  return boardJson(withFailedBoardFetch(BOARD_COLUMN, sampleDocument()));
 }

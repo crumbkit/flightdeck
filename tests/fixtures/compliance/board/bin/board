@@ -1,0 +1,49 @@
+#!/bin/sh
+# A fake Board for the compliance fetch's tests. It logs each run's
+# arguments, and how many bytes it could read on standard input, to
+# $BOARD_LOG, then answers as a real Board would:
+#
+# - `-C <dir> rules report --path <path>` replays ../home.json when the
+#   directory is named home, prints Board's refusal of a query that timed out
+#   when it is named timeout, prints more than flightdeck reads when it is
+#   named huge, and refuses any other board;
+# - `<board> get <path> --json --no-input` prints ../get-config.json for
+#   /projects/flightdeck/compliance/crumbverse.toml, and Board's not-found
+#   report for any other path.
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+stdin=$(cat 2>/dev/null | wc -c | tr -d ' ')
+printf '%s stdin=%s\n' "$*" "$stdin" >> "${BOARD_LOG:-/dev/null}"
+
+dir=""
+if [ "$1" = "-C" ]; then
+  dir=$2
+  shift 2
+elif [ "$1" = "--personal" ]; then
+  shift
+fi
+
+case "$1 $2" in
+  "rules report")
+    case "$(basename "$dir")" in
+      home) cat "$HERE/home.json" ;;
+      timeout)
+        printf 'error: the query did not finish within its time limit\n  code:  board::query::timeout\n' >&2
+        exit 1
+        ;;
+      huge) head -c 17000000 /dev/zero | tr '\000' ' ' ;;
+      *)
+        printf 'error: no board at %s\n  code:  board::board::not_found\n' "$dir" >&2
+        exit 1
+        ;;
+    esac
+    ;;
+  "get /projects/flightdeck/compliance/crumbverse.toml") cat "$HERE/get-config.json" ;;
+  get*)
+    printf '{"schema":"board/get-report/v2","data":[],"failures":[{"key":"%s","index":0,"code":"board::path::not_found","message":"nothing is at %s","fields":{},"recovery":{"kind":"hint","text":"run board ls"}}]}\n' "$2" "$2"
+    exit 1
+    ;;
+  *)
+    printf 'error: the fake board does not know %s\n  code:  board::cli::usage\n' "$*" >&2
+    exit 2
+    ;;
+esac

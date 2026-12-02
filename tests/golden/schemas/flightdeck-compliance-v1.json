@@ -870,6 +870,13 @@
           "description": "When the build ran, in UTC.",
           "type": "string"
         },
+        "config": {
+          "description": "The board path of the config record the build read, such as\n`/projects/flightdeck/compliance/crumbverse.toml`; absent for a\nconfig read from a file.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "counts": {
           "description": "How many rule and suite cells read each state, in every column,\nleaving out the trial rows' cells.",
           "$ref": "#/$defs/StateCounts"
@@ -1049,6 +1056,32 @@
       "required": [
         "case",
         "note"
+      ]
+    },
+    "FetchFailure": {
+      "description": "The newest board fetch of a column, which Board refused.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Board's code, such as `board::query::timeout`, or flightdeck's own,\nsuch as `flightdeck::output::over_budget`.",
+          "type": "string"
+        },
+        "fetched_at": {
+          "description": "When the refused fetch ran, in UTC.",
+          "type": "string"
+        },
+        "report_generated": {
+          "description": "When the last report, which the fetch kept, was made; null when no\nreport is kept.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "code",
+        "fetched_at",
+        "report_generated"
       ]
     },
     "FileOver": {
@@ -1305,6 +1338,21 @@
         "found"
       ]
     },
+    "Place": {
+      "description": "Where a column's report comes from.",
+      "oneOf": [
+        {
+          "description": "A repository, whose CI run or file gives its report.",
+          "type": "string",
+          "const": "repository"
+        },
+        {
+          "description": "A board, whose own `board rules report` gives its report.",
+          "type": "string",
+          "const": "board"
+        }
+      ]
+    },
     "Refused": {
       "description": "One refusal or warning a report met.",
       "type": "object",
@@ -1412,6 +1460,13 @@
           "format": "uint64",
           "minimum": 0
         },
+        "board_path": {
+          "description": "The board path the board's report covers, such as `/`; absent for a\nrepository.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "board_version": {
           "description": "The Board version that made the report.",
           "type": [
@@ -1480,6 +1535,17 @@
           "format": "uint32",
           "minimum": 0
         },
+        "fetch_failure": {
+          "description": "Why the newest board fetch gave no report, when Board refused it;\nabsent otherwise.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FetchFailure"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "field": {
           "description": "The path of the field that made the report invalid, such as\n`rules[0].result`; null otherwise.",
           "type": [
@@ -1522,6 +1588,10 @@
               "type": "null"
             }
           ]
+        },
+        "place": {
+          "description": "`board` for a board's own column, whose report `board rules report`\nmade; absent for a repository.",
+          "$ref": "#/$defs/Place"
         },
         "refused": {
           "description": "Each refusal and warning the report met, as it lists them.",
