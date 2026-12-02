@@ -237,8 +237,8 @@ export function checkerWord(checker: Checker | null, long: boolean): string {
       return long && rubric !== null ? `judged · ${rubric}` : "judged";
     }
     case "pattern": {
-      // The short form names match-only, which hides a finding's text, as
-      // artboard 72 draws it.
+      // The short form names match-only, after which the pages hide a
+      // finding's text, as artboard 72 draws it.
       const quote = checkerField(checker, "quote");
       if (quote === "match-only") return "pattern · match-only";
       return long && quote !== null ? `pattern · ${quote}` : "pattern";

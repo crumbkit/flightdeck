@@ -30,8 +30,15 @@ const FINDING_MEANINGS: Readonly<Record<FindingKind, string>> = {
   lacking: "A contains rule's files lack an expression it asks for.",
 };
 
-/** Returns what a caption of `kind` means, naming the docs tree's last level from `row`'s checker when it lists its levels. */
+/**
+ * Returns what a caption of `kind` means, naming the docs tree's last level
+ * from `row`'s checker when it lists its levels, and naming a contains rule
+ * when `row`, the first row of a missing caption, is one.
+ */
 export function findingMeaning(kind: FindingKind, row: Row | undefined): string {
+  if (kind === "missing" && row !== undefined && checkKind(row.checker) === "contains") {
+    return "A contains rule found no file at any path it looks for.";
+  }
   const levels = row?.checker?.levels;
   if (kind === "too_deep" && Array.isArray(levels)) {
     return `A doc sits below level ${levels.length} of the docs tree.`;
@@ -91,12 +98,16 @@ function found(row: Row, cell: Cell): Found | null {
   return kind === null || cell.facts === null ? null : { kind, facts: cell.facts };
 }
 
-/** Returns a failing v3 cell's caption, such as "2 matches" or "1 over level", or null for any other cell. */
-export function findingCaption(row: Row, cell: Cell): string | null {
-  const finding = found(row, cell);
-  if (finding === null) return null;
-  const count = counts(finding.facts);
-  switch (finding.kind) {
+/** One part of a failing v3 cell's caption: its kind and its words, such as "1 too deep". */
+export interface FindingPart {
+  readonly kind: FindingKind;
+  readonly caption: string;
+}
+
+/** Returns the words of one kind of caption from `facts`. */
+function partCaption(kind: FindingKind, facts: RuleFacts): string {
+  const count = counts(facts);
+  switch (kind) {
     case "matches":
       return counted(count.matches, "match", "matches");
     case "missing":
@@ -113,9 +124,38 @@ export function findingCaption(row: Row, cell: Cell): string | null {
 }
 
 /**
+ * Returns each part of a failing v3 cell's caption, or none for any other
+ * cell. A tree rule gives one part for each kind of problem it reports, in
+ * the key's order: docs over their level, docs too deep, then unlinked docs.
+ */
+export function findingParts(row: Row, cell: Cell): FindingPart[] {
+  const finding = found(row, cell);
+  if (finding === null) return [];
+  const { kind, facts } = finding;
+  if (checkKind(row.checker) !== "tree") return [{ kind, caption: partCaption(kind, facts) }];
+  const count = counts(facts);
+  const kinds: FindingKind[] = [
+    ...(count.overLevel > 0 ? (["over_level"] as const) : []),
+    ...(count.tooDeep > 0 ? (["too_deep"] as const) : []),
+    ...(count.unreached + count.broken > 0 ? (["unlinked"] as const) : []),
+  ];
+  return (kinds.length === 0 ? [kind] : kinds).map((each) => ({
+    kind: each,
+    caption: partCaption(each, facts),
+  }));
+}
+
+/** Returns a failing v3 cell's caption, such as "2 matches" or "1 over level, 1 too deep", or null for any other cell. */
+export function findingCaption(row: Row, cell: Cell): string | null {
+  const parts = findingParts(row, cell);
+  return parts.length === 0 ? null : parts.map((part) => part.caption).join(", ");
+}
+
+/**
  * Returns a pattern rule's sentence: its first match's file and line, then
  * the matched text when the rule quotes `pattern`, which the build keeps only
- * then. A rule that quotes `match-only` says so in place of the text.
+ * then. Board's `match-only` hides only the expression; Flightdeck hides the
+ * matched text too, and the sentence says so in place of the text.
  */
 function matchedPhrase(row: Row, facts: RuleFacts): Phrase {
   const first = facts.findings[0];
@@ -126,7 +166,7 @@ function matchedPhrase(row: Row, facts: RuleFacts): Phrase {
   if (first.text !== null) return phrase(at, ": ", code(first.text), `${rest}.`);
   const hidden =
     checkerField(row.checker, "quote") === "match-only"
-      ? " The rule quotes match-only, so the matched text is not shown."
+      ? " The rule quotes match-only, which hides only its expression, and this page shows matched text only for a rule that quotes pattern."
       : "";
   return phrase(at, `${rest}.${hidden}`);
 }
@@ -217,12 +257,32 @@ export function findingPhrase(row: Row, cell: Cell): Phrase | null {
   }
 }
 
-/** Returns what a repository's page shows a v3 rule measured, or null for a rule of another checker. */
+/** The results each v3 checker writes; any other result says nothing about what the rule found. */
+const V3_RESULTS: Readonly<Record<string, readonly string[]>> = {
+  pattern: ["within", "matched"],
+  tree: ["within", "over", "unlinked"],
+  exists: ["within", "missing"],
+  contains: ["within", "missing", "lacking"],
+};
+
+/**
+ * Returns what a repository's page shows a v3 rule measured, or null for a
+ * rule of another checker. A result its checker does not write, such as one
+ * a later Board adds, reads as not readable, so the page never says such a
+ * rule passed.
+ */
 export function findingMeasured(row: Row, cell: Cell): Phrase | null {
   const facts = cell.facts;
   if (facts === null) return null;
+  const kind = checkKind(row.checker);
+  const results = V3_RESULTS[kind];
+  if (results === undefined) return null;
+  if (cell.result === "unknown") return ["not readable: a result this build does not know"];
+  if (cell.result === null || !results.includes(cell.result)) {
+    return [`not readable: result ${cell.result ?? "none"}`];
+  }
   const count = counts(facts);
-  switch (checkKind(row.checker)) {
+  switch (kind) {
     case "pattern": {
       const first = facts.findings[0];
       if (first === undefined) return ["no match"];

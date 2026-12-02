@@ -14,9 +14,12 @@
 # with the one this Board installs, and for the plugin test in
 # tests/schemas.rs, which enables the flightdeck plugin in it. The commit is
 # one on Board's main that prints rules/report/v3 (crumbkit/board#468), until
-# the tag v0.1.10 names the first release that prints it; the pull request
-# that reads v3 merges only once this pin names that tag. When the pin moves,
-# tests/fixtures/board/make-reports.sh rewrites the fixtures with it. Board builds for macOS and Linux, so Windows
+# the tag v0.1.10 names the first release that prints it. Flightdeck's
+# release, not this pin, waits for Board 0.1.10. When the pin moves to the
+# tag, refresh tests/fixtures/board/rules-report-v3.schema.json from it,
+# rewrite the fixtures with tests/fixtures/board/make-reports.sh, delete or
+# refresh rules-report-v3-lacking.schema.json and its tests, and check
+# scripts/install-gitleaks.sh against the tag's bin/install-gitleaks. Board builds for macOS and Linux, so Windows
 # skips it, and the contract test runs on Unix alone.
 set -eu
 

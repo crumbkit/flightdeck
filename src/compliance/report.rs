@@ -182,8 +182,9 @@ pub(crate) struct RuleRow {
 
 impl RuleRow {
     /// Returns the facts a cell copies. A finding keeps its text only when
-    /// the rule's checker quotes `pattern`: a rule that quotes `match-only`
-    /// keeps the text private, so the document never holds it.
+    /// the rule's checker quotes `pattern`. Board's `match-only` hides only
+    /// the expression and still quotes what matched; Flightdeck drops the
+    /// matched text too, as its own policy, so the document never holds it.
     pub(crate) fn facts(&self) -> RuleFacts {
         let quotes = self
             .checker

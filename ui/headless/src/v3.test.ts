@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { cellCaption, failureDetail, failurePhrase, measuredText } from "./cells.ts";
 import { captionKey, complianceView } from "./compliance.ts";
 import type { Cell, RepositoryColumn, Row, RuleFacts } from "./document.ts";
+import { findingMeaning } from "./findings.ts";
 import { fixtureDocument } from "./testDocuments.ts";
 import { checkerWord } from "./words.ts";
 
@@ -113,6 +114,19 @@ describe("a failing v3 cell's caption says what failed (artboard 72)", () => {
     expect(cellCaption(TREE, tooDeep, column)).toBe("1 too deep");
   });
 
+  it("counts every kind of problem a tree rule reports in one caption, beside a twin with one kind", () => {
+    const all = failing("over", {
+      over_level: [{ file: "/docs/big.md", level: 2, used: 22, max: 20 }],
+      too_deep: [{ file: "/docs/a/b/c/deep.md", level: 5 }],
+      unreached: ["/docs/big.md", "/docs/orphan.md"],
+    });
+    expect(cellCaption(TREE, all, column)).toBe("1 over level, 1 too deep, 2 unlinked");
+    const one = failing("over", {
+      too_deep: [{ file: "/docs/a/b/c/deep.md", level: 5 }],
+    });
+    expect(cellCaption(TREE, one, column)).toBe("1 too deep");
+  });
+
   it("counts a contains rule's lacking expressions", () => {
     const lacking = failing("lacking", {
       lacking: [{ line: 2, files: ["/README.md"], omitted: 0 }],
@@ -133,7 +147,7 @@ describe("a failing v3 cell's sentence, as the Failing and Trial lists give it (
       findings: [{ file: "/src/pages.rs", line: 12, text: null }],
     });
     expect(failureDetail(MATCH_ONLY, cell)).toBe(
-      "src/pages.rs line 12. The rule quotes match-only, so the matched text is not shown.",
+      "src/pages.rs line 12. The rule quotes match-only, which hides only its expression, and this page shows matched text only for a rule that quotes pattern.",
     );
   });
 
@@ -230,6 +244,32 @@ describe("what a repository's page shows a v3 rule measured", () => {
   });
 });
 
+describe("what a repository's page shows a v3 rule whose result it cannot read", () => {
+  const unknown = { ...failing("unknown", {}), state: "not_readable" as const };
+
+  it("never says a rule passed when its result is one this build does not know", () => {
+    for (const row of [MATCH_ONLY, TREE, EXISTS, CONTAINS]) {
+      expect(measuredText(row, unknown)).toBe("not readable: a result this build does not know");
+    }
+  });
+
+  it("never says a rule passed when its result does not belong to its checker", () => {
+    const behind = { ...failing("behind", {}), state: "not_readable" as const };
+    expect(measuredText(EXISTS, behind)).toBe("not readable: result behind");
+    expect(measuredText(TREE, { ...behind, result: "missing" })).toBe(
+      "not readable: result missing",
+    );
+  });
+
+  it("still says what a within result found, beside the twins it cannot read", () => {
+    const within = { ...failing("within", {}), state: "current" as const };
+    expect(measuredText(EXISTS, within)).toBe("found");
+    expect(measuredText(CONTAINS, within)).toBe("every expression found");
+    expect(measuredText(MATCH_ONLY, within)).toBe("no match");
+    expect(measuredText(TREE, within)).toBe("every doc within its level");
+  });
+});
+
 describe("the checker words of a v3 rule", () => {
   it("names a match-only pattern, a doc tree, an exists rule and a contains rule", () => {
     expect(checkerWord(MATCH_ONLY.checker, false)).toBe("pattern · match-only");
@@ -246,10 +286,21 @@ describe("the key under the matrix (artboard 72)", () => {
     expect(captionKey(view).map((entry) => entry.caption)).toEqual([
       "2 matches",
       "missing",
-      "1 unlinked",
+      "2 unlinked",
       "1 over level",
+      "1 too deep",
     ]);
     expect(captionKey(view)[1]?.meaning).toBe(
+      "An exists rule found no file at any path it looks for.",
+    );
+  });
+
+  it("names a contains rule in the missing entry when the first missing cell is a contains rule's, and an exists rule otherwise", () => {
+    const contains = { ...CONTAINS, checker: { ...CONTAINS.checker } };
+    expect(findingMeaning("missing", contains)).toBe(
+      "A contains rule found no file at any path it looks for.",
+    );
+    expect(findingMeaning("missing", EXISTS)).toBe(
       "An exists rule found no file at any path it looks for.",
     );
   });

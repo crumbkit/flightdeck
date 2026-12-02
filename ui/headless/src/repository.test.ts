@@ -164,6 +164,9 @@ describe("repositoryView of one repository (artboards 47, 55 and 56)", () => {
       "failing",
       "no report",
     ]);
+    expect(view?.legend[2]?.meaning).toBe(
+      "A budget is over, a pin is behind, a pattern matched, a doc is over its level, too deep or unlinked, an exists or contains rule found no file, a contains rule's files lack an expression, a measure is not 0, or the newest run failed a case.",
+    );
     expect(view?.legend[1]?.meaning).toBe(
       "The newest report or clean run is older than 7 days, or no clean run exists.",
     );
