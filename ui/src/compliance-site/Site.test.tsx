@@ -916,7 +916,7 @@ describe("a grouped Compliance page (artboards 66 to 74)", () => {
         .getAllByRole("row")
         .find((row) => row.textContent?.startsWith("Documentation budgets")),
     );
-    await user.click(within(budgets).getAllByRole("button").at(-1) as HTMLElement);
+    await user.click(present(within(budgets).getAllByRole("button").at(-1)));
     const panel = screen.getByRole("region", { name: /^Documentation budgets for / });
     const names = [...panel.querySelectorAll(".cs-mem p .cs-mono")].map((each) => each.textContent);
     expect(names).toContain("AGENTS.md");
