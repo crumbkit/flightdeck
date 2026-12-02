@@ -25,6 +25,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   names a change, `projects edit --remove-task`, `github merge`,
   `tasks claim`, `changes start`, `mount add` or `changes next`, or opens
   a mounted checkout.
+- Merge and Remove from project run only with a single-use confirmation id.
+  `POST /api/projects/previews` of the action runs nothing and answers with
+  its command and an id bound to it, and `POST /api/projects/actions`
+  refuses the action without that id with
+  `flightdeck::projects::needs_confirmation`, or with
+  `flightdeck::projects::confirmation` for an id that is unknown, used,
+  expired or issued for another command. The page's Run it sends the id
+  that its preview issued.
 
 ## [0.5.0] - 2026-12-01
 

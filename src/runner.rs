@@ -71,7 +71,7 @@ use crumbkit_process::Cancel;
 
 pub use self::choices::{CHOICES_OUTPUT, Choice, Choices, ChoicesRequest, MOST_CHOICES};
 pub use self::confirmations::ConfirmationId;
-use self::confirmations::Confirmations;
+pub(crate) use self::confirmations::Confirmations;
 pub use self::end_failure::EndFailure;
 pub use self::failure::{
     CHOICES_NO_LISTING, CHOICES_TIME_LIMIT, ConfirmationProblem, DirectoryProblem, RUN_BUSY,
@@ -225,7 +225,7 @@ pub struct Runner {
     settings: Settings,
     clock: Arc<dyn Clock>,
     trace: Trace,
-    confirmations: Arc<Confirmations>,
+    confirmations: Arc<Confirmations<Vector>>,
     runs: Runs,
     weight: WeightCell,
     help_stop: Cancel,
@@ -713,7 +713,7 @@ pub struct Preview {
 struct DryRun {
     run: Run,
     vector: Vector,
-    confirmations: Arc<Confirmations>,
+    confirmations: Arc<Confirmations<Vector>>,
     clock: Arc<dyn Clock>,
 }
 

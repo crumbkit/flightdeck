@@ -25,10 +25,12 @@
 //!   `workflows` module describes. They answer 404 when the server reads no
 //!   board.
 //! - `GET /api/projects` and `GET /api/projects/<name>` answer with the
-//!   documents of `flightdeck projects list` and `show`, and `POST
+//!   documents of `flightdeck projects list` and `show`, `POST
 //!   /api/projects/actions` runs the one Board command that a project
-//!   page's button names, as the `projects` module describes. They answer
-//!   404 when the server reads no board.
+//!   page's button names, and `POST /api/projects/previews` issues the
+//!   confirmation id that Merge and Remove from project need, as the
+//!   `projects` module describes. They answer 404 when the server reads no
+//!   board.
 //! - `GET /api/model` returns the tool's model, whether the page is
 //!   read-only and the directory that flightdeck started in.
 //! - `GET /api/weight` returns the bytes of each distinct help page of the
@@ -676,7 +678,14 @@ impl Shared {
             Route::ProjectActions => {
                 let projects = self.projects()?;
                 let body = request.body(connection)?;
-                Ok(Answer::Reply(projects.act(&body)))
+                Ok(Answer::Reply(projects.act(&body, clock.now().instant())))
+            }
+            Route::ProjectPreviews => {
+                let projects = self.projects()?;
+                let body = request.body(connection)?;
+                Ok(Answer::Reply(
+                    projects.preview(&body, clock.now().instant()),
+                ))
             }
             Route::Model => Ok(Answer::Reply(Reply::Json(
                 self.model.clone().ok_or(Refusal::NotFound)?,
@@ -966,6 +975,8 @@ enum Route<'a> {
     Project(&'a str),
     /// `POST /api/projects/actions`.
     ProjectActions,
+    /// `POST /api/projects/previews`.
+    ProjectPreviews,
     /// `GET /api/model`.
     Model,
     /// `GET /api/weight`.
@@ -1021,6 +1032,7 @@ impl<'a> Route<'a> {
             (Method::Post, "/api/session") => Self::Session,
             (Method::Get, "/api/projects") => Self::Projects,
             (Method::Post, "/api/projects/actions") => Self::ProjectActions,
+            (Method::Post, "/api/projects/previews") => Self::ProjectPreviews,
             (Method::Get, "/api/deck") => Self::Deck,
             (Method::Get, "/api/workspaces") => Self::Workspaces,
             (Method::Get, "/api/workflows") => Self::Workflows,

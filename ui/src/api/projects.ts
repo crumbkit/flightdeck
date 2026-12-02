@@ -266,7 +266,32 @@ export type ActionReply = z.infer<typeof ActionReply>;
  */
 const actionDeadlineMs = 130_000;
 
-/** Runs `action` and returns what each of its Board commands did. */
-export function runAction(action: Action, signal: AbortSignal): Promise<ActionReply> {
-  return postJson("/api/projects/actions", action, ActionReply, signal, actionDeadlineMs);
+/**
+ * Runs `action`, with the `confirmation` id that a preview issued for Merge
+ * and Remove from project ("" for none), and returns what each of its Board
+ * commands did.
+ */
+export function runAction(
+  action: Action,
+  signal: AbortSignal,
+  confirmation: string,
+): Promise<ActionReply> {
+  const body = { ...action, confirmation: confirmation || undefined };
+  return postJson("/api/projects/actions", body, ActionReply, signal, actionDeadlineMs);
+}
+
+/** A preview's reply, of which the page reads only the id; the line it shows is its own. */
+const Preview = z.object({ confirmation: z.string() });
+
+/**
+ * Returns the confirmation id that `action` needs before it runs. Merge and
+ * Remove from project ask the server for a preview, which runs nothing and
+ * binds the id to their command; every other action needs none, so its id
+ * is "" and no request is sent.
+ */
+export async function confirmationOf(action: Action, signal: AbortSignal) {
+  if (action.action !== "merge" && action.action !== "remove_task") {
+    return "";
+  }
+  return (await postJson("/api/projects/previews", action, Preview, signal)).confirmation;
 }

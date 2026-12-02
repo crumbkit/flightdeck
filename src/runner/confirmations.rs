@@ -1,4 +1,6 @@
-//! The confirmation ids that a preview issues, each bound to one vector.
+//! The confirmation ids that a preview issues, each bound to one command
+//! line: a run's vector, or the argv of a project page's Merge or Remove
+//! from project.
 
 use std::collections::HashMap;
 use std::fmt;
@@ -8,7 +10,6 @@ use std::time::{Duration, Instant};
 
 use super::RunFailure;
 use super::failure::ConfirmationProblem as Problem;
-use super::vector::Vector;
 use crate::lock::lock;
 
 #[cfg(test)]
@@ -60,36 +61,33 @@ impl FromStr for ConfirmationId {
     }
 }
 
-/// The vector that an id confirms, and when the id was issued.
+/// The command line that an id confirms, and when the id was issued.
 #[derive(Debug)]
-struct Issued {
-    vector: Vector,
+struct Issued<T> {
+    bound: T,
     at: Instant,
 }
 
-/// The ids that wait to be used.
+/// The ids that wait to be used, each bound to one command line of type
+/// `T`.
 #[derive(Debug)]
-pub(super) struct Confirmations {
+pub(crate) struct Confirmations<T> {
     life: Duration,
-    issued: Mutex<HashMap<ConfirmationId, Issued>>,
+    issued: Mutex<HashMap<ConfirmationId, Issued<T>>>,
 }
 
-impl Confirmations {
+impl<T: PartialEq> Confirmations<T> {
     /// Returns an empty store whose ids work for `life`.
-    pub(super) fn new(life: Duration) -> Self {
+    pub(crate) fn new(life: Duration) -> Self {
         Self {
             life,
             issued: Mutex::new(HashMap::new()),
         }
     }
 
-    /// Issues a new id for `vector` at `now`, after dropping the expired
+    /// Issues a new id for `bound` at `now`, after dropping the expired
     /// ids and, at [`MOST`], the oldest one.
-    pub(super) fn issue(
-        &self,
-        vector: Vector,
-        now: Instant,
-    ) -> Result<ConfirmationId, getrandom::Error> {
+    pub(crate) fn issue(&self, bound: T, now: Instant) -> Result<ConfirmationId, getrandom::Error> {
         let mut bytes = [0; 16];
         getrandom::fill(&mut bytes)?;
         let id = ConfirmationId(u128::from_ne_bytes(bytes));
@@ -103,23 +101,18 @@ impl Confirmations {
         {
             issued.remove(&oldest);
         }
-        issued.insert(id, Issued { vector, at: now });
+        issued.insert(id, Issued { bound, at: now });
         Ok(id)
     }
 
-    /// Uses up `id`, and returns `Ok` when it was issued for `vector` and
+    /// Uses up `id`, and returns `Ok` when it was issued for `bound` and
     /// has not expired at `now`.
-    pub(super) fn take(
-        &self,
-        id: &ConfirmationId,
-        vector: &Vector,
-        now: Instant,
-    ) -> Result<(), Problem> {
+    pub(crate) fn take(&self, id: &ConfirmationId, bound: &T, now: Instant) -> Result<(), Problem> {
         let issued = lock(&self.issued).remove(id).ok_or(Problem::Unknown)?;
         if now.saturating_duration_since(issued.at) >= self.life {
             return Err(Problem::Expired);
         }
-        if issued.vector != *vector {
+        if issued.bound != *bound {
             return Err(Problem::Mismatch);
         }
         Ok(())
