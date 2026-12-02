@@ -829,3 +829,23 @@ describe("the Compliance page of a document without [matrix] (signed artboard 54
     expect(card).toHaveTextContent(/Stale means/);
   });
 });
+
+describe("Add repository's options (artboard 67)", () => {
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("says when each option's report was read, and at which commit", async () => {
+    window.localStorage.setItem(
+      "flightdeck.compliance.view.platform-standard",
+      JSON.stringify({ v: 1, removed: ["payments-api"], hidden: [] }),
+    );
+    const user = userEvent.setup();
+    await drawAt("#/");
+    await user.click(screen.getByRole("button", { name: "+ Add repository" }));
+    const dialog = screen.getByRole("dialog", { name: "Add a repository" });
+    expect(within(dialog).getByText(/^Report read /).textContent).toMatch(
+      /^Report read 3 h ago · commit [0-9a-f]{7}$/,
+    );
+  });
+});

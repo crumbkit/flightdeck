@@ -10,11 +10,11 @@ import { counted } from "@crumbkit/ui/a11y";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { StoredView } from "./stored.ts";
 
-/** Returns what an option says about a repository's newest report, such as "Report 1 min old · commit 7f8909f". */
+/** Returns what an option says about a repository's newest report, such as "Report read 1 min ago · commit 7f8909f" (artboard 67). */
 function reportLine(column: RepositoryColumn): string {
   if (column.report === "no_report") return "No report";
   if (column.report === "invalid_report") return "The newest report could not be read";
-  const age = column.age_s === null ? "Report read" : `Report ${ageWord(column.age_s)} old`;
+  const age = column.age_s === null ? "Report read" : `Report read ${ageWord(column.age_s)} ago`;
   return column.commit === null ? age : `${age} · commit ${shortCommit(column.commit)}`;
 }
 
