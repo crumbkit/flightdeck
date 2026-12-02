@@ -86,7 +86,8 @@
   that quotes `match-only` or names no quote as its own policy, and keeps
   the file and line, so the page never shows that text.
 - A pattern, doc-tree, exists or contains rule from a v3 report that
-  reaches a file is a measured rule. One whose only target is `body` stays a written rule.
+  reaches a file is a measured rule, whichever column comes first. One
+  whose only target is `body` stays a written rule.
 - Each row gains its rule's `targets` (`file`, `body`, or `unknown` for a
   value this build does not know), the `judged_by` suite of a written rule,
   and the `owed_by` record of an obligation, with a pull request's `number`
