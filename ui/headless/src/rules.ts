@@ -34,11 +34,25 @@ import {
 
 /**
  * The checkers the Checker chips and the Checkers card list, in the order
- * the signed Rules artboard (52) lists them. A zero rule reads a suite's
+ * the signed Rules artboard (52) lists them, with the doc-tree and exists
+ * checkers that rules/report/v3 measures after pattern. A zero rule reads a suite's
  * run, and the matrix and a repository's page show it in a section of its
  * own, so the Rules page lists it under All alone.
  */
-export const CHECKERS = ["budget", "version", "pattern", "judged", "written"] as const;
+export const CHECKERS = [
+  "budget",
+  "version",
+  "pattern",
+  "tree",
+  "exists",
+  "judged",
+  "written",
+] as const;
+
+/** The words of each checker on its chip and in the Checkers card, where they differ from its name. */
+export const CHECKER_LABELS: Readonly<Partial<Record<(typeof CHECKERS)[number], string>>> = {
+  tree: "doc tree",
+};
 
 /** When an agent is shown a rule, in the order the page lists them. */
 export const SHOWN = ["start", "edit", "failing"] as const;
@@ -189,6 +203,8 @@ const CHECKER_MEANINGS: Readonly<Record<(typeof CHECKERS)[number], string>> = {
   budget: "Words or bytes in the files, against a max",
   version: "Every pinned version is at least a minimum",
   pattern: "Text must not match a file of expressions",
+  tree: "Docs form a tree from DOCS.md, each within its level's budget",
+  exists: "A file exists at one of the rule's paths",
   judged: "A model reads text against a rubric",
   written: "No checker; an audit judges the rule",
 };
@@ -455,11 +471,12 @@ function countsOf<K extends string>(
   keys: readonly K[],
   values: readonly string[],
   meanings: Readonly<Record<K, string>>,
+  labels: Readonly<Partial<Record<string, string>>> = {},
 ): CountEntry[] {
   return keys
     .map((key) => ({
       key,
-      label: key,
+      label: labels[key] ?? key,
       meaning: meanings[key],
       count: values.filter((value) => value === key).length,
     }))
@@ -543,6 +560,7 @@ export function rulesView(document: ComplianceDocument, address: RulesAddress): 
       CHECKERS,
       entries.map((rule) => rule.checkerKind),
       CHECKER_MEANINGS,
+      CHECKER_LABELS,
     ),
     shown: countsOf(
       SHOWN,
@@ -554,6 +572,6 @@ export function rulesView(document: ComplianceDocument, address: RulesAddress): 
       entries.map((rule) => rule.kind),
       KIND_MEANINGS,
     ),
-    note: "A measured rule fails when any repository's report fails it, and is stale when a repository it reaches has a stale report or none. A rule a report could not read is in no tile. Pattern, judged and written rules are stated: a report lists them and measures nothing.",
+    note: "A measured rule fails when any repository's report fails it, and is stale when a repository it reaches has a stale report or none. A rule a report could not read is in no tile. Budget, version, pattern, doc-tree, exists and contains rules that reach a file are measured. Judged and written rules, and a pattern rule applied only to a body, are stated: a report lists them and measures nothing.",
   };
 }

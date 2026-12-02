@@ -37,9 +37,9 @@ describe("rulesView of the fixture (artboards 52 and 53)", () => {
       ["/rules/toolchains/rust", "failing"],
       ["/rules/rust/no-serve-all", "failing"],
       ["/rules/privacy/owner-name", "failing"],
+      ["/rules/docs/tree", "failing"],
       ["/rules/docs/reference", "failing"],
       ["/rules/payments/v1-signer", "failing"],
-      ["/rules/docs/tree", "failing"],
       ["/rules/writing/plain", "not readable"],
       ["/rules/privacy/customer-names", "stated"],
       ["/rules/writing/plain-pr", "stated"],
@@ -113,15 +113,26 @@ describe("rulesView of the fixture (artboards 52 and 53)", () => {
     expect(view.reportsCurrent).toBe(3);
   });
 
-  it("counts the rules by the five checkers the Rules artboard lists, by when an agent is shown them and by kind", () => {
-    expect(CHECKERS).toEqual(["budget", "version", "pattern", "judged", "written"]);
-    expect(view.checkers.map((entry) => [entry.key, entry.count])).toEqual([
-      ["budget", 1],
-      ["version", 1],
-      ["pattern", 3],
-      ["judged", 2],
-      ["written", 4],
+  it("counts the rules by the checkers the Rules artboard lists and the doc-tree and exists checkers v3 measures, by when an agent is shown them and by kind", () => {
+    expect(CHECKERS).toEqual([
+      "budget",
+      "version",
+      "pattern",
+      "tree",
+      "exists",
+      "judged",
+      "written",
     ]);
+    expect(view.checkers.map((entry) => [entry.key, entry.label, entry.count])).toEqual([
+      ["budget", "budget", 1],
+      ["version", "version", 1],
+      ["pattern", "pattern", 3],
+      ["tree", "doc tree", 1],
+      ["exists", "exists", 1],
+      ["judged", "judged", 2],
+      ["written", "written", 4],
+    ]);
+    expect(view.checkers.reduce((sum, entry) => sum + entry.count, 0)).toBe(view.total - 1);
     expect(view.shown.map((entry) => [entry.key, entry.count])).toEqual([
       ["start", 1],
       ["edit", 10],
@@ -150,11 +161,15 @@ describe("rulesView's filters and sort, held in the address", () => {
     expect(notCurrent.rules.map((rule) => rule.id)).toEqual([
       "/rules/rust/no-serve-all",
       "/rules/privacy/owner-name",
-      "/rules/docs/reference",
       "/rules/docs/tree",
+      "/rules/docs/reference",
       "/rules/writing/plain",
     ]);
     expect(rulesAddress.parse("?checker=zero").checker).toBe("all");
+    const tree = rulesView(fixtureDocument(), rulesAddress.parse("?checker=tree"));
+    expect(tree.rules.map((rule) => rule.id)).toEqual(["/rules/docs/tree"]);
+    const exists = rulesView(fixtureDocument(), rulesAddress.parse("?checker=exists"));
+    expect(exists.rules.map((rule) => rule.id)).toEqual(["/rules/docs/reference"]);
   });
 
   it("names what a pattern rule quotes beside its checker", () => {
@@ -210,9 +225,9 @@ describe("rulesView's filters and sort, held in the address", () => {
     expect(size?.reached).not.toContain("owner/gone");
   });
 
-  it("says that a rule is stale when a repository it reaches has a stale report or none, and that an unreadable rule is in no tile", () => {
+  it("says that a rule is stale when a repository it reaches has a stale report or none, that an unreadable rule is in no tile, and which rules v3 measures", () => {
     expect(rulesView(fixtureDocument(), all).note).toBe(
-      "A measured rule fails when any repository's report fails it, and is stale when a repository it reaches has a stale report or none. A rule a report could not read is in no tile. Pattern, judged and written rules are stated: a report lists them and measures nothing.",
+      "A measured rule fails when any repository's report fails it, and is stale when a repository it reaches has a stale report or none. A rule a report could not read is in no tile. Budget, version, pattern, doc-tree, exists and contains rules that reach a file are measured. Judged and written rules, and a pattern rule applied only to a body, are stated: a report lists them and measures nothing.",
     );
   });
 });

@@ -5,6 +5,7 @@
 
 import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
 import {
+  CHECKER_LABELS,
   CHECKERS,
   KINDS,
   type RulesView,
@@ -17,15 +18,21 @@ import { type RefCallback, useEffect, useMemo, useRef } from "react";
 import { useDisclosure } from "./disclosure.ts";
 
 /** Returns a filter's chips: each option with its words, "All" for the option that keeps every rule. */
-function chipsOf<const T extends string>(options: readonly T[]) {
-  return options.map((option) => ({ option, label: option === "all" ? "All" : option }));
+function chipsOf<const T extends string>(
+  options: readonly T[],
+  labels: Readonly<Partial<Record<string, string>>> = {},
+) {
+  return options.map((option) => ({
+    option,
+    label: option === "all" ? "All" : (labels[option] ?? option),
+  }));
 }
 
 /** The Kind filter's chips. */
 export const KIND_CHIPS = chipsOf(["all", ...KINDS]);
 
 /** The Checker filter's chips. */
-export const CHECKER_CHIPS = chipsOf(["all", ...CHECKERS]);
+export const CHECKER_CHIPS = chipsOf(["all", ...CHECKERS], CHECKER_LABELS);
 
 /** The Shown filter's chips. */
 export const SHOWN_CHIPS = chipsOf(["all", ...SHOWN]);
