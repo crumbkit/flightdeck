@@ -1,5 +1,5 @@
 import type { ComplianceSource } from "@crumbkit/flightdeck-headless/source";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -686,5 +686,40 @@ describe("the Compliance page of a document with no trial row (artboard 61)", ()
     expect(matrix().querySelector(".cs-trial")).toBeNull();
     expect(screen.queryByRole("region", { name: /^Trial/ })).toBeNull();
     expect(screen.queryByRole("region", { name: /^Group roll-up/ })).toBeNull();
+  });
+});
+
+describe("the tiles' counts while a tile narrows the matrix", () => {
+  /** The count the tile labelled `label` shows. */
+  function tileCount(label: RegExp): string {
+    const tile = screen.getByRole("button", { name: label });
+    return tile.querySelector(".cs-big")?.textContent ?? "";
+  }
+
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("keeps the headline and every tile's count when No report is pressed", async () => {
+    const user = userEvent.setup();
+    await drawAt("#/");
+    const headline = screen.getByRole("heading", { level: 1 }).textContent;
+    const before = [/^Failing/, /^Stale/, /^Current/].map(tileCount);
+    await user.click(screen.getByRole("button", { name: /^No report/ }));
+    expect(window.location.hash).toBe("#/?tile=no_report");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(headline);
+    expect([/^Failing/, /^Stale/, /^Current/].map(tileCount)).toEqual(before);
+  });
+
+  it("drops the Failing tile's count when the reader removes a failing repository", async () => {
+    await drawAt("#/");
+    const before = Number(tileCount(/^Failing/));
+    window.localStorage.setItem(
+      "flightdeck.compliance.view.platform-standard",
+      JSON.stringify({ v: 1, removed: ["web-portal"], hidden: [] }),
+    );
+    cleanup();
+    await drawAt("#/");
+    expect(Number(tileCount(/^Failing/))).toBeLessThan(before);
   });
 });

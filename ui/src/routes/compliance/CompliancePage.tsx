@@ -191,8 +191,11 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
     [search, filtersSearch, navigate],
   );
   const stored = useStoredView(document);
+  // The No report tile narrows only the matrix's columns; the headline, the
+  // tiles and the lists count the repositories the reader chose.
+  const counting = shownColumns(document, { ...filters, tile: "all" }, stored.removed);
   const columns = shownColumns(document, filters, stored.removed);
-  const page = useCompliance(document, source, columns);
+  const page = useCompliance(document, source, counting);
   const view = page.view;
   const change = (next: Partial<Filters>) =>
     navigate(
@@ -205,7 +208,7 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
   const [choosing, setChoosing] = useState(false);
   const [panel, setPanel] = useState<PanelPlace | null>(null);
   const layout = matrixLayout(view, { columns, rows: filters.rows, hidden: stored.hidden });
-  const shownNames = new Set(columns.map((index) => document.repositories[index]?.name));
+  const shownNames = new Set(counting.map((index) => document.repositories[index]?.name));
   const keeps = (names: readonly string[]) => names.some((name) => shownNames.has(name));
   const groups = groupsOf(document);
   const failing = view.failing.items.filter((item) => keeps(item.repositories));
