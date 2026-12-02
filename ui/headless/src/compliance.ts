@@ -269,6 +269,7 @@ export function shownCounts(
  * repositories, and 3 more are stale" (artboard 66).
  */
 function headline(document: ComplianceDocument, columns: readonly number[]): string {
+  if (columns.length === 0) return "No repository is shown";
   const { counted: counts, failingIn } = shownCounts(document, columns);
   const failing = counts.failing;
   const stale = counts.stale;

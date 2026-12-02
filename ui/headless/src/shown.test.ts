@@ -129,6 +129,10 @@ describe("counts over the shown repositories (artboards 68 and 70)", () => {
     expect(complianceView(document, every, [0, 1]).tiles).toEqual(view.tiles);
   });
 
+  it("says no repository is shown when the reader removes every one", () => {
+    expect(complianceView(document, every, []).headline).toBe("No repository is shown");
+  });
+
   it("counts every repository when every one is shown, as the document does", () => {
     const view = complianceView(document, every);
     expect(view.tiles.find((tile) => tile.key === "failing")?.count).toBe(document.counts.failing);
