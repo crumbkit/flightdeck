@@ -69,7 +69,7 @@ async function openColumnMenu(page: Page, name: string) {
     .filter({ hasText: name.split("/")[1] ?? name })
     .hover();
   await matrix(page)
-    .getByRole("button", { name: `Remove ${name}` })
+    .getByRole("button", { name: `Options for ${name}` })
     .click();
 }
 

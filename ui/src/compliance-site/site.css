@@ -668,12 +668,12 @@ dl.cs-key dd {
   cursor: pointer;
   opacity: 0;
 }
-.cs-hcell > .cs-x {
+.cs-hcell .cs-x {
   display: none;
 }
-.cs-mx th:hover .cs-hcell > .cs-x,
-.cs-mx th:focus-within .cs-hcell > .cs-x,
-.cs-mx th .cs-hcell > .cs-x[aria-expanded="true"] {
+.cs-mx th:hover .cs-hcell .cs-x,
+.cs-mx th:focus-within .cs-hcell .cs-x,
+.cs-mx th .cs-hcell .cs-x[aria-expanded="true"] {
   display: inline-block;
   opacity: 1;
 }

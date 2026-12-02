@@ -12,6 +12,7 @@ import { shortName } from "@crumbkit/flightdeck-headless/words";
 import type { useCompliance } from "@crumbkit/flightdeck-react/useCompliance";
 import { counted } from "@crumbkit/ui/a11y";
 import { Fragment, useState } from "react";
+import { ColumnMenu } from "./ColumnMenu.tsx";
 import { type Filters, shownRows, shownTrialRows } from "./filters.ts";
 import { chipClass, repositoryHash, StateChip, TrialTag } from "./parts.tsx";
 import type { StoredView } from "./stored.ts";
@@ -366,34 +367,16 @@ export function MatrixCard({
                       >
                         {shortName(name)}
                       </a>
-                      <button
-                        type="button"
-                        className="cs-x"
-                        aria-label={`Remove ${name}`}
-                        aria-expanded={open}
-                        onClick={() => setMenu(open ? null : name)}
-                      >
-                        ×
-                      </button>
-                      {open ? (
-                        <span className="cs-menu" role="menu">
-                          <span className="cs-cap cs-mono">{name}</span>
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              setMenu(null);
-                              if (panel !== null && panel.index === index) openPanel(null);
-                              stored.remove(name);
-                            }}
-                          >
-                            Remove from this page
-                          </button>
-                          <a role="menuitem" href={repositoryHash(name)}>
-                            Open its page
-                          </a>
-                        </span>
-                      ) : null}
+                      <ColumnMenu
+                        name={name}
+                        href={repositoryHash(name)}
+                        open={open}
+                        setOpen={(next) => setMenu(next ? name : null)}
+                        onRemove={() => {
+                          if (panel !== null && panel.index === index) openPanel(null);
+                          stored.remove(name);
+                        }}
+                      />
                     </span>
                   </th>
                 );

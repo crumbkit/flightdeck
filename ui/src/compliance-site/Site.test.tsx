@@ -723,3 +723,55 @@ describe("the tiles' counts while a tile narrows the matrix", () => {
     expect(Number(tileCount(/^Failing/))).toBeLessThan(before);
   });
 });
+
+describe("a column header's menu", () => {
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("is opened by a button that says it opens the column's options, and takes the focus", async () => {
+    const user = userEvent.setup();
+    await drawAt("#/");
+    const trigger = within(matrix()).getByRole("button", { name: "Options for payments-api" });
+    expect(trigger).toHaveAttribute("aria-haspopup", "menu");
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(within(matrix()).getByRole("menuitem", { name: "Remove from this page" })).toHaveFocus();
+  });
+
+  it("closes on Escape and gives the focus back to its button", async () => {
+    const user = userEvent.setup();
+    await drawAt("#/");
+    const trigger = within(matrix()).getByRole("button", { name: "Options for payments-api" });
+    await user.click(trigger);
+    await user.keyboard("{Escape}");
+    expect(within(matrix()).queryByRole("menu")).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("closes on a click outside it", async () => {
+    const user = userEvent.setup();
+    await drawAt("#/");
+    await user.click(within(matrix()).getByRole("button", { name: "Options for payments-api" }));
+    await user.click(screen.getByRole("heading", { level: 1 }));
+    expect(within(matrix()).queryByRole("menu")).toBeNull();
+  });
+
+  it("moves between its items with the arrow keys", async () => {
+    const user = userEvent.setup();
+    await drawAt("#/");
+    await user.click(within(matrix()).getByRole("button", { name: "Options for payments-api" }));
+    await user.keyboard("{ArrowDown}");
+    expect(within(matrix()).getByRole("menuitem", { name: "Open its page" })).toHaveFocus();
+    await user.keyboard("{ArrowUp}");
+    expect(within(matrix()).getByRole("menuitem", { name: "Remove from this page" })).toHaveFocus();
+  });
+
+  it("removes the column when Remove from this page is chosen", async () => {
+    const user = userEvent.setup();
+    await drawAt("#/");
+    await user.click(within(matrix()).getByRole("button", { name: "Options for payments-api" }));
+    await user.click(within(matrix()).getByRole("menuitem", { name: "Remove from this page" }));
+    expect(within(matrix()).queryByRole("link", { name: /^payments-api/ })).toBeNull();
+  });
+});
