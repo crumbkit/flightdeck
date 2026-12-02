@@ -868,6 +868,28 @@ describe("a grouped Compliance page (artboards 66 to 74)", () => {
     window.localStorage.clear();
   });
 
+  it("sizes its repository columns by how many it draws, as artboards 66, 68, 69 and 74 do", async () => {
+    const two = OTHERS.concat(["board", "flightdeck", "crumbkit", "multiverse", "starmap"]).map(
+      (name) => `crumbkit/${name}`,
+    );
+    await drawGrouped(two);
+    expect(matrix()).toHaveClass("cs-cols-wide");
+    cleanup();
+    window.localStorage.clear();
+    await drawGrouped(two.slice(0, -1));
+    expect(matrix()).toHaveClass("cs-cols-mid");
+    cleanup();
+    window.localStorage.clear();
+    await drawGrouped();
+    expect(matrix()).not.toHaveClass("cs-cols-wide");
+    expect(matrix()).not.toHaveClass("cs-cols-mid");
+    expect(matrix()).not.toHaveClass("cs-cols-narrow");
+    cleanup();
+    window.localStorage.clear();
+    await drawGrouped(OTHERS.slice(1).map((name) => `crumbkit/${name}`));
+    expect(matrix()).toHaveClass("cs-cols-narrow");
+  });
+
   it("folds the In trial section into one line with its row count and Show", async () => {
     const user = userEvent.setup();
     await drawGrouped();

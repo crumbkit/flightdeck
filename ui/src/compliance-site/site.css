@@ -646,6 +646,20 @@ dl.cs-key dd {
 .cs-mx.cs-grouped td.cs-r {
   width: 96px;
 }
+/* Two columns are 150 px wide (artboard 69), three 110 px (artboard 74) and
+   eight or more 90 px (artboard 68). */
+.cs-mx.cs-grouped.cs-cols-wide th.cs-r,
+.cs-mx.cs-grouped.cs-cols-wide td.cs-r {
+  width: 150px;
+}
+.cs-mx.cs-grouped.cs-cols-mid th.cs-r,
+.cs-mx.cs-grouped.cs-cols-mid td.cs-r {
+  width: 110px;
+}
+.cs-mx.cs-grouped.cs-cols-narrow th.cs-r,
+.cs-mx.cs-grouped.cs-cols-narrow td.cs-r {
+  width: 90px;
+}
 .cs-ids {
   display: block;
   margin-top: 1px;
@@ -723,7 +737,7 @@ dl.cs-key dd {
 }
 .cs-mx.cs-grouped th.cs-r .cs-hcell > a {
   font-family: var(--sans);
-  font-size: 13px;
+  font-size: 12px;
 }
 .cs-mx th.cs-added,
 .cs-mx td.cs-added {
@@ -1007,6 +1021,10 @@ a.cs-btn:hover {
   .cs-mx .cs-kind-head,
   .cs-ids-names {
     display: none;
+  }
+  .cs-mx.cs-grouped.cs-cols-wide th.cs-r,
+  .cs-mx.cs-grouped.cs-cols-wide td.cs-r {
+    width: 96px;
   }
   .cs-pop {
     width: min(358px, calc(100vw - 32px));

@@ -68,6 +68,18 @@ function orgRuns(document: ComplianceDocument, columns: readonly number[]): OrgR
   return runs;
 }
 
+/**
+ * Returns the class that sizes a grouped matrix's repository columns: 150 px
+ * for two (artboard 69), 110 px for three (artboard 74), 90 px for eight or
+ * more (artboard 68), and otherwise 96 px (artboard 66).
+ */
+function columnWidth(count: number): string {
+  if (count <= 2) return "cs-cols-wide";
+  if (count === 3) return "cs-cols-mid";
+  if (count >= 8) return "cs-cols-narrow";
+  return "";
+}
+
 /** What every line of the matrix is given. */
 interface LineProps {
   readonly document: ComplianceDocument;
@@ -359,7 +371,7 @@ export function MatrixCard({
         )}
       </div>
       <div className="cs-scroll" style={menu === null ? undefined : { overflow: "visible" }}>
-        <table className={grouped ? "cs-mx cs-grouped" : "cs-mx"}>
+        <table className={grouped ? `cs-mx cs-grouped ${columnWidth(columns.length)}` : "cs-mx"}>
           <thead>
             {orgs.some((run) => run.owner !== "") ? (
               <tr className="cs-orgs">
