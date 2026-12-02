@@ -5,15 +5,17 @@
 use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
 
-use super::config::{Config, ConfigProblem};
+use super::config::{Config, ConfigProblem, SourceKind};
 use super::document::{
-    self, Cell, ComplianceDocument, Inputs, NO_REPORT, Read, ReportState, Row, Section,
+    self, Cell, ComplianceDocument, Inputs, NO_REPORT, Place, Read, ReportState, Row, Section,
 };
-use super::fetch::record::{self as fetch_record, FetchRecord, FetchedRun};
-use super::report::{self, OwedBy, Pin, Report, RuleSource, Target, Unread};
+use super::fetch::record::{self as fetch_record, BoardFetchRecord, FetchRecord, FetchedRun};
+use super::report::{self, OwedBy, Pin, Report, RuleResult, RuleSource, Target, Unread};
 use super::state::{self, CellState};
 
 mod trial;
+mod v2;
+mod v3;
 
 /// The config of the fixtures.
 const CONFIG: &str = include_str!("../../tests/fixtures/compliance/compliance.toml");
@@ -126,62 +128,74 @@ fn group<'a>(document: &'a ComplianceDocument, id: &str) -> &'a super::Group {
 
 #[test]
 fn a_budget_within_its_max_reads_current() {
-    assert_eq!(state::of_result("within"), CellState::Current);
+    assert_eq!(state::of_result(RuleResult::Within), CellState::Current);
 }
 
 #[test]
 fn a_budget_over_its_max_reads_failing() {
-    assert_eq!(state::of_result("over"), CellState::Failing);
+    assert_eq!(state::of_result(RuleResult::Over), CellState::Failing);
 }
 
 #[test]
 fn a_pin_behind_its_minimum_reads_failing() {
-    assert_eq!(state::of_result("behind"), CellState::Failing);
+    assert_eq!(state::of_result(RuleResult::Behind), CellState::Failing);
 }
 
 #[test]
 fn a_zero_rule_whose_measures_are_0_reads_current() {
-    assert_eq!(state::of_result("zero"), CellState::Current);
+    assert_eq!(state::of_result(RuleResult::Zero), CellState::Current);
 }
 
 #[test]
 fn a_zero_rule_with_a_measure_not_0_reads_failing() {
-    assert_eq!(state::of_result("not_zero"), CellState::Failing);
+    assert_eq!(state::of_result(RuleResult::NotZero), CellState::Failing);
 }
 
 #[test]
 fn a_zero_rule_whose_run_lacks_a_measure_reads_failing() {
-    assert_eq!(state::of_result("missing_measure"), CellState::Failing);
+    assert_eq!(
+        state::of_result(RuleResult::MissingMeasure),
+        CellState::Failing
+    );
 }
 
 #[test]
 fn a_zero_rule_with_no_run_reads_stale() {
-    assert_eq!(state::of_result("no_run"), CellState::Stale);
+    assert_eq!(state::of_result(RuleResult::NoRun), CellState::Stale);
 }
 
 #[test]
 fn a_zero_rule_the_report_calls_stale_reads_stale() {
-    assert_eq!(state::of_result("stale"), CellState::Stale);
+    assert_eq!(state::of_result(RuleResult::Stale), CellState::Stale);
 }
 
 #[test]
 fn a_rule_the_report_does_not_measure_reads_written() {
-    assert_eq!(state::of_result("written"), CellState::Written);
+    assert_eq!(state::of_result(RuleResult::Written), CellState::Written);
 }
 
 #[test]
 fn the_repositorys_own_unmeasured_rule_reads_not_readable() {
-    assert_eq!(state::of_result("unmeasured"), CellState::NotReadable);
-}
-
-#[test]
-fn an_unreadable_rule_reads_not_readable() {
-    assert_eq!(state::of_result("unreadable"), CellState::NotReadable);
+    assert_eq!(
+        state::of_result(RuleResult::Unmeasured),
+        CellState::NotReadable
+    );
 }
 
 #[test]
 fn a_result_a_later_board_adds_reads_not_readable() {
-    assert_eq!(state::of_result("waiting_approval"), CellState::NotReadable);
+    assert_eq!(
+        state::of_result(RuleResult::Unknown),
+        CellState::NotReadable
+    );
+}
+
+#[test]
+fn an_unreadable_rule_reads_not_readable() {
+    assert_eq!(
+        state::of_result(RuleResult::Unreadable),
+        CellState::NotReadable
+    );
 }
 
 /// A suite run of `outcome` for the state table's suite rows.
@@ -272,7 +286,7 @@ fn the_fixture_reports_give_each_cell_the_state_of_its_result() {
         "/rules/rust/server",
         Some(RuleSource::Repository),
     );
-    // Board 0.1.7 measures the repository's own rule as it measures an
+    // Board measures the repository's own rule as it measures an
     // imposed one, so the own written rule reads written.
     assert_eq!(cell(own, "owner/app").state, CellState::Written);
     assert_eq!(cell(own, "owner/api").state, CellState::Absent);
@@ -397,6 +411,7 @@ fn a_warning_that_names_a_measured_rule_leaves_its_state() {
         "code": "rules::report::member_unmatched",
         "rules": ["/rules/rust/file-size"],
         "message": "A member pattern matches no rule.",
+        "severity": "warning",
     }]);
     let document = built([missing(), read(&api), missing(), missing()], &at_days(0));
     let api_cell = cell(
@@ -696,7 +711,7 @@ fn a_rule_in_two_groups_counts_in_both_roll_ups() {
         .unwrap();
     assert_eq!(api.state, CellState::Failing);
     assert_eq!(
-        api.counts.as_ref().unwrap()["over"],
+        api.counts.as_ref().unwrap().over,
         1,
         "the report's counts are kept"
     );
@@ -867,12 +882,12 @@ fn fetched(
 fn with_record(report: Result<Report, Unread>, record: FetchRecord) -> Read {
     Read {
         report,
-        fetch: Ok(Some(record)),
+        fetch: Ok(Some(record.into())),
     }
 }
 
 /// owner/ci's commit, which its report and its GitHub run name.
-const CI_COMMIT: &str = "c888e037560ba6018c8b1c4ed1cd6b540eb5a28d";
+const CI_COMMIT: &str = "cc4f451572a56ad00165ee20505331c7ce66a624";
 
 #[test]
 fn a_fetch_record_gives_its_column_the_newest_run_the_report_run_and_the_commits_since() {
@@ -1206,10 +1221,7 @@ fn a_sources_every_hours_of_0_is_refused_at_its_line() {
     assert_eq!(problem.line, Some(12), "{}", problem.message);
 }
 
-// Board 0.1.7's rules/report/v2: the fields the Rules page's captions read.
-
-/// owner/app's report as Board 0.1.2 printed it, as rules/report/v1.
-const APP_V1: &str = include_str!("../../tests/fixtures/compliance/reports-v1/owner/app.json");
+// The fields the Rules page's captions read.
 
 /// The index of the rule `id` in `report`'s rules, taking the imposed one
 /// first.
@@ -1225,44 +1237,6 @@ fn rule_at(report: &Value, id: &str) -> usize {
 /// The imposed row of `id`.
 fn imposed<'a>(document: &'a ComplianceDocument, id: &str) -> &'a Row {
     row(document, id, Some(RuleSource::Imposed))
-}
-
-#[test]
-fn a_v1_report_and_a_v2_report_both_read_and_another_version_is_an_invalid_report_at_its_type() {
-    assert_eq!(value(APP_V1)["$type"], "rules/report/v1");
-    assert!(read(&value(APP_V1)).is_ok());
-    assert_eq!(value(APP)["$type"], "rules/report/v2");
-    assert!(read(&value(APP)).is_ok());
-    let mut app = value(APP);
-    app["$type"] = json!("rules/report/v3");
-    let unread = read(&app).unwrap_err();
-    assert!(
-        matches!(&unread, Unread::Invalid { field: Some(field), message } if field == "$type" && message.contains("rules/report/v1 or rules/report/v2")),
-        "{unread:?}"
-    );
-}
-
-#[test]
-fn a_v1_report_gives_no_targets_judging_suite_owing_record_pins_or_warning() {
-    let document = built(
-        [read(&value(APP_V1)), missing(), missing(), missing()],
-        &at_days(0),
-    );
-    for row in &document.rows {
-        assert_eq!(
-            (&row.targets, &row.judged_by, &row.owed_by),
-            (&None, &None, &None),
-            "{}",
-            row.id
-        );
-        for cell in &row.cells {
-            assert_eq!(
-                cell.facts.as_ref().and_then(|facts| facts.pins.as_ref()),
-                None
-            );
-        }
-    }
-    assert!(document.warnings.is_empty());
 }
 
 #[test]
@@ -1286,8 +1260,8 @@ fn a_rules_targets_judging_suite_and_owing_pull_request_copy_into_its_row() {
     assert_eq!(
         imposed(&document, "/rules/payments/v1-signer-owed").owed_by,
         Some(OwedBy {
-            reference: "/github/owner/app/pulls/1460".to_owned(),
-            kind: Some("github/pull/v1".to_owned()),
+            reference: "/gh/owner/app/pulls/1460".to_owned(),
+            kind: Some("github/pull/v2".to_owned()),
             number: Some(1460),
             url: Some("https://github.com/owner/app/pull/1460".to_owned()),
         })
@@ -1304,7 +1278,7 @@ fn a_version_rules_pins_copy_into_its_cell_whether_or_not_they_pass() {
         cell(rust, repository)
             .facts
             .as_ref()
-            .and_then(|facts| facts.pins.clone())
+            .map(|facts| facts.pins.clone())
             .unwrap()
     };
     assert_eq!(
@@ -1318,7 +1292,7 @@ fn a_version_rules_pins_copy_into_its_cell_whether_or_not_they_pass() {
     assert_eq!(cell(rust, "owner/app").state, CellState::Current);
     assert_eq!(pins("owner/api")[0].found, "1.90.0");
     let file_size = cell(imposed(&document, "/rules/rust/file-size"), "owner/app");
-    assert_eq!(file_size.facts.as_ref().unwrap().pins, Some(Vec::new()));
+    assert_eq!(file_size.facts.as_ref().unwrap().pins, Vec::new());
 }
 
 #[test]
@@ -1384,14 +1358,14 @@ fn a_new_field_of_the_wrong_type_is_an_invalid_report_at_its_path() {
 }
 
 #[test]
-fn a_v2_reports_refused_severity_reaches_its_column() {
+fn a_reports_refused_severity_reaches_its_column() {
     let document = fixtures();
-    let severities: Vec<Option<&str>> = document.repositories[0]
+    let severities: Vec<&str> = document.repositories[0]
         .refused
         .iter()
-        .map(|refused| refused.severity.as_deref())
+        .map(|refused| refused.severity.as_str())
         .collect();
-    assert_eq!(severities, [Some("refusal")]);
+    assert_eq!(severities, ["refusal"]);
 }
 
 /// The reports of owner/app and owner/api, with owner/api's
@@ -1442,27 +1416,6 @@ fn two_reports_that_give_one_rule_the_same_targets_warn_of_nothing() {
     assert!(document.warnings.is_empty(), "{:?}", document.warnings);
 }
 
-#[test]
-fn a_v1_report_beside_a_v2_report_leaves_the_v2_reports_targets_with_no_warning() {
-    let document = built(
-        [
-            read(&value(APP)),
-            read(&value(APP_V1).clone()).map(|mut report| {
-                report.repository.name = "owner/api".to_owned();
-                report
-            }),
-            missing(),
-            missing(),
-        ],
-        &at_hours(1),
-    );
-    assert_eq!(
-        imposed(&document, "/rules/rust/server").targets,
-        Some(vec![Target::File])
-    );
-    assert!(document.warnings.is_empty(), "{:?}", document.warnings);
-}
-
 /// The reports of owner/app and owner/api, with `change` applied to the
 /// rule `id` in owner/api's, built with no fetch record.
 fn with_api_rule(id: &str, change: impl Fn(&mut Value)) -> ComplianceDocument {
@@ -1476,7 +1429,7 @@ fn with_api_rule(id: &str, change: impl Fn(&mut Value)) -> ComplianceDocument {
 }
 
 #[test]
-fn a_v2_reports_null_judging_suite_decides_and_a_later_report_that_names_one_warns() {
+fn a_reports_null_judging_suite_decides_and_a_later_report_that_names_one_warns() {
     // owner/api comes first by name and says no suite judges the rule.
     let document = with_api_rule("/rules/rust/docs", |rule| {
         rule["judged_by"] = Value::Null;
@@ -1497,12 +1450,12 @@ fn a_v2_reports_null_judging_suite_decides_and_a_later_report_that_names_one_war
 }
 
 #[test]
-fn a_v2_reports_null_owing_record_decides_and_a_later_report_that_names_one_warns() {
+fn a_reports_null_owing_record_decides_and_a_later_report_that_names_one_warns() {
     let mut app = value(APP);
     let at = rule_at(&app, "/rules/rust/server");
     app["rules"][at]["owed_by"] = json!({
-        "ref": "/github/owner/app/pulls/1",
-        "type": "github/pull/v1",
+        "ref": "/gh/owner/app/pulls/1",
+        "type": "github/pull/v2",
         "number": 1,
         "url": "https://github.com/owner/app/pull/1",
     });
@@ -1516,18 +1469,6 @@ fn a_v2_reports_null_owing_record_decides_and_a_later_report_that_names_one_warn
     };
     assert_eq!(warning.field, "owed_by");
     assert_eq!(warning.reports, ["owner/api", "owner/app"]);
-}
-
-#[test]
-fn a_report_without_a_judging_suite_field_leaves_the_next_report_to_decide_with_no_warning() {
-    let document = with_api_rule("/rules/rust/docs", |rule| {
-        rule.as_object_mut().unwrap().remove("judged_by");
-    });
-    assert_eq!(
-        imposed(&document, "/rules/rust/docs").judged_by.as_deref(),
-        Some("/suites/review")
-    );
-    assert!(document.warnings.is_empty(), "{:?}", document.warnings);
 }
 
 /// owner/app's report, with `/rules/rust/server` targeting a body, beside
@@ -1577,4 +1518,242 @@ fn a_read_report_first_by_name_decides_a_rules_targets_over_a_later_one() {
         Some(vec![Target::Body])
     );
     assert_eq!(document.warnings.len(), 1, "{:?}", document.warnings);
+}
+
+// A board as a column of its own.
+
+/// The fixture config with owner/ci's report read from the board at
+/// `../home`, at `path` when given.
+fn board_config(path: Option<&str>) -> Config {
+    let path = path.map_or_else(String::new, |path| format!(", path = \"{path}\""));
+    let text = CONFIG.replace(
+        "name = \"owner/ci\"\n",
+        &format!(
+            "name = \"owner/ci\"\nsource = {{ kind = \"board\", board = \"../home\"{path} }}\n"
+        ),
+    );
+    Config::parse(&text).unwrap()
+}
+
+/// The fixture reports, with owner/ci's read as `ci`, built over the
+/// config whose owner/ci is a board.
+fn board_built(ci: Read) -> ComplianceDocument {
+    document::build(
+        &board_config(None),
+        &[
+            read(&value(APP)).into(),
+            read(&value(API)).into(),
+            ci,
+            missing().into(),
+        ],
+        &at_hours(1),
+    )
+}
+
+/// The record of a board fetch of owner/ci that Board refused with `code`.
+fn board_refused(code: &str) -> BoardFetchRecord {
+    BoardFetchRecord {
+        schema: fetch_record::BOARD_SCHEMA.to_owned(),
+        repository: "owner/ci".to_owned(),
+        fetched_at: "2026-11-29T03:18:00Z".to_owned(),
+        path: "/".to_owned(),
+        code: Some(code.to_owned()),
+        host_digest: Some("here".to_owned()),
+        report_host_digest: None,
+    }
+}
+
+/// The record of a board fetch of owner/ci that read its report on the
+/// machine whose name has the digest `host`.
+fn board_reported(host: &str) -> BoardFetchRecord {
+    BoardFetchRecord {
+        code: None,
+        host_digest: Some(host.to_owned()),
+        ..board_refused("unused")
+    }
+}
+
+/// The fixture reports with owner/ci's report read beside `record`, built
+/// on the machine named `here`.
+fn board_built_on(record: BoardFetchRecord) -> ComplianceDocument {
+    document::build(
+        &board_config(None),
+        &[
+            read(&value(APP)).into(),
+            read(&value(API)).into(),
+            Read {
+                report: read(&value(CI)),
+                fetch: Ok(Some(record.into())),
+            },
+            missing().into(),
+        ],
+        &Inputs {
+            host_digest: Some("here".to_owned()),
+            ..at_hours(1)
+        },
+    )
+}
+
+#[test]
+fn a_board_report_fetched_on_the_machine_that_builds_says_so_and_reads_current() {
+    let document = board_built_on(board_reported("here"));
+    let column = &document.repositories[2];
+    assert!(column.fetched_here.is_some());
+    assert_eq!(column.report, ReportState::Current);
+    assert_eq!(column.fetch_failure, None);
+}
+
+#[test]
+fn a_board_report_fetched_on_another_machine_or_refused_does_not_say_it_was_fetched_here() {
+    assert_eq!(
+        board_built_on(board_reported("elsewhere")).repositories[2].fetched_here,
+        None
+    );
+    assert_eq!(
+        board_built_on(board_refused("board::query::timeout")).repositories[2].fetched_here,
+        None
+    );
+}
+
+#[test]
+fn a_board_source_names_its_board_and_reads_the_path_slash_when_it_names_none() {
+    let config = board_config(None);
+    let source = config.repositories[2].source.as_ref().unwrap();
+    assert_eq!(source.kind, SourceKind::Board);
+    assert_eq!(source.board.as_deref(), Some("../home"));
+    assert_eq!(config.repositories[2].board_path(), Some("/"));
+    assert_eq!(
+        board_config(Some("/repos/notes")).repositories[2].board_path(),
+        Some("/repos/notes")
+    );
+    assert_eq!(config.repositories[0].board_path(), None);
+}
+
+#[test]
+fn a_board_sources_column_is_placed_on_the_board_with_its_path() {
+    let document = board_built(read(&value(CI)).into());
+    let ci = &document.repositories[2];
+    assert_eq!(ci.place, Place::Board);
+    assert_eq!(ci.board_path.as_deref(), Some("/"));
+    assert_eq!(ci.report, ReportState::Current);
+    assert_eq!(ci.fetch_failure, None);
+    assert_eq!(document.repositories[0].place, Place::Repository);
+    assert_eq!(document.repositories[0].board_path, None);
+}
+
+#[test]
+fn a_repository_column_and_a_file_config_leave_the_board_fields_out_of_the_json() {
+    let json = serde_json::to_value(fixtures()).unwrap();
+    for column in json["repositories"].as_array().unwrap() {
+        for key in ["place", "board_path", "fetch_failure"] {
+            assert!(column.get(key).is_none(), "{key} in {column}");
+        }
+    }
+    assert!(json.get("config").is_none(), "{}", json["config"]);
+}
+
+#[test]
+fn a_failed_board_fetch_beside_a_report_reads_no_report_with_boards_code_and_the_reports_time() {
+    let document = board_built(Read {
+        report: read(&value(CI)),
+        fetch: Ok(Some(board_refused("board::query::timeout").into())),
+    });
+    let ci = &document.repositories[2];
+    assert_eq!(ci.report, ReportState::NoReport);
+    assert_eq!(ci.code.as_deref(), Some(NO_REPORT));
+    let failure = ci.fetch_failure.as_ref().unwrap();
+    assert_eq!(failure.code, "board::query::timeout");
+    assert_eq!(failure.fetched_at, "2026-11-29T03:18:00Z");
+    assert_eq!(
+        failure.report_generated.as_deref(),
+        value(CI)["generated"].as_str()
+    );
+    // The kept report's rules still make rows, and they read no report.
+    let budget = cell(
+        row(
+            &document,
+            "/rules/rust/file-size",
+            Some(RuleSource::Imposed),
+        ),
+        "owner/ci",
+    );
+    assert_eq!(
+        (budget.state, budget.code.as_deref()),
+        (CellState::NotReadable, Some(NO_REPORT))
+    );
+}
+
+#[test]
+fn a_failed_board_fetch_beside_a_v1_report_reads_an_invalid_report_at_its_type() {
+    // A v2 report reads until the owner's board runs Board 0.1.10, so v1 is
+    // the version older than any the build reads.
+    let mut older = value(CI);
+    older["$type"] = json!("rules/report/v1");
+    let document = board_built(Read {
+        report: read(&older),
+        fetch: Ok(Some(board_refused("board::query::timeout").into())),
+    });
+    let ci = &document.repositories[2];
+    assert_eq!(ci.report, ReportState::InvalidReport);
+    assert_eq!(ci.field.as_deref(), Some("$type"));
+    assert_eq!(
+        ci.fetch_failure
+            .as_ref()
+            .map(|failure| failure.code.as_str()),
+        Some("board::query::timeout")
+    );
+}
+
+#[test]
+fn a_failed_board_fetch_with_no_report_reads_no_report_with_boards_code_and_no_time() {
+    let document = board_built(Read {
+        report: missing(),
+        fetch: Ok(Some(board_refused("board::query::timeout").into())),
+    });
+    let failure = document.repositories[2].fetch_failure.as_ref().unwrap();
+    assert_eq!(failure.code, "board::query::timeout");
+    assert_eq!(failure.report_generated, None);
+}
+
+#[test]
+fn a_board_fetch_record_of_another_repository_is_refused_at_its_repository() {
+    let bytes = serde_json::to_vec(&board_refused("board::query::timeout")).unwrap();
+    assert!(fetch_record::parse(&bytes, "owner/ci").is_ok());
+    let Err(Unread::Invalid { field, .. }) = fetch_record::parse(&bytes, "owner/app") else {
+        panic!("a record of owner/ci read as owner/app's");
+    };
+    assert_eq!(field.as_deref(), Some("repository"));
+}
+
+#[test]
+fn a_refused_board_fetch_says_where_and_at_which_commit_the_kept_report_was_read() {
+    let document = board_built_on(BoardFetchRecord {
+        report_host_digest: Some("here".to_owned()),
+        ..board_refused("board::query::timeout")
+    });
+    let column = &document.repositories[2];
+    assert!(column.fetched_here.is_some());
+    let failure = column.fetch_failure.as_ref().unwrap();
+    assert_eq!(
+        failure.report_commit.as_deref(),
+        value(CI)["repository"]["commit"].as_str()
+    );
+}
+
+#[test]
+fn a_refused_board_fetch_whose_kept_report_another_machine_read_does_not_say_it_was_read_here() {
+    let document = board_built_on(BoardFetchRecord {
+        report_host_digest: Some("elsewhere".to_owned()),
+        ..board_refused("board::query::timeout")
+    });
+    assert_eq!(document.repositories[2].fetched_here, None);
+}
+
+#[test]
+fn a_host_digest_is_sixteen_hex_digits_that_do_not_spell_the_name() {
+    let digest = super::host_digest_of("Someones-MacBook-Pro.local");
+    assert_eq!(digest.len(), 16);
+    assert!(digest.bytes().all(|byte| byte.is_ascii_hexdigit()));
+    assert_ne!(digest, super::host_digest_of("another-host"));
+    assert_eq!(digest, super::host_digest_of("Someones-MacBook-Pro.local"));
 }

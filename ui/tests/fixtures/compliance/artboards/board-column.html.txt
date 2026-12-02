@@ -1,0 +1,198 @@
+<!doctype html>
+<!-- Draft artboards 63, 64 and 65 (version 7aec25e404cd3992ce11f5a7a8b6426cdbb8837a), the Compliance page with the board's own column, which the owner signed on 29 November, as the board stores them, with the web fonts' stylesheet removed, and the owner's name and two private repositories' names replaced. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Board column draft</title>
+<style>
+body{margin:0}
+a{color:oklch(46% .15 230);text-decoration:none}a:hover{color:oklch(40% .15 230)}
+.fd{font-family:"IBM Plex Sans",system-ui,sans-serif;color:oklch(18% .015 240);background:oklch(97% .005 240);font-size:14px;line-height:1.45;display:flex;box-sizing:border-box}
+.fd *{box-sizing:border-box}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.rail{width:216px;background:oklch(95.5% .005 240);border-right:1px solid oklch(86% .01 240);padding:20px 14px;display:flex;flex-direction:column;gap:22px}
+.brand{font-weight:600;font-size:15px;padding:0 8px}
+.lab{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:oklch(42% .015 240);margin-bottom:6px}
+.rail .lab{padding:0 8px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;justify-content:space-between;align-items:center;padding:10px 8px;border-radius:3px;color:oklch(18% .015 240)}
+.nav a.on{background:oklch(92% .04 230);color:oklch(30% .1 230);font-weight:500}
+.count{font-size:12px;color:oklch(42% .015 240)}
+.main{flex:1;padding:24px 32px;display:flex;flex-direction:column;gap:14px;min-width:0}
+h1{margin:0;font-size:22px;font-weight:600}
+.sub{color:oklch(42% .015 240)}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid oklch(86% .01 240);border-radius:3px;padding:2px 8px;font-size:12px;background:oklch(99.5% .002 240);white-space:nowrap}
+.chip.blue{background:oklch(92% .04 230);border-color:oklch(92% .04 230);color:oklch(30% .1 230)}
+.chip.amber{background:oklch(94% .07 85);border-color:oklch(94% .07 85);color:oklch(36% .1 75)}
+.chip.red{background:oklch(94% .04 27);border-color:oklch(94% .04 27);color:oklch(42% .18 27)}
+.card{background:oklch(99.5% .002 240);border:1px solid oklch(86% .01 240);border-radius:3px;padding:14px 16px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.gauges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.g{background:oklch(99.5% .002 240);border:1px solid oklch(86% .01 240);border-radius:3px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.g.over{border-color:oklch(76% .15 80);background:oklch(97% .04 85)}
+.big{font:500 22px "JetBrains Mono",monospace}
+.track{height:8px;border-radius:2px;background:oklch(92% .006 240);position:relative;overflow:hidden}
+.fill{position:absolute;left:0;top:0;bottom:0;background:oklch(46% .15 230)}
+.fill.hot{background:oklch(76% .15 80)}
+.advice{border:1px solid oklch(46% .15 230);background:oklch(96% .02 230);border-radius:3px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:16px}
+.btn{background:oklch(46% .15 230);color:oklch(99.5% .002 240);border:0;border-radius:3px;padding:0 16px;height:44px;font:500 14px "IBM Plex Sans",sans-serif;white-space:nowrap}
+.ghost{background:oklch(99.5% .002 240);border:1px solid oklch(58% .012 240);border-radius:3px;padding:0 12px;height:44px;font:13px "IBM Plex Sans",sans-serif;color:oklch(18% .015 240);white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{text-align:left;font-weight:500;color:oklch(42% .015 240);font-size:12px;padding:4px 8px 6px 0;border-bottom:1px solid oklch(86% .01 240)}
+td{padding:5px 8px 5px 0;border-bottom:1px solid oklch(92% .006 240);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.new{font-size:11px;color:oklch(30% .1 230);border:1px dashed oklch(46% .15 230);border-radius:3px;padding:1px 5px;margin-left:6px}
+h2{margin:0}
+.btn{height:32px;padding:0 14px}
+.ghost{height:32px;padding:0 12px}
+.card{display:flex;flex-direction:column;gap:8px}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.cols2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px}
+.chip.green{background:oklch(93% .05 150);border-color:oklch(93% .05 150);color:oklch(32% .1 150)}
+.dot{width:8px;height:8px;border-radius:50%;background:oklch(47% .12 150);display:inline-block}
+.cmp{position:relative;height:8px;width:120px;border-radius:2px;background:oklch(92% .006 240);display:inline-block;vertical-align:middle}
+.cmp b{position:absolute;left:0;top:0;bottom:0;background:oklch(46% .15 230);border-radius:2px 0 0 2px}
+.cmp b.hot{background:oklch(76% .15 80)}
+.cmp u{position:absolute;top:-3px;bottom:-3px;width:2px;background:oklch(18% .015 240);text-decoration:none}
+.cap{font-size:12px;color:oklch(42% .015 240)}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid oklch(92% .006 240)}
+.item:last-child{border-bottom:0}
+.item>div:first-child{min-width:0}
+/* Additions for the standards pages. Text stays at 12px or larger. */
+.lab,.new{font-size:12px}
+.seg{display:inline-flex;align-items:center;gap:4px}
+.seg button{height:32px;padding:0 10px;border:1px solid oklch(86% .01 240);background:oklch(99.5% .002 240);border-radius:3px;font:13px "IBM Plex Sans",sans-serif;color:oklch(18% .015 240);white-space:nowrap}
+.seg button.on{background:oklch(92% .04 230);border-color:oklch(92% .04 230);color:oklch(30% .1 230);font-weight:500}
+.mx th.r,.mx td.r{width:70px;text-align:center;padding-right:0}
+.mx td{padding-top:5px;padding-bottom:5px}
+.list{gap:0}
+.list .lab{margin-bottom:4px!important}
+.list .item{padding:6px 0}
+.dash{color:oklch(58% .012 240)}
+.split{display:inline-flex;height:8px;width:110px;border-radius:2px;overflow:hidden;background:oklch(88% .01 240);vertical-align:middle}
+.split b{background:oklch(46% .15 230)}
+/* Additions for the compliance pages. Text stays at 12px or larger. */
+.ref{display:inline-flex;align-items:center;border:1px solid oklch(86% .01 240);border-radius:3px;padding:1px 6px;font:12px "JetBrains Mono",monospace;background:oklch(95.5% .005 240);color:oklch(30% .015 240);white-space:nowrap}
+.addr{font:12px "JetBrains Mono",monospace;color:oklch(42% .015 240);white-space:nowrap}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tile{background:oklch(99.5% .002 240);border:1px solid oklch(86% .01 240);border-radius:3px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;color:oklch(18% .015 240)}
+.tile .big{font:500 22px "JetBrains Mono",monospace}
+.tile.on{border-color:oklch(46% .15 230);box-shadow:0 0 0 1px oklch(46% .15 230)}
+.mx th.r,.mx td.r{width:82px;text-align:center;padding-right:4px}
+.mx td.r .cap{display:block;margin-top:2px;white-space:nowrap}
+.mx tr.grp td{background:oklch(95.5% .005 240);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:oklch(42% .015 240);padding:5px 8px}
+.mx td.name{padding-left:8px}
+.kind{font-size:12px;color:oklch(42% .015 240)}
+.mono,.addr,.ref{font-variant-ligatures:none}
+.open{font-size:12px;color:oklch(36% .1 75);border:1px dashed oklch(62% .12 75);border-radius:3px;padding:1px 6px;white-space:nowrap}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:14px;align-items:start}
+.colm{display:flex;flex-direction:column;gap:14px;min-width:0}
+.num{font-family:"JetBrains Mono",monospace;font-size:12px;white-space:nowrap}
+dl.kv{display:grid;grid-template-columns:110px minmax(0,1fr);gap:4px 12px;margin:0;font-size:13px}
+dl.kv dt{color:oklch(42% .015 240)}
+dl.kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.chip.state{min-width:58px;justify-content:center}
+/* Canvas frame for these drafts: the same label above each artboard as the Flightdeck canvas. */
+:root{--paper:oklch(93% .006 240)}
+body{background:var(--paper);padding:24px;display:flex;flex-direction:column;gap:40px}
+.ab-label{font:500 13px "IBM Plex Sans",sans-serif;color:oklch(30% .015 240);margin:0 0 8px}
+.ab-note{font:12px "IBM Plex Sans",sans-serif;color:oklch(42% .015 240);margin:0 0 8px;max-width:1200px}
+.ab{overflow:auto;max-width:100%}
+.fd{width:1200px}
+.fd .main{padding:24px 28px}
+/* New for trial rows: a dashed chip, the "trial" tag, the muted tile and the Trial list. */
+.chip.state.trial{background:oklch(99.5% .002 240);border-style:dashed}
+.chip.state.trial.red{border-color:oklch(62% .16 27);color:oklch(42% .18 27)}
+.chip.state.trial.amber{border-color:oklch(62% .12 75);color:oklch(36% .1 75)}
+.chip.state.trial.green{border-color:oklch(55% .1 150);color:oklch(32% .1 150)}
+.tag-trial{font:12px "JetBrains Mono",monospace;color:oklch(36% .02 240);border:1px dashed oklch(58% .012 240);border-radius:3px;padding:0 5px;margin-left:6px}
+.tile.muted{background:oklch(97% .005 240);border-style:dashed}
+.mx tr.grp.trial td{background:oklch(97% .005 240);border-top:1px dashed oklch(58% .012 240)}
+.tiles.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+/* New for the board column: the column's tag and its header. */
+.tag-board{display:block;font:12px "JetBrains Mono",monospace;color:oklch(30% .1 230);margin-top:2px}
+.mx th.r.boardcol,.mx td.r.boardcol{background:oklch(96% .02 230)}
+.errline{font:13px "JetBrains Mono",monospace;color:oklch(42% .18 27);background:oklch(97% .02 27);border:1px solid oklch(94% .04 27);border-radius:3px;padding:10px 12px}
+</style>
+</head>
+<body>
+
+<section>
+<p class="ab-label">63 · Compliance with the board's own column · normal</p>
+<p class="ab-note">Real data: <span class="mono">board rules report --path /</span> on the personal board (owner/home, commit 49e14ee, with uncommitted records) and on crumbkit/board and flightdeck, 29 Nov 2026. The board's column comes first and is tinted; its header says it is a board and names its path. Trial rows are drawn as today, because this artboard does not assume the trial change (artboards 60-62). Elements marked <span class="new">new</span> are additions to artboard 46 (version 33).</p>
+<div class="ab"><div class="fd"><div class="main">
+<div><div class="sub">Compliance</div>
+<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h1>19 checks fail in 2 places, and 5 more are stale</h1><div class="row" style="flex-wrap:nowrap"><span class="cap">Read 4 min ago</span><button class="ghost" type="button">Check again</button></div></div></div>
+<div class="tiles">
+<a class="tile"><span>Failing</span><span class="row"><span class="big">19</span><span class="chip red">failing</span></span></a>
+<a class="tile"><span>Stale</span><span class="row"><span class="big">5</span><span class="chip amber">stale</span></span></a>
+<a class="tile"><span>Current</span><span class="row"><span class="big">21</span><span class="chip green">current</span></span></a>
+<a class="tile"><span>Written rules, no checker</span><span class="big">73</span></a>
+</div>
+<div class="card">
+<div class="head"><div class="lab" style="margin:0">Rules and checks by repository · 1 board and 2 repositories <span class="new">new</span></div><span class="cap">Under a suite's state: age of its newest clean run · commits since that run.</span></div>
+<table class="mx">
+<thead><tr><th style="padding-left:8px">Rule or check</th><th style="width:170px">Checker</th>
+<th class="r boardcol"><a href="#">this board</a><span class="tag-board">board · /</span></th>
+<th class="r"><a href="#">board</a></th><th class="r"><a href="#">flightdeck</a></th></tr></thead>
+<tbody>
+<tr class="grp"><td colspan="5">Rules measured on each check</td></tr>
+<tr><td class="name">A handoff record holds at most 8,000 bytes</td><td class="kind">budget · bytes</td><td class="r boardcol"><span class="chip state red">failing</span><span class="cap">over</span></td><td class="r dash">–</td><td class="r dash">–</td></tr>
+<tr><td class="name">An AGENTS.md has at most 200 words</td><td class="kind">budget · words</td><td class="r boardcol"><span class="chip state red">failing</span><span class="cap">over</span></td><td class="r dash">–</td><td class="r dash">–</td></tr>
+<tr><td class="name">README budget</td><td class="kind">budget · words</td><td class="r boardcol"><span class="chip state green">current</span></td><td class="r dash">–</td><td class="r dash">–</td></tr>
+<tr><td class="name">Rust toolchain pin</td><td class="kind">version</td><td class="r boardcol"><span class="chip state">not readable</span><span class="cap">repo unreadable</span></td><td class="r"><span class="chip state green">current</span></td><td class="r"><span class="chip state green">current</span></td></tr>
+<tr class="grp"><td colspan="5">Zero rules</td></tr>
+<tr><td class="name">Each board holds at most 20 open questions waiting on the owner</td><td class="kind">zero · questions</td><td class="r boardcol"><span class="chip state red">failing</span><span class="cap">102 open</span></td><td class="r dash">–</td><td class="r dash">–</td></tr>
+<tr><td class="name">Agents using Board meet at most 1.35 refusals per agent-hour</td><td class="kind">zero · friction audit</td><td class="r boardcol"><span class="chip state red">failing</span></td><td class="r"><span class="chip state red">failing</span></td><td class="r dash">–</td></tr>
+<tr class="grp"><td colspan="5">Compliance suites</td></tr>
+<tr><td class="name">Questions waiting on the owner<div class="cap">subjects /projects, /repos/app, /repos/api <span class="new">new</span></div></td><td class="kind"><span class="mono">questions-waiting-on-the-owner</span></td><td class="r boardcol"><span class="chip state amber">stale</span><span class="cap">no clean run</span></td><td class="r dash">–</td><td class="r dash">–</td></tr>
+<tr><td colspan="5" class="cap" style="padding-left:8px">The suite shows in this board's column because its subject /projects is a path in this board. Its newest run, the 29 Nov baseline, holds no cases.</td></tr>
+</tbody></table>
+</div>
+<div class="cols2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+<div class="card list"><div class="head"><div class="lab" style="margin:0">Failing now · 19</div><span class="cap">Rules first, then suites</span></div>
+<div class="item"><div><a class="mono" href="#">this board</a> · A handoff record holds at most 8,000 bytes<div class="cap"><span class="mono">projects/lead/handoff.md</span> is over the budget.</div></div><a class="cap" href="#">Open</a></div>
+<div class="item"><div><a class="mono" href="#">this board</a> · At most 20 open questions waiting on the owner<div class="cap">102 questions are open.</div></div><a class="cap" href="#">Open</a></div>
+<div class="item"><div class="cap">… 17 more</div></div></div>
+<div class="card"><div class="lab" style="margin:0">This board's report <span class="new">new</span></div>
+<dl class="kv"><dt>Board</dt><dd class="mono">owner/home · /</dd><dt>Commit</dt><dd class="mono">49e14ee · with uncommitted records</dd><dt>Read</dt><dd>by <span class="mono">board rules report --path /</span> on this Mac, 29 Nov 11:00</dd><dt>Config</dt><dd class="mono">/projects/flightdeck/compliance/crumbverse.toml</dd></dl></div>
+</div>
+</div></div></div>
+</section>
+
+<section>
+<p class="ab-label">64 · Compliance with the board's own column · empty</p>
+<p class="ab-note">Two empty cases. Left: the config lists no board, so the page is artboard 46 with no tinted column. Right: the config lists the board, and no rule's paths or suite's subjects fall in the board's files; the column stays, with a dash in every cell and one caption.</p>
+<div class="ab"><div class="fd"><div class="main">
+<div class="cols2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+<div class="card"><div class="lab" style="margin:0">No board in the config</div><div class="cap">The matrix as artboard 46. Nothing names a board.</div></div>
+<div class="card"><div class="lab" style="margin:0">Board listed, nothing reaches it</div>
+<table class="mx"><thead><tr><th style="padding-left:8px">Rule or check</th><th class="r boardcol">this board<span class="tag-board">board · /</span></th><th class="r">board</th></tr></thead>
+<tbody><tr><td class="name">A Rust file stays under 48 KB</td><td class="r boardcol dash">–</td><td class="r"><span class="chip state green">current</span></td></tr></tbody></table>
+<div class="cap">No rule or compliance suite names a path in this board.</div></div>
+</div>
+</div></div></div>
+</section>
+
+<section>
+<p class="ab-label">65 · Compliance with the board's own column · degraded</p>
+<p class="ab-note">Left: <span class="mono">board rules report --path /</span> timed out during the fetch, so the board's column reads no report with Board's code, as a repository column does for a failed fetch. Right: the build cannot read the config record from the board, and the command prints one line and writes nothing.</p>
+<div class="ab"><div class="fd"><div class="main">
+<div class="cols2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+<div class="card">
+<table class="mx"><thead><tr><th style="padding-left:8px">Rule or check</th><th class="r boardcol">this board<span class="tag-board">board · /</span></th><th class="r">board</th></tr></thead>
+<tbody><tr><td class="name">A handoff record holds at most 8,000 bytes</td><td class="r boardcol"><span class="chip state amber">no report</span></td><td class="r dash">–</td></tr>
+<tr><td class="name">An AGENTS.md has at most 200 words</td><td class="r boardcol"><span class="chip state amber">no report</span></td><td class="r dash">–</td></tr></tbody></table>
+<div class="cap">This board's report could not be read: <span class="mono">board::query::timeout</span>. Its last report is from 29 Nov 03:18.</div>
+</div>
+<div class="card"><div class="lab" style="margin:0">flightdeck compliance fetch</div>
+<div class="errline">flightdeck::compliance::no_config: /projects/flightdeck/compliance/crumbverse.toml is not in the board at ~/boards/home</div>
+<div class="cap">The fetch writes nothing and exits 1.</div></div>
+</div>
+</div></div></div>
+</section>
+
+</body>
+</html>

@@ -8,7 +8,15 @@ import { fixtureDocument, withoutRepository, withPassing, withTrial } from "./te
 const every = complianceAddress.parse("");
 
 /** The rules the trial fixture puts in trial: every counted failure but the api suite's. */
-const TRIAL = ["/rules/payments/v1-signer", "/rules/rust/file-size", "/rules/toolchains/rust"];
+const TRIAL = [
+  "/rules/docs/reference",
+  "/rules/docs/tree",
+  "/rules/payments/v1-signer",
+  "/rules/privacy/owner-name",
+  "/rules/rust/file-size",
+  "/rules/rust/no-serve-all",
+  "/rules/toolchains/rust",
+];
 
 /** The fixture with TRIAL in trial and owner/api's suite passing, so no counted check fails. */
 function trialFixture(document: ComplianceDocument = fixtureDocument()): ComplianceDocument {
@@ -24,7 +32,7 @@ describe("complianceView of a document with trial rows (artboard 60)", () => {
 
   it("notes under the headline what the trial checks read and that they are not counted", () => {
     expect(view.trialNote).toBe(
-      "5 trial checks fail. Trial rules warn first and are left out of these counts.",
+      "11 trial checks fail. Trial rules warn first and are left out of these counts.",
     );
     expect(view.trialLink).toBe("See the trial list");
   });
@@ -35,11 +43,11 @@ describe("complianceView of a document with trial rows (artboard 60)", () => {
       ["stale", 0],
       ["current", 2],
       ["no_report", 0],
-      ["trial", 5],
+      ["trial", 11],
     ]);
     expect(view.tiles[4]).toMatchObject({
       label: "In trial, not counted",
-      caption: "5 failing",
+      caption: "11 failing",
       target: "trial",
     });
   });
@@ -52,7 +60,11 @@ describe("complianceView of a document with trial rows (artboard 60)", () => {
       "In trial · warns only, not counted in the headline, the tiles, the column counts or a group",
     );
     expect(view.trial?.rows.map((row) => [row.id, row.trial])).toEqual([
+      ["/rules/docs/reference", true],
+      ["/rules/docs/tree", true],
+      ["/rules/privacy/owner-name", true],
       ["/rules/rust/file-size", true],
+      ["/rules/rust/no-serve-all", true],
       ["/rules/toolchains/rust", true],
       ["/rules/payments/v1-signer", true],
     ]);
@@ -61,10 +73,15 @@ describe("complianceView of a document with trial rows (artboard 60)", () => {
   it("lists the trial checks in the Trial list, failing first, and none in Failing", () => {
     expect(view.failing.items).toEqual([]);
     expect(view.failing.empty).toBe("No counted check fails.");
-    expect(view.trial?.listHeading).toBe("Trial · 5 failing");
+    expect(view.trial?.listHeading).toBe("Trial · 11 failing");
     expect(view.trial?.listCaption).toBe("Warns only");
     expect(view.trial?.items.map((item) => [item.repositories, item.rule])).toEqual([
+      [["owner/api", "owner/ci"], "/rules/docs/reference"],
+      [["owner/api"], "/rules/docs/tree"],
+      [["owner/ci"], "/rules/docs/tree"],
+      [["owner/api"], "/rules/privacy/owner-name"],
       [["owner/api"], "/rules/rust/file-size"],
+      [["owner/api"], "/rules/rust/no-serve-all"],
       [["owner/api"], "/rules/toolchains/rust"],
       [["owner/app", "owner/api", "owner/ci"], "/rules/payments/v1-signer"],
     ]);
@@ -81,7 +98,7 @@ describe("complianceView of a document with trial rows and a column with no repo
 
   it("keeps the counted headline when a counted check fails", () => {
     const view = complianceView(withTrial(["/rules/rust/file-size"]), every);
-    expect(view.headline).toBe("5 checks fail in 3 repositories, and 1 repository sent no report");
+    expect(view.headline).toBe("11 checks fail in 3 repositories, and 1 repository sent no report");
   });
 
   it("names a report older than the trial rules in the In trial heading and the Trial list", () => {
@@ -103,12 +120,13 @@ describe("complianceView of a document with trial rows and a column with no repo
       ),
     };
     const view = complianceView(older, every);
-    const day = new Date(app?.generated ?? "").getUTCDate();
+    const generated = new Date(app?.generated ?? "");
+    const day = `${generated.getUTCDate()} ${generated.toLocaleString("en-GB", { month: "short", timeZone: "UTC" })}`;
     expect(view.trial?.heading).toBe(
-      `In trial · not counted · owner/app's report is from ${day} Nov, before the trial rules, so it shows none`,
+      `In trial · not counted · owner/app's report is from ${day}, before the trial rules, so it shows none`,
     );
     expect(view.trial?.older).toBe(
-      `Reports older than the trial rules: owner/app (${day} Nov). Fetch again to see them.`,
+      `Reports older than the trial rules: owner/app (${day}). Fetch again to see them.`,
     );
   });
 });
@@ -147,12 +165,12 @@ describe("the roll-up of the groups that hold a trial member", () => {
     const view = complianceView(trialFixture(), every);
     const rust = view.rollUp?.groups.find((group) => group.id === "/rules/groups/rust");
     expect(view.rollUp?.caption).toBe("Counts only counted members");
-    expect(rust?.members).toBe("4 members, 2 in trial");
+    expect(rust?.members).toBe("5 members, 3 in trial");
     expect(rust?.cells.map((cell) => [cell.kind, cell.word, cell.caption])).toEqual([
-      ["state", "written", "+2 trial"],
-      ["state", "written", "+2 trial"],
-      ["state", "written", "+2 trial"],
-      ["state", "no report", "+2 trial"],
+      ["state", "written", "+3 trial"],
+      ["state", "written", "+3 trial"],
+      ["state", "written", "+3 trial"],
+      ["state", "no report", "+3 trial"],
     ]);
   });
 
@@ -198,7 +216,7 @@ describe("the pages beside the Compliance page", () => {
     const view = rulesView(document, rulesAddress.parse(""));
     const size = view.rules.find((rule) => rule.id === "/rules/rust/file-size");
     expect(size).toMatchObject({ trial: true, state: "failing" });
-    expect(view.headline).toBe(before.headline.replace("3 of them fail", "2 of them fail"));
+    expect(view.headline).toBe(before.headline.replace("7 of them fail", "6 of them fail"));
     expect(view.tiles.find((tile) => tile.key === "failing")?.count).toBe(
       (before.tiles.find((tile) => tile.key === "failing")?.count ?? 0) - 1,
     );
@@ -217,6 +235,6 @@ describe("the pages beside the Compliance page", () => {
   it("tag a trial rule on a repository's page and leave it out of the headline", () => {
     const view = repositoryView(document, "owner/api", repositoryAddress.parse(""));
     expect(view?.measured.rows.find((row) => row.id === "/rules/rust/file-size")?.trial).toBe(true);
-    expect(view?.headline).toBe("owner/api fails 2 rules and 1 audit");
+    expect(view?.headline).toBe("owner/api fails 6 rules and 1 audit");
   });
 });

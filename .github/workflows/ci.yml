@@ -100,6 +100,9 @@ jobs:
       - name: test tools
         if: steps.test-tools.outputs.cache-hit != 'true'
         run: scripts/install-test-tools.sh
+      # The pinned Board runs gitleaks from a fixed path before each write.
+      - name: gitleaks
+        run: scripts/install-gitleaks.sh
       # Every test, including the binaries that `default-filter` leaves out.
       - name: tests
         run: cargo nextest run --locked --workspace --all-features --ignore-default-filter
@@ -131,6 +134,9 @@ jobs:
       - name: test tools
         if: steps.test-tools.outputs.cache-hit != 'true'
         run: scripts/install-test-tools.sh
+      # The pinned Board runs gitleaks from a fixed path before each write.
+      - name: gitleaks
+        run: scripts/install-gitleaks.sh
       # pnpm/action-setup installs the pnpm that `packageManager` names, and
       # setup-node the Node that .node-version names. setup-node caches
       # pnpm's store, keyed by the lockfile.
@@ -278,6 +284,9 @@ jobs:
       - name: test tools
         if: steps.test-tools.outputs.cache-hit != 'true'
         run: scripts/install-test-tools.sh
+      # The pinned Board runs gitleaks from a fixed path before each write.
+      - name: gitleaks
+        run: scripts/install-gitleaks.sh
       - name: tests
         run: cargo nextest run --locked --workspace --all-features --ignore-default-filter
 

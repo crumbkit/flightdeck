@@ -4,11 +4,20 @@
 // the lists of failing checks, repositories without a current report and
 // stale checks. A document with trial rows (signed artboards 60 and 62) adds
 // the trial note, the In trial tile, the In trial section of the matrix, the
-// Trial list and the roll-up of the groups that hold a trial member. The
-// headless view supplies every word.
+// Trial list and the roll-up of the groups that hold a trial member. A
+// board's own column (artboards 63 to 65) comes first and tinted, headed
+// "this board" with its board path, named "this board" in the lists, and
+// described in the "This board's report" card; a board column that nothing
+// reaches, or whose newest report Board refused, gets a sentence under the
+// matrix. A failing pattern, tree, exists or contains rule's caption and the
+// key under the matrix that explains it follow artboard 72. The headless view
+// supplies every word.
 
+import { isBoard, matrixHeading, placeName } from "@crumbkit/flightdeck-headless/board";
 import {
+  type BoardView,
   type CheckItem,
+  captionKey,
   complianceAddress,
   type MissingItem,
 } from "@crumbkit/flightdeck-headless/compliance";
@@ -98,28 +107,32 @@ function MatrixLine({
         const cell = row.cells[index];
         const column = document.repositories[index];
         if (cell === undefined || column === undefined) return <td key={index} className="cs-r" />;
+        const r = isBoard(column) ? "cs-r cs-boardcol" : "cs-r";
         if (cell.state === "absent") {
           return (
-            <td key={cell.repository} className="cs-r cs-dash">
+            <td key={cell.repository} className={`${r} cs-dash`}>
               <span aria-hidden="true">{cell.word}</span>
               <span className="cs-visually-hidden">{cell.spoken}</span>
             </td>
           );
         }
         if (column.report === "no_report" || column.report === "invalid_report") {
+          // A board whose newest report Board refused draws its kept rules
+          // with the stale colour's chip, as artboard 65 draws them.
+          const refusedBoard = (column.fetch_failure ?? null) !== null;
+          let word = <span className="cs-cap">{cell.word}</span>;
+          if (row.trial) word = <StateChip word={cell.word} trial />;
+          else if (refusedBoard)
+            word = <span className="cs-chip cs-state cs-stale">{cell.word}</span>;
           return (
-            <td key={cell.repository} className="cs-r">
-              {row.trial ? (
-                <StateChip word={cell.word} trial />
-              ) : (
-                <span className="cs-cap">{cell.word}</span>
-              )}
+            <td key={cell.repository} className={r}>
+              {word}
             </td>
           );
         }
         const refused = refusalCode(row, index, column.name);
         return (
-          <td key={cell.repository} className="cs-r">
+          <td key={cell.repository} className={r}>
             <a
               href={repositoryHash(column.name, cellRule(row, column.name))}
               aria-label={refused === null ? cell.spoken : `${cell.spoken}, ${refused}`}
@@ -132,7 +145,10 @@ function MatrixLine({
               </span>
             )}
             {cell.caption === null ? null : (
-              <span className="cs-cap" aria-hidden="true">
+              <span
+                className={cell.finding === null ? "cs-cap" : "cs-cap cs-bad"}
+                aria-hidden="true"
+              >
                 {cell.caption}
               </span>
             )}
@@ -158,7 +174,7 @@ function CheckLine({
         {item.repositories.map((name, at) => (
           <Fragment key={name}>
             {at === 0 ? null : ", "}
-            <RepositoryLink name={name} rule={item.rule} />
+            <RepositoryLink name={name} rule={item.rule} label={placeName(document, name)} />
           </Fragment>
         ))}{" "}
         · {item.name}
@@ -183,7 +199,8 @@ function MissingLine({
   return (
     <div className="cs-item">
       <div>
-        <RepositoryLink name={item.repository} /> · {item.word}
+        <RepositoryLink name={item.repository} label={placeName(document, item.repository)} /> ·{" "}
+        {item.word}
         <div className="cs-cap">{item.detail}</div>
         {column?.report === "invalid_report" && column.code !== null ? (
           <div className="cs-cap cs-mono">{column.code}</div>
@@ -191,6 +208,28 @@ function MissingLine({
       </div>
       {item.run === null ? null : <RunLink column={column} label={item.run} className="cs-cap" />}
     </div>
+  );
+}
+
+/** The "This board's report" card of a board's own column (artboard 63). */
+function BoardReportCard({ board }: { readonly board: BoardView }) {
+  const id = `board-report-${board.index}`;
+  return (
+    <section className="cs-card" aria-labelledby={id}>
+      <h2 className="cs-lab" id={id}>
+        {board.report.heading}
+      </h2>
+      <dl className="cs-kv">
+        {board.report.rows.map((row) => (
+          <Fragment key={row.term}>
+            <dt>{row.term}</dt>
+            <dd>
+              <PhraseText phrase={row.phrase} />
+            </dd>
+          </Fragment>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -277,6 +316,7 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
   );
   const page = useCompliance(document, source);
   const view = page.view;
+  const key = captionKey(view);
   const change = (next: Partial<Filters>) =>
     navigate(
       joinSearch(
@@ -299,6 +339,10 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
   const trialItems = trial === null ? [] : trial.items.filter((item) => keeps(item.repositories));
   const trialList = useRef<HTMLElement>(null);
   const imposed = document.imposed;
+  const shownBoards = view.boards.filter((board) => columns.includes(board.index));
+  const boardNotes = shownBoards.flatMap(({ index, note }) =>
+    note === null ? [] : [{ index, note }],
+  );
   return (
     <>
       <div>
@@ -389,7 +433,7 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
       <section className="cs-card" aria-labelledby="matrix-heading">
         <div className="cs-head">
           <h2 className="cs-lab" id="matrix-heading">
-            Rules and checks by repository · {counted(columns.length, "repository", "repositories")}
+            {matrixHeading(document, columns)}
           </h2>
           <span className="cs-cap">
             Under each name: the age of its newest report at the snapshot. Under a suite's state:
@@ -413,10 +457,19 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
                   const missingReport =
                     column.report === "no_report" || column.report === "invalid_report";
                   return (
-                    <th key={head.name} className="cs-r" scope="col">
+                    <th
+                      key={head.name}
+                      className={head.board ? "cs-r cs-boardcol" : "cs-r"}
+                      scope="col"
+                    >
                       <a href={repositoryHash(head.name)} aria-label={head.spoken}>
-                        {head.name}
+                        {head.label}
                       </a>
+                      {head.tag === null ? null : (
+                        <span className="cs-tag-board" aria-hidden="true">
+                          {head.tag}
+                        </span>
+                      )}
                       {missingReport ? (
                         <>
                           <StateChip word={head.caption} />
@@ -517,6 +570,21 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
             )}
           </table>
         </div>
+        {boardNotes.map(({ index, note }) => (
+          <div key={index} className="cs-cap">
+            <PhraseText phrase={note} />
+          </div>
+        ))}
+        {key.length === 0 ? null : (
+          <dl className="cs-key" aria-label="What a failing caption says">
+            {key.map((entry) => (
+              <div key={entry.caption}>
+                <dt>{entry.caption}</dt>
+                <dd>{entry.meaning}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         <div className="cs-row">
           <span className="cs-cap">{view.staleNote}</span>
         </div>
@@ -538,6 +606,9 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
           ) : null}
         </section>
         <div className="cs-colm">
+          {shownBoards.map((board) => (
+            <BoardReportCard key={board.index} board={board} />
+          ))}
           {trial === null ? null : (
             <section
               className="cs-card cs-list"

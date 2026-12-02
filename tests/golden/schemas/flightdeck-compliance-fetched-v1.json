@@ -95,7 +95,7 @@
           "type": "string"
         },
         "state": {
-          "description": "`fetched`, `no_report`, `copied` or `failed`.",
+          "description": "`fetched`, `no_report`, `copied`, `reported` or `failed`.",
           "$ref": "#/$defs/FetchState"
         }
       },
@@ -125,6 +125,11 @@
           "description": "The `path` source's file was copied.",
           "type": "string",
           "const": "copied"
+        },
+        {
+          "description": "The `board` source's report was written.",
+          "type": "string",
+          "const": "reported"
         },
         {
           "description": "Nothing was written, and the repository's old files are as they\nwere. The one exception is a fetch whose new report is in place when\nwriting its record fails and moving the old report back fails too.",

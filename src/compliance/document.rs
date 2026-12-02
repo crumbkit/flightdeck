@@ -14,6 +14,15 @@
 //! report is missing or invalid reads that code in every cell, and the
 //! other columns still render.
 //!
+//! A board source's column is placed on the board, with the board path its
+//! report covers, and the pages draw it as the board's own column. When
+//! Board refused the newest report, the fetch leaves a record of Board's
+//! code beside the last report: the column reads `no_report` with that code
+//! and the last report's time, its rules still make rows, and each of its
+//! cells reads not readable with `flightdeck::compliance::no_report`. A
+//! repository's column and a config read from a file add no field, so their
+//! document is as it was before board columns, byte for byte.
+//!
 //! A fetch record beside a report names the repository's newest run, the
 //! run the report came from and the commits since. A report from a run
 //! older than the newest one reads `no_report`, with the newest run named:
@@ -22,8 +31,8 @@
 //! no report leaves a report beside it unread.
 //!
 //! A rule's `targets`, `judged_by` and `owed_by` come from the first read
-//! report by repository name that holds them. A superseded report takes no
-//! part, and a v2 report's null decides as a value does. When a later report
+//! report by repository name. A superseded report takes no part, and a null
+//! decides as a value does. When a later report
 //! gives one of them another value, the first still decides, and the
 //! document's `warnings` name the rule, the field and both reports. The
 //! build still succeeds.
@@ -37,13 +46,18 @@ use serde::Serialize;
 
 use super::config::Config;
 use super::drift::Drift;
-use super::fetch::record::{FetchRecord, FetchedRun};
+use super::fetch::record::{FetchedRun, Record};
 use super::groups::{self, Group};
 use super::report::{
-    OwedBy, Refused, Report, RuleFacts, RuleRow, RuleSource, SourceRun, SuiteRow, SuiteRun, Target,
-    Unread,
+    self, OwedBy, Refused, Report, RuleFacts, RuleResult, RuleRow, RuleSource, SourceRun, SuiteRow,
+    SuiteRun, Target, Unread, Version,
 };
 use super::state::{self, CellState};
+
+mod board;
+
+use self::board::place;
+pub use self::board::{FetchFailure, Machine, Place};
 
 /// The code of a column whose repository has no report file.
 pub const NO_REPORT: &str = "flightdeck::compliance::no_report";
@@ -88,6 +102,11 @@ pub struct ComplianceDocument {
     pub reports: ReportCounts,
     /// Each repository, in the config's order.
     pub repositories: Vec<RepositoryColumn>,
+    /// The board path of the config record the build read, such as
+    /// `/projects/flightdeck/compliance/crumbverse.toml`; absent for a
+    /// config read from a file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub config: Option<String>,
     /// Each rule and suite: measured rules, zero rules, suites and then
     /// written rules, each by path.
     pub rows: Vec<Row>,
@@ -229,6 +248,22 @@ pub enum ReportState {
 pub struct RepositoryColumn {
     /// The repository's name, as the config gives it.
     pub name: String,
+    /// `board` for a board's own column, whose report `board rules report`
+    /// made; absent for a repository.
+    #[serde(default, skip_serializing_if = "Place::is_repository")]
+    pub place: Place,
+    /// The board path the board's report covers, such as `/`; absent for a
+    /// repository.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub board_path: Option<String>,
+    /// Why the newest board fetch gave no report, when Board refused it;
+    /// absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fetch_failure: Option<FetchFailure>,
+    /// The kind of machine the board's newest report was read on, when it
+    /// is the machine that built the document; absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fetched_here: Option<Machine>,
     /// The heading the pages show it under, from the config.
     pub group: Option<String>,
     /// What the repository's report reads as.
@@ -238,9 +273,13 @@ pub struct RepositoryColumn {
     /// read.
     pub code: Option<String>,
     /// The path of the field that made the report invalid, such as
-    /// `rules[0].result`; null otherwise.
+    /// `rules[0].result`, or `$type` for a `rules/report/v1` report or one
+    /// of another `$type`; null otherwise.
     pub field: Option<String>,
-    /// What made the report invalid; null otherwise.
+    /// What made the report invalid, which for a `rules/report/v1` report
+    /// names its `$type`, the Board that wrote it, the two versions the
+    /// build reads, `rules/report/v2` and `rules/report/v3`, and a Board
+    /// that writes each; null otherwise.
     pub message: Option<String>,
     /// When the report was made; null without a readable report.
     pub generated: Option<String>,
@@ -342,14 +381,16 @@ impl BranchRun {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Section {
-    /// A budget or version rule, which a report measures.
+    /// A budget or version rule, or a pattern, tree, exists or contains rule
+    /// that reaches a file, which a report measures.
     Measured,
     /// A zero rule, read from a suite's newest run.
     Zero,
     /// A compliance suite, from its newest clean full run.
     Suite,
-    /// A pattern, judged or written rule, or one whose checker a report
-    /// cannot read, which a report lists and does not measure.
+    /// A judged or written rule, a pattern rule that reaches only a body,
+    /// or one whose checker a report cannot read, which a report lists and
+    /// does not measure.
     Written,
 }
 
@@ -423,7 +464,7 @@ pub struct Cell {
     pub code: Option<String>,
     /// The rule's `result` as the report gives it; null for a suite or an
     /// absent rule.
-    pub result: Option<String>,
+    pub result: Option<RuleResult>,
     /// What the rule's checker measured; null for a suite or an absent
     /// rule.
     pub facts: Option<RuleFacts>,
@@ -468,6 +509,11 @@ pub(crate) struct Inputs {
     pub(crate) rules_commit: Option<String>,
     /// The imposed set's branch, from `--rules-branch`.
     pub(crate) rules_branch: Option<String>,
+    /// The board path of the config record the build read.
+    pub(crate) config: Option<String>,
+    /// The digest of the name of the machine the build runs on, which a
+    /// board fetch record's digests are compared with.
+    pub(crate) host_digest: Option<String>,
 }
 
 /// What the build read for one repository: its report, and the fetch
@@ -476,9 +522,9 @@ pub(crate) struct Inputs {
 pub(crate) struct Read {
     /// The report, or why there is none to read.
     pub(crate) report: Result<Report, Unread>,
-    /// The fetch record, `None` when there is none, or why it cannot be
-    /// read.
-    pub(crate) fetch: Result<Option<FetchRecord>, Unread>,
+    /// The record beside the report, `None` when there is none, or why it
+    /// cannot be read.
+    pub(crate) fetch: Result<Option<Record>, Unread>,
 }
 
 impl From<Result<Report, Unread>> for Read {
@@ -496,11 +542,18 @@ impl From<Result<Report, Unread>> for Read {
 enum Column<'a> {
     /// The report, from the newest run when a fetch record names one.
     Read(&'a Report),
-    /// A report from a run older than the newest run, which uploaded none.
-    /// Its rules make rows, and its cells read no report.
+    /// A report from a run older than the newest run, which uploaded none,
+    /// or the last report of a board whose newest report Board refused. Its
+    /// rules make rows, and its cells read no report.
     Superseded(&'a Report),
     /// No report.
     Missing,
+    /// A `rules/report/v1` report, which the column draws as an invalid
+    /// report at `$type`.
+    Older {
+        found: &'a str,
+        board_version: Option<&'a str>,
+    },
     /// A report or a fetch record the build cannot read.
     Invalid {
         field: Option<&'a str>,
@@ -518,12 +571,32 @@ impl<'a> Column<'a> {
                     message,
                 };
             }
-            Err(Unread::Missing) | Ok(None) => None,
-            Ok(Some(record)) => Some(record),
+            // The fetch record's reader never finds an older report.
+            Err(Unread::Missing | Unread::Older { .. })
+            | Ok(None)
+            | Ok(Some(Record::BoardReported(_))) => None,
+            Ok(Some(Record::Runs(record))) => Some(record),
+            Ok(Some(Record::BoardRefused(_))) => {
+                // A refused board keeps its last report, which draws as
+                // superseded; with none to read, the report decides below.
+                if let Ok(report) = &read.report {
+                    return Self::Superseded(report);
+                }
+                None
+            }
         };
         let report = match &read.report {
             Ok(report) => report,
             Err(Unread::Missing) => return Self::Missing,
+            Err(Unread::Older {
+                found,
+                board_version,
+            }) => {
+                return Self::Older {
+                    found,
+                    board_version: board_version.as_deref(),
+                };
+            }
             Err(Unread::Invalid { field, message }) => {
                 return Self::Invalid {
                     field: field.as_deref(),
@@ -557,7 +630,7 @@ impl<'a> Column<'a> {
     const fn readable(self) -> Option<&'a Report> {
         match self {
             Self::Read(report) => Some(report),
-            Self::Superseded(_) | Self::Missing | Self::Invalid { .. } => None,
+            Self::Superseded(_) | Self::Missing | Self::Older { .. } | Self::Invalid { .. } => None,
         }
     }
 }
@@ -578,16 +651,76 @@ fn utc(at: Timestamp) -> String {
 /// commit of the imposed set.
 type RowKey = (String, Option<RuleSource>);
 
-/// Returns the section of a rule whose checker is `checker`.
-fn section_of(checker: Option<&serde_json::Value>) -> Section {
+/// Returns the section of a rule whose checker is `checker`, which applies
+/// to `targets`, from a report of `version`. A pattern rule that reaches no
+/// file, only a body such as a pull request's, is one the report lists as
+/// written. A v2 report measures no pattern rule and holds no tree, exists
+/// or contains rule, so each of its rules but a budget, version or zero
+/// rule is written, as Flightdeck 0.5 drew it.
+fn section_of(
+    checker: Option<&serde_json::Value>,
+    targets: &[Target],
+    version: Version,
+) -> Section {
     match checker
         .and_then(|checker| checker.get("check"))
         .and_then(serde_json::Value::as_str)
     {
         Some("budget" | "version") => Section::Measured,
+        Some("pattern" | "tree" | "exists" | "contains")
+            if version == Version::V3 && targets.contains(&Target::File) =>
+        {
+            Section::Measured
+        }
         Some("zero") => Section::Zero,
         _ => Section::Written,
     }
+}
+
+/// Returns a row for each rule and suite of `reports`, which come in the
+/// order whose first report that holds a rule describes its row, each with
+/// whether the columns draw its cells; a superseded report's are not.
+fn rows_of<'a>(reports: impl Iterator<Item = (&'a Report, bool)>) -> BTreeMap<RowKey, Row> {
+    let mut rows: BTreeMap<RowKey, Row> = BTreeMap::new();
+    // The rows a v2 rule made Written that a v3 report would measure, whose
+    // section a later v3 report that measures the rule decides.
+    let mut v2_written: BTreeSet<RowKey> = BTreeSet::new();
+    for (report, drawn) in reports {
+        for rule in &report.rules {
+            let key = (rule.id.clone(), Some(rule.source));
+            let measured_by_v3 =
+                section_of(rule.checker.as_ref(), &rule.targets, Version::V3) == Section::Measured;
+            if !rows.contains_key(&key) && rule.version == Version::V2 && measured_by_v3 {
+                v2_written.insert(key.clone());
+            }
+            // A v2 report measures no pattern, tree, exists or contains rule,
+            // so a v3 report that measures one puts its row with the
+            // measured rules, whichever column comes first. A superseded
+            // report draws no cell, so it moves no row.
+            if drawn
+                && rule.version == Version::V3
+                && measured_by_v3
+                && v2_written.remove(&key)
+                && let Some(row) = rows.get_mut(&key)
+            {
+                row.section = Section::Measured;
+            }
+            let row = rows.entry(key).or_insert_with(|| empty_rule_row(rule));
+            if row.paths.is_none() {
+                row.paths.clone_from(&rule.paths);
+            }
+            for group in &rule.groups {
+                if !row.groups.contains(group) {
+                    row.groups.push(group.clone());
+                }
+            }
+        }
+        for suite in &report.suites {
+            rows.entry((suite.id.clone(), None))
+                .or_insert_with(|| empty_suite_row(suite));
+        }
+    }
+    rows
 }
 
 /// Builds the document from `config`, what the build read for each of its
@@ -614,29 +747,17 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
         Column::Superseded(report) => Some(*report),
         _ => None,
     });
-    let mut rows: BTreeMap<RowKey, Row> = BTreeMap::new();
     // Only the reports whose cells the columns draw describe a rule's
     // targets, judged_by and owed_by; a superseded report takes no part.
     let mut by_name: Vec<&Report> = readable.iter().flatten().copied().collect();
     by_name.sort_by_key(|report| report.repository.name.to_ascii_lowercase());
-    for report in current.into_iter().chain(others).chain(superseded) {
-        for rule in &report.rules {
-            let key = (rule.id.clone(), Some(rule.source));
-            let row = rows.entry(key).or_insert_with(|| empty_rule_row(rule));
-            if row.paths.is_none() {
-                row.paths.clone_from(&rule.paths);
-            }
-            for group in &rule.groups {
-                if !row.groups.contains(group) {
-                    row.groups.push(group.clone());
-                }
-            }
-        }
-        for suite in &report.suites {
-            rows.entry((suite.id.clone(), None))
-                .or_insert_with(|| empty_suite_row(suite));
-        }
-    }
+    let mut rows = rows_of(
+        current
+            .into_iter()
+            .chain(others)
+            .map(|report| (report, true))
+            .chain(superseded.map(|report| (report, false))),
+    );
     let warnings = described(&mut rows, &by_name);
     let mut rows: Vec<Row> = rows.into_values().collect();
     for row in &mut rows {
@@ -684,22 +805,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
                 column_counts,
             );
             column.every_hours = repository.every_hours;
-            if let Ok(Some(record)) = &read.fetch {
-                column.newest_run = record
-                    .newest_run
-                    .as_ref()
-                    .map(|run| BranchRun::of(run, inputs.built_at));
-                column.report_run = record
-                    .report_run
-                    .as_ref()
-                    .map(|run| BranchRun::of(run, inputs.built_at));
-                if matches!(column.report, ReportState::Current | ReportState::Stale) {
-                    column.commits_since = record.commits_since;
-                    column
-                        .commits_since_code
-                        .clone_from(&record.commits_since_code);
-                }
-            }
+            place(&mut column, repository, read, inputs);
             match column.report {
                 ReportState::Current => report_counts.current += 1,
                 ReportState::Stale => report_counts.stale += 1,
@@ -737,6 +843,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
         trial_counts,
         reports: report_counts,
         repositories,
+        config: inputs.config.clone(),
         rows,
         groups,
         warnings,
@@ -754,21 +861,19 @@ struct DescribedBy<'a> {
 }
 
 /// Sets each row's `targets`, `judged_by` and `owed_by` from the first of
-/// `by_name`, the read reports sorted by repository name, that holds each
-/// field, and returns a warning for each later report that holds another
-/// value. A v2 report's null holds the field and decides; a v1 report, which
-/// has no such field, does not.
+/// `by_name`, the read reports sorted by repository name, and returns a
+/// warning for each later report that holds another value. A null decides
+/// as a value does.
 fn described(rows: &mut BTreeMap<RowKey, Row>, by_name: &[&Report]) -> Vec<BuildWarning> {
     /// Keeps `value` from `name` in `slot` when no report decided yet, and
     /// returns the repository that decided when `value` differs from what it
-    /// kept. `value` is `None` when the report lacks the field.
+    /// kept.
     fn first<'a, T: PartialEq + Clone>(
         slot: &mut Option<T>,
         from: &mut Option<&'a str>,
-        value: Option<Option<&T>>,
+        value: Option<&T>,
         name: &'a str,
     ) -> Option<&'a str> {
-        let value = value?;
         match *from {
             Some(decided) => (slot.as_ref() != value).then_some(decided),
             None => {
@@ -794,7 +899,7 @@ fn described(rows: &mut BTreeMap<RowKey, Row>, by_name: &[&Report]) -> Vec<Build
                     first(
                         &mut row.targets,
                         &mut from.targets,
-                        rule.targets.as_ref().map(Some),
+                        Some(&rule.targets),
                         name,
                     ),
                 ),
@@ -803,7 +908,7 @@ fn described(rows: &mut BTreeMap<RowKey, Row>, by_name: &[&Report]) -> Vec<Build
                     first(
                         &mut row.judged_by,
                         &mut from.judged_by,
-                        rule.judged_by.as_ref().map(Option::as_ref),
+                        rule.judged_by.as_ref(),
                         name,
                     ),
                 ),
@@ -812,7 +917,7 @@ fn described(rows: &mut BTreeMap<RowKey, Row>, by_name: &[&Report]) -> Vec<Build
                     first(
                         &mut row.owed_by,
                         &mut from.owed_by,
-                        rule.owed_by.as_ref().map(Option::as_ref),
+                        rule.owed_by.as_ref(),
                         name,
                     ),
                 ),
@@ -839,7 +944,7 @@ fn described(rows: &mut BTreeMap<RowKey, Row>, by_name: &[&Report]) -> Vec<Build
 fn empty_rule_row(rule: &RuleRow) -> Row {
     Row {
         id: rule.id.clone(),
-        section: section_of(rule.checker.as_ref()),
+        section: section_of(rule.checker.as_ref(), &rule.targets, rule.version),
         source: Some(rule.source),
         trial: false,
         requirement: rule.requirement.clone(),
@@ -909,7 +1014,7 @@ fn cell_of(
         Column::Missing => {
             return Cell::coded(repository, CellState::NotReadable, Some(NO_REPORT));
         }
-        Column::Invalid { .. } => {
+        Column::Older { .. } | Column::Invalid { .. } => {
             return Cell::coded(repository, CellState::NotReadable, Some(INVALID_REPORT));
         }
     };
@@ -941,7 +1046,7 @@ fn cell_of(
         else {
             return Cell::absent(repository);
         };
-        let found = state::of_result(&rule.result);
+        let found = state::of_result(rule.result);
         Cell {
             repository: repository.to_owned(),
             state: if stale_report {
@@ -950,11 +1055,8 @@ fn cell_of(
                 found
             },
             code: rule.code.clone(),
-            result: Some(rule.result.clone()),
-            facts: Some(RuleFacts {
-                pins: rule.pins.clone(),
-                ..rule.facts.clone()
-            }),
+            result: Some(rule.result),
+            facts: Some(rule.facts()),
             run: None,
             age_s: None,
         }
@@ -974,6 +1076,10 @@ fn column_of(
 ) -> RepositoryColumn {
     let mut column = RepositoryColumn {
         name,
+        place: Place::Repository,
+        board_path: None,
+        fetch_failure: None,
+        fetched_here: None,
         group,
         report: ReportState::NoReport,
         code: None,
@@ -1000,6 +1106,15 @@ fn column_of(
     match report {
         Column::Missing | Column::Superseded(_) => {
             column.code = Some(NO_REPORT.to_owned());
+        }
+        Column::Older {
+            found,
+            board_version,
+        } => {
+            column.report = ReportState::InvalidReport;
+            column.code = Some(INVALID_REPORT.to_owned());
+            column.field = Some("$type".to_owned());
+            column.message = Some(report::older_message(found, board_version));
         }
         Column::Invalid { field, message } => {
             column.report = ReportState::InvalidReport;
@@ -1042,13 +1157,14 @@ impl fmt::Display for ComplianceDocument {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(
             f,
-            "{}, built {}: {} failing, {} stale, {} of {} repositories without a report",
+            "{}, built {}: {} failing, {} stale, {} of {} {} without a report",
             self.title,
             self.built_at,
             self.counts.failing,
             self.counts.stale,
             self.reports.no_report + self.reports.invalid_report,
             self.repositories.len(),
+            board::places_word(&self.repositories),
         )?;
         let width = self
             .repositories

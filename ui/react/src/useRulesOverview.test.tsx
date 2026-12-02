@@ -71,12 +71,12 @@ describe("useRulesOverview", () => {
 
   it("shows the first rules, and moves focus to the first one the button reveals", async () => {
     render(<Page />);
-    const more = screen.getByRole("button", { name: "Show 8 more rules" });
+    const more = screen.getByRole("button", { name: "Show 12 more rules" });
     expect(more).toHaveAttribute("aria-expanded", "false");
     expect(screen.getAllByRole("row")).toHaveLength(3);
     await userEvent.click(more);
     const rows = screen.getAllByRole("row");
-    expect(rows).toHaveLength(11);
+    expect(rows).toHaveLength(15);
     expect(rows[3]).toHaveFocus();
   });
 });

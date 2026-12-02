@@ -42,6 +42,9 @@
   --stale-trial-border: light-dark(oklch(62% 0.12 75), oklch(88% 0.12 85));
   --current-trial-border: light-dark(oklch(55% 0.1 150), oklch(86% 0.12 150));
   --trial-tag-foreground: light-dark(oklch(36% 0.02 240), oklch(84% 0.01 240));
+  /* The tint of a board's own column (artboard 63). The dark value is the
+     accent's hue at the card's lightness. */
+  --board-column: light-dark(oklch(96% 0.02 230), oklch(20% 0.03 230));
 }
 
 body {
@@ -554,6 +557,21 @@ dl.cs-kv dd {
   border-top: 1px dashed var(--input);
 }
 
+/* A board's own column (artboards 63 to 65): its tint, the tag under its
+   heading and the sentence under the matrix. */
+.cs-mx th.cs-r.cs-boardcol,
+.cs-mx td.cs-r.cs-boardcol {
+  background: var(--board-column);
+}
+.cs-tag-board {
+  display: block;
+  margin-top: 2px;
+  font: 12px var(--mono);
+  font-weight: 400;
+  color: var(--accent-foreground);
+  white-space: nowrap;
+}
+
 .cs-visually-hidden {
   position: absolute;
   width: 1px;
@@ -561,4 +579,42 @@ dl.cs-kv dd {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* A failing pattern, tree, exists or contains rule's caption, the key under
+   the matrix that explains each one, and a pattern's matched text in a
+   sentence (artboard 72). */
+.cs-mx td.cs-r .cs-cap.cs-bad {
+  color: var(--failing-foreground);
+}
+.cs-key {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px 14px;
+  margin: 0;
+}
+dl.cs-key div {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+dl.cs-key dt {
+  display: block;
+  font-weight: 500;
+  color: var(--failing-foreground);
+}
+dl.cs-key dd {
+  margin: 0;
+}
+.cs-code {
+  font: 12px var(--mono);
+  font-variant-ligatures: none;
+  background: var(--code);
+  border: 1px solid var(--code-border);
+  border-radius: 3px;
+  padding: 0 4px;
+}
+@media (max-width: 900px) {
+  .cs-key {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

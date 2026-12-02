@@ -19,12 +19,12 @@ describe("rulesView of the fixture (artboards 52 and 53)", () => {
   const view = rulesView(fixtureDocument(), all);
 
   it("says how many rules reach how many repositories, and how many fail", () => {
-    expect(view.headline).toBe("10 rules reach 4 repositories, and 3 of them fail");
+    expect(view.headline).toBe("14 rules reach 4 repositories, and 7 of them fail");
   });
 
   it("counts the rules in each tile", () => {
     expect(view.tiles.map((tile) => [tile.label, tile.count])).toEqual([
-      ["Failing", 3],
+      ["Failing", 7],
       ["Stale", 0],
       ["Current", 0],
       ["Stated, not measured", 6],
@@ -35,6 +35,10 @@ describe("rulesView of the fixture (artboards 52 and 53)", () => {
     expect(view.rules.map((rule) => [rule.id, rule.word])).toEqual([
       ["/rules/rust/file-size", "failing"],
       ["/rules/toolchains/rust", "failing"],
+      ["/rules/rust/no-serve-all", "failing"],
+      ["/rules/privacy/owner-name", "failing"],
+      ["/rules/docs/tree", "failing"],
+      ["/rules/docs/reference", "failing"],
       ["/rules/payments/v1-signer", "failing"],
       ["/rules/writing/plain", "not readable"],
       ["/rules/privacy/customer-names", "stated"],
@@ -96,37 +100,83 @@ describe("rulesView of the fixture (artboards 52 and 53)", () => {
     ]);
     expect(view.reports[2]).toMatchObject({
       run: "run #7",
-      commit: "c888e03",
-      age: "59 min",
-      rules: 8,
+      commit: "cc4f451",
+      age: "1 h",
+      rules: 12,
     });
     expect(view.reports[3]?.note).toBe("No report, so its drift is unknown.");
   });
 
   it("sums the imposed set and how many repositories drift from it", () => {
-    expect(view.imposed).toMatchObject({ name: "controls", count: 9, drifting: 3 });
-    expect(view.imposed.toggle).toBe("Show the 9 imposed rules");
+    expect(view.imposed).toMatchObject({ name: "controls", count: 13, drifting: 3 });
+    expect(view.imposed.toggle).toBe("Show the 13 imposed rules");
     expect(view.reportsCurrent).toBe(3);
   });
 
-  it("counts the rules by the five checkers the Rules artboard lists, by when an agent is shown them and by kind", () => {
-    expect(CHECKERS).toEqual(["budget", "version", "pattern", "judged", "written"]);
-    expect(view.checkers.map((entry) => [entry.key, entry.count])).toEqual([
-      ["budget", 1],
-      ["version", 1],
-      ["pattern", 1],
-      ["judged", 2],
-      ["written", 4],
+  it("counts the rules by the checkers the Rules artboard lists and the doc-tree, exists and contains checkers v3 measures, by when an agent is shown them and by kind", () => {
+    expect(CHECKERS).toEqual([
+      "budget",
+      "version",
+      "pattern",
+      "tree",
+      "exists",
+      "contains",
+      "judged",
+      "written",
     ]);
+    expect(view.checkers.map((entry) => [entry.key, entry.label, entry.count])).toEqual([
+      ["budget", "budget", 1],
+      ["version", "version", 1],
+      ["pattern", "pattern", 3],
+      ["tree", "doc tree", 1],
+      ["exists", "exists", 1],
+      ["judged", "judged", 2],
+      ["written", "written", 4],
+    ]);
+    expect(view.checkers.reduce((sum, entry) => sum + entry.count, 0)).toBe(view.total - 1);
     expect(view.shown.map((entry) => [entry.key, entry.count])).toEqual([
       ["start", 1],
-      ["edit", 6],
+      ["edit", 10],
       ["failing", 3],
     ]);
     expect(view.kinds.map((entry) => [entry.key, entry.count])).toEqual([
-      ["standing", 9],
+      ["standing", 13],
       ["obligation", 1],
     ]);
+  });
+});
+
+describe("rulesView of a document with a contains rule", () => {
+  /** The fixture with a contains rule beside its exists rule. */
+  function withContains() {
+    const document = fixtureDocument();
+    const exists = document.rows.find((row) => row.id === "/rules/docs/reference");
+    if (exists === undefined) throw new Error("the fixture has no exists rule");
+    const contains = {
+      ...exists,
+      id: "/rules/docs/sections",
+      requirement: "Each README has the sections the pattern file names",
+      checker: { check: "contains", file: "/patterns/sections.txt", each: true },
+    };
+    return { ...document, rows: [...document.rows, contains] };
+  }
+
+  it("counts it under a contains checker, so the Checkers card counts every rule but the zero rule", () => {
+    const view = rulesView(withContains(), all);
+    expect(view.checkers.find((entry) => entry.key === "contains")).toMatchObject({
+      label: "contains",
+      count: 1,
+      meaning: "Files at the rule's paths hold each expression it asks for",
+    });
+    expect(view.checkers.reduce((sum, entry) => sum + entry.count, 0)).toBe(view.total - 1);
+  });
+
+  it("keeps it alone under the contains chip, beside the fixture with no contains rule", () => {
+    const address = rulesAddress.parse("?checker=contains");
+    expect(rulesView(withContains(), address).rules.map((rule) => rule.id)).toEqual([
+      "/rules/docs/sections",
+    ]);
+    expect(rulesView(fixtureDocument(), address).rules).toEqual([]);
   });
 });
 
@@ -143,8 +193,18 @@ describe("rulesView's filters and sort, held in the address", () => {
       fixtureDocument(),
       rulesAddress.parse("?state=not_current&shown=edit"),
     );
-    expect(notCurrent.rules.map((rule) => rule.id)).toEqual(["/rules/writing/plain"]);
+    expect(notCurrent.rules.map((rule) => rule.id)).toEqual([
+      "/rules/rust/no-serve-all",
+      "/rules/privacy/owner-name",
+      "/rules/docs/tree",
+      "/rules/docs/reference",
+      "/rules/writing/plain",
+    ]);
     expect(rulesAddress.parse("?checker=zero").checker).toBe("all");
+    const tree = rulesView(fixtureDocument(), rulesAddress.parse("?checker=tree"));
+    expect(tree.rules.map((rule) => rule.id)).toEqual(["/rules/docs/tree"]);
+    const exists = rulesView(fixtureDocument(), rulesAddress.parse("?checker=exists"));
+    expect(exists.rules.map((rule) => rule.id)).toEqual(["/rules/docs/reference"]);
   });
 
   it("names what a pattern rule quotes beside its checker", () => {
@@ -200,9 +260,9 @@ describe("rulesView's filters and sort, held in the address", () => {
     expect(size?.reached).not.toContain("owner/gone");
   });
 
-  it("says that a rule is stale when a repository it reaches has a stale report or none, and that an unreadable rule is in no tile", () => {
+  it("says that a rule is stale when a repository it reaches has a stale report or none, that an unreadable rule is in no tile, and which rules v3 measures", () => {
     expect(rulesView(fixtureDocument(), all).note).toBe(
-      "A measured rule fails when any repository's report fails it, and is stale when a repository it reaches has a stale report or none. A rule a report could not read is in no tile. Pattern, judged and written rules are stated: a report lists them and measures nothing.",
+      "A measured rule fails when any repository's report fails it, and is stale when a repository it reaches has a stale report or none. A rule a report could not read is in no tile. Budget, version, pattern, doc-tree, exists and contains rules from a rules/report/v3 report that reach a file are measured. Judged and written rules, and a pattern rule applied only to a body, are stated: a report lists them and measures nothing.",
     );
   });
 });
@@ -232,7 +292,7 @@ describe("rulesView of a document with the fetch's runs (artboards 52 and 53)", 
       run: "run #12",
       commit: "0012e19",
       age: null,
-      rules: 11,
+      rules: 15,
       word: "no report",
       runUrl: "https://github.com/owner/app/actions/runs/9012",
       runNote: "finished without uploading a controls report",
@@ -253,7 +313,7 @@ describe("rulesView of a document with the fetch's runs (artboards 52 and 53)", 
   });
 });
 
-describe("rulesView's captions from a rules/report/v2 report (artboard 52)", () => {
+describe("rulesView's captions from a rules/report/v3 report (artboard 52)", () => {
   const captionOf = (document: ReturnType<typeof fixtureDocument>, id: string) =>
     rulesView(document, all).rules.find((rule) => rule.id === id)?.caption;
   const rust = "/rules/toolchains/rust";
@@ -268,13 +328,6 @@ describe("rulesView's captions from a rules/report/v2 report (artboard 52)", () 
     expect(captionOf(passing, rust)).toBe("pins 1.90.0 and 1 more");
     const three = withPins("owner/ci", rust, ["1.99.1", "1.100.0"], passing);
     expect(captionOf(three, rust)).toBe("pins 1.90.0 and 2 more");
-  });
-
-  it("gives a current version rule no caption when a repository's v1 report lists no pins, beside a twin whose reports all list them", () => {
-    const passing = withPassing("owner/api", rust);
-    expect(captionOf(passing, rust)).toBe("pins 1.90.0 and 1 more");
-    const v1 = withFacts("owner/ci", rust, ({ pins: _, ...facts }) => facts, passing);
-    expect(captionOf(v1, rust)).toBeNull();
   });
 
   it("gives a current version rule no caption when a report left pins out of its list, beside a twin that left none out", () => {

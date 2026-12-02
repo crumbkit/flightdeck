@@ -209,6 +209,11 @@
       "declaration": "example-precondition",
       "applies_to": "flightdeck compliance fetch --config compliance.toml --reports reports",
       "declares": "The example runs only in a test run that provides gh."
+    },
+    {
+      "declaration": "example-precondition",
+      "applies_to": "flightdeck compliance fetch --config board:/projects/compliance/compliance.toml --reports reports",
+      "declares": "The example runs only in a test run that provides board."
     }
   ]
 }

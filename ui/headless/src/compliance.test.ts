@@ -18,14 +18,14 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
   const view = complianceView(fixtureDocument(), every);
 
   it("says what fails, in how many repositories, and which sent no report", () => {
-    expect(view.headline).toBe("6 checks fail in 3 repositories, and 1 repository sent no report");
+    expect(view.headline).toBe("12 checks fail in 3 repositories, and 1 repository sent no report");
   });
 
   it("gives each tile its count and the list it links to", () => {
     expect(view.tiles).toEqual([
-      { key: "failing", label: "Failing", count: 6, word: "failing", target: "failing" },
+      { key: "failing", label: "Failing", count: 12, word: "failing", target: "failing" },
       { key: "stale", label: "Stale", count: 0, word: "stale", target: "stale" },
-      { key: "current", label: "Current", count: 5, word: "current", target: null },
+      { key: "current", label: "Current", count: 11, word: "current", target: null },
       { key: "no_report", label: "No report", count: 1, word: "no report", target: "missing" },
     ]);
   });
@@ -34,7 +34,7 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
     expect(view.columns.map((column) => column.caption)).toEqual([
       "report 1 h",
       "report 1 h",
-      "report 59 min",
+      "report 1 h",
       "no report",
     ]);
     expect(view.columns[3]?.spoken).toBe("owner/gone, no report");
@@ -44,7 +44,17 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
     expect(
       view.sections.map((section) => [section.key, section.rows.map((row) => row.id)]),
     ).toEqual([
-      ["measured", ["/rules/rust/file-size", "/rules/toolchains/rust"]],
+      [
+        "measured",
+        [
+          "/rules/docs/reference",
+          "/rules/docs/tree",
+          "/rules/privacy/owner-name",
+          "/rules/rust/file-size",
+          "/rules/rust/no-serve-all",
+          "/rules/toolchains/rust",
+        ],
+      ],
       ["zero", ["/rules/payments/v1-signer"]],
       ["suite", ["/suites/<repo>-rust-standard"]],
     ]);
@@ -65,7 +75,9 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
   });
 
   it("captions a failing budget, pin and zero rule with what they measured", () => {
-    const [size, rust] = view.sections[0]?.rows ?? [];
+    const measured = view.sections[0]?.rows ?? [];
+    const size = measured.find((row) => row.id === "/rules/rust/file-size");
+    const rust = measured.find((row) => row.id === "/rules/toolchains/rust");
     expect(size?.cells[1]).toMatchObject({ word: "failing", caption: "1 over" });
     expect(rust?.cells[1]).toMatchObject({ word: "failing", caption: "1.90.0" });
     expect(view.sections[1]?.rows[0]?.cells.map((cell) => cell.caption)).toEqual([
@@ -81,7 +93,8 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
     for (const row of rows) {
       for (const cell of row.cells) expect(cell.spoken).toMatch(/^owner\/\w+, .+: .+/);
     }
-    expect(view.sections[0]?.rows[0]?.cells[1]?.spoken).toBe(
+    const size = view.sections[0]?.rows.find((row) => row.id === "/rules/rust/file-size");
+    expect(size?.cells[1]?.spoken).toBe(
       "owner/api, Keep each Rust file under 60 bytes: failing, 1 over",
     );
     expect(view.sections[2]?.rows[0]?.cells[2]?.spoken).toBe(
@@ -90,22 +103,31 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
   });
 
   it("lists failures rules first, then suites, joining repositories that fail alike", () => {
-    expect(view.failing.count).toBe(6);
+    expect(view.failing.count).toBe(12);
     expect(view.failing.items.map((item) => [item.repositories, item.detail])).toEqual([
+      [["owner/api", "owner/ci"], "No file at any path the rule looks for."],
+      [["owner/api"], "docs/big.md is a level 2 doc, over the 20 words level 2 allows."],
+      [["owner/ci"], "docs/orphan.md is not linked from the tree."],
+      [
+        ["owner/api"],
+        "src/main.rs line 1, and 1 more match. The rule quotes match-only, which hides only its expression, and this page shows matched text only for a rule that quotes pattern.",
+      ],
       [["owner/api"], "src/main.rs is 67 bytes, and the limit is 60."],
+      [["owner/api"], "src/main.rs line 1: serve_every_route."],
       [["owner/api"], "rust-toolchain.toml line 1 pins 1.90.0."],
       [["owner/app", "owner/api", "owner/ci"], "The newest run reports remaining 2."],
-      [["owner/api"], "The run at 1eb6b8c, 1 day ago, failed 1 case: RUST-7."],
+      [["owner/api"], "The run at 0b96f10, 1 day ago, failed 1 case: RUST-7."],
     ]);
-    expect(view.failing.items[2]?.run).toBeNull();
+    expect(view.failing.items[7]?.run).toBeNull();
   });
 
   it("sets a failure's paths, commits and measures in the mono face", () => {
-    expect(view.failing.items.map((item) => item.phrase)).toEqual([
+    expect(view.failing.items.map((item) => item.phrase).slice(4)).toEqual([
       [{ mono: "src/main.rs" }, " is 67 bytes, and the limit is 60."],
+      [{ mono: "src/main.rs" }, " line 1: ", { code: "serve_every_route" }, "."],
       [{ mono: "rust-toolchain.toml" }, " line 1 pins 1.90.0."],
       ["The newest run reports ", { mono: "remaining 2" }, "."],
-      ["The run at ", { mono: "1eb6b8c" }, ", 1 day ago, failed 1 case: RUST-7."],
+      ["The run at ", { mono: "0b96f10" }, ", 1 day ago, failed 1 case: RUST-7."],
     ]);
   });
 
@@ -124,7 +146,7 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
 
   it("says when the snapshot was built and when the next build runs", () => {
     expect(view.snapshot.sentence).toBe(
-      "This page is a snapshot built at 20:23 UTC on 28 November 2026. It shows each repository's newest report at that time, and the next build is at 20:23 UTC tomorrow.",
+      "This page is a snapshot built at 05:07 UTC on 2 December 2026. It shows each repository's newest report at that time, and the next build is at 05:07 UTC tomorrow.",
     );
     expect(view.snapshot.buildRun).toEqual({ label: "Build run #412", url: null });
   });
@@ -134,8 +156,8 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
       view.repositories.map((summary) => [summary.name, summary.summary, summary.word]),
     ).toEqual([
       ["owner/app", "1 failing · report 1 h", "failing"],
-      ["owner/api", "4 failing · report 1 h", "failing"],
-      ["owner/ci", "1 failing · report 59 min", "failing"],
+      ["owner/api", "8 failing · report 1 h", "failing"],
+      ["owner/ci", "3 failing · report 1 h", "failing"],
       ["owner/gone", "no report", "no report"],
     ]);
   });
@@ -152,7 +174,7 @@ describe("complianceView's filter", () => {
     // owner/app's own written rules read written, and only the rule whose
     // rubric is missing is not current.
     expect(view.written.rows.map((row) => row.key)).toEqual(["/rules/writing/plain imposed"]);
-    expect(view.sections.flatMap((section) => section.rows)).toHaveLength(4);
+    expect(view.sections.flatMap((section) => section.rows)).toHaveLength(8);
   });
 
   it("reads an address it does not know as every state", () => {
@@ -170,21 +192,21 @@ describe("complianceView with stale and missing reports", () => {
     );
     const view = complianceView({ ...stale, rows }, every);
     expect(view.stale.items.map((item) => item.detail)).toEqual([
-      "Its report is 9 days old, so the Rust file size and Python file size rules are stale.",
+      "Its report is 9 days old, so the owner name, Rust file size, no serve all and Python file size rules are stale.",
     ]);
   });
 
   it("lists a stale report's rules once for its repository, and the report among the missing after those with none", () => {
     const view = complianceView(withStaleReport("owner/ci", 9), every);
     expect(view.headline).toBe(
-      "6 checks fail in 3 repositories, 2 are stale, and 1 repository sent no report",
+      "12 checks fail in 3 repositories, 4 are stale, and 1 repository sent no report",
     );
-    expect(view.stale.count).toBe(2);
+    expect(view.stale.count).toBe(4);
     expect(view.stale.items.map((item) => [item.repositories, item.name, item.detail])).toEqual([
       [
         ["owner/ci"],
-        "2 measured rules",
-        "Its report is 9 days old, so the file size and Rust rules are stale.",
+        "4 measured rules",
+        "Its report is 9 days old, so the owner name, file size, no serve all and Rust rules are stale.",
       ],
     ]);
     expect(view.missing.items.map((item) => [item.repository, item.word, item.detail])).toEqual([
@@ -273,7 +295,7 @@ describe("complianceView of a document with the fetch's runs (artboard 54)", () 
       repository: "owner/app",
       word: "no report",
       detail:
-        "Main run #12 finished without uploading a controls report, so its 11 rules have no state.",
+        "Main run #12 finished without uploading a controls report, so its 15 rules have no state.",
       run: "Run #12",
       url: "https://github.com/owner/app/actions/runs/9012",
     });
@@ -301,7 +323,7 @@ describe("complianceView of a document with the fetch's runs (artboard 54)", () 
     );
     expect(ci).toMatchObject({
       word: "report 9 d old",
-      detail: "Its controls job runs daily and has not run on main since 19 November.",
+      detail: "Its controls job runs daily and has not run on main since 23 November.",
       run: "Run #7",
     });
   });

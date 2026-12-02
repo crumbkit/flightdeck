@@ -36,13 +36,15 @@ fn built_at() -> jiff::Timestamp {
 /// The document of the fixtures.
 fn document() -> compliance::ComplianceDocument {
     compliance::build(&BuildRequest {
-        config: here("tests/fixtures/compliance/compliance.toml"),
+        config: compliance::ConfigSource::File(here("tests/fixtures/compliance/compliance.toml")),
+        board: compliance::BoardAccess::none(),
         reports: here("tests/fixtures/compliance/reports"),
         built_at: built_at(),
         build_run: Some("Build run #412".to_owned()),
         build_url: None,
         rules_commit: None,
         rules_branch: None,
+        host_digest: None,
     })
     .unwrap()
 }

@@ -308,7 +308,9 @@ Join each repository's rules report into one compliance document
 
 ### Arguments
 
-- `--config <FILE>`: The flightdeck/compliance-config/v1 file. Required.
+- `--config <FILE>`: The config: a file, or board:\<path\>.
+
+  The flightdeck/compliance-config/v1 file, or board:\<path\> for a record in the board that FLIGHTDECK\_BOARD names, or the personal board. Required.
 - `--reports <DIR>`: The directory of the reports, one at \<owner\>/\<repo\>.json each. Required.
 - `--out <DIR>`: Also write \<DIR\>/compliance.json and \<DIR\>/compliance.html, the page that draws it with no server
 - `--build-run <LABEL>`: The label of the run that builds the pages
@@ -339,7 +341,7 @@ Download each repository's newest rules report from its GitHub runs
 
 ### Arguments
 
-- `--config <FILE>`: The flightdeck/compliance-config/v1 file, whose sources say where each report comes from. Required.
+- `--config <FILE>`: The flightdeck/compliance-config/v1 file, whose sources say where each report comes from, or board:\<path\> for a record in the board that FLIGHTDECK\_BOARD names, or the personal board. Required.
 - `--reports <DIR>`: The directory to write each report into, at \<owner\>/\<repo\>.json, with its record at \<owner\>/\<repo\>.fetch.json. Required.
 
 ### Examples
@@ -350,10 +352,16 @@ Write each repository's newest report from GitHub and the record of its runs, an
 flightdeck compliance fetch --config compliance.toml --reports reports
 ```
 
+Read the config from the board's record, and write each report, a board source's from board rules report.
+
+```sh
+flightdeck compliance fetch --config board:/projects/compliance/compliance.toml --reports reports
+```
+
 ### Columns
 
 - `repository`: The repository, `owner/repo`.
-- `state`: `fetched`, `no_report`, `copied` or `failed`.
+- `state`: `fetched`, `no_report`, `copied`, `reported` or `failed`.
 - `newest_run`: The number of the newest finished run on the branch; null when the workflow has none or the fetch failed.
 - `report_run`: The number of the run the written report came from; null when none holds the artifact.
 - `commits_since`: Commits on the branch since the report's commit; null when not counted.

@@ -9,10 +9,16 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { type Browser, chromium, expect, type Locator, type Page, webkit } from "@playwright/test";
 import {
+  BOARD_COLUMN,
+  BOARD_CONFIG,
+  boardSampleJson,
+  emptyBoardSampleJson,
+  failedBoardSampleJson,
   OLDER_REPOSITORY,
   olderTrialSampleJson,
   sampleJson,
   trialSampleJson,
+  v3SampleJson,
 } from "../fixtures/compliance/sample";
 import { expectNoAccessibilityViolations, test } from "./checks";
 
@@ -66,6 +72,14 @@ const sample = pageWith(sampleJson);
 const trialSample = pageWith(trialSampleJson());
 
 const olderTrialSample = pageWith(olderTrialSampleJson());
+
+const boardSample = pageWith(boardSampleJson());
+
+const emptyBoardSample = pageWith(emptyBoardSampleJson());
+
+const failedBoardSample = pageWith(failedBoardSampleJson());
+
+const v3Sample = pageWith(v3SampleJson());
 
 /** Records every request `page` makes after the first one, which loads the file itself. */
 function requestsAfterLoad(page: Page): string[] {
@@ -572,4 +586,308 @@ test("the trial note's link moves to the Trial list", async ({ page }) => {
   await page.goto(`${pathToFileURL(trialSample).href}#/`);
   await page.getByRole("button", { name: "See the trial list" }).click();
   await expect(page.getByRole("region", { name: /^Trial ·/ })).toBeFocused();
+});
+
+/**
+ * The computed styles that make a board column's part read as one: its
+ * fill, its text's colour and size, and whether its words are mono.
+ */
+async function boardLivery(element: Locator) {
+  return element.first().evaluate((node) => {
+    const style = getComputedStyle(node);
+    return {
+      background: style.backgroundColor,
+      color: style.color,
+      fontSize: style.fontSize,
+      mono: /mono/i.test(style.fontFamily),
+      display: style.display,
+    };
+  });
+}
+
+/** The parts of artboard 63 whose computed styles the page must match: the artboard's selector, then the page's. */
+const BOARD_STYLED: Parts = [
+  ["th.r.boardcol", "th.cs-boardcol"],
+  ["td.r.boardcol", "td.cs-boardcol"],
+  [".tag-board", ".cs-tag-board"],
+];
+
+test("the Compliance page with the board's own column matches draft artboard 63", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.setContent(readFileSync(join(artboards, "board-column.html.txt"), "utf8"));
+  const normal = page.locator("section").nth(0);
+  await expect(normal.locator(".ab-label")).toHaveText(/^63 /);
+  const signed = [];
+  for (const [selector] of BOARD_STYLED) signed.push(await boardLivery(normal.locator(selector)));
+  const signedLink = await normal.locator("th.r.boardcol a").textContent();
+  const signedTag = await normal.locator("th.r.boardcol .tag-board").textContent();
+  // The labels are set in capitals, so their words come from the text itself.
+  const words = async (part: Locator) =>
+    ((await part.textContent()) ?? "")
+      .replace(/\s+/g, " ")
+      .replace(/\s*new$/, "")
+      .trim();
+  const signedHeading = await words(normal.locator(".card .head .lab").first());
+  const signedTerms = await normal.locator("dl.kv dt").allInnerTexts();
+  const signedCard = await words(normal.locator(".card .lab", { hasText: "This board's report" }));
+  const signedHeadline = await words(normal.locator("h1"));
+  const signedRead = await words(normal.locator("dl.kv dd").nth(2));
+  await page.goto(`${pathToFileURL(boardSample).href}#/`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const built = [];
+  for (const [, selector] of BOARD_STYLED) built.push(await boardLivery(page.locator(selector)));
+  expect(built).toEqual(signed);
+  const matrix = page.getByRole("region", { name: /Rules and checks by repository/ });
+  // The board's column comes first, headed as the artboard heads it.
+  const first = matrix.getByRole("columnheader").nth(2);
+  expect([signedLink, signedTag]).toEqual(["this board", "board · /"]);
+  await expect(first.getByRole("link")).toHaveText("this board");
+  await expect(first.locator(".cs-tag-board")).toHaveText("board · /");
+  await expect(first).toHaveClass(/cs-boardcol/);
+  await expect(first.getByRole("link")).toHaveAccessibleName(
+    new RegExp(`^this board, ${BOARD_COLUMN}, board · /`),
+  );
+  expect(signedHeading).toMatch(/^Rules and checks by repository · 1 board and \d+ repositories$/);
+  await expect(page.locator("#matrix-heading")).toHaveText(
+    /^Rules and checks by repository · 1 board and 7 repositories$/,
+  );
+  const card = page.getByRole("region", { name: signedCard });
+  await expect(card.locator("dt")).toHaveText(signedTerms);
+  await expect(card.locator("dd").last()).toHaveText(BOARD_CONFIG);
+  // The headline counts the board with the repositories as places.
+  expect(signedHeadline).toMatch(BOARD_HEADLINE);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(BOARD_HEADLINE);
+  // The report was read on the Mac that built the page, at a day and clock.
+  expect(signedRead).toMatch(BOARD_READ);
+  await expect(card.locator("dd").nth(2)).toHaveText(BOARD_READ);
+});
+
+/** The headline of a page with a board column, which counts places. */
+const BOARD_HEADLINE = /^\d+ checks? fails? in \d+ places?\b/;
+
+/** The card's Read row when the build ran where the fetch did. */
+const BOARD_READ = /^by board rules report --path \/ on this Mac, \d{1,2} [A-Z][a-z]{2} \d\d:\d\d$/;
+
+/** A day and a clock, such as "29 Nov 03:18". */
+const DAY_CLOCK = /^\d{1,2} [A-Z][a-z]{2} \d\d:\d\d$/;
+
+test("the board's own page checks the board again with its own command", async ({ page }) => {
+  await page.goto(`${pathToFileURL(boardSample).href}#/repositories/${BOARD_COLUMN}`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator("pre.cs-code")).toHaveText("board rules report --path /");
+  await expect(page.locator("pre.cs-code + .cs-cap")).toContainText("flightdeck compliance fetch");
+  await page.goto(`${pathToFileURL(boardSample).href}#/repositories/data-pipeline`);
+  await expect(page.locator("pre.cs-code")).toHaveText(
+    "board rules report --path /repos/data-pipeline",
+  );
+});
+
+test("the Compliance page with a board that no rule reaches draws draft artboard 64's caption and dashes", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.setContent(readFileSync(join(artboards, "board-column.html.txt"), "utf8"));
+  const empty = page.locator("section").nth(1);
+  await expect(empty.locator(".ab-label")).toHaveText(/^64 /);
+  const caption = (await empty.locator(".card .cap").last().textContent()) ?? "";
+  const signedDash = await empty.locator("td.r.boardcol.dash").screenshot();
+  await page.goto(`${pathToFileURL(emptyBoardSample).href}#/`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByText(caption, { exact: true })).toHaveCount(1);
+  const cells = page.locator("td.cs-boardcol");
+  await expect(cells.first()).toBeVisible();
+  expect(await cells.count()).toBe(await page.locator("td.cs-boardcol.cs-dash").count());
+  const share = await differingShare(
+    page,
+    signedDash,
+    await page.locator("td.cs-boardcol.cs-dash").first().screenshot(),
+  );
+  await page.evaluate(() => {
+    for (const style of document.querySelectorAll("style")) style.remove();
+  });
+  const control = await differingShare(
+    page,
+    signedDash,
+    await page.locator("td.cs-boardcol.cs-dash").first().screenshot(),
+  );
+  test.info().annotations.push({
+    type: "differing share",
+    description: `${share.toFixed(3)} against ${control.toFixed(3)} unstyled`,
+  });
+  expect(share).toBeLessThan(MOST_DIFFERING);
+  expect(share).toBeLessThan(control / 2);
+});
+
+/** The sentence under the matrix when Board refused the board's newest report, with its code and time left open. */
+const REFUSED_BOARD =
+  /^This board's report could not be read: (\S+)\. Its last report is from (.+)\.$/;
+
+test("the Compliance page with a board whose report Board refused draws draft artboard 65's chips and sentence", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.setContent(readFileSync(join(artboards, "board-column.html.txt"), "utf8"));
+  const degraded = page.locator("section").nth(2);
+  await expect(degraded.locator(".ab-label")).toHaveText(/^65 /);
+  const signedChip = await trialLivery(
+    degraded.locator(".chip.state.amber", { hasText: /^no report$/ }),
+  );
+  await expect(degraded.getByText(REFUSED_BOARD)).toHaveCount(1);
+  const signedTime = REFUSED_BOARD.exec(
+    ((await degraded.getByText(REFUSED_BOARD).textContent()) ?? "").replace(/\s+/g, " ").trim(),
+  )?.[2];
+  expect(signedTime).toMatch(DAY_CLOCK);
+  await page.goto(`${pathToFileURL(failedBoardSample).href}#/`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const chip = page.locator("td.cs-boardcol .cs-chip", { hasText: /^no report$/ });
+  await expect(chip.first()).toBeVisible();
+  expect(await trialLivery(chip)).toEqual(signedChip);
+  await expect(page.getByText(REFUSED_BOARD)).toHaveCount(1);
+  await expect(page.getByText(REFUSED_BOARD)).toContainText("board::query::timeout");
+  const builtTime = REFUSED_BOARD.exec(
+    (await page.getByText(REFUSED_BOARD).textContent()) ?? "",
+  )?.[2];
+  expect(builtTime).toMatch(DAY_CLOCK);
+  // The headline does not call the board a repository that sent no report.
+  await expect(page.getByRole("heading", { level: 1 })).not.toContainText(
+    /\b2 repositories sent no report/,
+  );
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(BOARD_HEADLINE);
+});
+
+test("the Compliance page with the board's own column passes axe", async ({ page }) => {
+  await page.goto(`${pathToFileURL(boardSample).href}#/`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expectNoAccessibilityViolations(page);
+});
+
+/**
+ * The parts of artboard 72 whose computed styles the page must match: the
+ * artboard's selector, then the page's. They are a failing cell's caption,
+ * a key entry's label and meaning, and a pattern's matched text, each the
+ * first of its kind. They are too small and too full of text for a pixel
+ * share to tell their colour from a font's hinting.
+ */
+const V3_STYLED: Parts = [
+  ["td.r .v.bad", ".cs-mx td.cs-r .cs-cap.cs-bad"],
+  [".key b", ".cs-key dt"],
+  [".key div", ".cs-key div"],
+  [".item code", ".cs-code"],
+];
+
+/** The computed styles that make a v3 caption, key or matched text read as artboard 72 draws it. */
+async function v3Livery(element: Locator) {
+  return element.first().evaluate((node) => {
+    const style = getComputedStyle(node);
+    return {
+      color: style.color,
+      background: style.backgroundColor,
+      borderStyle: style.borderTopStyle,
+      borderColor: style.borderTopColor,
+      radius: style.borderTopLeftRadius,
+      fontSize: style.fontSize,
+      fontWeight: style.fontWeight,
+      display: style.display,
+      mono: /mono/i.test(style.fontFamily),
+    };
+  });
+}
+
+/**
+ * The sentences of artboard 72's Failing and Trial lists that the v3
+ * sample's findings also make. The match-only sentence says that Board's
+ * match-only hides only the expression, so its words differ from the
+ * artboard's and it is checked on its own.
+ */
+const V3_SENTENCES = [
+  "docs/architecture.md line 41: src/main.rs:273, and 1 more match.",
+  "docs/architecture/performance/warm/decisions.md is at level 5, and the tree stops at level 4.",
+  "docs/architecture.md is a level 2 doc, over the 800 words level 2 allows.",
+  "3 docs are not linked from the tree. The first is docs/README.md.",
+];
+
+test("the Compliance page's v3 captions, key and sentences match artboard 72", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.setContent(readFileSync(join(artboards, "v3-captions.html.txt"), "utf8"));
+  const signed = [];
+  for (const [selector] of V3_STYLED) signed.push(await v3Livery(page.locator(selector)));
+  const columns = async (selector: string) =>
+    page
+      .locator(selector)
+      .evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length);
+  const signedColumns = await columns(".key");
+  // The key entries whose label and meaning the sample shares with the
+  // artboard, compared by their pixels.
+  const SHARED = ["missing", "3 unlinked", "1 over level", "1 too deep"];
+  const drawnKey: Buffer[] = [];
+  for (const label of SHARED)
+    drawnKey.push(await page.locator(".key div").filter({ hasText: label }).screenshot());
+  const sentences = await page.locator(".item .cap").allInnerTexts();
+  for (const sentence of V3_SENTENCES) expect(sentences).toContain(sentence);
+
+  await page.goto(pathToFileURL(v3Sample).href);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/fail/);
+  const built = [];
+  for (const [, selector] of V3_STYLED) built.push(await v3Livery(page.locator(selector)));
+  expect(built).toEqual(signed);
+  expect(await columns(".cs-key")).toBe(signedColumns);
+  const matrix = page.getByRole("region", { name: /Rules and checks by repository/ });
+  const captions = await matrix.locator(".cs-cap.cs-bad").allInnerTexts();
+  expect(captions).toEqual(
+    expect.arrayContaining([
+      "1 match",
+      "2 matches",
+      "missing",
+      "1 too deep",
+      "1 over level",
+      "3 unlinked",
+    ]),
+  );
+  const lists = await page.locator(".cs-item .cs-cap").allInnerTexts();
+  for (const sentence of V3_SENTENCES) expect(lists).toContain(sentence);
+  expect(lists).toContain(
+    "src/pages.rs line 12. The rule quotes match-only, which hides only its expression, and this page shows matched text only for a rule that quotes pattern.",
+  );
+  await expect(page.locator(".cs-key dt")).toHaveText([
+    "1 match",
+    "missing",
+    "3 unlinked",
+    "1 over level",
+    "1 too deep",
+  ]);
+  const keyShare = async () => {
+    let sum = 0;
+    for (const [at, label] of SHARED.entries()) {
+      const drawn = drawnKey[at];
+      if (drawn === undefined) throw new Error(`no artboard key entry ${label}`);
+      const entry = page
+        .locator(".cs-key div")
+        .filter({ has: page.getByText(label, { exact: true }) });
+      sum += await differingShare(page, drawn, await entry.screenshot());
+    }
+    return sum / SHARED.length;
+  };
+  const share = await keyShare();
+  await page.evaluate(() => {
+    for (const style of document.querySelectorAll("style")) style.remove();
+  });
+  const control = await keyShare();
+  test.info().annotations.push({
+    type: "differing share",
+    description: `${share.toFixed(3)} against ${control.toFixed(3)} unstyled`,
+  });
+  expect(share).toBeLessThan(MOST_DIFFERING);
+  expect(share).toBeLessThan(control / 2);
+});
+
+test("the Compliance page with v3 captions passes axe", async ({ page }) => {
+  await page.goto(pathToFileURL(v3Sample).href);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/fail/);
+  await expectNoAccessibilityViolations(page);
 });
