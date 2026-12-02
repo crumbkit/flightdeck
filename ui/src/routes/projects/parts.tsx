@@ -71,6 +71,9 @@ export function Seg<T extends string>({
 /** Board's code of an approval the owner refused at the Touch ID prompt. */
 const APPROVE_REFUSED = "board::settings::refused";
 
+/** Flightdeck's code of an approval whose state it does not know, or that has none. */
+const APPROVE_STATE = "flightdeck::projects::approve_state";
+
 /** What a `changes approve` step's output says. */
 type Approval = {
   /** Board's `state`: `asked`, `refused`, `approved`, another word, or null when it printed none. */
@@ -98,7 +101,7 @@ function approval(step: Step): Approval | null {
     return step.ok ? { state: null, change: step.argv.at(-1) ?? "", effect: null, code: "" } : null;
   }
   const output = step.output;
-  if (!step.ok && field(output, "state") !== "refused") {
+  if (!step.ok && step.code !== APPROVE_REFUSED && step.code !== APPROVE_STATE) {
     return null;
   }
   return {

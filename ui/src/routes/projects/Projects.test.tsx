@@ -374,13 +374,18 @@ describe("the pages as the signed mockup draws them", () => {
   /** The mockup's clock: the fake board's documents were written for this time. */
   const mockupNow = new Date("2026-11-23T01:30:00Z");
 
+  // The artboards count calendar days in a zone 11 hours ahead of UTC.
+  const zone = process.env.TZ;
+
   beforeEach(() => {
+    process.env.TZ = "Etc/GMT-11";
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(mockupNow);
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    process.env.TZ = zone;
   });
 
   it("names each repository without its owner, in full, and says how long ago a project moved", async () => {
@@ -480,14 +485,14 @@ describe("the pages as the signed mockup draws them", () => {
     expect(merge).toHaveTextContent("12 min ago");
   });
 
-  it("heads the questions with the short name of the change the oldest blocks, and keeps each option on its row", async () => {
+  it("heads the questions with the title of the change the oldest blocks, and keeps each option on its row", async () => {
     stubServer();
     renderPage(project("board", "questions"));
 
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "2 questions in board wait on you; the oldest blocks the typed refs change",
+        name: "2 questions in board wait on you; the oldest blocks a task names its records in a typed refs list",
       }),
     ).toBeVisible();
     const card = screen.getByRole("region", {
@@ -529,5 +534,59 @@ describe("the pages as the signed mockup draws them", () => {
     expect(questions).toHaveTextContent(
       "As of 3 min ago: Which surface hosts the project page? · What does an eval in production mean?",
     );
+  });
+
+  it("lists a paused project under its parent in the default Active view, and counts days by the calendar", async () => {
+    stubServer();
+    renderPage({ view: "projects", board: null, status: null });
+
+    const home = await screen.findByRole("region", { name: "home" });
+    const paused = within(home)
+      .getByRole("link", { name: "Notes sync between both Macs" })
+      .closest("tr");
+    expect(paused).toHaveTextContent("paused 9 Nov: waits on the second Mac's rebuild");
+    expect(within(home).queryByText("old-blog")).toBeNull();
+    const realm = screen.getByRole("region", { name: "crumbverse" });
+    const row = (title: string) => within(realm).getByRole("link", { name: title }).closest("tr");
+    expect(row("Multiverse runs each task in its own workspace")).toHaveTextContent("yesterday");
+    expect(row("Deadband keeps a busy Mac usable")).toHaveTextContent("3 days ago");
+  });
+
+  it("leaves the poll time out of the project page's header", async () => {
+    stubServer();
+    renderPage(project("board", "show"));
+
+    await screen.findByRole("region", { name: "Task tree" });
+    expect(screen.queryByText(/polled/)).toBeNull();
+  });
+
+  it("finds a task under a folded root by name, and lists as many done rows as Done counts", async () => {
+    stubServer();
+    renderPage(project("board", "tasks"));
+
+    const tree = await screen.findByRole("region", { name: "Task tree" });
+    await userEvent.type(screen.getByRole("searchbox", { name: "Filter tasks" }), "secret");
+    expect(within(tree).getByText("Scan each push for secrets")).toBeVisible();
+    expect(
+      within(tree).getByRole("button", { name: "Fold Board syncs every board often and safely" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    await userEvent.clear(screen.getByRole("searchbox", { name: "Filter tasks" }));
+
+    const done = screen.getByRole("button", { name: /^Done · / });
+    const count = Number(done.textContent?.replace(/^Done · /, ""));
+    await userEvent.click(done);
+    const rows = within(tree)
+      .getAllByRole("row")
+      .filter((each) => each.querySelector("td") !== null && !each.className.includes("pj-miss"));
+    expect(rows).toHaveLength(count);
+    expect(within(tree).getByText("Sync on an interval")).toBeVisible();
+  });
+
+  it("links every answer from the Answered this week card", async () => {
+    stubServer();
+    renderPage(project("board", "questions"));
+
+    const answered = await screen.findByRole("region", { name: "Answered this week" });
+    expect(within(answered).getByRole("button", { name: "All answers" })).toBeVisible();
   });
 });

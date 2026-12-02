@@ -120,7 +120,9 @@ export function List({ board, status, onSignedOut }: Props) {
   const words = filter.trim().toLowerCase();
   const shows = (row: ProjectRow) =>
     (board === null || row.board === board) &&
-    row.status === chosenStatus &&
+    // The Active view also lists paused projects, which are still in
+    // flight, each under its parent.
+    (row.status === chosenStatus || (chosenStatus === "active" && row.status === "paused")) &&
     (words === "" ||
       row.name.toLowerCase().includes(words) ||
       row.title.toLowerCase().includes(words));

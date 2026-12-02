@@ -1835,7 +1835,7 @@ fn an_approve_of_the_change_the_chosen_options_approves_field_names_runs() {
 #[cfg(unix)]
 #[test]
 fn an_approval_passes_boards_state_through_to_the_page() {
-    for state in ["asked", "refused", "approved"] {
+    for state in ["asked", "refused", "approved", "expired", "none"] {
         let setup = Setup::without_tool().board_env("FAKE_BOARD_APPROVE", state);
         serving(setup, |running| {
             let token = running.token();
@@ -1848,7 +1848,11 @@ fn an_approval_passes_boards_state_through_to_the_page() {
 
             assert_eq!(reply.status, 200, "{state}: {}", reply.json());
             let approve = &reply.json()["steps"][1];
-            assert_eq!(approve["output"]["state"], state, "{approve}");
+            if state == "none" {
+                assert_eq!(approve["output"].get("state"), None, "{approve}");
+            } else {
+                assert_eq!(approve["output"]["state"], state, "{approve}");
+            }
             assert_eq!(
                 approve["output"]["path"],
                 "/changes/a-task-names-its-records-in-a-typed-refs-list"
@@ -1858,12 +1862,17 @@ fn an_approval_passes_boards_state_through_to_the_page() {
                 approve["output"]["answer"],
                 "/projects/board/answers/typed-refs-plan"
             );
-            // A refused approval is no success, for any caller of the route.
-            assert_eq!(approve["ok"], state != "refused", "{approve}");
-            if state == "refused" {
-                assert_eq!(approve["code"], "board::settings::refused");
-            } else {
-                assert_eq!(approve["code"], Value::Null);
+            // Only an asked or approved approval is a success, for any
+            // caller of the route; a refusal, a state flightdeck does not
+            // know and no state are not.
+            let ok = state == "asked" || state == "approved";
+            assert_eq!(approve["ok"], ok, "{approve}");
+            match state {
+                "refused" => assert_eq!(approve["code"], "board::settings::refused"),
+                "expired" | "none" => {
+                    assert_eq!(approve["code"], "flightdeck::projects::approve_state");
+                }
+                _ => assert_eq!(approve["code"], Value::Null),
             }
             Then::Stop
         });

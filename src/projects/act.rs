@@ -208,6 +208,10 @@ fn check_approves(
 /// reports as `state: refused` with exit code 0.
 const APPROVE_REFUSED: &str = "board::settings::refused";
 
+/// The code of an approval whose state flightdeck does not know, or that
+/// has no state, so the change may not be approved.
+const APPROVE_STATE: &str = "flightdeck::projects::approve_state";
+
 /// The code of a write that printed no document flightdeck can read.
 const NO_DOCUMENT: &str = "flightdeck::projects::no_document";
 
@@ -362,18 +366,32 @@ fn step_of(write: &BoardWrite, result: Option<Result<Finished, SpawnError>>) -> 
     }
     let data = document.get("data").cloned().unwrap_or(Value::Null);
     let output = data.get("output").cloned().unwrap_or(data);
-    // `changes approve` exits 0 when the owner refused at the Touch ID
-    // prompt, with `state: refused`; the step is no success.
-    if matches!(write, BoardWrite::Approve { .. })
-        && output.get("state").and_then(Value::as_str) == Some("refused")
-    {
-        return Step {
-            argv,
+    // `changes approve` exits 0 with the approval's `state`. Only `asked`
+    // and `approved` are a success: a refusal, a state flightdeck does not
+    // know and no state are not.
+    if matches!(write, BoardWrite::Approve { .. }) {
+        let refused = |code: &str, message: String| Step {
+            argv: argv.clone(),
             ok: false,
-            code: Some(APPROVE_REFUSED.to_owned()),
-            message: Some("the owner refused the approval".to_owned()),
-            output: Some(output),
+            code: Some(code.to_owned()),
+            message: Some(message),
+            output: Some(output.clone()),
         };
+        match output.get("state").and_then(Value::as_str) {
+            Some("asked" | "approved") => {}
+            Some("refused") => {
+                return refused(APPROVE_REFUSED, "the owner refused the approval".to_owned());
+            }
+            Some(state) => {
+                return refused(
+                    APPROVE_STATE,
+                    format!("Board answered with state {state}, which flightdeck does not know"),
+                );
+            }
+            None => {
+                return refused(APPROVE_STATE, "Board answered with no state".to_owned());
+            }
+        }
     }
     Step {
         ok: matches!(finished.exit(), Exit::Code(0)),

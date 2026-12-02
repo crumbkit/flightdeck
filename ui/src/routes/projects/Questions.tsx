@@ -195,16 +195,14 @@ export function Questions({ shown, board, selected, refetch }: Props) {
                 ? `Answers · ${answers.length}`
                 : `Answered this week · ${thisWeek.length}`}
             </Lab>
-            {answers.length > listed.length || allAnswers ? (
-              <button
-                type="button"
-                className="pj-cap pj-link"
-                aria-expanded={allAnswers}
-                onClick={() => setAllAnswers(!allAnswers)}
-              >
-                {allAnswers ? "This week's" : "All answers"}
-              </button>
-            ) : null}
+            <button
+              type="button"
+              className="pj-cap pj-link"
+              aria-expanded={allAnswers}
+              onClick={() => setAllAnswers(!allAnswers)}
+            >
+              {allAnswers ? "This week's" : "All answers"}
+            </button>
           </div>
           {listed.length === 0 && <div className="pj-cap">No answer this week.</div>}
           {listed.map((answer) => (

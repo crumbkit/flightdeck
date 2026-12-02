@@ -29,9 +29,16 @@ export function dayOf(iso: string): string {
   return `${date.getUTCDate()} ${months[date.getUTCMonth()]}`;
 }
 
+/** Returns the number of the local calendar day of `time`, counted from 1970. */
+function dayNumber(time: number): number {
+  const date = new Date(time);
+  return Math.round(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
+}
+
 /**
  * Returns how long before `now` the time `iso` was: `20 s ago`, `12 min
- * ago`, `3 h ago`, `yesterday`, `3 days ago`, or its day past a week.
+ * ago`, `3 h ago`, then by local calendar days past 12 hours: `yesterday`,
+ * `3 days ago`, or its day past a week.
  */
 export function ago(iso: string, now: number): string {
   const time = Date.parse(iso);
@@ -47,10 +54,10 @@ export function ago(iso: string, now: number): string {
     return `${minutes} min ago`;
   }
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) {
+  const days = dayNumber(now) - dayNumber(time);
+  if (hours < 12 || days <= 0) {
     return `${hours} h ago`;
   }
-  const days = Math.floor(hours / 24);
   if (days === 1) {
     return "yesterday";
   }
@@ -214,7 +221,7 @@ export function changesHeadline(changes: Change[]): string {
 
 /**
  * The Questions page's headline, such as `2 questions in board wait on
- * you; the oldest blocks the typed refs change`.
+ * you; the oldest blocks a task names its records in a typed refs list`.
  */
 export function questionsHeadline(
   name: string,
@@ -230,54 +237,16 @@ export function questionsHeadline(
     return head;
   }
   const title = changes?.find((change) => change.path === oldest.blocks)?.title;
-  const blocked = title === undefined ? oldest.blocks : shortName(title, oldest.question);
+  const blocked = title === undefined ? oldest.blocks : titleInSentence(title);
   return `${head}; ${questions.length === 1 ? "it" : "the oldest"} blocks ${blocked}`;
 }
 
-/** Returns the words of `text` in lower case, without punctuation. */
-function wordsOf(text: string): string[] {
-  return text
-    .toLowerCase()
-    .split(/[^a-z0-9.]+/)
-    .map((word) => word.replace(/^\.+|\.+$/g, ""))
-    .filter((word) => word !== "");
-}
-
 /**
- * Returns how a sentence names a change: `the <words> change`, from the
- * longest run of two or more words that the change's title and the
- * question share, such as `the typed refs change` for the title `A task
- * names its records in a typed refs list` and the question `Approve the
- * plan for typed refs on tasks?`. With no shared run it is the title, with
- * a leading article in lower case.
- *
- * RUST-10: a shared run of words is a guess at the change's short name;
- * Board prints no short name. Once a change record carries one, the
- * headline reads it from Board in place of this guess.
+ * Returns how a sentence names a change: its title, with a leading article
+ * in lower case, such as `a task names its records in a typed refs list`.
  */
-export function shortName(title: string, question: string): string {
-  const said = wordsOf(title);
-  const asked = wordsOf(question);
-  let best: string[] = [];
-  for (let from = 0; from < said.length; from += 1) {
-    for (let at = 0; at < asked.length; at += 1) {
-      let length = 0;
-      while (said[from + length] !== undefined && said[from + length] === asked[at + length]) {
-        length += 1;
-      }
-      if (length > best.length) {
-        best = said.slice(from, from + length);
-      }
-    }
-  }
-  const articles = ["a", "an", "the"];
-  while (best.length > 0 && articles.includes(best[0] ?? "")) {
-    best = best.slice(1);
-  }
-  if (best.length >= 2) {
-    return `the ${best.join(" ")} change`;
-  }
-  return /^(A|An|The) /.test(title) ? title[0]?.toLowerCase() + title.slice(1) : title;
+function titleInSentence(title: string): string {
+  return /^(A|An|The) /.test(title) ? `${title.charAt(0).toLowerCase()}${title.slice(1)}` : title;
 }
 
 /** What a section that Board could not fill reads: its state and what fills it. */

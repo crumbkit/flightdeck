@@ -391,7 +391,7 @@ export function Show({ shown, board, at, refetch }: Props) {
               Read the brief and steps
             </button>
           )}
-          <span className="pj-cap">· polled {ago(new Date(at).toISOString(), now)}</span>
+          {gaps && <span className="pj-cap">· polled {ago(new Date(at).toISOString(), now)}</span>}
         </div>
         <h1>{shown.headline}</h1>
         {brief && shown.project.body !== null && (

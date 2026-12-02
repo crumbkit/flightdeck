@@ -25,10 +25,42 @@ export function belowOf(tasks: Task[], at: number): Task[] {
   return end === -1 ? rest : rest.slice(0, end);
 }
 
+/** Returns whether the tree keeps `task` under the choice `which` and the name filter `wanted`. */
+function keeps(task: Task, which: Which, wanted: string): boolean {
+  const status = which === "all" || (which === "open" ? isOpen(task) : task.status === "done");
+  return status && (wanted === "" || (task.title ?? "").toLowerCase().includes(wanted));
+}
+
+/**
+ * Returns the trees that stay folded: those the person folded, less each
+ * one with a task below it that the name filter, or the Done or All
+ * choice, keeps, so a search never hides what it finds.
+ */
+export function foldedNow(
+  tasks: Task[],
+  which: Which,
+  words: string,
+  folded: Set<string>,
+): Set<string> {
+  const wanted = words.trim().toLowerCase();
+  if (wanted === "" && which === "open") {
+    return folded;
+  }
+  const kept = new Set<string>();
+  tasks.forEach((task, at) => {
+    const found = belowOf(tasks, at).some((each) => !each.missing && keeps(each, which, wanted));
+    if (folded.has(task.path) && !found) {
+      kept.add(task.path);
+    }
+  });
+  return kept;
+}
+
 /**
  * Returns the rows the tree shows: the tasks `which` keeps and the name
- * filter matches, with each task whose tree is folded left out. A
- * not-readable task always shows, since the person has to act on it.
+ * filter matches, and each task above a name match, with each task below
+ * a tree that `foldedNow` keeps folded left out. A not-readable task always shows, since the person has
+ * to act on it.
  */
 export function visibleTasks(
   tasks: Task[],
@@ -37,26 +69,26 @@ export function visibleTasks(
   folded: Set<string>,
 ): Task[] {
   const wanted = words.trim().toLowerCase();
+  const shut = foldedNow(tasks, which, words, folded);
   const kept: Task[] = [];
   let hiddenBelow: number | null = null;
-  for (const task of tasks) {
+  tasks.forEach((task, at) => {
     if (hiddenBelow !== null && task.depth > hiddenBelow) {
-      continue;
+      return;
     }
     hiddenBelow = null;
-    if (folded.has(task.path)) {
+    if (shut.has(task.path)) {
       hiddenBelow = task.depth;
     }
-    if (task.missing) {
+    // A name search also keeps each task above a match, so the match shows
+    // in its tree.
+    const above =
+      wanted !== "" &&
+      belowOf(tasks, at).some((each) => !each.missing && keeps(each, which, wanted));
+    if (task.missing || above || keeps(task, which, wanted)) {
       kept.push(task);
-      continue;
     }
-    const status = which === "all" || (which === "open" ? isOpen(task) : task.status === "done");
-    const named = wanted === "" || (task.title ?? "").toLowerCase().includes(wanted);
-    if (status && named) {
-      kept.push(task);
-    }
-  }
+  });
   return kept;
 }
 
@@ -273,13 +305,14 @@ export function Tasks({ shown, board, selected, refetch }: Props) {
   const open = readable.filter(isOpen).length;
   const done = readable.filter((task) => task.status === "done").length;
   const rows = visibleTasks(tasks, which, words, folded);
+  const shut = foldedNow(tasks, which, words, folded);
   const chosen =
     tasks.find((task) => task.path === selected && !task.missing) ??
     tasks.find((task) => task.depth === 0 && !task.missing) ??
     null;
   const fold = (path: string) => {
     const next = new Set(folded);
-    if (next.has(path)) {
+    if (shut.has(path)) {
       next.delete(path);
     } else {
       next.add(path);
@@ -337,7 +370,7 @@ export function Tasks({ shown, board, selected, refetch }: Props) {
                 }
                 const at = tasks.indexOf(task);
                 const parent = belowOf(tasks, at).length > 0;
-                const isFolded = folded.has(task.path);
+                const isFolded = shut.has(task.path);
                 return (
                   <tr key={task.path} className={task === chosen ? "pj-sel" : undefined}>
                     <td style={{ paddingLeft: `${task.depth * 22}px` }}>

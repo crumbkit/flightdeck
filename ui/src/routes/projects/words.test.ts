@@ -57,6 +57,15 @@ describe("words", () => {
     expect(ago("2026-11-23T11:59:40Z", now)).toBe("20 s ago");
     expect(ago("2026-11-23T11:48:00Z", now)).toBe("12 min ago");
     expect(ago("2026-11-22T11:00:00Z", now)).toBe("yesterday");
+    // Past 12 hours, a time counts calendar days in local time.
+    const local = (day: number, hour: number) => new Date(2026, 10, day, hour, 0).toISOString();
+    const morning = new Date(2026, 10, 23, 1, 30).getTime();
+    expect(ago(local(22, 22), morning)).toBe("3 h ago");
+    expect(ago(local(22, 10), morning)).toBe("yesterday");
+    expect(ago(local(21, 23), morning)).toBe("2 days ago");
+    expect(ago(local(20, 9), morning)).toBe("3 days ago");
+    const evening = new Date(2026, 10, 23, 23, 0).getTime();
+    expect(ago(local(23, 6), evening)).toBe("17 h ago");
     expect(ago("2026-11-01T11:00:00Z", now)).toBe("1 Nov");
     expect(waited("2026-11-22T10:00:00Z", now)).toEqual({ words: "waiting 26 h", long: true });
   });
@@ -172,17 +181,16 @@ describe("words", () => {
         [typed],
         [change({ path: "/changes/x", title: "A task names its records in a typed refs list" })],
       ),
-    ).toBe("1 question in board waits on you; it blocks the typed refs change");
-    typed.question = "Which surface hosts it?";
+    ).toBe(
+      "1 question in board waits on you; it blocks a task names its records in a typed refs list",
+    );
     expect(
       questionsHeadline(
         "board",
         [typed],
-        [change({ path: "/changes/x", title: "A task names its records in a typed refs list" })],
+        [change({ path: "/changes/x", title: "Board.app shows the launcher" })],
       ),
-    ).toBe(
-      "1 question in board waits on you; it blocks a task names its records in a typed refs list",
-    );
+    ).toBe("1 question in board waits on you; it blocks Board.app shows the launcher");
     expect(questionsHeadline("board", [], null)).toBe("No question in board waits on you");
   });
 
