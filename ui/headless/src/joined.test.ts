@@ -93,3 +93,25 @@ describe("the group panel's member values (artboard 71)", () => {
     expect(memberDetail(row, cell)).toBe("rust-toolchain.toml · 1.100.0");
   });
 });
+
+describe("the fourth tile (artboards 66 to 71)", () => {
+  it("counts the written rules' cells when the config draws written rules per group", () => {
+    const document = withJoined([SERVER]);
+    const view = complianceView(document, complianceAddress.parse(""));
+    const written = document.rows
+      .filter((row) => row.source === "imposed" && row.trial !== true && row.section === "written")
+      .flatMap((row) => row.cells)
+      .filter((cell) => cell.state === "written").length;
+    expect(view.tiles[3]).toMatchObject({
+      key: "written",
+      label: "Written rules, no checker",
+      count: written,
+    });
+    expect(written).toBeGreaterThan(0);
+  });
+
+  it("stays No report when the config draws written rules one row each", () => {
+    const view = complianceView(withJoined([RUST]), complianceAddress.parse(""));
+    expect(view.tiles[3]).toMatchObject({ key: "no_report", label: "No report" });
+  });
+});

@@ -30,7 +30,12 @@ const OFF = OTHERS.map((name) => `crumbkit/${name}`);
  */
 async function openGrouped(
   page: Page,
-  { removed = OFF, hidden = [], hash = "#/", path = grouped }: {
+  {
+    removed = OFF,
+    hidden = [],
+    hash = "#/",
+    path = grouped,
+  }: {
     removed?: readonly string[];
     hidden?: readonly string[];
     hash?: string;
@@ -49,12 +54,23 @@ async function openGrouped(
 
 /** The matrix card. */
 function matrix(page: Page) {
-  return page.getByRole("region", { name: /Rules and checks by repository/ });
+  return page.getByRole("region", { name: /by repository/i });
 }
 
 /** The short names in the matrix's column headers. */
 async function columnNames(page: Page): Promise<string[]> {
   return matrix(page).locator("thead th.cs-r a").allInnerTexts();
+}
+
+/** Points at a column's header, which shows its remove button, and opens the menu. */
+async function openColumnMenu(page: Page, name: string) {
+  await matrix(page)
+    .locator("th.cs-r")
+    .filter({ hasText: name.split("/")[1] ?? name })
+    .hover();
+  await matrix(page)
+    .getByRole("button", { name: `Remove ${name}` })
+    .click();
 }
 
 /** One part compared: the artboard's selector, then the page's. */
@@ -71,19 +87,26 @@ async function matchesArtboard(
   width: number,
   parts: readonly Part[],
   open: () => Promise<void>,
+  pageWidth = width,
 ) {
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width, height: 900 });
   await page.setContent(readFileSync(join(artboards, `${file}.html.txt`), "utf8"));
   const drawn: Buffer[] = [];
   for (const [selector] of parts) drawn.push(await page.locator(selector).first().screenshot());
+  // A page as wide as the artboard's main column draws its table as wide.
+  await page.setViewportSize({ width: pageWidth, height: 900 });
   await open();
   const mean = async () => {
     let sum = 0;
     for (const [at, [, selector]] of parts.entries()) {
       const artboard = drawn[at];
       if (artboard === undefined) throw new Error(`no artboard part ${at}`);
-      sum += await differingShare(page, artboard, await page.locator(selector).first().screenshot());
+      sum += await differingShare(
+        page,
+        artboard,
+        await page.locator(selector).first().screenshot(),
+      );
     }
     return sum / parts.length;
   };
@@ -100,6 +123,18 @@ async function matchesArtboard(
   expect(share).toBeLessThan(control / 2);
 }
 
+/** What artboards 69 and 73 take off the page, leaving crumbkit/deadband and crumbkit/flare. */
+const TWO_OFF = [
+  ...OFF,
+  ...["board", "flightdeck", "crumbkit", "multiverse", "starmap"].map((name) => `crumbkit/${name}`),
+];
+
+/**
+ * The viewport at which the page's matrix is as wide as the matrix of an
+ * artboard drawn at 1,360 px, whose main column stops at 1,280 px.
+ */
+const ARTBOARD_PAGE = 1288;
+
 /** The page's matrix card. */
 const MATRIX_CARD = "section[aria-labelledby=matrix-heading]";
 
@@ -111,10 +146,15 @@ test("the grouped matrix draws one row per group with each repository's value, a
     "grouped-matrix",
     1360,
     [
-      [".fd > .tiles", ".cs-tiles"],
-      [".fd > .card", MATRIX_CARD],
+      ["table thead", `${MATRIX_CARD} thead`],
+      [
+        'tr:has-text("Documentation budgets")',
+        `${MATRIX_CARD} tr:has-text("Documentation budgets")`,
+      ],
+      ['tr:has-text("Rust code")', `${MATRIX_CARD} tr:has-text("Rust code")`],
     ],
     () => openGrouped(page),
+    ARTBOARD_PAGE,
   );
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -128,14 +168,20 @@ test("the grouped matrix draws one row per group with each repository's value, a
     "flare",
   ]);
   await expect(matrix(page).locator(".cs-org")).toHaveText(["crumbkit"]);
-  const toolchains = matrix(page).locator("tr").filter({ hasText: /^Toolchains/ });
+  const toolchains = matrix(page)
+    .locator("tr")
+    .filter({ hasText: /^Toolchains/ });
   await expect(toolchains.locator(".cs-ids")).toHaveText(/^7 rules · /);
   await expect(toolchains).toContainText("rust 1.100.0");
-  const budgets = matrix(page).locator("tr").filter({ hasText: /^Documentation budgets/ });
+  const budgets = matrix(page)
+    .locator("tr")
+    .filter({ hasText: /^Documentation budgets/ });
   await expect(budgets.locator(".cs-bad").last()).toHaveText("256 / 200");
   await expect(matrix(page)).toContainText("Written rules, one row per group");
   await expect(
-    matrix(page).locator("tr").filter({ hasText: /^Publication boundaries/ }),
+    matrix(page)
+      .locator("tr")
+      .filter({ hasText: /^Publication boundaries/ }),
   ).toContainText("6 written");
 });
 
@@ -172,16 +218,36 @@ test("Add repository closes on Escape and adds nothing", async ({ page }) => {
   expect(await columnNames(page)).toHaveLength(7);
 });
 
-test("a column's menu removes it, a toast offers Undo and the removal is kept, as artboard 68 does", async ({
+test("an added column's toast offers Undo, and a column's menu removes it for the next visit, as artboard 68 does", async ({
   page,
 }) => {
-  const removed = OFF.filter((name) => name !== "crumbkit/jumpgate");
-  await matchesArtboard(page, "remove-repository", 1360, [[".fd > .tiles", ".cs-tiles"]], () =>
-    openGrouped(page, { removed }),
+  // Artboard 68 draws the page just after the reader added crumbkit/jumpgate.
+  await matchesArtboard(
+    page,
+    "remove-repository",
+    1360,
+    [
+      [".toast", ".cs-toast"],
+      ["table thead", `${MATRIX_CARD} thead`],
+      [
+        'tr:has-text("Rules measured on each check")',
+        `${MATRIX_CARD} tr:has-text("Rules measured on each check")`,
+      ],
+    ],
+    async () => {
+      await openGrouped(page, { removed: OFF });
+      await page.getByRole("button", { name: "+ Add repository" }).click();
+      await page.getByLabel("Repository, as owner/name").fill("jumpgate");
+      await page.getByRole("button", { name: "Add crumbkit/jumpgate" }).click();
+      await expect(page.locator(".cs-toast")).toContainText("crumbkit/jumpgate");
+      // The artboard draws the pointer over jumpgate's header, which shows its remove button.
+      await matrix(page).locator("th.cs-added").hover();
+    },
+    ARTBOARD_PAGE,
   );
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await matrix(page).getByRole("button", { name: "Remove crumbkit/jumpgate" }).click();
+  await openColumnMenu(page, "crumbkit/jumpgate");
   await expect(matrix(page).getByRole("menu")).toContainText("crumbkit/jumpgate");
   await expect(matrix(page).getByRole("menuitem", { name: "Open its page" })).toHaveAttribute(
     "href",
@@ -189,14 +255,15 @@ test("a column's menu removes it, a toast offers Undo and the removal is kept, a
   );
   await matrix(page).getByRole("menuitem", { name: "Remove from this page" }).click();
   expect(await columnNames(page)).not.toContain("jumpgate");
-  await expect(page.locator(".cs-toast")).toContainText("crumbkit/jumpgate");
-  await page.locator(".cs-toast").getByRole("button", { name: "Undo" }).click();
-  expect(await columnNames(page)).toContain("jumpgate");
-  await matrix(page).getByRole("button", { name: "Remove crumbkit/jumpgate" }).click();
-  await matrix(page).getByRole("menuitem", { name: "Remove from this page" }).click();
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   expect(await columnNames(page)).not.toContain("jumpgate");
+  await page.getByRole("button", { name: "+ Add repository" }).click();
+  await page.getByLabel("Repository, as owner/name").fill("jumpgate");
+  await page.getByRole("button", { name: "Add crumbkit/jumpgate" }).click();
+  await page.locator(".cs-toast").getByRole("button", { name: "Undo" }).click();
+  expect(await columnNames(page)).not.toContain("jumpgate");
+  await expect(page.locator(".cs-toast")).toBeHidden();
 });
 
 test("two repositories show only the rows that reach both, and All rules shows every row, as artboard 69 does", async ({
@@ -204,17 +271,24 @@ test("two repositories show only the rows that reach both, and All rules shows e
 }) => {
   const removed = [
     ...OFF,
-    ...["board", "flightdeck", "crumbkit", "multiverse", "starmap"].map((name) => `crumbkit/${name}`),
+    ...["board", "flightdeck", "crumbkit", "multiverse", "starmap"].map(
+      (name) => `crumbkit/${name}`,
+    ),
   ];
   await matchesArtboard(
     page,
     "two-repositories",
     1360,
     [
-      [".fd > .tiles", ".cs-tiles"],
-      [".fd > .card", MATRIX_CARD],
+      ["table thead", `${MATRIX_CARD} thead`],
+      ['tr:has-text("Toolchains")', `${MATRIX_CARD} tr:has-text("Toolchains")`],
+      [
+        'tr:has-text("Documentation budgets")',
+        `${MATRIX_CARD} tr:has-text("Documentation budgets")`,
+      ],
     ],
     () => openGrouped(page, { removed }),
+    ARTBOARD_PAGE,
   );
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -224,7 +298,10 @@ test("two repositories show only the rows that reach both, and All rules shows e
   const single = page.getByRole("region", { name: /Reach only one of them/ });
   await expect(single).toContainText("Job control");
   await expect(matrix(page)).not.toContainText("Job control");
-  await page.getByRole("button", { name: "All rules" }).click();
+  await page
+    .getByRole("group", { name: "Rows" })
+    .getByRole("button", { name: "All rules" })
+    .click();
   await expect(page).toHaveURL(/rows=all/);
   await expect(matrix(page)).toContainText("Job control");
   await page.getByRole("button", { name: "Reset" }).click();
@@ -240,15 +317,19 @@ test("Categories hides a part of the matrix and keeps a line with its count and 
   });
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  const tiles = await page.locator(".cs-tiles").innerText();
+  const tiles = await page.locator(".cs-tiles").textContent();
   await expect(matrix(page)).toContainText(/Suites are hidden · \d+ rows?/);
   await expect(matrix(page)).toContainText(/Written rules are hidden · \d+ rows?/);
   await expect(matrix(page)).toContainText(/rows shown\. \d+ rows are in hidden categories\./);
-  await matrix(page).locator(".cs-hid").filter({ hasText: "Suites" }).getByRole("button", {
-    name: "Show",
-  }).click();
+  await matrix(page)
+    .locator(".cs-hid")
+    .filter({ hasText: "Suites" })
+    .getByRole("button", {
+      name: "Show",
+    })
+    .click();
   await expect(matrix(page)).not.toContainText("Suites are hidden");
-  expect(await page.locator(".cs-tiles").innerText()).toBe(tiles);
+  expect(await page.locator(".cs-tiles").textContent()).toBe(tiles);
 });
 
 test("a joined cell opens a panel of its members beside the matrix, as artboard 71 does", async ({
@@ -256,10 +337,21 @@ test("a joined cell opens a panel of its members beside the matrix, as artboard 
 }) => {
   const open = async () => {
     await openGrouped(page);
-    const budgets = matrix(page).locator("tr").filter({ hasText: /^Documentation budgets/ });
+    const budgets = matrix(page)
+      .locator("tr")
+      .filter({ hasText: /^Documentation budgets/ });
     await budgets.getByRole("button").last().click();
   };
-  await matchesArtboard(page, "group-panel", 1360, [[".side > .card:last-child", ".cs-panel"]], open);
+  await matchesArtboard(
+    page,
+    "group-panel",
+    1360,
+    [
+      [".side > .card:last-child > .head", ".cs-panel > .cs-head"],
+      [".side > .card:last-child > .row", ".cs-panel > .cs-row"],
+    ],
+    open,
+  );
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await open();
@@ -276,7 +368,7 @@ test("at phone width the page stacks its controls and keeps a joined row, as art
   page,
 }) => {
   await matchesArtboard(page, "narrow", 390, [[".fd > .tiles", ".cs-tiles"]], () =>
-    openGrouped(page),
+    openGrouped(page, { removed: TWO_OFF }),
   );
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -284,19 +376,30 @@ test("at phone width the page stacks its controls and keeps a joined row, as art
   const box = await add.boundingBox();
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   await expect(page.getByRole("button", { name: /Categories: all 4/ })).toBeVisible();
-  await expect(matrix(page).locator("tr").filter({ hasText: /^Toolchains/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await expect(
+    matrix(page)
+      .locator("tr")
+      .filter({ hasText: /^Toolchains/ }),
+  ).toBeVisible();
 });
 
 test("a column whose newest report cannot be read says no report and stays, and an unreadable member names itself, as artboard 74 does", async ({
   page,
 }) => {
-  await matchesArtboard(page, "degraded", 1360, [[".card:first-of-type", MATRIX_CARD]], () =>
-    openGrouped(page, { removed: [], path: degraded }),
+  await matchesArtboard(
+    page,
+    "degraded",
+    1360,
+    [['tr:has-text("Toolchains")', `${MATRIX_CARD} tr:has-text("Toolchains")`]],
+    () => openGrouped(page, { removed: [], path: degraded }),
   );
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   expect(await columnNames(page)).toEqual(["multiverse", "flare", "service-contracts"]);
-  const toolchains = matrix(page).locator("tr").filter({ hasText: /^Toolchains/ });
+  const toolchains = matrix(page)
+    .locator("tr")
+    .filter({ hasText: /^Toolchains/ });
   await expect(toolchains).toContainText("not readable");
   await expect(toolchains).toContainText("python unreadable");
   await expect(toolchains.locator(".cs-chip").last()).toHaveText("no report");
@@ -307,7 +410,9 @@ test("a column whose newest report cannot be read says no report and stays, and 
 
 test("the grouped Compliance page passes axe with a panel open", async ({ page }) => {
   await openGrouped(page);
-  const budgets = matrix(page).locator("tr").filter({ hasText: /^Documentation budgets/ });
+  const budgets = matrix(page)
+    .locator("tr")
+    .filter({ hasText: /^Documentation budgets/ });
   await budgets.getByRole("button").last().click();
   await expectNoAccessibilityViolations(page);
 });

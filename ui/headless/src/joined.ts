@@ -108,7 +108,17 @@ export interface JoinedCellView {
   readonly spoken: string;
 }
 
-/** Returns the reaching members of a joined cell, the deciding ones first, the tightest budget first, then by path. */
+/** Returns how many repositories `row` reaches. */
+function reach(row: Row): number {
+  return row.cells.filter((cell) => cell.state !== "absent").length;
+}
+
+/**
+ * Returns the reaching members of a joined cell, the deciding ones first,
+ * the tightest budget first, then the member that reaches the most
+ * repositories, as artboard 69 puts flare's rust pin before its node pin,
+ * then by path.
+ */
 function ordered(
   members: readonly Row[],
   cell: JoinedRow["cells"][number],
@@ -124,6 +134,7 @@ function ordered(
       (a, b) =>
         Number(cell.deciding.includes(b.row.id)) - Number(cell.deciding.includes(a.row.id)) ||
         closeness(b.row, b.cell) - closeness(a.row, a.cell) ||
+        reach(b.row) - reach(a.row) ||
         a.row.id.localeCompare(b.row.id),
     );
 }

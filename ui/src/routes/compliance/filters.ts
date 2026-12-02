@@ -10,7 +10,7 @@ import type { MatrixRow } from "@crumbkit/flightdeck-headless/matrix";
 import { defineAddress, oneOf, text } from "@crumbkit/ui/address";
 
 /** The tiles that narrow the matrix. */
-export const TILES = ["failing", "stale", "current", "no_report", "trial"] as const;
+export const TILES = ["failing", "stale", "current", "no_report", "written", "trial"] as const;
 
 /** The tile, group and rows filters' address: `?tile=failing&group=Platform&rows=all`. */
 export const filtersAddress = defineAddress({

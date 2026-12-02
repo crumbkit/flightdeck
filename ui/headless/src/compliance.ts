@@ -51,7 +51,7 @@ export const SHOW_WORDS: Readonly<Record<ComplianceAddress["show"], string>> = {
 
 /** One tile above the matrix. */
 export interface Tile {
-  readonly key: "failing" | "stale" | "current" | "no_report" | "trial";
+  readonly key: "failing" | "stale" | "current" | "no_report" | "written" | "trial";
   readonly label: string;
   readonly count: number;
   /** The state's word that the tile's chip shows. */
@@ -593,6 +593,37 @@ export function complianceView(
           items: [...failingItems(document, eachTrial), ...staleItems(document, eachTrial)],
           older: olderSentence(older),
         };
+  // Under `written = "per-group"`, artboards 66 to 71 give the fourth tile
+  // to the written rules' cells in the shown repositories; a repository with
+  // no report keeps its caption under the matrix and its list item.
+  const perGroup = (document.joined ?? []).some((each) => each.by === "written");
+  const fourth: Tile = perGroup
+    ? {
+        key: "written",
+        label: "Written rules, no checker",
+        count: document.rows
+          .filter(
+            (row) => row.source === "imposed" && row.trial !== true && row.section === "written",
+          )
+          .reduce(
+            (sum, row) =>
+              sum + columns.filter((index) => row.cells[index]?.state === "written").length,
+            0,
+          ),
+        word: "written",
+        target: null,
+        caption: "",
+      }
+    : {
+        key: "no_report",
+        label: "No report",
+        count: columns.filter((index) => {
+          const report = document.repositories[index]?.report;
+          return report === "no_report" || report === "invalid_report";
+        }).length,
+        word: "no report",
+        target: "missing",
+      };
   const trialTile: Tile[] =
     trial === null || trialCounts === null
       ? []
@@ -633,16 +664,7 @@ export function complianceView(
         word: "current",
         target: null,
       },
-      {
-        key: "no_report",
-        label: "No report",
-        count: columns.filter((index) => {
-          const report = document.repositories[index]?.report;
-          return report === "no_report" || report === "invalid_report";
-        }).length,
-        word: "no report",
-        target: "missing",
-      },
+      fourth,
       ...trialTile,
     ],
     columns: heads,

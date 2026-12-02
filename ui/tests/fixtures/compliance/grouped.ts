@@ -11,7 +11,8 @@ import type {
   RuleFacts,
 } from "@crumbkit/flightdeck-headless/document";
 import { withJoined, withTrial } from "../../../headless/src/testDocuments.ts";
-import { sampleDocument, sampleJson } from "./sample.ts";
+import sample from "./sample.json" with { type: "json" };
+import { sampleDocument } from "./sample.ts";
 
 /** The seven tools artboard 66 shows, in its order. */
 export const SHOWN = [
@@ -433,7 +434,20 @@ export function groupedDocument(
       ),
     ),
   ];
-  const repositories = names.map((name) => column(template, name));
+  // The trial rules reach only board, flightdeck and crumbkit; every other
+  // report read them and they did not reach it, so none reads as older.
+  const repositories = names.map((name) => {
+    const own = column(template, name);
+    return own.drift === null
+      ? own
+      : {
+          ...own,
+          drift: {
+            ...own.drift,
+            not_reached: TRIAL.filter(() => !/\/(board|flightdeck|crumbkit)$/.test(name)),
+          },
+        };
+  });
   const document: ComplianceDocument = {
     ...base,
     title: "Compliance",
@@ -458,8 +472,7 @@ export function groupedDocument(
 
 /** The grouped sample as compliance.json holds it, over `shortNames`. */
 export function groupedSampleJson(shortNames?: readonly string[]): unknown {
-  const json = sampleJson as { schema: string; failures: unknown[] };
-  return { schema: json.schema, failures: json.failures, data: groupedDocument(shortNames) };
+  return { schema: sample.schema, failures: sample.failures, data: groupedDocument(shortNames) };
 }
 
 /**
@@ -506,10 +519,9 @@ export function degradedSampleJson(): unknown {
     }),
   }));
   const plain = { ...document, repositories, rows, joined: [] };
-  const json = sampleJson as { schema: string; failures: unknown[] };
   const joined = withJoined(
     (document.joined ?? []).map((each) => ({ group: each.group, title: each.title, by: each.by })),
     plain,
   );
-  return { schema: json.schema, failures: json.failures, data: joined };
+  return { schema: sample.schema, failures: sample.failures, data: joined };
 }

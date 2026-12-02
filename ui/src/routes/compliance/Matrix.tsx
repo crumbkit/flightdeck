@@ -141,16 +141,26 @@ function MatrixLine({
             </td>
           );
         }
-        const values = wide ? cell.wide : cell.values;
-        const shown = values.map((value) => (
-          <span
-            key={value.text}
-            className={value.bad ? "cs-cap cs-bad" : "cs-cap"}
-            aria-hidden="true"
-          >
-            {value.text}
-          </span>
-        ));
+        const valueSpans = (values: MatrixRow["cells"][number]["values"], className: string) =>
+          values.map((value) => (
+            <span
+              key={value.text}
+              className={value.bad ? `cs-cap cs-bad ${className}` : `cs-cap ${className}`}
+              aria-hidden="true"
+            >
+              {value.text}
+            </span>
+          ));
+        // Two columns leave room for every member's value, except on a phone,
+        // which keeps the one value artboard 73 shows.
+        const shown = wide ? (
+          <>
+            {valueSpans(cell.wide, "cs-vals-wide")}
+            {valueSpans(cell.values, "cs-vals-narrow")}
+          </>
+        ) : (
+          valueSpans(cell.values, "")
+        );
         if (row.joined !== null) {
           const selected = panel?.key === row.key && panel.index === index;
           return (
@@ -251,7 +261,7 @@ export function MatrixCard({
     if (hidden === undefined) return null;
     return (
       <tr key={`hidden ${category}`} className="cs-hid">
-        <td colSpan={span}>
+        <td colSpan={span} className="cs-hid-cell">
           <span className="cs-row cs-between cs-nowrap">
             <span>{hidden.text}</span>
             <button
@@ -287,10 +297,13 @@ export function MatrixCard({
   const writtenSection = layout.sections.find((each) => each.key === "written");
   const written =
     writtenSection === undefined ? [] : shownRows(writtenSection.rows, filters, columns);
-  const trialRows =
-    trial === null || layout.trial.length === 0 ? [] : shownTrialRows(trial.rows, filters);
-  const trialWritten =
-    trial === null || layout.trial.length === 0 ? [] : shownTrialRows(trial.written.rows, filters);
+  const drawnTrial = (rows: readonly MatrixRow[]) =>
+    shownTrialRows(
+      rows.filter((row) => layout.trial.includes(row)),
+      filters,
+    );
+  const trialRows = trial === null ? [] : drawnTrial(trial.rows);
+  const trialWritten = trial === null ? [] : drawnTrial(trial.written.rows);
   const degraded = columns.flatMap((index) => {
     const column = document.repositories[index];
     return column !== undefined &&
@@ -310,15 +323,19 @@ export function MatrixCard({
         {layout.caption === "" ? null : <span className="cs-cap">{layout.caption}</span>}
       </div>
       <div className="cs-scroll" style={menu === null ? undefined : { overflow: "visible" }}>
-        <table className="cs-mx">
+        <table className={(document.joined ?? []).length > 0 ? "cs-mx cs-grouped" : "cs-mx"}>
           <thead>
             {orgs.some((run) => run.owner !== "") ? (
-              <tr className="cs-orgs" aria-hidden="true">
+              <tr className="cs-orgs">
                 <td />
                 {panel === null ? <td /> : null}
                 {orgs.map((run, at) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: an owner's runs are told apart by their place.
-                  <td key={`${run.owner} ${at}`} className="cs-org" colSpan={run.count}>
+                  <td
+                    // biome-ignore lint/suspicious/noArrayIndexKey: an owner's runs are told apart by their place.
+                    key={`${run.owner} ${at}`}
+                    className="cs-org"
+                    colSpan={run.count}
+                  >
                     {run.owner === "" ? null : <span>{run.owner}</span>}
                   </td>
                 ))}

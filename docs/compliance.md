@@ -246,7 +246,12 @@
   written rules and the trial rows, and each hidden one keeps a line in the
   matrix with its row count and Show. Reset shows every repository and
   category. The headline, the tiles and the lists count only the shown
-  repositories, in every category.
+  repositories, in every category. Under `written = "per-group"` the
+  fourth tile counts the written rules' cells in the shown repositories in
+  place of No report.
+- At phone width the controls stack and are 44 px tall, the tiles go to two
+  columns without their chips, and the matrix drops its Checker column and
+  the members' names and shows one value per cell.
 - The page keeps the removed repositories and hidden categories in the
   browser's `localStorage`, under
   `flightdeck.compliance.view.<imposed set name>`, as

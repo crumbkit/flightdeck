@@ -24,6 +24,14 @@ const CATEGORY_WORDS: Readonly<Record<Category, { label: string; hidden: string 
   trial: { label: "In trial", hidden: "Trial rules are hidden" },
 };
 
+/** The category of each section of the matrix. */
+const SECTION_CATEGORY: Readonly<Record<LayoutSection["key"], Category>> = {
+  measured: "measured",
+  zero: "measured",
+  suite: "suites",
+  written: "written",
+};
+
 /** Whether the matrix lists the rows that reach two or more shown repositories, or every row. */
 export type RowsChoice = "shared" | "all";
 
@@ -162,8 +170,7 @@ export function matrixLayout(view: ComplianceView, choice: LayoutChoice): Matrix
   const isShown = (category: Category) => !choice.hidden.includes(category);
   const sections: LayoutSection[] = parts
     .map((section): LayoutSection => {
-      const category: Category =
-        section.key === "suite" ? "suites" : section.key === "zero" ? "measured" : section.key;
+      const category = SECTION_CATEGORY[section.key];
       return { key: section.key, category, rows: section.rows.filter(keeps) };
     })
     .filter((section) => isShown(section.category) && section.rows.length > 0);
@@ -195,7 +202,7 @@ export function matrixLayout(view: ComplianceView, choice: LayoutChoice): Matrix
   }
   return {
     sections,
-    trial: isShown("trial") ? trialRows : [],
+    trial: isShown("trial") ? trialRows.filter(keeps) : [],
     hidden,
     single,
     categories,

@@ -18,6 +18,14 @@ function reportLine(column: RepositoryColumn): string {
   return column.commit === null ? age : `${age} · commit ${shortCommit(column.commit)}`;
 }
 
+/** Returns the line under the options: every repository is on the page, or the others that are not. */
+function offLine(off: number, others: readonly RepositoryColumn[]): string | null {
+  if (off === 0) return "Every repository in this config is on the page.";
+  if (others.length === 0) return null;
+  const one = others.length === 1;
+  return `${others.length} more ${one ? "repository" : "repositories"} in this config ${one ? "is" : "are"} not on the page: ${others.map((column) => column.name).join(", ")}.`;
+}
+
 /** A button that opens a panel under it, which Escape or a click outside the two closes. */
 function Popover({
   label,
@@ -39,16 +47,19 @@ function Popover({
   useEffect(() => {
     if (!open) return;
     const outside = (event: MouseEvent) => {
-      if (box.current !== null && !box.current.contains(event.target as Node)) setOpen(false);
+      const target = event.target;
+      if (box.current !== null && target instanceof Node && !box.current.contains(target)) {
+        setOpen(false);
+      }
     };
-    const escape = (event: KeyboardEvent) => {
+    const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
     };
     window.addEventListener("mousedown", outside);
-    window.addEventListener("keydown", escape);
+    window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("mousedown", outside);
-      window.removeEventListener("keydown", escape);
+      window.removeEventListener("keydown", onKey);
     };
   }, [open, setOpen]);
   return (
@@ -133,13 +144,7 @@ export function AddRepository({
           ))}
         </div>
       )}
-      <div className="cs-cap">
-        {off.length === 0
-          ? "Every repository in this config is on the page."
-          : others.length === 0
-            ? null
-            : `${others.length} more ${others.length === 1 ? "repository" : "repositories"} in this config ${others.length === 1 ? "is" : "are"} not on the page: ${others.map((column) => column.name).join(", ")}.`}
-      </div>
+      <div className="cs-cap">{offLine(off.length, others)}</div>
       <div className="cs-cap">{stored.keptNote}</div>
     </Popover>
   );

@@ -375,7 +375,14 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
               aria-pressed={on}
               onClick={() => change({ tile: on ? "all" : tile.key })}
             >
-              <span>{tile.label}</span>
+              {tile.key === "written" ? (
+                <span>
+                  <span className="cs-wide-only">{tile.label}</span>
+                  <span className="cs-narrow-only">Written</span>
+                </span>
+              ) : (
+                <span>{tile.label}</span>
+              )}
               <span className="cs-row">
                 <span className="cs-big">{tile.count}</span>
                 {tile.caption === undefined ? (

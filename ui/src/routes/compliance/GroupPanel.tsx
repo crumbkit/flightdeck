@@ -24,6 +24,23 @@ function decides(state: Cell["state"], count: number): string {
   }
 }
 
+/** The line beside the panel's chip, such as "1 of 2 members that reach flare fails". */
+function summaryLine(
+  written: boolean,
+  reaching: number,
+  deciding: number,
+  short: string,
+  state: Cell["state"],
+): string {
+  if (written)
+    return `${reaching} written ${reaching === 1 ? "rule reaches" : "rules reach"} ${short}`;
+  if (deciding === reaching) {
+    const who = reaching === 1 ? "The one member" : `All ${reaching} members`;
+    return `${who} that reach ${short} ${decides(state, reaching)}`;
+  }
+  return `${deciding} of ${reaching} members that reach ${short} ${decides(state, deciding)}`;
+}
+
 /** The panel of `row`'s cell in `repository`, the column at `index`. */
 export function GroupPanel({
   row,
@@ -53,11 +70,7 @@ export function GroupPanel({
     );
   const away = joined.members.filter((id) => !cell.reaching.includes(id));
   const written = cell.state === "written";
-  const summary = written
-    ? `${reaching.length} written ${reaching.length === 1 ? "rule reaches" : "rules reach"} ${short}`
-    : cell.deciding.length === reaching.length
-      ? `${reaching.length === 1 ? "The one member" : `All ${reaching.length} members`} that reach ${short} ${decides(cell.state, reaching.length)}`
-      : `${cell.deciding.length} of ${reaching.length} members that reach ${short} ${decides(cell.state, cell.deciding.length)}`;
+  const summary = summaryLine(written, reaching.length, cell.deciding.length, short, cell.state);
   return (
     <section className="cs-card cs-panel" aria-label={`${joined.title} for ${repository}`}>
       <div className="cs-head cs-top-align">

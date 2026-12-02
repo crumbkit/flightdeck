@@ -616,7 +616,7 @@ dl.cs-key dd {
   --hidden-row: light-dark(oklch(98% 0.003 240), oklch(16% 0.01 240));
   --pop-border: light-dark(oklch(80% 0.012 240), oklch(34% 0.012 240));
 }
-.cs-mx tr.cs-orgs td {
+.cs-mx tr.cs-orgs > * {
   padding: 0 0 2px;
   border-bottom: 0;
 }
@@ -637,6 +637,11 @@ dl.cs-key dd {
 }
 .cs-kind-head {
   width: 150px;
+}
+/* Artboard 66 draws the grouped matrix's repository columns 96 px wide. */
+.cs-mx.cs-grouped th.cs-r,
+.cs-mx.cs-grouped td.cs-r {
+  width: 96px;
 }
 .cs-ids {
   display: block;
@@ -663,9 +668,13 @@ dl.cs-key dd {
   cursor: pointer;
   opacity: 0;
 }
-.cs-mx th:hover .cs-x,
-.cs-mx th:focus-within .cs-x,
-.cs-x[aria-expanded="true"] {
+.cs-hcell > .cs-x {
+  display: none;
+}
+.cs-mx th:hover .cs-hcell > .cs-x,
+.cs-mx th:focus-within .cs-hcell > .cs-x,
+.cs-mx th .cs-hcell > .cs-x[aria-expanded="true"] {
+  display: inline-block;
   opacity: 1;
 }
 .cs-menu {
@@ -685,8 +694,8 @@ dl.cs-key dd {
   text-align: left;
   font-weight: 400;
 }
-.cs-menu button,
-.cs-menu a {
+.cs-mx th .cs-menu button,
+.cs-mx th .cs-menu a {
   height: 34px;
   border: 0;
   background: transparent;
@@ -699,15 +708,19 @@ dl.cs-key dd {
   align-items: center;
   cursor: pointer;
 }
-.cs-menu button:hover,
-.cs-menu a:hover,
-.cs-menu button:focus-visible {
+.cs-mx th .cs-menu button:hover,
+.cs-mx th .cs-menu a:hover,
+.cs-mx th .cs-menu button:focus-visible {
   background: var(--option);
   text-decoration: none;
 }
-.cs-mx .cs-menu .cs-cap {
+.cs-mx th .cs-menu .cs-cap {
   padding: 4px 10px 2px;
   margin: 0;
+}
+.cs-mx th.cs-r .cs-hcell > a {
+  font-family: var(--sans);
+  font-size: 13px;
 }
 .cs-mx th.cs-added,
 .cs-mx td.cs-added {
@@ -821,7 +834,7 @@ a.cs-btn:hover {
 .cs-opt.cs-hi {
   background: var(--option);
 }
-.cs-opt > div {
+.cs-pop .cs-opt > div {
   min-width: 0;
 }
 .cs-check {
@@ -837,7 +850,7 @@ a.cs-btn:hover {
   margin: 0;
   accent-color: var(--primary);
 }
-.cs-check .cs-cap {
+.cs-pop label.cs-check .cs-cap {
   margin-left: auto;
 }
 .cs-foot {
@@ -859,7 +872,7 @@ a.cs-btn:hover {
   padding: 8px 12px;
   font-size: 13px;
 }
-.cs-mx tr.cs-hid td {
+.cs-mx tr.cs-hid td.cs-hid-cell {
   background: var(--hidden-row);
   font-size: 12px;
   color: var(--muted-foreground);
@@ -918,6 +931,9 @@ a.cs-btn:hover {
 .cs-narrow-only {
   display: none;
 }
+.cs-mx td.cs-r .cs-vals-narrow {
+  display: none;
+}
 @media (max-width: 900px) {
   .cs-side {
     grid-template-columns: minmax(0, 1fr);
@@ -927,11 +943,29 @@ a.cs-btn:hover {
    columns without their chips, the matrix drops its checker column and the
    members' names, and each control is 44 px tall. */
 @media (max-width: 600px) {
+  .cs-page {
+    min-width: 0;
+  }
+  .cs-main {
+    padding: 16px;
+  }
+  .cs-top {
+    flex-wrap: wrap;
+  }
+  .cs-cols2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .cs-wide-only {
     display: none;
   }
   .cs-narrow-only {
     display: inline;
+  }
+  .cs-mx td.cs-r .cs-vals-wide {
+    display: none;
+  }
+  .cs-mx td.cs-r .cs-vals-narrow {
+    display: block;
   }
   .cs-controls {
     flex-direction: column;
@@ -939,6 +973,9 @@ a.cs-btn:hover {
   }
   .cs-controls .cs-seg {
     display: flex;
+  }
+  .cs-controls .cs-seg.cs-wide-only {
+    display: none;
   }
   .cs-controls .cs-seg button {
     flex: 1;
@@ -955,6 +992,13 @@ a.cs-btn:hover {
   .cs-tile .cs-chip,
   .cs-tile.cs-muted {
     display: none;
+  }
+  .cs-tile {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+  .cs-tile .cs-big {
+    font-size: 19px;
   }
   .cs-mx .cs-kind,
   .cs-mx .cs-kind-head,

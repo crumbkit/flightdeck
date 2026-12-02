@@ -122,12 +122,8 @@ function matrixCell(name: string, row: Row, cell: Cell, column: RepositoryColumn
   // keeps its caption, a failing pin or budget in the failing colour.
   const failed = cell.state === "failing" && (cell.result === "over" || cell.result === "behind");
   const value = cell.state === "current" ? memberValue(row, cell, false) : null;
-  const values =
-    caption === null
-      ? value === null
-        ? []
-        : [value]
-      : [{ text: caption, bad: finding !== null || failed }];
+  const shown = value === null ? [] : [value];
+  const values = caption === null ? shown : [{ text: caption, bad: finding !== null || failed }];
   const said = values.map((each) => each.text).join(", ");
   return {
     repository: column.name,
@@ -261,7 +257,9 @@ function joinedRow(document: ComplianceDocument, joined: JoinedRow): MatrixRow {
 }
 
 /**
- * Returns every row of the matrix, in the document's order of sections. The
+ * Returns every row of the matrix, in the document's order of sections.
+ * Joined rows come first in their section, in the config's order, as
+ * artboard 66 lists Toolchains above Documentation budgets. The other
  * measured rules list the worst first, as artboard 54 lists its failing
  * rules above its stale ones and those above the current ones, and keep the
  * document's order between rows of one state. Each joined row in the
@@ -277,13 +275,15 @@ export function matrixRows(
   const drawn = new Set(joins.flatMap((each) => each.members));
   const own = document.rows.filter((row) => !(row.source === "imposed" && drawn.has(row.id)));
   const suites = own.filter((row) => row.section === "suite");
-  const rules = (section: Section) => [
-    ...joins.filter((each) => each.section === section).map((each) => joinedRow(document, each)),
-    ...own.filter((row) => row.section === section).map((row) => ruleRow(document, row)),
-  ];
-  const measured = rules("measured");
+  const joinedIn = (section: Section) =>
+    joins.filter((each) => each.section === section).map((each) => joinedRow(document, each));
+  const ownIn = (section: Section) =>
+    own.filter((row) => row.section === section).map((row) => ruleRow(document, row));
+  const rules = (section: Section) => [...joinedIn(section), ...ownIn(section)];
+  const measured = ownIn("measured");
   const ranks = new Map(measured.map((row) => [row.key, worstRank(row)]));
   return [
+    ...joinedIn("measured"),
     ...measured.sort((a, b) => (ranks.get(a.key) ?? 0) - (ranks.get(b.key) ?? 0)),
     ...rules("zero"),
     ...joins.filter((each) => each.section === "suite").map((each) => joinedRow(document, each)),

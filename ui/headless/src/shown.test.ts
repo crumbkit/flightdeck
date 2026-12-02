@@ -21,7 +21,7 @@ describe("the shared-rules filter over the shown repositories (artboard 69)", ()
     expect(layout.single.map((item) => item.key)).toContain("/rules/app/handlers repository");
     expect(layout.single.find((item) => item.key === "/rules/app/handlers repository")).toEqual({
       key: "/rules/app/handlers repository",
-      name: "/rules/app/handlers",
+      name: "Keep the app's handlers in src",
       repository: "owner/app",
       word: "written",
     });

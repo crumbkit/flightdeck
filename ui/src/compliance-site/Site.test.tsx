@@ -425,7 +425,9 @@ describe("a document with a refused report and an unknown checker", () => {
     const head = within(matrix()).getByRole("link", { name: /^legacy-cron, invalid report/ });
     expect(head).toHaveTextContent("legacy-cron");
     const card = screen.getByRole("region", { name: /Rules and checks by repository/ });
-    expect(card).toHaveTextContent(/legacy-cron: the newest report could not be read \(flightdeck::compliance::invalid_report/);
+    expect(card).toHaveTextContent(
+      /legacy-cron: the newest report could not be read \(flightdeck::compliance::invalid_report/,
+    );
     const missing = screen.getByRole("region", { name: /Repositories without a current report/ });
     expect(missing).toHaveTextContent("flightdeck::compliance::invalid_report");
     const row = within(matrix())
