@@ -1,16 +1,20 @@
+import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
 import type { ComplianceSource } from "@crumbkit/flightdeck-headless/source";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  withBoardColumn,
+  withFailedBoardFetch,
+  withJoined,
+} from "../../headless/src/testDocuments.ts";
 import { GROUPED_SET, groupedSampleJson, OTHERS } from "../../tests/fixtures/compliance/grouped.ts";
-import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
-import { withJoined } from "../../headless/src/testDocuments.ts";
 import {
   BOARD_COLUMN,
-  boardSampleJson,
-  failedBoardSampleJson,
+  boardJson,
   REFUSAL_CODE,
   refusedSampleJson,
+  sampleDocument,
   sampleJson,
   trialSampleJson,
 } from "../../tests/fixtures/compliance/sample.ts";
@@ -1038,9 +1042,8 @@ describe("the lists over the repositories the reader keeps", () => {
 });
 
 describe("a grouped Compliance page with the board's own column", () => {
-  /** Returns `json` with its first two counted rows in one group, joined as the build joins a `one_row` group. */
-  function grouped(json: unknown): unknown {
-    const { data, ...rest } = json as { readonly data: ComplianceDocument };
+  /** Returns `data` as compliance.json holds it, with its first two counted rows in one group, joined as the build joins a `one_row` group. */
+  function grouped(data: ComplianceDocument): unknown {
     const group = "/rules/groups/sample";
     let left = 2;
     const rows = data.rows.map((row) => {
@@ -1049,8 +1052,7 @@ describe("a grouped Compliance page with the board's own column", () => {
       left -= 1;
       return { ...row, groups: [group] };
     });
-    const document = withJoined([{ group, title: "Sample", by: "one_row" }], { ...data, rows });
-    return { ...rest, data: document };
+    return boardJson(withJoined([{ group, title: "Sample", by: "one_row" }], { ...data, rows }));
   }
 
   /** Returns the matrix card's sentences that say a column's report is missing or unreadable. */
@@ -1062,7 +1064,7 @@ describe("a grouped Compliance page with the board's own column", () => {
   }
 
   it("says the refused board's sentence once, without a degraded line under its repository name", async () => {
-    await drawAt("#/", grouped(failedBoardSampleJson()));
+    await drawAt("#/", grouped(withFailedBoardFetch(BOARD_COLUMN, sampleDocument())));
     const board = reportSentences().filter(
       (each) => each.includes("This board") || each.includes(BOARD_COLUMN),
     );
@@ -1073,7 +1075,7 @@ describe("a grouped Compliance page with the board's own column", () => {
   });
 
   it("draws the refused board's kept cells with artboard 65's chip of each cell's word", async () => {
-    await drawAt("#/", grouped(failedBoardSampleJson()));
+    await drawAt("#/", grouped(withFailedBoardFetch(BOARD_COLUMN, sampleDocument())));
     const chips = [...matrix().querySelectorAll("td.cs-boardcol .cs-chip")];
     expect(chips.length).toBeGreaterThan(0);
     for (const chip of chips) {
@@ -1083,7 +1085,7 @@ describe("a grouped Compliance page with the board's own column", () => {
   });
 
   it("says nothing about a board whose report was read", async () => {
-    await drawAt("#/", grouped(boardSampleJson()));
+    await drawAt("#/", grouped(withBoardColumn(BOARD_COLUMN, sampleDocument())));
     expect(
       reportSentences().filter(
         (each) => each.includes("This board") || each.includes(BOARD_COLUMN),

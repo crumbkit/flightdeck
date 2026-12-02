@@ -179,7 +179,7 @@ export const BOARD_COLUMN = "billing-worker";
 export const BOARD_CONFIG = "/projects/compliance/compliance.toml";
 
 /** Returns `data` as compliance.json holds it, with the config record the build read. */
-function boardJson(data: ComplianceDocument): unknown {
+export function boardJson(data: ComplianceDocument): unknown {
   return {
     schema: sample.schema,
     failures: sample.failures,
