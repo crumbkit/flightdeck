@@ -230,6 +230,32 @@ describe("what a repository's page shows a v3 rule measured", () => {
   });
 });
 
+describe("what a repository's page shows a v3 rule whose result it cannot read", () => {
+  const unknown = { ...failing("unknown", {}), state: "not_readable" as const };
+
+  it("never says a rule passed when its result is one this build does not know", () => {
+    for (const row of [MATCH_ONLY, TREE, EXISTS, CONTAINS]) {
+      expect(measuredText(row, unknown)).toBe("not readable: a result this build does not know");
+    }
+  });
+
+  it("never says a rule passed when its result does not belong to its checker", () => {
+    const behind = { ...failing("behind", {}), state: "not_readable" as const };
+    expect(measuredText(EXISTS, behind)).toBe("not readable: result behind");
+    expect(measuredText(TREE, { ...behind, result: "missing" })).toBe(
+      "not readable: result missing",
+    );
+  });
+
+  it("still says what a within result found, beside the twins it cannot read", () => {
+    const within = { ...failing("within", {}), state: "current" as const };
+    expect(measuredText(EXISTS, within)).toBe("found");
+    expect(measuredText(CONTAINS, within)).toBe("every expression found");
+    expect(measuredText(MATCH_ONLY, within)).toBe("no match");
+    expect(measuredText(TREE, within)).toBe("every doc within its level");
+  });
+});
+
 describe("the checker words of a v3 rule", () => {
   it("names a match-only pattern, a doc tree, an exists rule and a contains rule", () => {
     expect(checkerWord(MATCH_ONLY.checker, false)).toBe("pattern · match-only");

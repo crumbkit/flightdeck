@@ -217,12 +217,32 @@ export function findingPhrase(row: Row, cell: Cell): Phrase | null {
   }
 }
 
-/** Returns what a repository's page shows a v3 rule measured, or null for a rule of another checker. */
+/** The results each v3 checker writes; any other result says nothing about what the rule found. */
+const V3_RESULTS: Readonly<Record<string, readonly string[]>> = {
+  pattern: ["within", "matched"],
+  tree: ["within", "over", "unlinked"],
+  exists: ["within", "missing"],
+  contains: ["within", "missing", "lacking"],
+};
+
+/**
+ * Returns what a repository's page shows a v3 rule measured, or null for a
+ * rule of another checker. A result its checker does not write, such as one
+ * a later Board adds, reads as not readable, so the page never says such a
+ * rule passed.
+ */
 export function findingMeasured(row: Row, cell: Cell): Phrase | null {
   const facts = cell.facts;
   if (facts === null) return null;
+  const kind = checkKind(row.checker);
+  const results = V3_RESULTS[kind];
+  if (results === undefined) return null;
+  if (cell.result === "unknown") return ["not readable: a result this build does not know"];
+  if (cell.result === null || !results.includes(cell.result)) {
+    return [`not readable: result ${cell.result ?? "none"}`];
+  }
   const count = counts(facts);
-  switch (checkKind(row.checker)) {
+  switch (kind) {
     case "pattern": {
       const first = facts.findings[0];
       if (first === undefined) return ["no match"];
