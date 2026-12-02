@@ -148,9 +148,13 @@ export function recheck(column: RepositoryColumn, next: "snapshot" | "read"): Re
   };
 }
 
-/** Returns the noun for `count` columns: "place" or "places" when the document has a board, since a board is not a repository. */
-export function placesNoun(document: ComplianceDocument, count: number): string {
-  return document.repositories.some(isBoard)
+/** Returns the noun for `count` columns: "place" or "places" when `columns`, the shown ones, hold a board, since a board is not a repository. */
+export function placesNoun(
+  document: ComplianceDocument,
+  columns: readonly number[],
+  count: number,
+): string {
+  return columns.some((index) => isBoard(document.repositories[index]))
     ? counted(count, "place")
     : counted(count, "repository", "repositories");
 }

@@ -111,6 +111,15 @@ describe("a board's own column (artboard 63)", () => {
     expect(view.headline).toContain(" places");
   });
 
+  it("calls the failing columns repositories once the reader removes the board's column", () => {
+    const shown = [0, 1, 3];
+    const view = complianceView(document, every, shown);
+    expect(view.headline).toMatch(/ in \d+ repositor(y|ies)\b/);
+    expect(view.headline).not.toContain(" place");
+    // Its twin: with the board's column shown, they are places.
+    expect(complianceView(document, every, [2, ...shown]).headline).toContain(" places");
+  });
+
   it("has no report card for a repository's column", () => {
     expect(boardReport(document, 0)).toBeNull();
   });

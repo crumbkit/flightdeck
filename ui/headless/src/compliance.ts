@@ -305,7 +305,7 @@ function headline(document: ComplianceDocument, columns: readonly number[]): str
   const board = (index: number) => isBoard(document.repositories[index]);
   const noReport = columns.filter((index) => !board(index) && unread(index)).length;
   const unreadBoards = columns.filter((index) => board(index) && unread(index)).length;
-  const where = placesNoun(document, failingIn);
+  const where = placesNoun(document, columns, failingIn);
   const parts: string[] = [];
   if (failing > 0) {
     parts.push(`${counted(failing, "check")} ${failing === 1 ? "fails" : "fail"} in ${where}`);

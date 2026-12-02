@@ -538,7 +538,11 @@ export function rulesView(document: ComplianceDocument, address: RulesAddress): 
   const repositories = counted(document.repositories.length, "repository", "repositories");
   return {
     reportsHeading: reportsHeading(document),
-    headline: `${counted(entries.length, "rule")} reach ${placesNoun(document, document.repositories.length)}, and ${failing} of them ${failing === 1 ? "fails" : "fail"}`,
+    headline: `${counted(entries.length, "rule")} reach ${placesNoun(
+      document,
+      document.repositories.map((_, index) => index),
+      document.repositories.length,
+    )}, and ${failing} of them ${failing === 1 ? "fails" : "fail"}`,
     snapshot: snapshotOf(document),
     address,
     sort,
