@@ -895,6 +895,20 @@ describe("a grouped Compliance page (artboards 66 to 74)", () => {
     window.localStorage.clear();
   });
 
+  it("copies a stored view into the address without adding a history entry", async () => {
+    const entries = window.history.length;
+    await drawGrouped(["crumbkit/jumpgate"], ["suites"]);
+    expect(window.location.hash).toBe("#/?removed=crumbkit%2Fjumpgate&hidden=suites");
+    expect(window.history.length).toBe(entries + 1);
+  });
+
+  it("keeps the view in the address beside the page's filters when a tile is pressed", async () => {
+    const user = userEvent.setup();
+    await drawGrouped(["crumbkit/jumpgate"]);
+    await user.click(screen.getByRole("button", { name: /^Failing/ }));
+    expect(window.location.hash).toBe("#/?tile=failing&removed=crumbkit%2Fjumpgate");
+  });
+
   it("sizes its repository columns by how many it draws, as artboards 66, 68, 69 and 74 do", async () => {
     const two = [...OTHERS, "board", "flightdeck", "crumbkit", "multiverse", "starmap"].map(
       (name) => `crumbkit/${name}`,

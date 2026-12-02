@@ -220,13 +220,47 @@ test("Add repository lists the config's repositories that are not on the page an
   await expect(dialog).toBeHidden();
   await expect(jumpgateHead(page)).toHaveCount(1);
   await expect(matrix(page).locator("th.cs-added")).toHaveCount(1);
-  // The reload must come after the page has stored the addition, or the
-  // next load can find no stored view and seed the default one again.
+  // The page keeps the addition in the browser for the next visit as well
+  // as in its address.
   await expect.poll(() => storedShows(page, "crumbkit/jumpgate")).toBe(true);
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(jumpgateHead(page)).toHaveCount(1);
   await page.keyboard.press("Escape");
+});
+
+test("a reload keeps an added repository from the page's address when the browser has lost its stored view", async ({
+  page,
+}) => {
+  await openGrouped(page);
+  await page.getByRole("button", { name: "+ Add repository" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a repository" });
+  await dialog.getByLabel("Repository, as owner/name").fill("jumpgate");
+  await dialog.getByRole("button", { name: "Add crumbkit/jumpgate" }).click();
+  await expect(jumpgateHead(page)).toHaveCount(1);
+  await expect(page).toHaveURL(/#\/\?removed=/);
+  expect(new URL(page.url()).hash).not.toContain("jumpgate");
+  // Chromium on Linux can drop a page's local storage across a reload when
+  // the page is opened from disk; the test drops it on purpose, and the
+  // init script then seeds the nine-repository view again.
+  await page.evaluate(() => window.localStorage.clear());
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(jumpgateHead(page)).toHaveCount(1);
+  expect(await columnNames(page)).toHaveLength(8);
+});
+
+test("a link whose view is malformed shows the stored view", async ({ page }) => {
+  await openGrouped(page, { hash: "#/?removed=%E0%A4%A&hidden=bogus" });
+  expect(await columnNames(page)).toHaveLength(7);
+  await expect(matrix(page)).not.toContainText("are hidden");
+});
+
+test("a link that names a view shows it in place of the stored view", async ({ page }) => {
+  await openGrouped(page, { hash: "#/?removed=crumbkit%2Fjumpgate&hidden=suites" });
+  expect(await columnNames(page)).toHaveLength(15);
+  expect(await columnNames(page)).not.toContain("jumpgate");
+  await expect(matrix(page)).toContainText(/Suites are hidden/);
 });
 
 test("Add repository closes on Escape and adds nothing", async ({ page }) => {
