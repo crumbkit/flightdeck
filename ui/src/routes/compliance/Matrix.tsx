@@ -16,6 +16,7 @@ import { type Filters, shownRows, shownTrialRows } from "./filters.ts";
 import { MatrixHead } from "./MatrixHead.tsx";
 import { chipClass, repositoryHash, StateChip, TrialTag } from "./parts.tsx";
 import type { StoredView } from "./stored.ts";
+import { TrialSection } from "./TrialSection.tsx";
 
 /** The cell the group panel shows: its row's key and its column's index. */
 export interface PanelPlace {
@@ -436,36 +437,18 @@ export function MatrixCard({
               ))}
             </tbody>
           )}
-          {trial === null || trialRows.length + trialWritten.length === 0 ? null : (
-            <tbody>
-              <tr className="cs-grp cs-trial">
-                <td colSpan={span}>{trial.heading}</td>
-              </tr>
-              {trialRows.map((row) => (
-                <MatrixLine key={row.key} row={row} {...line} />
-              ))}
-              {trialWritten.length === 0 ? null : (
-                <tr>
-                  <td className="cs-name" colSpan={panel === null ? 2 : 1}>
-                    <button className="cs-ghost" {...page.getTrialWrittenToggleProps()}>
-                      {page.trialWrittenOpen
-                        ? `Hide the ${counted(trialWritten.length, "written trial rule")} ▾`
-                        : `Show ${counted(trialWritten.length, "written trial rule")} ▸`}
-                    </button>
-                  </td>
-                  <td colSpan={columns.length} className="cs-cap">
-                    {trialWritten.map((row) => shortName(row.id)).join(", ")}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          )}
-          {trial === null || trialWritten.length === 0 ? null : (
-            <tbody {...page.getTrialWrittenRegionProps()}>
-              {trialWritten.map((row) => (
-                <MatrixLine key={row.key} row={row} {...line} />
-              ))}
-            </tbody>
+          {trial === null ? null : (
+            <TrialSection
+              trial={trial}
+              rows={trialRows}
+              written={trialWritten}
+              span={span}
+              nameSpan={panel === null ? 2 : 1}
+              columns={columns.length}
+              page={page}
+              line={(row) => <MatrixLine key={row.key} row={row} {...line} />}
+              grouped={grouped}
+            />
           )}
           {layout.hidden.some((each) => each.category === "trial") ? (
             <tbody>{hiddenLine("trial")}</tbody>

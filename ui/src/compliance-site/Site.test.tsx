@@ -2,6 +2,7 @@ import type { ComplianceSource } from "@crumbkit/flightdeck-headless/source";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { GROUPED_SET, groupedSampleJson, OTHERS } from "../../tests/fixtures/compliance/grouped.ts";
 import {
   REFUSAL_CODE,
   refusedSampleJson,
@@ -847,5 +848,37 @@ describe("Add repository's options (artboard 67)", () => {
     expect(within(dialog).getByText(/^Report read /).textContent).toMatch(
       /^Report read 3 h ago · commit [0-9a-f]{7}$/,
     );
+  });
+});
+
+describe("a grouped Compliance page (artboards 66 to 74)", () => {
+  /** Draws the grouped sample with `removed` stored as the reader's choice, artboard 66's nine by default. */
+  async function drawGrouped(
+    removed: readonly string[] = OTHERS.map((name) => `crumbkit/${name}`),
+    hidden: readonly string[] = [],
+  ) {
+    window.localStorage.setItem(
+      `flightdeck.compliance.view.${GROUPED_SET}`,
+      JSON.stringify({ v: 1, removed, hidden }),
+    );
+    return drawAt("#/", groupedSampleJson());
+  }
+
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("folds the In trial section into one line with its row count and Show", async () => {
+    const user = userEvent.setup();
+    await drawGrouped();
+    const line = present(matrix().querySelector<HTMLElement>("tr.cs-trial") ?? undefined);
+    expect(line.textContent).toMatch(/^In trial, warns only · \d+ rows?Show ▸$/);
+    expect(matrix().querySelector(".cs-tag-trial")).toBeNull();
+    const show = within(line).getByRole("button", { name: "Show ▸" });
+    expect(show).toHaveAttribute("aria-expanded", "false");
+    await user.click(show);
+    expect(show).toHaveAttribute("aria-expanded", "true");
+    const count = Number(/· (\d+) rows?/.exec(line.textContent ?? "")?.[1]);
+    expect(matrix().querySelectorAll("tr:has(.cs-tag-trial)")).toHaveLength(count);
   });
 });
