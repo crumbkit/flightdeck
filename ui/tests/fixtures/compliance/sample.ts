@@ -180,9 +180,15 @@ function boardJson(data: ComplianceDocument): unknown {
   };
 }
 
-/** Returns the sample with BOARD_COLUMN read from the board itself (artboard 63). */
+/** Returns the sample with BOARD_COLUMN read from the board itself on the Mac that built it (artboard 63). */
 export function boardSampleJson(): unknown {
-  return boardJson(withBoardColumn(BOARD_COLUMN, sampleDocument()));
+  const document = withBoardColumn(BOARD_COLUMN, sampleDocument());
+  return boardJson({
+    ...document,
+    repositories: document.repositories.map((column) =>
+      column.name === BOARD_COLUMN ? { ...column, fetched_here: "mac" as const } : column,
+    ),
+  });
 }
 
 /** Returns the sample with BOARD_COLUMN a board that no rule or suite reaches (artboard 64). */

@@ -3,6 +3,7 @@
 // selects with its detail, the phone's single list and the legend of states.
 import { counted } from "@crumbkit/ui/a11y";
 import { defineAddress, id } from "@crumbkit/ui/address";
+import { recheck } from "./board.ts";
 import { measuredPhrase, measuredText } from "./cells.ts";
 import { runLabel } from "./compliance.ts";
 import {
@@ -247,7 +248,6 @@ function detail(column: RepositoryColumn, reached: Reached): Detail {
   const commit = column.commit === null ? null : shortCommit(column.commit);
   const run = column.source_run === null ? "" : `, in run #${column.source_run.run_number}`;
   add("Measured at", commit === null ? null : phrase(mono(commit), run));
-  const short = shortName(column.name);
   const unit = checkerField(row.checker, "unit");
   return {
     key: line(column, reached).key,
@@ -258,10 +258,7 @@ function detail(column: RepositoryColumn, reached: Reached): Detail {
     over: cell.facts?.over ?? [],
     overHeader: unit === null ? "Used" : `${unit.charAt(0).toUpperCase()}${unit.slice(1)}`,
     behind: cell.facts?.behind ?? [],
-    recheck: {
-      argv: ["board", "rules", "report", "--path", `/repos/${short}`],
-      hint: `Run it in a checkout of ${short}, or re-run the controls job on main. The next snapshot shows the new report.`,
-    },
+    recheck: recheck(column, "snapshot"),
   };
 }
 

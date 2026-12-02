@@ -5,7 +5,7 @@ use tempfile::TempDir;
 
 use super::report;
 use crate::compliance::config::{Config, RepositoryName, Source};
-use crate::compliance::fetch::{BOARD_FAILED, FetchState, Place};
+use crate::compliance::fetch::{BOARD_FAILED, FetchState, Place, Sources};
 use crate::spawn::{Program, ReportLimits};
 
 /// Writes a shell script named `board` that runs `body`, and returns its
@@ -42,12 +42,17 @@ fn fetch(
     let name = RepositoryName::parse("owner/home").unwrap();
     std::fs::create_dir_all(reports.join("owner")).unwrap();
     std::fs::write(reports.join("owner/home.json"), "old report\n").unwrap();
+    let program = Program::new(board);
     report(
         &Place::new(reports, &name),
         &name,
         &source(),
-        reports,
-        Some(&Program::new(board)),
+        &Sources {
+            base: reports,
+            gh: None,
+            board: Some(&program),
+            host: Some("here"),
+        },
         "2026-12-02T06:00:00Z",
         limits,
     )

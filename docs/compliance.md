@@ -41,8 +41,9 @@
     `/`, fails the whole config with `flightdeck::compliance::config_invalid`
     and the repository's line, so the build fails too.
   - On success, when the output is a JSON object whose `$type` starts with
-    `rules/report/`, it writes the report and removes any record beside
-    it, and the row reads `reported`.
+    `rules/report/`, it writes the report and a
+    `flightdeck/compliance-board-fetch/v1` record beside it with no code
+    and the name of the machine it ran on, and the row reads `reported`.
   - On any failure it keeps the older report and writes a
     `flightdeck/compliance-board-fetch/v1` record beside it, with the code
     and the time. A Board that does not start fails the row with
@@ -79,9 +80,13 @@
   - `compliance build --rules-branch <NAME>` writes the imposed set's
     branch as `imposed.branch`.
   - A board source's column has `place: "board"` and its `board_path`.
-    A board-fetch record gives it `fetch_failure`, with the code, the time
-    and the kept report's time as `report_generated`, and its cells read `no_report`
-    where the kept report holds the rule. The document names a board config in `config`.
+    A board-fetch record with a code gives it `fetch_failure`, with the
+    code, the time and the kept report's time as `report_generated`, and
+    its cells read `no_report` where the kept report holds the rule. A
+    record with no code whose machine is the build's gives it
+    `fetched_here`, `mac` or `other`; the build reads the machine's name
+    with `uname` on Unix only. The document names a board config in
+    `config`.
   - A build with no fetch records writes no `newest_run`, `report_run`,
     `commits_since` or `commits_since_code`. It writes `every_hours`,
     `imposed.branch` and `paths` only when the config, the
@@ -201,8 +206,13 @@
   label "this board" and a `board · /` tag. A card at the top of the right
   column names the board's report and the command that writes it. A
   refused fetch gives the column's cells an amber chip and a note under
-  the matrix with Board's code. The Rules page and a repository's page
-  name the report as "Report from board · /".
+  the matrix with Board's code and the last report's day and time, such
+  as "29 Nov 03:18". The card's Read row ends "on this Mac" when the build
+  ran where the fetch did. With a board column, the headline counts the
+  places that fail, and leaves the board out of the repositories that sent
+  no report. The Rules page and a repository's page name the report as
+  "Report from board · /", and the board's own page gives
+  `board rules report --path /` as the command that checks it again.
 - Filters, the sort and the selected rule live in the address, so a reload
   or a shared link opens the same view.
 - The page follows the system's light or dark appearance.

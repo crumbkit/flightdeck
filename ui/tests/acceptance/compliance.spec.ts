@@ -630,6 +630,8 @@ test("the Compliance page with the board's own column matches draft artboard 63"
   const signedHeading = await words(normal.locator(".card .head .lab").first());
   const signedTerms = await normal.locator("dl.kv dt").allInnerTexts();
   const signedCard = await words(normal.locator(".card .lab", { hasText: "This board's report" }));
+  const signedHeadline = await words(normal.locator("h1"));
+  const signedRead = await words(normal.locator("dl.kv dd").nth(2));
   await page.goto(`${pathToFileURL(boardSample).href}#/`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const built = [];
@@ -652,6 +654,32 @@ test("the Compliance page with the board's own column matches draft artboard 63"
   const card = page.getByRole("region", { name: signedCard });
   await expect(card.locator("dt")).toHaveText(signedTerms);
   await expect(card.locator("dd").last()).toHaveText(BOARD_CONFIG);
+  // The headline counts the board with the repositories as places.
+  expect(signedHeadline).toMatch(BOARD_HEADLINE);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(BOARD_HEADLINE);
+  // The report was read on the Mac that built the page, at a day and clock.
+  expect(signedRead).toMatch(BOARD_READ);
+  await expect(card.locator("dd").nth(2)).toHaveText(BOARD_READ);
+});
+
+/** The headline of a page with a board column, which counts places. */
+const BOARD_HEADLINE = /^\d+ checks? fails? in \d+ places?\b/;
+
+/** The card's Read row when the build ran where the fetch did. */
+const BOARD_READ = /^by board rules report --path \/ on this Mac, \d{1,2} [A-Z][a-z]{2} \d\d:\d\d$/;
+
+/** A day and a clock, such as "29 Nov 03:18". */
+const DAY_CLOCK = /^\d{1,2} [A-Z][a-z]{2} \d\d:\d\d$/;
+
+test("the board's own page checks the board again with its own command", async ({ page }) => {
+  await page.goto(`${pathToFileURL(boardSample).href}#/repositories/${BOARD_COLUMN}`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator("pre.cs-code")).toHaveText("board rules report --path /");
+  await expect(page.locator("pre.cs-code + .cs-cap")).toContainText("flightdeck compliance fetch");
+  await page.goto(`${pathToFileURL(boardSample).href}#/repositories/data-pipeline`);
+  await expect(page.locator("pre.cs-code")).toHaveText(
+    "board rules report --path /repos/data-pipeline",
+  );
 });
 
 test("the Compliance page with a board that no rule reaches draws draft artboard 64's caption and dashes", async ({
@@ -707,6 +735,10 @@ test("the Compliance page with a board whose report Board refused draws draft ar
     degraded.locator(".chip.state.amber", { hasText: /^no report$/ }),
   );
   await expect(degraded.getByText(REFUSED_BOARD)).toHaveCount(1);
+  const signedTime = REFUSED_BOARD.exec(
+    ((await degraded.getByText(REFUSED_BOARD).textContent()) ?? "").replace(/\s+/g, " ").trim(),
+  )?.[2];
+  expect(signedTime).toMatch(DAY_CLOCK);
   await page.goto(`${pathToFileURL(failedBoardSample).href}#/`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const chip = page.locator("td.cs-boardcol .cs-chip", { hasText: /^no report$/ });
@@ -714,6 +746,15 @@ test("the Compliance page with a board whose report Board refused draws draft ar
   expect(await trialLivery(chip)).toEqual(signedChip);
   await expect(page.getByText(REFUSED_BOARD)).toHaveCount(1);
   await expect(page.getByText(REFUSED_BOARD)).toContainText("board::query::timeout");
+  const builtTime = REFUSED_BOARD.exec(
+    (await page.getByText(REFUSED_BOARD).textContent()) ?? "",
+  )?.[2];
+  expect(builtTime).toMatch(DAY_CLOCK);
+  // The headline does not call the board a repository that sent no report.
+  await expect(page.getByRole("heading", { level: 1 })).not.toContainText(
+    /\b2 repositories sent no report/,
+  );
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(BOARD_HEADLINE);
 });
 
 test("the Compliance page with the board's own column passes axe", async ({ page }) => {

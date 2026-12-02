@@ -208,13 +208,21 @@ function headline(document: ComplianceDocument): string {
   const failing = document.counts.failing;
   if (failing === 0 && hasTrial(document)) return trialHeadline(document);
   const stale = document.counts.stale;
-  const noReport = document.reports.no_report + document.reports.invalid_report;
+  // A board's own report is not a repository's, so the board's column
+  // makes the failing ones "places", and its missing report is said under
+  // the matrix (artboards 63 and 65).
+  const boards = document.repositories.some(isBoard);
+  const noReport = document.repositories.filter(
+    (column) =>
+      !isBoard(column) && (column.report === "no_report" || column.report === "invalid_report"),
+  ).length;
   const failingIn = document.repositories.filter((column) => column.counts.failing > 0).length;
+  const where = boards
+    ? counted(failingIn, "place")
+    : counted(failingIn, "repository", "repositories");
   const parts: string[] = [];
   if (failing > 0) {
-    parts.push(
-      `${counted(failing, "check")} ${failing === 1 ? "fails" : "fail"} in ${counted(failingIn, "repository", "repositories")}`,
-    );
+    parts.push(`${counted(failing, "check")} ${failing === 1 ? "fails" : "fail"} in ${where}`);
   }
   if (stale > 0) parts.push(`${stale} ${stale === 1 ? "is" : "are"} stale`);
   if (noReport > 0) {

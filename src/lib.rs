@@ -166,6 +166,7 @@ fn compliance_build(
         build_url: args.build_url.clone(),
         rules_commit: args.rules_commit.clone(),
         rules_branch: args.rules_branch.clone(),
+        host: compliance::host_name(),
     };
     let mut document = compliance::build(&request)?;
     let mut notes: Vec<String> = document.warning_lines();
@@ -205,6 +206,7 @@ fn compliance_fetch(
         reports: args.reports.clone(),
         gh: spawn::Program::at_launch("gh", launch.as_deref(), environment.path()),
         fetched_at: jiff::Timestamp::now(),
+        host: compliance::host_name(),
     };
     let result = compliance::fetch(&request);
     crumbkit::finish(run, compliance::fetch::COMPLIANCE_FETCH, result)

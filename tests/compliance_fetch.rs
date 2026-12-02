@@ -742,10 +742,13 @@ fn a_board_source_runs_rules_report_on_its_board_with_stdin_closed_and_writes_th
         home_report(),
         "the report is written unchanged"
     );
+    let record = place.json("owner/home.fetch.json");
+    assert_eq!(record["schema"], "flightdeck/compliance-board-fetch/v1");
     assert!(
-        !place.report("owner/home.fetch.json").exists(),
-        "a report that was read leaves no record of a failure"
+        record.get("code").is_none(),
+        "a report that was read leaves no record of a failure: {record}"
     );
+    assert!(record["host"].is_string(), "{record}");
     assert_eq!(
         place.board_log(),
         format!(
@@ -894,6 +897,10 @@ fn a_config_record_in_the_board_configures_the_fetch_and_the_build() {
     let home = column(&document, "owner/home");
     assert_eq!(home["place"], "board");
     assert_eq!(home["report"], "current");
+    assert!(
+        home["fetched_here"].is_string(),
+        "the build ran where the fetch did: {home}"
+    );
 }
 
 #[test]

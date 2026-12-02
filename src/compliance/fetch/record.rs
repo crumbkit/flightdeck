@@ -68,8 +68,9 @@ pub struct FetchRecord {
     pub commits_since_code: Option<String>,
 }
 
-/// A board fetch that Board refused, or whose report flightdeck could not
-/// take, written beside the report it kept.
+/// A board fetch, written beside the report: one that read the report, or
+/// one that Board refused or whose report flightdeck could not take, beside
+/// the report it kept.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[schemars(title = "flightdeck/compliance-board-fetch/v1")]
 pub struct BoardFetchRecord {
@@ -82,8 +83,14 @@ pub struct BoardFetchRecord {
     /// The board path the report covers, such as `/`.
     pub path: String,
     /// Board's code, such as `board::query::timeout`, or flightdeck's own,
-    /// such as `flightdeck::output::over_budget`.
-    pub code: String,
+    /// such as `flightdeck::output::over_budget`; left out when the fetch
+    /// read the report.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    /// The name of the machine the fetch ran on, which the build compares
+    /// with its own; left out when it could not be read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host: Option<String>,
 }
 
 /// A record beside a report: of GitHub runs, or of a refused board report.
@@ -93,6 +100,8 @@ pub(crate) enum Record {
     Runs(Box<FetchRecord>),
     /// Board refused the newest report of a board source.
     BoardRefused(BoardFetchRecord),
+    /// The fetch read the newest report of a board source.
+    BoardReported(BoardFetchRecord),
 }
 
 impl From<FetchRecord> for Record {
@@ -103,7 +112,11 @@ impl From<FetchRecord> for Record {
 
 impl From<BoardFetchRecord> for Record {
     fn from(record: BoardFetchRecord) -> Self {
-        Self::BoardRefused(record)
+        if record.code.is_some() {
+            Self::BoardRefused(record)
+        } else {
+            Self::BoardReported(record)
+        }
     }
 }
 
@@ -177,7 +190,7 @@ pub(crate) fn parse(bytes: &[u8], expected: &str) -> Result<Record, Unread> {
     let record = if head.and_then(|head| head.schema).as_deref() == Some(BOARD_SCHEMA) {
         let record: BoardFetchRecord = typed(bytes)?;
         check_repository(&record.repository, expected)?;
-        Record::BoardRefused(record)
+        Record::from(record)
     } else {
         Record::Runs(Box::new(parse_runs(bytes, expected)?))
     };

@@ -175,6 +175,10 @@ export const FetchFailureSchema = z.object({
   report_generated: z.string().nullable(),
 });
 
+/** The kind of machine that both read a board's report and built the
+ * document, which the page names as "this Mac" or "this machine". */
+export const MachineSchema = z.enum(["mac", "other"]);
+
 /** Where a column's report comes from. */
 export const PlaceSchema = z.enum(["repository", "board"]);
 
@@ -212,6 +216,7 @@ export const RepositoryColumnSchema = z.object({
   drift: DriftSchema.nullable(),
   every_hours: z.number().int().nonnegative().nullable().optional(),
   fetch_failure: FetchFailureSchema.nullable().optional(),
+  fetched_here: MachineSchema.nullable().optional(),
   field: z.string().nullable(),
   generated: z.string().nullable(),
   group: z.string().nullable(),

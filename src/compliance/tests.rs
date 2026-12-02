@@ -1616,8 +1616,61 @@ fn board_refused(code: &str) -> BoardFetchRecord {
         repository: "owner/ci".to_owned(),
         fetched_at: "2026-11-29T03:18:00Z".to_owned(),
         path: "/".to_owned(),
-        code: code.to_owned(),
+        code: Some(code.to_owned()),
+        host: Some("here".to_owned()),
     }
+}
+
+/// The record of a board fetch of owner/ci that read its report on the
+/// machine named `host`.
+fn board_reported(host: &str) -> BoardFetchRecord {
+    BoardFetchRecord {
+        code: None,
+        host: Some(host.to_owned()),
+        ..board_refused("unused")
+    }
+}
+
+/// The fixture reports with owner/ci's report read beside `record`, built
+/// on the machine named `here`.
+fn board_built_on(record: BoardFetchRecord) -> ComplianceDocument {
+    document::build(
+        &board_config(None),
+        &[
+            read(&value(APP)).into(),
+            read(&value(API)).into(),
+            Read {
+                report: read(&value(CI)),
+                fetch: Ok(Some(record.into())),
+            },
+            missing().into(),
+        ],
+        &Inputs {
+            host: Some("here".to_owned()),
+            ..at_hours(1)
+        },
+    )
+}
+
+#[test]
+fn a_board_report_fetched_on_the_machine_that_builds_says_so_and_reads_current() {
+    let document = board_built_on(board_reported("here"));
+    let column = &document.repositories[2];
+    assert!(column.fetched_here.is_some());
+    assert_eq!(column.report, ReportState::Current);
+    assert_eq!(column.fetch_failure, None);
+}
+
+#[test]
+fn a_board_report_fetched_on_another_machine_or_refused_does_not_say_it_was_fetched_here() {
+    assert_eq!(
+        board_built_on(board_reported("elsewhere")).repositories[2].fetched_here,
+        None
+    );
+    assert_eq!(
+        board_built_on(board_refused("board::query::timeout")).repositories[2].fetched_here,
+        None
+    );
 }
 
 #[test]

@@ -7,7 +7,7 @@
 
 import { counted } from "@crumbkit/ui/a11y";
 import type { ComplianceDocument, RepositoryColumn } from "./document.ts";
-import { mono, type Phrase, phrase, shortCommit, shortMoment } from "./words.ts";
+import { dayClock, mono, type Phrase, phrase, shortCommit, shortName } from "./words.ts";
 
 /** The words that head a board's column and name it in the lists. */
 export const THIS_BOARD = "this board";
@@ -75,12 +75,15 @@ export function boardReport(document: ComplianceDocument, index: number): BoardR
     rows.push({ term: "Commit", phrase: [mono(`${shortCommit(column.commit)}${dirty}`)] });
   }
   const generated = column.generated ?? column.fetch_failure?.report_generated ?? null;
+  const here = column.fetched_here ?? null;
+  const where = here === null ? "" : ` on ${here === "mac" ? "this Mac" : "this machine"}`;
   rows.push({
     term: "Read",
     phrase: phrase(
       "by ",
       mono(reportCommand(path)),
-      generated === null ? "" : `, ${shortMoment(generated)}`,
+      where,
+      generated === null ? "" : `, ${dayClock(generated)}`,
     ),
   });
   const config = document.config ?? null;
@@ -102,10 +105,36 @@ export function boardNote(document: ComplianceDocument, index: number): Phrase |
     const last =
       failure.report_generated === null
         ? " It has no earlier report."
-        : ` Its last report is from ${shortMoment(failure.report_generated)}.`;
+        : ` Its last report is from ${dayClock(failure.report_generated)}.`;
     return phrase("This board's report could not be read: ", mono(failure.code), `.${last}`);
   }
   const read = column.report === "current" || column.report === "stale";
   const reached = document.rows.some((row) => (row.cells[index]?.state ?? "absent") !== "absent");
   return read && !reached ? ["No rule or compliance suite names a path in this board."] : null;
+}
+
+/** How to check a column's report again: the command and what to do with it. */
+export interface Recheck {
+  readonly argv: readonly string[];
+  readonly hint: string;
+}
+
+/**
+ * Returns how to check `column`'s report again: for a board, its own
+ * `board rules report` and the fetch that reads it; for a repository, the
+ * report of its checkout and its controls job. `next` names what shows
+ * the new report, "snapshot" or "read".
+ */
+export function recheck(column: RepositoryColumn, next: "snapshot" | "read"): Recheck {
+  if (isBoard(column)) {
+    return {
+      argv: ["board", "rules", "report", "--path", column.board_path ?? "/"],
+      hint: `Run it in the board, then run flightdeck compliance fetch and build again. The next ${next} shows the new report.`,
+    };
+  }
+  const short = shortName(column.name);
+  return {
+    argv: ["board", "rules", "report", "--path", `/repos/${short}`],
+    hint: `Run it in a checkout of ${short}, or re-run the controls job on main. The next ${next} shows the new report.`,
+  };
 }

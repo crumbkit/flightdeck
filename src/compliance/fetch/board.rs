@@ -6,8 +6,8 @@ use std::path::Path;
 
 use super::record::{self, BoardFetchRecord};
 use super::{
-    BOARD_FAILED, Failed, FetchRow, FetchState, OVER_BUDGET, Place, SOURCE_INVALID, last_line,
-    remove, write_file,
+    BOARD_FAILED, Failed, FetchRow, FetchState, OVER_BUDGET, Place, SOURCE_INVALID, Sources,
+    last_line, remove, write_file,
 };
 use crate::compliance::NO_BOARD;
 use crate::compliance::config::{RepositoryName, Source};
@@ -28,41 +28,53 @@ const CODE_LINE: &str = "code:";
 const REPORT_TYPE: &str = "rules/report/";
 
 /// Runs the board source's report within `limits` and writes it into
-/// `place`, or writes a record of why there is none beside the old report,
-/// which it keeps. When that record cannot be written, it removes the old
-/// report too, so the build reads no report rather than a current one.
+/// `place`, with a record beside it that names the machine it ran on. When
+/// there is no report, the record says why and the old report is kept;
+/// when that record cannot be written, the old report is removed too, so
+/// the build reads no report rather than a current one.
 pub(super) fn report(
     place: &Place,
     name: &RepositoryName,
     source: &Source,
-    base: &Path,
-    board: Option<&Program>,
+    sources: &Sources<'_>,
     fetched_at: &str,
     limits: ReportLimits,
 ) -> Result<FetchRow, Failed> {
     let text = source.path.as_deref().unwrap_or("/");
-    match fetch(place, source, text, base, board, limits) {
-        Ok(()) => Ok(FetchRow {
+    let record = |code: Option<String>| {
+        let record = BoardFetchRecord {
+            schema: record::BOARD_SCHEMA.to_owned(),
             repository: name.to_string(),
-            state: FetchState::Reported,
-            newest_run: None,
-            report_run: None,
-            commits_since: None,
-            code: None,
-            message: None,
-        }),
-        Err(failed) => {
-            let refused = BoardFetchRecord {
-                schema: record::BOARD_SCHEMA.to_owned(),
+            fetched_at: fetched_at.to_owned(),
+            path: text.to_owned(),
+            code,
+            host: sources.host.map(ToOwned::to_owned),
+        };
+        // serde_json fails only on a map key that is not a string, and the
+        // record's keys are all strings.
+        let mut bytes = serde_json::to_vec_pretty(&record).unwrap_or_default();
+        bytes.push(b'\n');
+        bytes
+    };
+    match fetch(place, source, text, sources, limits) {
+        Ok(()) => {
+            // A report without its record still reads current, and only
+            // loses the name of the machine that read it.
+            if write_file(&place.dir, &place.record, &record(None)).is_err() {
+                remove(&place.record)?;
+            }
+            Ok(FetchRow {
                 repository: name.to_string(),
-                fetched_at: fetched_at.to_owned(),
-                path: text.to_owned(),
-                code: failed.code.clone(),
-            };
-            // serde_json fails only on a map key that is not a string, and
-            // the record's keys are all strings.
-            let mut bytes = serde_json::to_vec_pretty(&refused).unwrap_or_default();
-            bytes.push(b'\n');
+                state: FetchState::Reported,
+                newest_run: None,
+                report_run: None,
+                commits_since: None,
+                code: None,
+                message: None,
+            })
+        }
+        Err(failed) => {
+            let bytes = record(Some(failed.code.clone()));
             let written = place
                 .create()
                 .and_then(|()| write_file(&place.dir, &place.record, &bytes));
@@ -94,8 +106,7 @@ fn fetch(
     place: &Place,
     source: &Source,
     text: &str,
-    base: &Path,
-    board: Option<&Program>,
+    sources: &Sources<'_>,
     limits: ReportLimits,
 ) -> Result<(), Failed> {
     // The config's checks refuse both before a fetch starts.
@@ -111,16 +122,15 @@ fn fetch(
     })?;
     // `./` keeps a directory that starts with `-` from reading as a flag
     // when the base is empty.
-    let base = if base.as_os_str().is_empty() {
+    let base = if sources.base.as_os_str().is_empty() {
         Path::new(".")
     } else {
-        base
+        sources.base
     };
     let at = BoardAt::Directory(base.join(directory));
-    let bytes = read(board, &at, &path, limits)?;
+    let bytes = read(sources.board, &at, &path, limits)?;
     place.create()?;
-    write_file(&place.dir, &place.report, &bytes)?;
-    remove(&place.record)
+    write_file(&place.dir, &place.report, &bytes)
 }
 
 /// Runs the report and returns what Board printed, or the row's failure.

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { boardNote, boardReport, columnOrder, matrixHeading, placeName } from "./board.ts";
 import { complianceAddress, complianceView } from "./compliance.ts";
 import { columnHeads } from "./matrix.ts";
+import { repositoryAddress, repositoryView } from "./repository.ts";
 import {
   BOARD_TIMEOUT,
   fixtureDocument,
@@ -55,7 +56,7 @@ describe("a board's own column (artboard 63)", () => {
     expect(report?.rows.map((row) => [row.term, phraseText(row.phrase)])).toEqual([
       ["Board", "owner/ci · /"],
       ["Commit", "c888e03"],
-      ["Read", "by board rules report --path /, 28 Nov 2026, 19:23 UTC"],
+      ["Read", "by board rules report --path /, 28 Nov 19:23"],
       ["Config", "/projects/flightdeck/compliance/crumbverse.toml"],
     ]);
     expect(report?.rows[2]?.phrase).toContainEqual({ mono: "board rules report --path /" });
@@ -66,8 +67,32 @@ describe("a board's own column (artboard 63)", () => {
     expect(boardReport(dirty, 2)?.rows.map((row) => [row.term, phraseText(row.phrase)])).toEqual([
       ["Board", "owner/ci · /"],
       ["Commit", "c888e03 · with uncommitted records"],
-      ["Read", "by board rules report --path /, 28 Nov 2026, 19:23 UTC"],
+      ["Read", "by board rules report --path /, 28 Nov 19:23"],
     ]);
+  });
+
+  it("says the report was read on this Mac when the build ran where the fetch did", () => {
+    const read = (fetched_here: "mac" | "other") =>
+      boardReport(withColumn("owner/ci", { fetched_here }, document), 2)?.rows.find(
+        (row) => row.term === "Read",
+      );
+    expect(phraseText(read("mac")?.phrase ?? [])).toBe(
+      "by board rules report --path / on this Mac, 28 Nov 19:23",
+    );
+    expect(phraseText(read("other")?.phrase ?? [])).toBe(
+      "by board rules report --path / on this machine, 28 Nov 19:23",
+    );
+  });
+
+  it("counts the board and the repositories as places in the headline", () => {
+    const view = complianceView(document, every);
+    expect(view.headline).toBe(
+      complianceView(fixtureDocument(), every).headline.replace(
+        / in (\d+) repositories/,
+        " in $1 places",
+      ),
+    );
+    expect(view.headline).toContain(" places");
   });
 
   it("has no report card for a repository's column", () => {
@@ -106,7 +131,7 @@ describe("a board whose report Board refused (artboard 65)", () => {
   it("names Board's code and the time of the last report", () => {
     const note = boardNote(document, 2);
     expect(note === null ? null : phraseText(note)).toBe(
-      `This board's report could not be read: ${BOARD_TIMEOUT}. Its last report is from 28 Nov 2026, 19:23 UTC.`,
+      `This board's report could not be read: ${BOARD_TIMEOUT}. Its last report is from 28 Nov 19:23.`,
     );
     expect(note).toContainEqual({ mono: BOARD_TIMEOUT });
   });
@@ -129,6 +154,18 @@ describe("a board whose report Board refused (artboard 65)", () => {
     );
   });
 
+  it("does not call the board a repository that sent no report in the headline", () => {
+    const view = complianceView(document, every);
+    const repositories = document.repositories.filter(
+      (column) =>
+        column.place !== "board" && column.report !== "current" && column.report !== "stale",
+    ).length;
+    expect(view.headline).toContain(
+      `${repositories} ${repositories === 1 ? "repository" : "repositories"} sent no report`,
+    );
+    expect(view.headline).toContain(" place");
+  });
+
   it("lists the board without a current report, with Board's code", () => {
     const view = complianceView(document, every);
     const item = view.missing.items.find((each) => each.repository === "owner/ci");
@@ -136,5 +173,28 @@ describe("a board whose report Board refused (artboard 65)", () => {
     expect(item?.detail).toBe(
       `Its report could not be read: ${BOARD_TIMEOUT}, so its rules and suites have no state.`,
     );
+  });
+});
+
+describe("a board's own page (artboard 63's board column, opened)", () => {
+  const document = withBoardColumn("owner/ci");
+
+  it("checks the board again with its own command and words", () => {
+    const view = repositoryView(document, "owner/ci", repositoryAddress.parse(""));
+    expect(view?.selected?.recheck).toEqual({
+      argv: ["board", "rules", "report", "--path", "/"],
+      hint: "Run it in the board, then run flightdeck compliance fetch and build again. The next snapshot shows the new report.",
+    });
+  });
+
+  it("keeps a repository's command and words for a repository", () => {
+    const view = repositoryView(document, "owner/api", repositoryAddress.parse(""));
+    expect(view?.selected?.recheck.argv).toEqual([
+      "board",
+      "rules",
+      "report",
+      "--path",
+      "/repos/api",
+    ]);
   });
 });

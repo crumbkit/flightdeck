@@ -43,8 +43,8 @@ use self::config::source::read_config;
 pub use self::config::source::{BoardAccess, ConfigSource};
 pub use self::document::{
     BuildRun, BuildWarning, Cell, ComplianceDocument, FetchFailure, INVALID_REPORT, ImposedSet,
-    NO_REPORT, Place, REPORTS_DISAGREE, ReportCounts, ReportState, RepositoryColumn, Row, Section,
-    SiteFiles, StateCounts,
+    Machine, NO_REPORT, Place, REPORTS_DISAGREE, ReportCounts, ReportState, RepositoryColumn, Row,
+    Section, SiteFiles, StateCounts,
 };
 pub use self::drift::Drift;
 pub use self::fetch::record::{BoardFetchRecord, FetchRecord, FetchedRun};
@@ -123,6 +123,9 @@ pub struct BuildRequest {
     pub rules_commit: Option<String>,
     /// The branch of the imposed set's repository that the build reads.
     pub rules_branch: Option<String>,
+    /// The name of the machine the build runs on, which says whether a
+    /// board's report was read on it; `None` when it cannot be read.
+    pub host: Option<String>,
 }
 
 /// Why a compliance build or fetch gave no document.
@@ -238,6 +241,31 @@ impl fmt::Display for ComplianceError {
 
 impl std::error::Error for ComplianceError {}
 
+/// Returns the name of the machine flightdeck runs on, which a board fetch
+/// records and a build compares with its own, or `None` when it cannot be
+/// read.
+///
+/// RUST-10: this reads `uname`'s node name on Unix only. On Windows it
+/// returns `None`, so a page built there never says a board's report was
+/// read on this machine; reading the computer name through the Windows
+/// API replaces this when a Windows build needs it.
+#[must_use]
+pub fn host_name() -> Option<String> {
+    #[cfg(unix)]
+    {
+        rustix::system::uname()
+            .nodename()
+            .to_str()
+            .ok()
+            .filter(|name| !name.is_empty())
+            .map(ToOwned::to_owned)
+    }
+    #[cfg(not(unix))]
+    {
+        None
+    }
+}
+
 /// Builds the compliance document that `request` asks for.
 ///
 /// # Errors
@@ -270,6 +298,7 @@ pub fn build(request: &BuildRequest) -> Result<ComplianceDocument, ComplianceErr
         rules_commit: request.rules_commit.clone(),
         rules_branch: request.rules_branch.clone(),
         config: loaded.record,
+        host: request.host.clone(),
     };
     Ok(document::build(&config, &reads, &inputs))
 }

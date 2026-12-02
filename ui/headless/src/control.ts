@@ -2,6 +2,7 @@
 // applies to, the drift of each, why the first failing repository fails and
 // how to check it again, what the rule checks, and the groups it is in.
 import { counted } from "@crumbkit/ui/a11y";
+import { recheck } from "./board.ts";
 import { failureDetail, measuredText } from "./cells.ts";
 import { CELL_STATES_WORST_FIRST, type ComplianceDocument, type Row } from "./document.ts";
 import { type DriftState, driftItems, driftState, driftsOn, driftWord } from "./drift.ts";
@@ -140,7 +141,6 @@ export function controlView(document: ComplianceDocument, rule: string): Control
     .map((column, index) => ({ column, cell: row.cells[index] }))
     .find(({ cell }) => cell?.state === "failing");
   const failingDetail = first?.cell === undefined ? null : failureDetail(row, first.cell);
-  const firstShort = first === undefined ? "" : shortName(first.column.name);
   const groups = groupEntries(document, groupsAddress.parse("")).filter((group) =>
     row.groups.includes(group.id),
   );
@@ -189,10 +189,7 @@ export function controlView(document: ComplianceDocument, rule: string): Control
             repository: first.column.name,
             word: "failing",
             detail: failingDetail,
-            recheck: {
-              argv: ["board", "rules", "report", "--path", `/repos/${firstShort}`],
-              hint: `Run it in a checkout of ${firstShort}, or re-run the controls job on main. The next read shows the new report.`,
-            },
+            recheck: recheck(first.column, "read"),
           },
     noReport,
     checks,

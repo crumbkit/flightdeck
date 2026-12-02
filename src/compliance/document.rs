@@ -57,7 +57,7 @@ use super::state::{self, CellState};
 mod board;
 
 use self::board::place;
-pub use self::board::{FetchFailure, Place};
+pub use self::board::{FetchFailure, Machine, Place};
 
 /// The code of a column whose repository has no report file.
 pub const NO_REPORT: &str = "flightdeck::compliance::no_report";
@@ -260,6 +260,10 @@ pub struct RepositoryColumn {
     /// absent otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fetch_failure: Option<FetchFailure>,
+    /// The kind of machine the board's newest report was read on, when it
+    /// is the machine that built the document; absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fetched_here: Option<Machine>,
     /// The heading the pages show it under, from the config.
     pub group: Option<String>,
     /// What the repository's report reads as.
@@ -501,6 +505,9 @@ pub(crate) struct Inputs {
     pub(crate) rules_branch: Option<String>,
     /// The board path of the config record the build read.
     pub(crate) config: Option<String>,
+    /// The name of the machine the build runs on, which a board fetch
+    /// record's `host` is compared with.
+    pub(crate) host: Option<String>,
 }
 
 /// What the build read for one repository: its report, and the fetch
@@ -552,7 +559,7 @@ impl<'a> Column<'a> {
                     message,
                 };
             }
-            Err(Unread::Missing) | Ok(None) => None,
+            Err(Unread::Missing) | Ok(None) | Ok(Some(Record::BoardReported(_))) => None,
             Ok(Some(Record::Runs(record))) => Some(record),
             Ok(Some(Record::BoardRefused(_))) => {
                 return match &read.report {
@@ -728,7 +735,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
                 column_counts,
             );
             column.every_hours = repository.every_hours;
-            place(&mut column, repository, read, inputs.built_at);
+            place(&mut column, repository, read, inputs);
             match column.report {
                 ReportState::Current => report_counts.current += 1,
                 ReportState::Stale => report_counts.stale += 1,
@@ -1007,6 +1014,7 @@ fn column_of(
         place: Place::Repository,
         board_path: None,
         fetch_failure: None,
+        fetched_here: None,
         group,
         report: ReportState::NoReport,
         code: None,

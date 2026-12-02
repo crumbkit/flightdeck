@@ -1218,6 +1218,21 @@
         "commit"
       ]
     },
+    "Machine": {
+      "description": "The kind of machine that both read a board's report and built the\ndocument, which the page names as \"this Mac\" or \"this machine\".",
+      "oneOf": [
+        {
+          "description": "A Mac.",
+          "type": "string",
+          "const": "mac"
+        },
+        {
+          "description": "Any other machine.",
+          "type": "string",
+          "const": "other"
+        }
+      ]
+    },
     "MeasureValue": {
       "description": "One value a run recorded for a measure: a number, a label or a flag.",
       "anyOf": [
@@ -1540,6 +1555,17 @@
           "anyOf": [
             {
               "$ref": "#/$defs/FetchFailure"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fetched_here": {
+          "description": "The kind of machine the board's newest report was read on, when it\nis the machine that built the document; absent otherwise.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Machine"
             },
             {
               "type": "null"

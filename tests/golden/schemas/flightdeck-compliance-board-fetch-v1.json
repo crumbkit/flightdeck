@@ -6,16 +6,26 @@
   "$defs": {
     "BoardFetchRecord": {
       "title": "flightdeck/compliance-board-fetch/v1",
-      "description": "A board fetch that Board refused, or whose report flightdeck could not\ntake, written beside the report it kept.",
+      "description": "A board fetch, written beside the report: one that read the report, or\none that Board refused or whose report flightdeck could not take, beside\nthe report it kept.",
       "type": "object",
       "properties": {
         "code": {
-          "description": "Board's code, such as `board::query::timeout`, or flightdeck's own,\nsuch as `flightdeck::output::over_budget`.",
-          "type": "string"
+          "description": "Board's code, such as `board::query::timeout`, or flightdeck's own,\nsuch as `flightdeck::output::over_budget`; left out when the fetch\nread the report.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "fetched_at": {
           "description": "When the fetch ran, in UTC.",
           "type": "string"
+        },
+        "host": {
+          "description": "The name of the machine the fetch ran on, which the build compares\nwith its own; left out when it could not be read.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "path": {
           "description": "The board path the report covers, such as `/`.",
@@ -34,8 +44,7 @@
         "schema",
         "repository",
         "fetched_at",
-        "path",
-        "code"
+        "path"
       ]
     }
   }
