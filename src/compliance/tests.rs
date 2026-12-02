@@ -1683,6 +1683,25 @@ fn a_failed_board_fetch_beside_a_report_reads_no_report_with_boards_code_and_the
 }
 
 #[test]
+fn a_failed_board_fetch_beside_a_report_older_than_v3_reads_an_invalid_report_at_its_type() {
+    let mut older = value(CI);
+    older["$type"] = json!("rules/report/v2");
+    let document = board_built(Read {
+        report: read(&older),
+        fetch: Ok(Some(board_refused("board::query::timeout").into())),
+    });
+    let ci = &document.repositories[2];
+    assert_eq!(ci.report, ReportState::InvalidReport);
+    assert_eq!(ci.field.as_deref(), Some("$type"));
+    assert_eq!(
+        ci.fetch_failure
+            .as_ref()
+            .map(|failure| failure.code.as_str()),
+        Some("board::query::timeout")
+    );
+}
+
+#[test]
 fn a_failed_board_fetch_with_no_report_reads_no_report_with_boards_code_and_no_time() {
     let document = board_built(Read {
         report: missing(),

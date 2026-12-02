@@ -7,7 +7,7 @@
 //!   inherited.
 //! - Arguments: `-C <dir>`, the board's directory that the source names,
 //!   then `rules report --path <path>`, with no shell and nothing after the
-//!   path, so standard output is the `rules/report/v2` document itself and a
+//!   path, so standard output is the `rules/report/v3` document itself and a
 //!   refusal goes to standard error with its code. The path is a
 //!   [`BoardPath`], which starts with `/`, so Board never reads it as a
 //!   flag.

@@ -1,8 +1,8 @@
 #!/bin/sh
-# Writes tests/fixtures/compliance/board/home.json, the rules/report/v2 that a
+# Writes tests/fixtures/compliance/board/home.json, the rules/report/v3 that a
 # real `board rules report --path /` prints for a board that is its own
 # repository, which the fake board beside this script replays. Run it with a
-# Board that prints rules/report/v2:
+# Board that prints rules/report/v3:
 #
 #   tests/fixtures/compliance/board/make-report.sh "$(command -v board)"
 #

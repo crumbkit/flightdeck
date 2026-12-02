@@ -1,7 +1,7 @@
 {
-  "$type": "rules/report/v2",
+  "$type": "rules/report/v3",
   "board": {
-    "rules_commit": "eba31c9f436ebd461e342364f4c119b9e1304b01",
+    "rules_commit": "1962177ebe2bf4e1b3d36bd6ea48753996e35265",
     "rules_from": "owner/home",
     "version": "0.1.9"
   },
@@ -10,14 +10,14 @@
     "extra": [],
     "not_reached": []
   },
-  "generated": "2026-12-02T03:52:48Z",
+  "generated": "2026-12-02T11:56:14Z",
   "groups": [],
   "imposed": {
     "root": "/rules"
   },
   "refused": [],
   "repository": {
-    "commit": "eba31c9f436ebd461e342364f4c119b9e1304b01",
+    "commit": "1962177ebe2bf4e1b3d36bd6ea48753996e35265",
     "committed": "2026-11-20T09:00:00Z",
     "name": "owner/home",
     "uncommitted": false
@@ -25,6 +25,7 @@
   "rules": [
     {
       "behind": [],
+      "broken_links": [],
       "checker": {
         "check": "budget",
         "max": 200,
@@ -35,16 +36,23 @@
       "files": [
         "/projects/lead/handoff.md"
       ],
+      "findings": [],
       "groups": [],
       "id": "/rules/handoff/lead-handoff-budget",
       "judged_by": null,
       "kind": "standing",
       "max": 200,
+      "missing": [],
       "omitted": {
         "behind": 0,
+        "broken_links": 0,
         "files": 0,
+        "findings": 0,
         "over": 0,
-        "pins": 0
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
       },
       "over": [
         {
@@ -52,6 +60,7 @@
           "used": 313
         }
       ],
+      "over_level": [],
       "owed_by": null,
       "pins": [],
       "purpose": "A fresh lead takes over from one short record.",
@@ -62,11 +71,14 @@
       "targets": [
         "file"
       ],
+      "too_deep": [],
+      "unreached": [],
       "used": 313,
       "zero": null
     },
     {
       "behind": [],
+      "broken_links": [],
       "checker": {
         "check": "budget",
         "max": 650,
@@ -77,18 +89,26 @@
       "files": [
         "/README.md"
       ],
+      "findings": [],
       "groups": [],
       "id": "/rules/standards/readme",
       "judged_by": null,
       "kind": "standing",
       "max": 650,
+      "missing": [],
       "omitted": {
         "behind": 0,
+        "broken_links": 0,
         "files": 0,
+        "findings": 0,
         "over": 0,
-        "pins": 0
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
       },
       "over": [],
+      "over_level": [],
       "owed_by": null,
       "pins": [],
       "purpose": "A reader takes in the README whole.",
@@ -99,6 +119,8 @@
       "targets": [
         "file"
       ],
+      "too_deep": [],
+      "unreached": [],
       "used": 3,
       "zero": null
     }

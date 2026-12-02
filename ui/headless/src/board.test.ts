@@ -29,7 +29,7 @@ describe("a board's own column (artboard 63)", () => {
   it("is headed this board with the board and its path under it", () => {
     const heads = columnHeads(document);
     expect(heads[2]).toMatchObject({ label: "this board", tag: "board · /", board: true });
-    expect(heads[2]?.spoken).toBe("this board, owner/ci, board · /, report 59 min");
+    expect(heads[2]?.spoken).toBe("this board, owner/ci, board · /, report 1 h");
     expect(heads[0]).toMatchObject({ label: "owner/app", tag: null, board: false });
     expect(heads[0]?.spoken).toBe("owner/app, report 1 h");
   });
@@ -57,8 +57,8 @@ describe("a board's own column (artboard 63)", () => {
     expect(report?.heading).toBe("This board's report");
     expect(report?.rows.map((row) => [row.term, phraseText(row.phrase)])).toEqual([
       ["Board", "owner/ci · /"],
-      ["Commit", "c888e03"],
-      ["Read", "by board rules report --path /, 28 Nov 19:23"],
+      ["Commit", "cc4f451"],
+      ["Read", "by board rules report --path /, 2 Dec 04:07"],
       ["Config", "/projects/flightdeck/compliance/crumbverse.toml"],
     ]);
     expect(report?.rows[2]?.phrase).toContainEqual({ mono: "board rules report --path /" });
@@ -68,8 +68,8 @@ describe("a board's own column (artboard 63)", () => {
     const dirty = withColumn("owner/ci", { uncommitted: true }, document);
     expect(boardReport(dirty, 2)?.rows.map((row) => [row.term, phraseText(row.phrase)])).toEqual([
       ["Board", "owner/ci · /"],
-      ["Commit", "c888e03 · with uncommitted records"],
-      ["Read", "by board rules report --path /, 28 Nov 19:23"],
+      ["Commit", "cc4f451 · with uncommitted records"],
+      ["Read", "by board rules report --path /, 2 Dec 04:07"],
     ]);
   });
 
@@ -79,12 +79,12 @@ describe("a board's own column (artboard 63)", () => {
         (row) => row.term === "Read",
       );
     expect(phraseText(read("mac")?.phrase ?? [])).toBe(
-      "by board rules report --path / on this Mac, 28 Nov 19:23",
+      "by board rules report --path / on this Mac, 2 Dec 04:07",
     );
     // A page another machine built, such as a CI runner, names no machine,
     // because "this machine" would read as the reader's own.
     expect(phraseText(read("other")?.phrase ?? [])).toBe(
-      "by board rules report --path /, 28 Nov 19:23",
+      "by board rules report --path /, 2 Dec 04:07",
     );
   });
 
@@ -135,7 +135,7 @@ describe("a board whose report Board refused (artboard 65)", () => {
   it("names Board's code and the time of the last report", () => {
     const note = boardNote(document, 2);
     expect(note === null ? null : phraseText(note)).toBe(
-      `This board's report could not be read: ${BOARD_TIMEOUT}. Its last report is from 28 Nov 19:23.`,
+      `This board's report could not be read: ${BOARD_TIMEOUT}. Its last report is from 2 Dec 04:07.`,
     );
     expect(note).toContainEqual({ mono: BOARD_TIMEOUT });
   });
@@ -222,8 +222,8 @@ describe("a refused board elsewhere on the pages (artboard 65's neighbours)", ()
     const here = withColumn("owner/ci", { fetched_here: "mac" }, document);
     expect(boardReport(here, 2)?.rows.map((row) => [row.term, phraseText(row.phrase)])).toEqual([
       ["Board", "owner/ci · /"],
-      ["Commit", "c888e03"],
-      ["Read", "by board rules report --path / on this Mac, 28 Nov 19:23"],
+      ["Commit", "cc4f451"],
+      ["Read", "by board rules report --path / on this Mac, 2 Dec 04:07"],
     ]);
   });
 
