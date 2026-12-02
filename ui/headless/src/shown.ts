@@ -132,6 +132,20 @@ function cellFigures(rows: readonly MatrixRow[], columns: readonly number[]): st
   return `${andList(parts)} ${failing + stale === 1 ? "cell" : "cells"}`;
 }
 
+/**
+ * Returns the caption over the shared-rules matrix of `shown` repositories:
+ * how many rows reach two or more of them, and how many reach one, such as
+ * "13 rows reach two or more of them. 21 reach one and show on that
+ * repository's page." (artboard 66) or "6 rows reach both." (artboard 69).
+ */
+export function sharedCaption(drawn: number, shown: number, single: number): string {
+  const reach = shown === 2 ? "both" : "two or more of them";
+  const caption = `${counted(drawn, "row")} ${drawn === 1 ? "reaches" : "reach"} ${reach}.`;
+  if (shown <= 2 || single === 0) return caption;
+  const verbs = single === 1 ? "reaches one and shows" : "reach one and show";
+  return `${caption} ${single} ${verbs} on that repository's page.`;
+}
+
 /** Returns the matrix of `view` as `choice` draws it. */
 export function matrixLayout(view: ComplianceView, choice: LayoutChoice): MatrixLayout {
   const { columns } = choice;
@@ -200,12 +214,7 @@ export function matrixLayout(view: ComplianceView, choice: LayoutChoice): Matrix
       );
     caption = `${counted(drawn, "row")} shown. ${counted(hiddenRows, "row")} ${hiddenRows === 1 ? "is" : "are"} in hidden categories.`;
   } else if (filtering) {
-    const reach = columns.length === 2 ? "both" : "two or more of them";
-    const verb = drawn === 1 ? "reaches" : "reach";
-    caption = `${counted(drawn, "row")} ${verb} ${reach}.`;
-    if (columns.length > 2 && single.length > 0) {
-      caption += ` ${single.length} ${single.length === 1 ? "reaches" : "reach"} one and show on that repository's page.`;
-    }
+    caption = sharedCaption(drawn, columns.length, single.length);
   }
   return {
     sections,

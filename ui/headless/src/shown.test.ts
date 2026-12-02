@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { complianceAddress, complianceView } from "./compliance.ts";
-import { matrixLayout } from "./shown.ts";
+import { matrixLayout, sharedCaption } from "./shown.ts";
 import { fixtureDocument } from "./testDocuments.ts";
 
 const every = complianceAddress.parse("");
@@ -51,6 +51,20 @@ describe("the shared-rules filter over the shown repositories (artboard 69)", ()
     });
     expect(layout.caption).toMatch(
       /^\d+ rows reach two or more of them\. \d+ reach one and show on that repository's page\.$/,
+    );
+  });
+});
+
+describe("the caption over the shared-rules matrix", () => {
+  it("says one row reaches one repository and shows on its page", () => {
+    expect(sharedCaption(13, 7, 1)).toBe(
+      "13 rows reach two or more of them. 1 reaches one and shows on that repository's page.",
+    );
+  });
+
+  it("says several rows reach one repository and show on its page", () => {
+    expect(sharedCaption(13, 7, 21)).toBe(
+      "13 rows reach two or more of them. 21 reach one and show on that repository's page.",
     );
   });
 });
