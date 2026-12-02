@@ -70,13 +70,18 @@ export function boardReport(document: ComplianceDocument, index: number): BoardR
   if (column === undefined || !isBoard(column)) return null;
   const path = column.board_path ?? "/";
   const rows: BoardReportRow[] = [{ term: "Board", phrase: [mono(`${column.name} · ${path}`)] }];
-  if (column.commit !== null) {
-    const dirty = column.uncommitted === true ? " · with uncommitted records" : "";
-    rows.push({ term: "Commit", phrase: [mono(`${shortCommit(column.commit)}${dirty}`)] });
+  // A refused fetch keeps the last report, whose commit the failure carries.
+  const failure = column.fetch_failure ?? null;
+  const commit = column.commit ?? failure?.report_commit ?? null;
+  const uncommitted = column.uncommitted ?? failure?.report_uncommitted ?? null;
+  if (commit !== null) {
+    const dirty = uncommitted === true ? " · with uncommitted records" : "";
+    rows.push({ term: "Commit", phrase: [mono(`${shortCommit(commit)}${dirty}`)] });
   }
-  const generated = column.generated ?? column.fetch_failure?.report_generated ?? null;
-  const here = column.fetched_here ?? null;
-  const where = here === null ? "" : ` on ${here === "mac" ? "this Mac" : "this machine"}`;
+  const generated = column.generated ?? failure?.report_generated ?? null;
+  // Another machine, such as a CI runner, is one a later reader cannot see,
+  // so only a Mac's build names where the report was read.
+  const where = column.fetched_here === "mac" ? " on this Mac" : "";
   rows.push({
     term: "Read",
     phrase: phrase(
@@ -137,4 +142,22 @@ export function recheck(column: RepositoryColumn, next: "snapshot" | "read"): Re
     argv: ["board", "rules", "report", "--path", `/repos/${short}`],
     hint: `Run it in a checkout of ${short}, or re-run the controls job on main. The next ${next} shows the new report.`,
   };
+}
+
+/** Returns the noun for `count` columns: "place" or "places" when the document has a board, since a board is not a repository. */
+export function placesNoun(document: ComplianceDocument, count: number): string {
+  return document.repositories.some(isBoard)
+    ? counted(count, "place")
+    : counted(count, "repository", "repositories");
+}
+
+/** Returns the heading over the reports, such as "Reports by repository · 1 board and 3 repositories", or "· 4 configured" with no board. */
+export function reportsHeading(document: ComplianceDocument): string {
+  const boards = document.repositories.filter(isBoard).length;
+  const all = document.repositories.length;
+  const what =
+    boards === 0
+      ? `${all} configured`
+      : `${counted(boards, "board")} and ${counted(all - boards, "repository", "repositories")}`;
+  return `Reports by repository · ${what}`;
 }

@@ -1070,10 +1070,24 @@
           "description": "When the refused fetch ran, in UTC.",
           "type": "string"
         },
+        "report_commit": {
+          "description": "The commit the kept report read; null when no report is kept or it\nnames none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "report_generated": {
           "description": "When the last report, which the fetch kept, was made; null when no\nreport is kept.",
           "type": [
             "string",
+            "null"
+          ]
+        },
+        "report_uncommitted": {
+          "description": "Whether a record differed from that commit when the kept report was\nmade; null when no report is kept.",
+          "type": [
+            "boolean",
             "null"
           ]
         }
@@ -1081,7 +1095,9 @@
       "required": [
         "code",
         "fetched_at",
-        "report_generated"
+        "report_generated",
+        "report_commit",
+        "report_uncommitted"
       ]
     },
     "FileOver": {
@@ -1219,7 +1235,7 @@
       ]
     },
     "Machine": {
-      "description": "The kind of machine that both read a board's report and built the\ndocument, which the page names as \"this Mac\" or \"this machine\".",
+      "description": "The kind of machine that both read a board's report and built the\ndocument. The page says \"on this Mac\" for a Mac, and names no machine\nfor another, such as a CI runner, which a later reader cannot see.",
       "oneOf": [
         {
           "description": "A Mac.",

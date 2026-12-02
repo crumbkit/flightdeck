@@ -3,7 +3,7 @@
 // selects with its detail, the phone's single list and the legend of states.
 import { counted } from "@crumbkit/ui/a11y";
 import { defineAddress, id } from "@crumbkit/ui/address";
-import { recheck } from "./board.ts";
+import { isBoard, recheck } from "./board.ts";
 import { measuredPhrase, measuredText } from "./cells.ts";
 import { runLabel } from "./compliance.ts";
 import {
@@ -185,7 +185,9 @@ function runText(cell: Cell): string {
 
 /** Returns the page's headline, such as "owner/app fails 1 rule, and 2 of its checks are stale". */
 function headline(column: RepositoryColumn, reached: readonly Reached[]): string {
-  if (column.report === "no_report") return `${column.name} sent no report`;
+  if (column.report === "no_report") {
+    return isBoard(column) ? "This board sent no report" : `${column.name} sent no report`;
+  }
   if (column.report === "invalid_report")
     return `${column.name} sent a report this build cannot read`;
   const failing = reached.filter(({ cell }) => cell.state === "failing");
@@ -209,7 +211,9 @@ function headline(column: RepositoryColumn, reached: readonly Reached[]): string
 /** Returns the line under the headline, such as "Report from run #301 at 7f20c4d, 6 h before the snapshot". */
 function subtitle(column: RepositoryColumn): string {
   const unsent = noUploadSentence(column);
-  if (column.generated === null) return unsent ?? "No report was read for this repository.";
+  if (column.generated === null) {
+    return unsent ?? `No report was read for this ${isBoard(column) ? "board" : "repository"}.`;
+  }
   const named = namedRun(column);
   const branch = named?.branch === null || named?.branch === undefined ? "" : `${named.branch} `;
   const run = named === null ? "" : ` from ${branch}run #${named.number}`;

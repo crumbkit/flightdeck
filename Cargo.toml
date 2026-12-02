@@ -97,6 +97,9 @@ toml = { version = "1.2.1", default-features = false, features = ["std", "parse"
 # a rules report invalid, so only that repository's column reads
 # `invalid_report` with the field's path.
 serde_path_to_error = { version = "0.1.20", default-features = false }
+# sha2 hashes the machine's name, so a board fetch record names the machine
+# by a digest and never by its name. starmap already depends on it.
+sha2 = { version = "0.11.1", default-features = false }
 # subtle compares a presented token or launch code with the real one in
 # constant time.
 subtle = { version = "2.6.1", default-features = false }

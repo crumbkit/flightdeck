@@ -123,9 +123,10 @@ pub struct BuildRequest {
     pub rules_commit: Option<String>,
     /// The branch of the imposed set's repository that the build reads.
     pub rules_branch: Option<String>,
-    /// The name of the machine the build runs on, which says whether a
-    /// board's report was read on it; `None` when it cannot be read.
-    pub host: Option<String>,
+    /// The digest of the name of the machine the build runs on, which says
+    /// whether a board's report was read on it; `None` when it cannot be
+    /// read.
+    pub host_digest: Option<String>,
 }
 
 /// Why a compliance build or fetch gave no document.
@@ -241,16 +242,17 @@ impl fmt::Display for ComplianceError {
 
 impl std::error::Error for ComplianceError {}
 
-/// Returns the name of the machine flightdeck runs on, which a board fetch
-/// records and a build compares with its own, or `None` when it cannot be
-/// read.
+/// Returns the digest of the name of the machine flightdeck runs on, which
+/// a board fetch records and a build compares with its own, or `None` when
+/// the name cannot be read. The digest keeps the name, which often holds
+/// its owner's name, out of the reports directory.
 ///
 /// RUST-10: this reads `uname`'s node name on Unix only. On Windows it
-/// returns `None`, so a page built there never says a board's report was
-/// read on this machine; reading the computer name through the Windows
-/// API replaces this when a Windows build needs it.
+/// returns `None`, so a page built there never says where a board's report
+/// was read; reading the computer name through the Windows API replaces
+/// this when a Windows build needs it.
 #[must_use]
-pub fn host_name() -> Option<String> {
+pub fn host_digest() -> Option<String> {
     #[cfg(unix)]
     {
         rustix::system::uname()
@@ -258,12 +260,23 @@ pub fn host_name() -> Option<String> {
             .to_str()
             .ok()
             .filter(|name| !name.is_empty())
-            .map(ToOwned::to_owned)
+            .map(host_digest_of)
     }
     #[cfg(not(unix))]
     {
         None
     }
+}
+
+/// Returns the first 16 hex digits of the SHA-256 of `name`.
+fn host_digest_of(name: &str) -> String {
+    use sha2::Digest as _;
+
+    sha2::Sha256::digest(name.as_bytes())
+        .iter()
+        .take(8)
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 /// Builds the compliance document that `request` asks for.
@@ -298,7 +311,7 @@ pub fn build(request: &BuildRequest) -> Result<ComplianceDocument, ComplianceErr
         rules_commit: request.rules_commit.clone(),
         rules_branch: request.rules_branch.clone(),
         config: loaded.record,
-        host: request.host.clone(),
+        host_digest: request.host_digest.clone(),
     };
     Ok(document::build(&config, &reads, &inputs))
 }

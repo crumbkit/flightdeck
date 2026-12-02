@@ -163,7 +163,7 @@ export function RulesPage({ document, search, navigate }: PageProps) {
       <section className="cs-card" aria-labelledby="reports-heading">
         <div className="cs-head">
           <h2 className="cs-lab" id="reports-heading">
-            Reports by repository · {document.repositories.length} configured
+            {view.reportsHeading}
           </h2>
           <span className="cs-cap">
             A report older than {days} is stale. A repository with no report gives its rules no

@@ -43,16 +43,24 @@
   - On success, when the output is a JSON object whose `$type` starts with
     `rules/report/`, it writes the report and a
     `flightdeck/compliance-board-fetch/v1` record beside it with no code
-    and the name of the machine it ran on, and the row reads `reported`.
+    and `host_digest`, the first 16 hex digits of the SHA-256 of the name
+    of the machine it ran on, so the name itself never reaches the reports
+    directory. The row reads `reported`. When that record cannot be
+    written, the fetch removes any older record, so an earlier refusal
+    does not sit beside the new report.
   - On any failure it keeps the older report and writes a
     `flightdeck/compliance-board-fetch/v1` record beside it, with the code
-    and the time. A Board that does not start fails the row with
+    and the time, and `report_host_digest`, the machine that read the kept
+    report, from the record it replaces. A Board that does not start fails the row with
     `flightdeck::compliance::no_board`; a run that times out, prints no
     rules report, or refuses with no `code:` line with
     `flightdeck::compliance::board_failed`; a report over 16 MiB with
     `flightdeck::output::over_budget`; and any other refusal with Board's
     code. When the record cannot be written, it removes the older report,
-    so the build reads no report.
+    so the build reads no report. When the owner's directory cannot be
+    written at all, neither can happen: the row fails with both messages
+    and the fetch exits 1, but the older report and the record beside it
+    stay, so the column keeps reading as it did, current included.
 - `--config board:<path>` reads the config from a record in the board that
   `FLIGHTDECK_BOARD` names, or the personal board, such as
   `board:/projects/compliance/compliance.toml`. A `path` or `board` source
@@ -81,9 +89,11 @@
     branch as `imposed.branch`.
   - A board source's column has `place: "board"` and its `board_path`.
     A board-fetch record with a code gives it `fetch_failure`, with the
-    code, the time and the kept report's time as `report_generated`, and
-    its cells read `no_report` where the kept report holds the rule. A
-    record with no code whose machine is the build's gives it
+    code, the time, and the kept report's time, commit and uncommitted
+    flag as `report_generated`, `report_commit` and `report_uncommitted`,
+    and its cells read `no_report` where the kept report holds the rule.
+    When the record's `host_digest`, or for a refusal its
+    `report_host_digest`, is the build's own, the column gets
     `fetched_here`, `mac` or `other`; the build reads the machine's name
     with `uname` on Unix only. The document names a board config in
     `config`.
@@ -207,10 +217,16 @@
   column names the board's report and the command that writes it. A
   refused fetch gives the column's cells an amber chip and a note under
   the matrix with Board's code and the last report's day and time, such
-  as "29 Nov 03:18". The card's Read row ends "on this Mac" when the build
-  ran where the fetch did. With a board column, the headline counts the
-  places that fail, and leaves the board out of the repositories that sent
-  no report. The Rules page and a repository's page name the report as
+  as "29 Nov 03:18". The card keeps the kept report's commit after a
+  refusal. Its Read row says "on this Mac" when a Mac built the page
+  where the report was read, and names no machine otherwise, because a
+  later reader cannot see another machine, such as a CI runner. With a
+  board column, the headline and the Rules page count places in place of
+  repositories, the headline says "this board sent no report" when the
+  board's report could not be read, the Rules page heads its reports
+  "1 board and 3 repositories", the build's text output counts places
+  without a report, and the board's own page says "This board sent no
+  report". The Rules page and a repository's page name the report as
   "Report from board · /", and the board's own page gives
   `board rules report --path /` as the command that checks it again.
 - Filters, the sort and the selected rule live in the address, so a reload

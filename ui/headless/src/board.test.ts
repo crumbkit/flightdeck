@@ -3,12 +3,14 @@ import { boardNote, boardReport, columnOrder, matrixHeading, placeName } from ".
 import { complianceAddress, complianceView } from "./compliance.ts";
 import { columnHeads } from "./matrix.ts";
 import { repositoryAddress, repositoryView } from "./repository.ts";
+import { rulesAddress, rulesView } from "./rules.ts";
 import {
   BOARD_TIMEOUT,
   fixtureDocument,
   withBoardColumn,
   withColumn,
   withEmptyBoard,
+  withEveryCheckCurrent,
   withFailedBoardFetch,
 } from "./testDocuments.ts";
 import { phraseText } from "./words.ts";
@@ -79,8 +81,10 @@ describe("a board's own column (artboard 63)", () => {
     expect(phraseText(read("mac")?.phrase ?? [])).toBe(
       "by board rules report --path / on this Mac, 28 Nov 19:23",
     );
+    // A page another machine built, such as a CI runner, names no machine,
+    // because "this machine" would read as the reader's own.
     expect(phraseText(read("other")?.phrase ?? [])).toBe(
-      "by board rules report --path / on this machine, 28 Nov 19:23",
+      "by board rules report --path /, 28 Nov 19:23",
     );
   });
 
@@ -144,6 +148,8 @@ describe("a board whose report Board refused (artboard 65)", () => {
           code: BOARD_TIMEOUT,
           fetched_at: "2026-11-29T03:18:00Z",
           report_generated: null,
+          report_commit: null,
+          report_uncommitted: null,
         },
       },
       document,
@@ -164,6 +170,16 @@ describe("a board whose report Board refused (artboard 65)", () => {
       `${repositories} ${repositories === 1 ? "repository" : "repositories"} sent no report`,
     );
     expect(view.headline).toContain(" place");
+  });
+
+  it("says in the headline that the board sent no report when every other check is current", () => {
+    const refused = withFailedBoardFetch("owner/ci", withEveryCheckCurrent());
+    expect(complianceView(refused, every).headline).toBe("This board sent no report");
+  });
+
+  it("says every check is current when the board's report was read and every check is current", () => {
+    const read = withBoardColumn("owner/ci", withEveryCheckCurrent());
+    expect(complianceView(read, every).headline).toBe("Every check is current");
   });
 
   it("lists the board without a current report, with Board's code", () => {
@@ -196,5 +212,43 @@ describe("a board's own page (artboard 63's board column, opened)", () => {
       "--path",
       "/repos/api",
     ]);
+  });
+});
+
+describe("a refused board elsewhere on the pages (artboard 65's neighbours)", () => {
+  const document = withFailedBoardFetch("owner/ci");
+
+  it("keeps the kept report's commit, and where it was read, on the card", () => {
+    const here = withColumn("owner/ci", { fetched_here: "mac" }, document);
+    expect(boardReport(here, 2)?.rows.map((row) => [row.term, phraseText(row.phrase)])).toEqual([
+      ["Board", "owner/ci · /"],
+      ["Commit", "c888e03"],
+      ["Read", "by board rules report --path / on this Mac, 28 Nov 19:23"],
+    ]);
+  });
+
+  it("names the board, not a repository, on the board's own page", () => {
+    const view = repositoryView(document, "owner/ci", repositoryAddress.parse(""));
+    expect(view?.headline).toBe("This board sent no report");
+    expect(view?.subtitle).toBe("No report was read for this board.");
+  });
+
+  it("keeps a repository's words on a repository's page with no report", () => {
+    const view = repositoryView(document, "owner/gone", repositoryAddress.parse(""));
+    expect(view?.headline).toBe("owner/gone sent no report");
+  });
+});
+
+describe("the Rules page with a board column", () => {
+  it("counts the board and the repositories as places", () => {
+    const view = rulesView(withBoardColumn("owner/ci"), rulesAddress.parse(""));
+    expect(view.headline).toMatch(/^\d+ rules reach 4 places, and \d+ of them fails?$/);
+    expect(view.reportsHeading).toBe("Reports by repository · 1 board and 3 repositories");
+  });
+
+  it("counts repositories when there is no board", () => {
+    const view = rulesView(fixtureDocument(), rulesAddress.parse(""));
+    expect(view.headline).toMatch(/^\d+ rules reach 4 repositories,/);
+    expect(view.reportsHeading).toBe("Reports by repository · 4 configured");
   });
 });

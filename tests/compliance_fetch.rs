@@ -748,7 +748,12 @@ fn a_board_source_runs_rules_report_on_its_board_with_stdin_closed_and_writes_th
         record.get("code").is_none(),
         "a report that was read leaves no record of a failure: {record}"
     );
-    assert!(record["host"].is_string(), "{record}");
+    assert!(record.get("host").is_none(), "{record}");
+    let digest = record["host_digest"].as_str().unwrap_or_default();
+    assert!(
+        digest.len() == 16 && digest.bytes().all(|byte| byte.is_ascii_hexdigit()),
+        "the record names the machine by a digest of its name: {record}"
+    );
     assert_eq!(
         place.board_log(),
         format!(
@@ -1106,5 +1111,94 @@ fn a_build_from_a_config_record_still_refuses_a_flightdeck_variable_that_does_no
     assert_eq!(
         failure["code"], "flightdeck::environment::invalid",
         "{failure}"
+    );
+}
+
+#[test]
+fn a_refusal_after_a_read_report_keeps_which_machine_read_it_and_the_build_shows_its_commit() {
+    let place = Place::new(&one_board("{ kind = \"board\", board = \"home\" }"));
+    assert_exit(&place.board_fetch(&place.config_text(), true), 0);
+    let read = place.json("owner/home.fetch.json");
+    std::fs::write(
+        place.config(),
+        one_board("{ kind = \"board\", board = \"timeout\" }"),
+    )
+    .unwrap();
+    assert_exit(&place.board_fetch(&place.config_text(), true), 1);
+    let refused = place.json("owner/home.fetch.json");
+    assert_eq!(
+        refused["report_host_digest"], read["host_digest"],
+        "{refused}"
+    );
+    let built = place.board_build(&place.config_text());
+    assert_exit(&built, 0);
+    let document: Value = serde_json::from_slice(&built.stdout).unwrap();
+    let home = column(&document, "owner/home");
+    assert!(home["fetched_here"].is_string(), "{home}");
+    let report: Value = serde_json::from_slice(&home_report()).unwrap();
+    assert_eq!(
+        home["fetch_failure"]["report_commit"],
+        report["repository"]["commit"]
+    );
+}
+
+#[test]
+fn a_first_refusal_names_no_machine_for_a_report_it_does_not_have() {
+    let place = Place::new(&one_board("{ kind = \"board\", board = \"timeout\" }"));
+    assert_exit(&place.board_fetch(&place.config_text(), true), 1);
+    let refused = place.json("owner/home.fetch.json");
+    assert!(refused.get("report_host_digest").is_none(), "{refused}");
+}
+
+#[test]
+fn a_build_with_a_board_counts_places_without_a_report_in_its_text() {
+    let place = Place::new(BOARD_CONFIG);
+    assert_exit(&place.board_fetch(&place.config_text(), true), 1);
+    let reports = place.reports();
+    let output = place.with_board(
+        &[
+            "compliance",
+            "build",
+            "--config",
+            &place.config_text(),
+            "--reports",
+            reports.to_str().unwrap(),
+        ],
+        true,
+    );
+    assert_exit(&output, 0);
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        text.lines()
+            .next()
+            .unwrap_or_default()
+            .ends_with("of 4 places without a report"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_build_without_a_board_counts_repositories_without_a_report_in_its_text() {
+    let place = Place::new(&one_board("{ kind = \"path\", path = \"local.json\" }"));
+    let reports = place.reports();
+    let output = place.with_board(
+        &[
+            "compliance",
+            "build",
+            "--config",
+            &place.config_text(),
+            "--reports",
+            reports.to_str().unwrap(),
+        ],
+        true,
+    );
+    assert_exit(&output, 0);
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        text.lines()
+            .next()
+            .unwrap_or_default()
+            .ends_with("1 of 1 repositories without a report"),
+        "{text}"
     );
 }

@@ -28,8 +28,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A compliance config source can be `kind = "board"`. `compliance fetch`
   runs `board rules report` on that board and writes its report beside a
   `flightdeck/compliance-board-fetch/v1` record that names the machine it
-  ran on. A failure keeps the older report and records the code, or
-  removes the older report when the record cannot be written. A board
+  ran on by a digest of its name. A failure keeps the older report and
+  records the code, or removes the older report when the record cannot be
+  written. When the owner's directory cannot be written at all, the row
+  fails but the older report stays, so its column keeps reading current. A board
   source with no board or a board path without a leading `/` makes the
   config invalid. The fetch's new codes are
   `flightdeck::compliance::no_board`,

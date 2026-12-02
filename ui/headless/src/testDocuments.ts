@@ -384,6 +384,24 @@ export function withEmptyBoard(
   return recount({ ...board, rows });
 }
 
+/** Returns `document`, the fixture by default, with every repository's report current and every cell that reaches one current. */
+export function withEveryCheckCurrent(
+  document: ComplianceDocument = fixtureDocument(),
+): ComplianceDocument {
+  const repositories = document.repositories.map((column) => ({
+    ...column,
+    report: "current" as const,
+    code: null,
+  }));
+  const rows = document.rows.map((row) => ({
+    ...row,
+    cells: row.cells.map((cell) =>
+      cell.state === "absent" ? cell : { ...cell, state: "current" as const, code: null },
+    ),
+  }));
+  return recount({ ...document, repositories, rows });
+}
+
 /** The code Board refuses a report with in `withFailedBoardFetch`. */
 export const BOARD_TIMEOUT = "board::query::timeout";
 
@@ -399,7 +417,8 @@ export function withFailedBoardFetch(
   document: ComplianceDocument = fixtureDocument(),
 ): ComplianceDocument {
   const board = withBoardColumn(name, document);
-  const generated = board.repositories.find((column) => column.name === name)?.generated ?? null;
+  const kept = board.repositories.find((column) => column.name === name);
+  const generated = kept?.generated ?? null;
   const index = board.repositories.findIndex((column) => column.name === name);
   const code = "flightdeck::compliance::no_report";
   const repositories = board.repositories.map((column, at) =>
@@ -422,6 +441,8 @@ export function withFailedBoardFetch(
             code: BOARD_TIMEOUT,
             fetched_at: "2026-11-29T03:18:00Z",
             report_generated: generated,
+            report_commit: kept?.commit ?? null,
+            report_uncommitted: kept?.uncommitted ?? null,
           },
         }
       : column,

@@ -8,7 +8,14 @@
 // that hold a trial member; the counted figures leave the trial rows out.
 import { counted } from "@crumbkit/ui/a11y";
 import { defineAddress, oneOf } from "@crumbkit/ui/address";
-import { type BoardReport, boardNote, boardReport, isBoard, matrixHeading } from "./board.ts";
+import {
+  type BoardReport,
+  boardNote,
+  boardReport,
+  isBoard,
+  matrixHeading,
+  placesNoun,
+} from "./board.ts";
 import { failurePhrase, staleAge, stalePhrase } from "./cells.ts";
 import type { Cell, ComplianceDocument, RepositoryColumn, Row } from "./document.ts";
 import { type ColumnHead, columnHeads, type MatrixRow, matrixRows } from "./matrix.ts";
@@ -210,16 +217,18 @@ function headline(document: ComplianceDocument): string {
   const stale = document.counts.stale;
   // A board's own report is not a repository's, so the board's column
   // makes the failing ones "places", and its missing report is said under
-  // the matrix (artboards 63 and 65).
-  const boards = document.repositories.some(isBoard);
+  // the matrix, and a board with no report gets a part of its own
+  // (artboards 63 and 65).
   const noReport = document.repositories.filter(
     (column) =>
       !isBoard(column) && (column.report === "no_report" || column.report === "invalid_report"),
   ).length;
   const failingIn = document.repositories.filter((column) => column.counts.failing > 0).length;
-  const where = boards
-    ? counted(failingIn, "place")
-    : counted(failingIn, "repository", "repositories");
+  const where = placesNoun(document, failingIn);
+  const unreadBoards = document.repositories.filter(
+    (column) =>
+      isBoard(column) && (column.report === "no_report" || column.report === "invalid_report"),
+  ).length;
   const parts: string[] = [];
   if (failing > 0) {
     parts.push(`${counted(failing, "check")} ${failing === 1 ? "fails" : "fail"} in ${where}`);
@@ -228,9 +237,15 @@ function headline(document: ComplianceDocument): string {
   if (noReport > 0) {
     parts.push(`${counted(noReport, "repository", "repositories")} sent no report`);
   }
+  if (unreadBoards > 0) {
+    parts.push(
+      unreadBoards === 1 ? "this board sent no report" : `${unreadBoards} boards sent no report`,
+    );
+  }
   const last = parts.at(-1);
   if (last === undefined) return "Every check is current";
-  return parts.length === 1 ? last : `${parts.slice(0, -1).join(", ")}, and ${last}`;
+  const said = parts.length === 1 ? last : `${parts.slice(0, -1).join(", ")}, and ${last}`;
+  return `${said.charAt(0).toUpperCase()}${said.slice(1)}`;
 }
 
 /**

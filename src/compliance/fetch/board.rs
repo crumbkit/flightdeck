@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use super::record::{self, BoardFetchRecord};
+use super::record::{self, BoardFetchRecord, Record};
 use super::{
     BOARD_FAILED, Failed, FetchRow, FetchState, OVER_BUDGET, Place, SOURCE_INVALID, Sources,
     last_line, remove, write_file,
@@ -41,14 +41,15 @@ pub(super) fn report(
     limits: ReportLimits,
 ) -> Result<FetchRow, Failed> {
     let text = source.path.as_deref().unwrap_or("/");
-    let record = |code: Option<String>| {
+    let record = |code: Option<String>, report_host_digest: Option<String>| {
         let record = BoardFetchRecord {
             schema: record::BOARD_SCHEMA.to_owned(),
             repository: name.to_string(),
             fetched_at: fetched_at.to_owned(),
             path: text.to_owned(),
             code,
-            host: sources.host.map(ToOwned::to_owned),
+            host_digest: sources.host_digest.map(ToOwned::to_owned),
+            report_host_digest,
         };
         // serde_json fails only on a map key that is not a string, and the
         // record's keys are all strings.
@@ -58,11 +59,7 @@ pub(super) fn report(
     };
     match fetch(place, source, text, sources, limits) {
         Ok(()) => {
-            // A report without its record still reads current, and only
-            // loses the name of the machine that read it.
-            if write_file(&place.dir, &place.record, &record(None)).is_err() {
-                remove(&place.record)?;
-            }
+            settle(place, &record(None, None), write_file)?;
             Ok(FetchRow {
                 repository: name.to_string(),
                 state: FetchState::Reported,
@@ -74,7 +71,7 @@ pub(super) fn report(
             })
         }
         Err(failed) => {
-            let bytes = record(Some(failed.code.clone()));
+            let bytes = record(Some(failed.code.clone()), kept_reader(place, name));
             let written = place
                 .create()
                 .and_then(|()| write_file(&place.dir, &place.record, &bytes));
@@ -98,6 +95,35 @@ pub(super) fn report(
                 },
             }
         }
+    }
+}
+
+/// The signature of the function that writes a file through a temporary
+/// one, which the tests replace with one that fails.
+type Write = fn(&Path, &Path, &[u8]) -> Result<(), Failed>;
+
+/// Writes `bytes` as the record beside a report the fetch just read, with
+/// `write`. When the record cannot be written, it removes the old record,
+/// so a refusal recorded before does not sit beside the new report; the
+/// report still reads current, and only loses the machine that read it.
+fn settle(place: &Place, bytes: &[u8], write: Write) -> Result<(), Failed> {
+    if write(&place.dir, &place.record, bytes).is_err() {
+        remove(&place.record)?;
+    }
+    Ok(())
+}
+
+/// Returns the digest of the machine that read the report `place` keeps,
+/// from the record beside it, or `None` when it keeps none or the record
+/// does not say.
+fn kept_reader(place: &Place, name: &RepositoryName) -> Option<String> {
+    if !place.report.is_file() {
+        return None;
+    }
+    match record::read(&place.record, &name.to_string()) {
+        Ok(Some(Record::BoardReported(kept))) => kept.host_digest,
+        Ok(Some(Record::BoardRefused(kept))) => kept.report_host_digest,
+        _ => None,
     }
 }
 

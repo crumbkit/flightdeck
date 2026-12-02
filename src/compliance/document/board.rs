@@ -31,7 +31,8 @@ impl Place {
 }
 
 /// The kind of machine that both read a board's report and built the
-/// document, which the page names as "this Mac" or "this machine".
+/// document. The page says "on this Mac" for a Mac, and names no machine
+/// for another, such as a CI runner, which a later reader cannot see.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Machine {
@@ -63,6 +64,22 @@ pub struct FetchFailure {
     /// When the last report, which the fetch kept, was made; null when no
     /// report is kept.
     pub report_generated: Option<String>,
+    /// The commit the kept report read; null when no report is kept or it
+    /// names none.
+    pub report_commit: Option<String>,
+    /// Whether a record differed from that commit when the kept report was
+    /// made; null when no report is kept.
+    pub report_uncommitted: Option<bool>,
+}
+
+/// Returns the word for the document's columns in a count, "places" when
+/// one is a board, since a board is not a repository, or "repositories".
+pub(super) fn places_word(columns: &[RepositoryColumn]) -> &'static str {
+    if columns.iter().any(|column| column.place == Place::Board) {
+        "places"
+    } else {
+        "repositories"
+    }
 }
 
 /// Places `column` on the board when `repository`'s source is a board, and
@@ -83,9 +100,12 @@ pub(super) fn place(
     match &read.fetch {
         Ok(Some(Record::BoardRefused(record))) => {
             column.fetch_failure = Some(failure_of(record, read));
+            if read.report.is_ok() && same(record.report_host_digest.as_ref(), inputs) {
+                column.fetched_here = Some(Machine::current());
+            }
         }
         Ok(Some(Record::BoardReported(record))) => {
-            if record.host.is_some() && record.host == inputs.host {
+            if same(record.host_digest.as_ref(), inputs) {
                 column.fetched_here = Some(Machine::current());
             }
         }
@@ -109,16 +129,20 @@ pub(super) fn place(
     }
 }
 
+/// Whether `digest` names the machine the build runs on.
+fn same(digest: Option<&String>, inputs: &Inputs) -> bool {
+    digest.is_some() && digest == inputs.host_digest.as_ref()
+}
+
 /// Returns what a column says of a refused board fetch, `record`, with the
 /// time of the report `read` kept, when there is one.
 fn failure_of(record: &BoardFetchRecord, read: &Read) -> FetchFailure {
+    let kept = read.report.as_ref().ok();
     FetchFailure {
         code: record.code.clone().unwrap_or_default(),
         fetched_at: record.fetched_at.clone(),
-        report_generated: read
-            .report
-            .as_ref()
-            .ok()
-            .map(|report| utc(report.generated)),
+        report_generated: kept.map(|report| utc(report.generated)),
+        report_commit: kept.and_then(|report| report.repository.commit.clone()),
+        report_uncommitted: kept.map(|report| report.repository.uncommitted),
     }
 }

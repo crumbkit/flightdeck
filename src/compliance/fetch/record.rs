@@ -87,10 +87,15 @@ pub struct BoardFetchRecord {
     /// read the report.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
-    /// The name of the machine the fetch ran on, which the build compares
-    /// with its own; left out when it could not be read.
+    /// The first 16 hex digits of the SHA-256 of the name of the machine
+    /// the fetch ran on, which the build compares with its own; left out
+    /// when the name could not be read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub host: Option<String>,
+    pub host_digest: Option<String>,
+    /// For a fetch with a code, the digest of the machine that read the
+    /// report it kept, from that fetch's record; left out otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub report_host_digest: Option<String>,
 }
 
 /// A record beside a report: of GitHub runs, or of a refused board report.

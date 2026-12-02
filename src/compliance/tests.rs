@@ -1617,16 +1617,17 @@ fn board_refused(code: &str) -> BoardFetchRecord {
         fetched_at: "2026-11-29T03:18:00Z".to_owned(),
         path: "/".to_owned(),
         code: Some(code.to_owned()),
-        host: Some("here".to_owned()),
+        host_digest: Some("here".to_owned()),
+        report_host_digest: None,
     }
 }
 
 /// The record of a board fetch of owner/ci that read its report on the
-/// machine named `host`.
+/// machine whose name has the digest `host`.
 fn board_reported(host: &str) -> BoardFetchRecord {
     BoardFetchRecord {
         code: None,
-        host: Some(host.to_owned()),
+        host_digest: Some(host.to_owned()),
         ..board_refused("unused")
     }
 }
@@ -1646,7 +1647,7 @@ fn board_built_on(record: BoardFetchRecord) -> ComplianceDocument {
             missing().into(),
         ],
         &Inputs {
-            host: Some("here".to_owned()),
+            host_digest: Some("here".to_owned()),
             ..at_hours(1)
         },
     )
@@ -1760,4 +1761,37 @@ fn a_board_fetch_record_of_another_repository_is_refused_at_its_repository() {
         panic!("a record of owner/ci read as owner/app's");
     };
     assert_eq!(field.as_deref(), Some("repository"));
+}
+
+#[test]
+fn a_refused_board_fetch_says_where_and_at_which_commit_the_kept_report_was_read() {
+    let document = board_built_on(BoardFetchRecord {
+        report_host_digest: Some("here".to_owned()),
+        ..board_refused("board::query::timeout")
+    });
+    let column = &document.repositories[2];
+    assert!(column.fetched_here.is_some());
+    let failure = column.fetch_failure.as_ref().unwrap();
+    assert_eq!(
+        failure.report_commit.as_deref(),
+        value(CI)["repository"]["commit"].as_str()
+    );
+}
+
+#[test]
+fn a_refused_board_fetch_whose_kept_report_another_machine_read_does_not_say_it_was_read_here() {
+    let document = board_built_on(BoardFetchRecord {
+        report_host_digest: Some("elsewhere".to_owned()),
+        ..board_refused("board::query::timeout")
+    });
+    assert_eq!(document.repositories[2].fetched_here, None);
+}
+
+#[test]
+fn a_host_digest_is_sixteen_hex_digits_that_do_not_spell_the_name() {
+    let digest = super::host_digest_of("Someones-MacBook-Pro.local");
+    assert_eq!(digest.len(), 16);
+    assert!(digest.bytes().all(|byte| byte.is_ascii_hexdigit()));
+    assert_ne!(digest, super::host_digest_of("another-host"));
+    assert_eq!(digest, super::host_digest_of("Someones-MacBook-Pro.local"));
 }

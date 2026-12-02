@@ -20,8 +20,8 @@
           "description": "When the fetch ran, in UTC.",
           "type": "string"
         },
-        "host": {
-          "description": "The name of the machine the fetch ran on, which the build compares\nwith its own; left out when it could not be read.",
+        "host_digest": {
+          "description": "The first 16 hex digits of the SHA-256 of the name of the machine\nthe fetch ran on, which the build compares with its own; left out\nwhen the name could not be read.",
           "type": [
             "string",
             "null"
@@ -30,6 +30,13 @@
         "path": {
           "description": "The board path the report covers, such as `/`.",
           "type": "string"
+        },
+        "report_host_digest": {
+          "description": "For a fetch with a code, the digest of the machine that read the\nreport it kept, from that fetch's record; left out otherwise.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "repository": {
           "description": "The repository, `owner/repo`, whose name the board's origin gives.",

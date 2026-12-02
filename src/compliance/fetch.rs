@@ -160,9 +160,9 @@ pub struct FetchRequest {
     pub gh: Option<Program>,
     /// When the fetch runs.
     pub fetched_at: jiff::Timestamp,
-    /// The name of the machine the fetch runs on, which each board fetch
-    /// record names; `None` when it cannot be read.
-    pub host: Option<String>,
+    /// The digest of the name of the machine the fetch runs on, which each
+    /// board fetch record names; `None` when it cannot be read.
+    pub host_digest: Option<String>,
 }
 
 /// What the fetch did for one repository.
@@ -287,7 +287,7 @@ pub fn fetch(request: &FetchRequest) -> Result<Vec<FetchRow>, ComplianceError> {
                 base: &base,
                 gh: gh.as_ref(),
                 board: request.board.program.as_ref(),
-                host: request.host.as_deref(),
+                host_digest: request.host_digest.as_deref(),
             };
             fetch_one(repository, &request.reports, &sources, &fetched_at).unwrap_or_else(
                 |failed| FetchRow {
@@ -339,8 +339,8 @@ struct Sources<'a> {
     base: &'a Path,
     gh: Option<&'a Program>,
     board: Option<&'a Program>,
-    /// The name of the machine the fetch runs on.
-    host: Option<&'a str>,
+    /// The digest of the name of the machine the fetch runs on.
+    host_digest: Option<&'a str>,
 }
 
 /// Fetches one repository's report into `reports`.

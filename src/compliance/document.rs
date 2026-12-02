@@ -505,9 +505,9 @@ pub(crate) struct Inputs {
     pub(crate) rules_branch: Option<String>,
     /// The board path of the config record the build read.
     pub(crate) config: Option<String>,
-    /// The name of the machine the build runs on, which a board fetch
-    /// record's `host` is compared with.
-    pub(crate) host: Option<String>,
+    /// The digest of the name of the machine the build runs on, which a
+    /// board fetch record's digests are compared with.
+    pub(crate) host_digest: Option<String>,
 }
 
 /// What the build read for one repository: its report, and the fetch
@@ -1083,13 +1083,14 @@ impl fmt::Display for ComplianceDocument {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(
             f,
-            "{}, built {}: {} failing, {} stale, {} of {} repositories without a report",
+            "{}, built {}: {} failing, {} stale, {} of {} {} without a report",
             self.title,
             self.built_at,
             self.counts.failing,
             self.counts.stale,
             self.reports.no_report + self.reports.invalid_report,
             self.repositories.len(),
+            board::places_word(&self.repositories),
         )?;
         let width = self
             .repositories

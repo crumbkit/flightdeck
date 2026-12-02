@@ -172,11 +172,14 @@ export const DriftSchema = z.object({
 export const FetchFailureSchema = z.object({
   code: z.string(),
   fetched_at: z.string(),
+  report_commit: z.string().nullable(),
   report_generated: z.string().nullable(),
+  report_uncommitted: z.boolean().nullable(),
 });
 
 /** The kind of machine that both read a board's report and built the
- * document, which the page names as "this Mac" or "this machine". */
+ * document. The page says "on this Mac" for a Mac, and names no machine
+ * for another, such as a CI runner, which a later reader cannot see. */
 export const MachineSchema = z.enum(["mac", "other"]);
 
 /** Where a column's report comes from. */
