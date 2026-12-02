@@ -13,7 +13,12 @@
 //! temporary file that it renames only once the file is whole, so a failed
 //! write leaves the earlier file as it was.
 //!
-//! The build reads only files. It needs no Board, network or token.
+//! The config is a file, or with `--config board:<path>` a record that the
+//! build and the fetch read with `board get` from the board that
+//! `FLIGHTDECK_BOARD` names, or the personal board. A config read from a
+//! file needs no Board, network or token. A config record's `path` sources
+//! and `board` directories are read from the directory flightdeck started
+//! in, because a record has no directory of its own.
 
 mod config;
 mod document;
@@ -34,13 +39,15 @@ use std::path::{Path, PathBuf};
 use crumbkit::help::FileFormat;
 use crumbkit::{Code, Document, Failure, Prose};
 
+use self::config::source::read_config;
+pub use self::config::source::{BoardAccess, ConfigSource};
 pub use self::document::{
-    BuildRun, BuildWarning, Cell, ComplianceDocument, INVALID_REPORT, ImposedSet, NO_REPORT,
-    REPORTS_DISAGREE, ReportCounts, ReportState, RepositoryColumn, Row, Section, SiteFiles,
-    StateCounts,
+    BuildRun, BuildWarning, Cell, ComplianceDocument, FetchFailure, INVALID_REPORT, ImposedSet,
+    Machine, NO_REPORT, Place, REPORTS_DISAGREE, ReportCounts, ReportState, RepositoryColumn, Row,
+    Section, SiteFiles, StateCounts,
 };
 pub use self::drift::Drift;
-pub use self::fetch::record::{FetchRecord, FetchedRun};
+pub use self::fetch::record::{BoardFetchRecord, FetchRecord, FetchedRun};
 pub use self::fetch::{FetchRequest, FetchRow, FetchState, fetch};
 pub use self::groups::{Group, GroupCell};
 pub use self::report::{
@@ -66,6 +73,17 @@ pub const OUT_FAILED: Code = Code::from_spelling("flightdeck::compliance::out_fa
 /// document, so `--out` writes only `compliance.json`.
 pub const NO_PAGE: Code = Code::from_spelling("flightdeck::compliance::no_page");
 
+/// The code of a config record that the board does not hold, or that Board
+/// refused to read.
+pub const NO_CONFIG: Code = Code::from_spelling("flightdeck::compliance::no_config");
+
+/// The code of a config record, or a `board` source, whose Board cannot be
+/// found or started.
+pub const NO_BOARD: Code = Code::from_spelling("flightdeck::compliance::no_board");
+
+/// The prefix of `--config` that names a record in the board.
+pub const BOARD_CONFIG_PREFIX: &str = "board:";
+
 /// The name of the document that `--out` writes.
 pub const OUT_FILE: &str = "compliance.json";
 
@@ -88,10 +106,12 @@ pub(crate) const COMPLIANCE_CONFIG: FileFormat = FileFormat::new(
 );
 
 /// What `flightdeck compliance build` is given.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct BuildRequest {
-    /// The config file.
-    pub config: PathBuf,
+    /// The config file or record.
+    pub config: ConfigSource,
+    /// The Board that reads a config record.
+    pub board: BoardAccess,
     /// The directory that holds `<owner>/<repo>.json` for each repository.
     pub reports: PathBuf,
     /// When the build runs.
@@ -104,6 +124,10 @@ pub struct BuildRequest {
     pub rules_commit: Option<String>,
     /// The branch of the imposed set's repository that the build reads.
     pub rules_branch: Option<String>,
+    /// The digest of the name of the machine the build runs on, which says
+    /// whether a board's report was read on it; `None` when it cannot be
+    /// read.
+    pub host_digest: Option<String>,
 }
 
 /// Why a compliance build or fetch gave no document.
@@ -151,6 +175,29 @@ pub enum ComplianceError {
         hint = "run `pnpm run build` in ui/, which writes the page with its marker, then build flightdeck again; compliance.json was written",
     )]
     NoPage,
+    /// The board does not hold the config record, or Board refused to read
+    /// it. Nothing was written.
+    #[failure(
+        code = NO_CONFIG,
+        hint = "put the config record in the board, or name the one it holds, then run again; nothing was written",
+        field(board_code = code.as_deref().map_or(crumbkit::FieldValue::Null, crumbkit::FieldValue::from)),
+    )]
+    NoConfig {
+        /// Board's code, when it printed one.
+        code: Option<String>,
+        /// What is wrong.
+        message: String,
+    },
+    /// Board, which reads the config record, cannot be found or started.
+    /// Nothing was written.
+    #[failure(
+        code = NO_BOARD,
+        hint = "install Board, or set FLIGHTDECK_BOARD_PROGRAM to its path, then run again; nothing was written",
+    )]
+    NoBoard {
+        /// What failed.
+        message: String,
+    },
     /// gh, which the fetch reads GitHub through, does not start. Nothing
     /// was written.
     #[failure(
@@ -188,11 +235,52 @@ impl fmt::Display for ComplianceError {
                 "the page embedded in flightdeck has no place for the document, so only {OUT_FILE} was written"
             ),
             Self::NoGh { message } => write!(f, "gh does not start: {message}"),
+            Self::NoConfig { message, .. } => f.write_str(message),
+            Self::NoBoard { message } => write!(f, "Board does not start: {message}"),
         }
     }
 }
 
 impl std::error::Error for ComplianceError {}
+
+/// Returns the digest of the name of the machine flightdeck runs on, which
+/// a board fetch records and a build compares with its own, or `None` when
+/// the name cannot be read. The digest keeps the name, which often holds
+/// its owner's name, out of the reports directory.
+///
+/// RUST-10: this reads `uname`'s node name on Unix only. On Windows it
+/// returns `None`, so a page built there never says where a board's report
+/// was read; reading the computer name through the Windows API replaces
+/// this when a Windows build needs it.
+#[must_use]
+pub fn host_digest() -> Option<String> {
+    #[cfg(unix)]
+    {
+        rustix::system::uname()
+            .nodename()
+            .to_str()
+            .ok()
+            .filter(|name| !name.is_empty())
+            .map(host_digest_of)
+    }
+    #[cfg(not(unix))]
+    {
+        None
+    }
+}
+
+/// Returns the first 16 hex digits of the SHA-256 of `name`. Only Unix
+/// reads a machine name, so other builds compile it for the tests alone.
+#[cfg(any(unix, test))]
+fn host_digest_of(name: &str) -> String {
+    use sha2::Digest as _;
+
+    sha2::Sha256::digest(name.as_bytes())
+        .iter()
+        .take(8)
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
 
 /// Builds the compliance document that `request` asks for.
 ///
@@ -203,7 +291,8 @@ impl std::error::Error for ComplianceError {}
 /// folder is not under its root. A report that is missing or invalid gives its column a
 /// code and is no error.
 pub fn build(request: &BuildRequest) -> Result<ComplianceDocument, ComplianceError> {
-    let config = read_config(&request.config)?;
+    let loaded = read_config(&request.config, &request.board)?;
+    let config = loaded.config;
     let reads: Vec<_> = config
         .repositories
         .iter()
@@ -224,31 +313,10 @@ pub fn build(request: &BuildRequest) -> Result<ComplianceDocument, ComplianceErr
         build_url: request.build_url.clone(),
         rules_commit: request.rules_commit.clone(),
         rules_branch: request.rules_branch.clone(),
+        config: loaded.record,
+        host_digest: request.host_digest.clone(),
     };
     Ok(document::build(&config, &reads, &inputs))
-}
-
-/// Reads the config at `path`.
-///
-/// # Errors
-///
-/// Returns [`ComplianceError::ConfigInvalid`] when the config cannot be
-/// read or used.
-fn read_config(path: &Path) -> Result<config::Config, ComplianceError> {
-    let text = std::fs::read_to_string(path).map_err(|error| ComplianceError::ConfigInvalid {
-        line: None,
-        message: format!("the config cannot be read: {error}"),
-    })?;
-    config::Config::parse(&text).map_err(|problem| match problem.kind {
-        config::ProblemKind::Invalid => ComplianceError::ConfigInvalid {
-            line: problem.line,
-            message: problem.message,
-        },
-        config::ProblemKind::TrialOutsideRoot => ComplianceError::TrialOutsideRoot {
-            line: problem.line,
-            message: problem.message,
-        },
-    })
 }
 
 impl ComplianceDocument {

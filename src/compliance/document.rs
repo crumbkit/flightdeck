@@ -14,6 +14,15 @@
 //! report is missing or invalid reads that code in every cell, and the
 //! other columns still render.
 //!
+//! A board source's column is placed on the board, with the board path its
+//! report covers, and the pages draw it as the board's own column. When
+//! Board refused the newest report, the fetch leaves a record of Board's
+//! code beside the last report: the column reads `no_report` with that code
+//! and the last report's time, its rules still make rows, and each of its
+//! cells reads not readable with `flightdeck::compliance::no_report`. A
+//! repository's column and a config read from a file add no field, so their
+//! document is as it was before board columns, byte for byte.
+//!
 //! A fetch record beside a report names the repository's newest run, the
 //! run the report came from and the commits since. A report from a run
 //! older than the newest one reads `no_report`, with the newest run named:
@@ -37,13 +46,18 @@ use serde::Serialize;
 
 use super::config::Config;
 use super::drift::Drift;
-use super::fetch::record::{FetchRecord, FetchedRun};
+use super::fetch::record::{FetchedRun, Record};
 use super::groups::{self, Group};
 use super::report::{
     self, OwedBy, Refused, Report, RuleFacts, RuleResult, RuleRow, RuleSource, SourceRun, SuiteRow,
     SuiteRun, Target, Unread,
 };
 use super::state::{self, CellState};
+
+mod board;
+
+use self::board::place;
+pub use self::board::{FetchFailure, Machine, Place};
 
 /// The code of a column whose repository has no report file.
 pub const NO_REPORT: &str = "flightdeck::compliance::no_report";
@@ -88,6 +102,11 @@ pub struct ComplianceDocument {
     pub reports: ReportCounts,
     /// Each repository, in the config's order.
     pub repositories: Vec<RepositoryColumn>,
+    /// The board path of the config record the build read, such as
+    /// `/projects/flightdeck/compliance/crumbverse.toml`; absent for a
+    /// config read from a file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub config: Option<String>,
     /// Each rule and suite: measured rules, zero rules, suites and then
     /// written rules, each by path.
     pub rows: Vec<Row>,
@@ -229,6 +248,22 @@ pub enum ReportState {
 pub struct RepositoryColumn {
     /// The repository's name, as the config gives it.
     pub name: String,
+    /// `board` for a board's own column, whose report `board rules report`
+    /// made; absent for a repository.
+    #[serde(default, skip_serializing_if = "Place::is_repository")]
+    pub place: Place,
+    /// The board path the board's report covers, such as `/`; absent for a
+    /// repository.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub board_path: Option<String>,
+    /// Why the newest board fetch gave no report, when Board refused it;
+    /// absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fetch_failure: Option<FetchFailure>,
+    /// The kind of machine the board's newest report was read on, when it
+    /// is the machine that built the document; absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fetched_here: Option<Machine>,
     /// The heading the pages show it under, from the config.
     pub group: Option<String>,
     /// What the repository's report reads as.
@@ -473,6 +508,11 @@ pub(crate) struct Inputs {
     pub(crate) rules_commit: Option<String>,
     /// The imposed set's branch, from `--rules-branch`.
     pub(crate) rules_branch: Option<String>,
+    /// The board path of the config record the build read.
+    pub(crate) config: Option<String>,
+    /// The digest of the name of the machine the build runs on, which a
+    /// board fetch record's digests are compared with.
+    pub(crate) host_digest: Option<String>,
 }
 
 /// What the build read for one repository: its report, and the fetch
@@ -481,9 +521,9 @@ pub(crate) struct Inputs {
 pub(crate) struct Read {
     /// The report, or why there is none to read.
     pub(crate) report: Result<Report, Unread>,
-    /// The fetch record, `None` when there is none, or why it cannot be
-    /// read.
-    pub(crate) fetch: Result<Option<FetchRecord>, Unread>,
+    /// The record beside the report, `None` when there is none, or why it
+    /// cannot be read.
+    pub(crate) fetch: Result<Option<Record>, Unread>,
 }
 
 impl From<Result<Report, Unread>> for Read {
@@ -501,8 +541,9 @@ impl From<Result<Report, Unread>> for Read {
 enum Column<'a> {
     /// The report, from the newest run when a fetch record names one.
     Read(&'a Report),
-    /// A report from a run older than the newest run, which uploaded none.
-    /// Its rules make rows, and its cells read no report.
+    /// A report from a run older than the newest run, which uploaded none,
+    /// or the last report of a board whose newest report Board refused. Its
+    /// rules make rows, and its cells read no report.
     Superseded(&'a Report),
     /// No report.
     Missing,
@@ -530,8 +571,18 @@ impl<'a> Column<'a> {
                 };
             }
             // The fetch record's reader never finds an older report.
-            Err(Unread::Missing | Unread::Older { .. }) | Ok(None) => None,
-            Ok(Some(record)) => Some(record),
+            Err(Unread::Missing | Unread::Older { .. })
+            | Ok(None)
+            | Ok(Some(Record::BoardReported(_))) => None,
+            Ok(Some(Record::Runs(record))) => Some(record),
+            Ok(Some(Record::BoardRefused(_))) => {
+                // A refused board keeps its last report, which draws as
+                // superseded; with none to read, the report decides below.
+                if let Ok(report) = &read.report {
+                    return Self::Superseded(report);
+                }
+                None
+            }
         };
         let report = match &read.report {
             Ok(report) => report,
@@ -710,22 +761,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
                 column_counts,
             );
             column.every_hours = repository.every_hours;
-            if let Ok(Some(record)) = &read.fetch {
-                column.newest_run = record
-                    .newest_run
-                    .as_ref()
-                    .map(|run| BranchRun::of(run, inputs.built_at));
-                column.report_run = record
-                    .report_run
-                    .as_ref()
-                    .map(|run| BranchRun::of(run, inputs.built_at));
-                if matches!(column.report, ReportState::Current | ReportState::Stale) {
-                    column.commits_since = record.commits_since;
-                    column
-                        .commits_since_code
-                        .clone_from(&record.commits_since_code);
-                }
-            }
+            place(&mut column, repository, read, inputs);
             match column.report {
                 ReportState::Current => report_counts.current += 1,
                 ReportState::Stale => report_counts.stale += 1,
@@ -763,6 +799,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
         trial_counts,
         reports: report_counts,
         repositories,
+        config: inputs.config.clone(),
         rows,
         groups,
         warnings,
@@ -995,6 +1032,10 @@ fn column_of(
 ) -> RepositoryColumn {
     let mut column = RepositoryColumn {
         name,
+        place: Place::Repository,
+        board_path: None,
+        fetch_failure: None,
+        fetched_here: None,
         group,
         report: ReportState::NoReport,
         code: None,
@@ -1072,13 +1113,14 @@ impl fmt::Display for ComplianceDocument {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(
             f,
-            "{}, built {}: {} failing, {} stale, {} of {} repositories without a report",
+            "{}, built {}: {} failing, {} stale, {} of {} {} without a report",
             self.title,
             self.built_at,
             self.counts.failing,
             self.counts.stale,
             self.reports.no_report + self.reports.invalid_report,
             self.repositories.len(),
+            board::places_word(&self.repositories),
         )?;
         let width = self
             .repositories

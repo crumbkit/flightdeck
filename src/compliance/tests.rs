@@ -5,11 +5,11 @@
 use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
 
-use super::config::{Config, ConfigProblem};
+use super::config::{Config, ConfigProblem, SourceKind};
 use super::document::{
-    self, Cell, ComplianceDocument, Inputs, NO_REPORT, Read, ReportState, Row, Section,
+    self, Cell, ComplianceDocument, Inputs, NO_REPORT, Place, Read, ReportState, Row, Section,
 };
-use super::fetch::record::{self as fetch_record, FetchRecord, FetchedRun};
+use super::fetch::record::{self as fetch_record, BoardFetchRecord, FetchRecord, FetchedRun};
 use super::report::{self, OwedBy, Pin, Report, RuleResult, RuleSource, Target, Unread};
 use super::state::{self, CellState};
 
@@ -881,7 +881,7 @@ fn fetched(
 fn with_record(report: Result<Report, Unread>, record: FetchRecord) -> Read {
     Read {
         report,
-        fetch: Ok(Some(record)),
+        fetch: Ok(Some(record.into())),
     }
 }
 
@@ -1517,4 +1517,240 @@ fn a_read_report_first_by_name_decides_a_rules_targets_over_a_later_one() {
         Some(vec![Target::Body])
     );
     assert_eq!(document.warnings.len(), 1, "{:?}", document.warnings);
+}
+
+// A board as a column of its own.
+
+/// The fixture config with owner/ci's report read from the board at
+/// `../home`, at `path` when given.
+fn board_config(path: Option<&str>) -> Config {
+    let path = path.map_or_else(String::new, |path| format!(", path = \"{path}\""));
+    let text = CONFIG.replace(
+        "name = \"owner/ci\"\n",
+        &format!(
+            "name = \"owner/ci\"\nsource = {{ kind = \"board\", board = \"../home\"{path} }}\n"
+        ),
+    );
+    Config::parse(&text).unwrap()
+}
+
+/// The fixture reports, with owner/ci's read as `ci`, built over the
+/// config whose owner/ci is a board.
+fn board_built(ci: Read) -> ComplianceDocument {
+    document::build(
+        &board_config(None),
+        &[
+            read(&value(APP)).into(),
+            read(&value(API)).into(),
+            ci,
+            missing().into(),
+        ],
+        &at_hours(1),
+    )
+}
+
+/// The record of a board fetch of owner/ci that Board refused with `code`.
+fn board_refused(code: &str) -> BoardFetchRecord {
+    BoardFetchRecord {
+        schema: fetch_record::BOARD_SCHEMA.to_owned(),
+        repository: "owner/ci".to_owned(),
+        fetched_at: "2026-11-29T03:18:00Z".to_owned(),
+        path: "/".to_owned(),
+        code: Some(code.to_owned()),
+        host_digest: Some("here".to_owned()),
+        report_host_digest: None,
+    }
+}
+
+/// The record of a board fetch of owner/ci that read its report on the
+/// machine whose name has the digest `host`.
+fn board_reported(host: &str) -> BoardFetchRecord {
+    BoardFetchRecord {
+        code: None,
+        host_digest: Some(host.to_owned()),
+        ..board_refused("unused")
+    }
+}
+
+/// The fixture reports with owner/ci's report read beside `record`, built
+/// on the machine named `here`.
+fn board_built_on(record: BoardFetchRecord) -> ComplianceDocument {
+    document::build(
+        &board_config(None),
+        &[
+            read(&value(APP)).into(),
+            read(&value(API)).into(),
+            Read {
+                report: read(&value(CI)),
+                fetch: Ok(Some(record.into())),
+            },
+            missing().into(),
+        ],
+        &Inputs {
+            host_digest: Some("here".to_owned()),
+            ..at_hours(1)
+        },
+    )
+}
+
+#[test]
+fn a_board_report_fetched_on_the_machine_that_builds_says_so_and_reads_current() {
+    let document = board_built_on(board_reported("here"));
+    let column = &document.repositories[2];
+    assert!(column.fetched_here.is_some());
+    assert_eq!(column.report, ReportState::Current);
+    assert_eq!(column.fetch_failure, None);
+}
+
+#[test]
+fn a_board_report_fetched_on_another_machine_or_refused_does_not_say_it_was_fetched_here() {
+    assert_eq!(
+        board_built_on(board_reported("elsewhere")).repositories[2].fetched_here,
+        None
+    );
+    assert_eq!(
+        board_built_on(board_refused("board::query::timeout")).repositories[2].fetched_here,
+        None
+    );
+}
+
+#[test]
+fn a_board_source_names_its_board_and_reads_the_path_slash_when_it_names_none() {
+    let config = board_config(None);
+    let source = config.repositories[2].source.as_ref().unwrap();
+    assert_eq!(source.kind, SourceKind::Board);
+    assert_eq!(source.board.as_deref(), Some("../home"));
+    assert_eq!(config.repositories[2].board_path(), Some("/"));
+    assert_eq!(
+        board_config(Some("/repos/notes")).repositories[2].board_path(),
+        Some("/repos/notes")
+    );
+    assert_eq!(config.repositories[0].board_path(), None);
+}
+
+#[test]
+fn a_board_sources_column_is_placed_on_the_board_with_its_path() {
+    let document = board_built(read(&value(CI)).into());
+    let ci = &document.repositories[2];
+    assert_eq!(ci.place, Place::Board);
+    assert_eq!(ci.board_path.as_deref(), Some("/"));
+    assert_eq!(ci.report, ReportState::Current);
+    assert_eq!(ci.fetch_failure, None);
+    assert_eq!(document.repositories[0].place, Place::Repository);
+    assert_eq!(document.repositories[0].board_path, None);
+}
+
+#[test]
+fn a_repository_column_and_a_file_config_leave_the_board_fields_out_of_the_json() {
+    let json = serde_json::to_value(fixtures()).unwrap();
+    for column in json["repositories"].as_array().unwrap() {
+        for key in ["place", "board_path", "fetch_failure"] {
+            assert!(column.get(key).is_none(), "{key} in {column}");
+        }
+    }
+    assert!(json.get("config").is_none(), "{}", json["config"]);
+}
+
+#[test]
+fn a_failed_board_fetch_beside_a_report_reads_no_report_with_boards_code_and_the_reports_time() {
+    let document = board_built(Read {
+        report: read(&value(CI)),
+        fetch: Ok(Some(board_refused("board::query::timeout").into())),
+    });
+    let ci = &document.repositories[2];
+    assert_eq!(ci.report, ReportState::NoReport);
+    assert_eq!(ci.code.as_deref(), Some(NO_REPORT));
+    let failure = ci.fetch_failure.as_ref().unwrap();
+    assert_eq!(failure.code, "board::query::timeout");
+    assert_eq!(failure.fetched_at, "2026-11-29T03:18:00Z");
+    assert_eq!(
+        failure.report_generated.as_deref(),
+        value(CI)["generated"].as_str()
+    );
+    // The kept report's rules still make rows, and they read no report.
+    let budget = cell(
+        row(
+            &document,
+            "/rules/rust/file-size",
+            Some(RuleSource::Imposed),
+        ),
+        "owner/ci",
+    );
+    assert_eq!(
+        (budget.state, budget.code.as_deref()),
+        (CellState::NotReadable, Some(NO_REPORT))
+    );
+}
+
+#[test]
+fn a_failed_board_fetch_beside_a_report_older_than_v3_reads_an_invalid_report_at_its_type() {
+    let mut older = value(CI);
+    older["$type"] = json!("rules/report/v2");
+    let document = board_built(Read {
+        report: read(&older),
+        fetch: Ok(Some(board_refused("board::query::timeout").into())),
+    });
+    let ci = &document.repositories[2];
+    assert_eq!(ci.report, ReportState::InvalidReport);
+    assert_eq!(ci.field.as_deref(), Some("$type"));
+    assert_eq!(
+        ci.fetch_failure
+            .as_ref()
+            .map(|failure| failure.code.as_str()),
+        Some("board::query::timeout")
+    );
+}
+
+#[test]
+fn a_failed_board_fetch_with_no_report_reads_no_report_with_boards_code_and_no_time() {
+    let document = board_built(Read {
+        report: missing(),
+        fetch: Ok(Some(board_refused("board::query::timeout").into())),
+    });
+    let failure = document.repositories[2].fetch_failure.as_ref().unwrap();
+    assert_eq!(failure.code, "board::query::timeout");
+    assert_eq!(failure.report_generated, None);
+}
+
+#[test]
+fn a_board_fetch_record_of_another_repository_is_refused_at_its_repository() {
+    let bytes = serde_json::to_vec(&board_refused("board::query::timeout")).unwrap();
+    assert!(fetch_record::parse(&bytes, "owner/ci").is_ok());
+    let Err(Unread::Invalid { field, .. }) = fetch_record::parse(&bytes, "owner/app") else {
+        panic!("a record of owner/ci read as owner/app's");
+    };
+    assert_eq!(field.as_deref(), Some("repository"));
+}
+
+#[test]
+fn a_refused_board_fetch_says_where_and_at_which_commit_the_kept_report_was_read() {
+    let document = board_built_on(BoardFetchRecord {
+        report_host_digest: Some("here".to_owned()),
+        ..board_refused("board::query::timeout")
+    });
+    let column = &document.repositories[2];
+    assert!(column.fetched_here.is_some());
+    let failure = column.fetch_failure.as_ref().unwrap();
+    assert_eq!(
+        failure.report_commit.as_deref(),
+        value(CI)["repository"]["commit"].as_str()
+    );
+}
+
+#[test]
+fn a_refused_board_fetch_whose_kept_report_another_machine_read_does_not_say_it_was_read_here() {
+    let document = board_built_on(BoardFetchRecord {
+        report_host_digest: Some("elsewhere".to_owned()),
+        ..board_refused("board::query::timeout")
+    });
+    assert_eq!(document.repositories[2].fetched_here, None);
+}
+
+#[test]
+fn a_host_digest_is_sixteen_hex_digits_that_do_not_spell_the_name() {
+    let digest = super::host_digest_of("Someones-MacBook-Pro.local");
+    assert_eq!(digest.len(), 16);
+    assert!(digest.bytes().all(|byte| byte.is_ascii_hexdigit()));
+    assert_ne!(digest, super::host_digest_of("another-host"));
+    assert_eq!(digest, super::host_digest_of("Someones-MacBook-Pro.local"));
 }

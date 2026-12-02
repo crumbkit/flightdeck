@@ -3,7 +3,7 @@ Join each repository's rules report into one compliance document
 Usage: flightdeck compliance build [OPTIONS] --config <FILE> --reports <DIR>
 
 Options:
-      --config <FILE>        The flightdeck/compliance-config/v1 file
+      --config <FILE>        The config: a file, or board:<path>
       --reports <DIR>        The directory of the reports, one at <owner>/<repo>.json each
       --out <DIR>            Also write <DIR>/compliance.json and <DIR>/compliance.html, the page that draws it with no server
       --build-run <LABEL>    The label of the run that builds the pages
