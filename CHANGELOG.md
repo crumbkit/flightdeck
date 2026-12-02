@@ -7,6 +7,15 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Every place that reads a commit id accepts the same ids: 40 or 64
+  lowercase hexadecimal digits, so a SHA-256 commit works everywhere. A
+  workflow graph read at a 64-digit commit now has its freshness checked,
+  and the `flightdeck/workflow-graph/v1` schema admits a 64-digit source
+  commit. A fetched compliance report whose commit has uppercase digits now
+  counts as naming no commit and carries `flightdeck::compliance::no_commit`.
+
 ## [0.6.0] - 2026-12-02
 
 ### Added

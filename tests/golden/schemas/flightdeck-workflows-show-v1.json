@@ -1368,7 +1368,7 @@
         "commit": {
           "description": "The commit of the board or mount that the agent read it at.",
           "type": "string",
-          "pattern": "^[0-9a-f]{40}$"
+          "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
         },
         "ref": {
           "description": "The record or file, such as `/flows/development/3029fae590f5a628`.",

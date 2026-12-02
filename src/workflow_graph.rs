@@ -50,8 +50,9 @@ const ID: &str = "^[a-z0-9]+(-[a-z0-9]+)*$";
 const ONE_LINE: &str = "^[^\\n]*$";
 /// The pattern of a JSON pointer.
 const POINTER: &str = "^(/[^/]*)*$";
-/// The pattern of a full commit id.
-const COMMIT: &str = "^[0-9a-f]{40}$";
+/// The pattern of a full commit id, SHA-1 or SHA-256, as
+/// [`crate::commit::Commit::new`] checks it.
+const COMMIT: &str = "^([0-9a-f]{40}|[0-9a-f]{64})$";
 /// The pattern of a record type, such as `changes/change/v2`.
 const RECORD_TYPE: &str = "^[a-z0-9-]+/[a-z0-9-]+/v[0-9]+$";
 

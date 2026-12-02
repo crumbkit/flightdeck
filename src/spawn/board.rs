@@ -16,7 +16,7 @@
 //!   letters, digits, `-` and two `/`, so no quote reaches the SQL. A path
 //!   that `board log` or `board projects show` reads is a [`BoardPath`],
 //!   which starts with `/`, so Board never reads it as a flag, and a commit
-//!   is a [`Commit`] of 40 hex digits.
+//!   is a [`Commit`] of 40 or 64 lowercase hex digits.
 //! - Environment: the child inherits flightdeck's environment, plus the
 //!   variables that [`Program::env`] adds.
 //! - Streams and deadline: standard input is closed. Standard output is kept
@@ -45,6 +45,8 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use crumbkit_process::{Cancel, Capture, Outcome, OverLimit, RunOptions};
+
+pub use crate::commit::Commit;
 
 use super::{Exit, Finished, Program, STDERR_LIMIT, SpawnError, Stdout, at_most};
 
@@ -132,23 +134,6 @@ impl BoardPath {
     }
 }
 
-/// A full commit id: 40 lowercase hex digits.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Commit(String);
-
-impl Commit {
-    /// Returns the commit `text`, or `None` when it is not 40 lowercase hex
-    /// digits.
-    #[must_use]
-    pub fn new(text: &str) -> Option<Self> {
-        (text.len() == 40
-            && text
-                .bytes()
-                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)))
-        .then(|| Self(text.to_owned()))
-    }
-}
-
 /// Which board the queries read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BoardAt {
@@ -221,8 +206,8 @@ impl BoardQuery {
             ],
             Self::Log { path, at, every } => {
                 let mut words = vec!["log".to_owned(), path.as_str().to_owned()];
-                if let Some(Commit(commit)) = at {
-                    words.extend(["--at".to_owned(), commit.clone()]);
+                if let Some(commit) = at {
+                    words.extend(["--at".to_owned(), commit.as_str().to_owned()]);
                 }
                 if *every {
                     words.push("--all".to_owned());

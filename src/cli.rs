@@ -15,6 +15,7 @@ use crumbkit::tool::Failures;
 use crumbkit::{NoInput, Tool, ViewFlags};
 use crumbkit_skills::{Skill, skills_command};
 
+use crate::commit::Commit;
 use crate::compliance::fetch::{
     COMPLIANCE_BOARD_FETCH_RECORD, COMPLIANCE_FETCH, COMPLIANCE_FETCH_RECORD,
 };
@@ -470,7 +471,7 @@ pub(crate) struct ComplianceBuildArgs {
 
     /// The imposed set's current commit.
     #[arg(long, value_name = "SHA", value_parser = commit_id)]
-    pub(crate) rules_commit: Option<String>,
+    pub(crate) rules_commit: Option<Commit>,
 
     /// The imposed set's branch, such as main.
     #[arg(long, value_name = "NAME")]
@@ -482,15 +483,8 @@ pub(crate) struct ComplianceBuildArgs {
 }
 
 /// Reads a full commit id: 40 or 64 lowercase hexadecimal digits.
-fn commit_id(text: &str) -> Result<String, String> {
-    let hex = text
-        .bytes()
-        .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
-    if hex && matches!(text.len(), 40 | 64) {
-        Ok(text.to_owned())
-    } else {
-        Err("a commit is 40 or 64 lowercase hexadecimal digits".to_owned())
-    }
+fn commit_id(text: &str) -> Result<Commit, String> {
+    Commit::new(text).ok_or_else(|| "a commit is 40 or 64 lowercase hexadecimal digits".to_owned())
 }
 
 /// The commands for flightdeck's own commands.

@@ -49,6 +49,7 @@ use serde::{Deserialize, Serialize};
 use self::record::{BoardFetchRecord, FetchRecord, FetchedRun, RUN_URL_PREFIX};
 use super::config::{Repository, RepositoryName, Source, SourceKind};
 use super::{BoardAccess, ComplianceError, ConfigSource};
+use crate::commit::Commit;
 use crate::spawn::{
     Exit, GhQuery, Program, ReportLimits, SpawnError, Stdout, branch_name, plain_name, run_gh,
 };
@@ -721,10 +722,12 @@ fn from_github(
         let commit = report_commit(&downloaded.bytes);
         match commit {
             None => record.commits_since_code = Some(NO_COMMIT.as_str().to_owned()),
-            Some(commit) => match commits_since(gh, &record.repository, &commit, source.branch) {
-                Ok(count) => record.commits_since = Some(count),
-                Err(_) => record.commits_since_code = Some(COMPARE_FAILED.as_str().to_owned()),
-            },
+            Some(commit) => {
+                match commits_since(gh, &record.repository, commit.as_str(), source.branch) {
+                    Ok(count) => record.commits_since = Some(count),
+                    Err(_) => record.commits_since_code = Some(COMPARE_FAILED.as_str().to_owned()),
+                }
+            }
         }
         replace_report(place, &downloaded, &record)?;
     } else {
@@ -815,11 +818,9 @@ fn download(
 /// Returns the commit a report names, or `None` when it names none or is
 /// not JSON. The build reads the report in full and says what is wrong
 /// with it.
-fn report_commit(bytes: &[u8]) -> Option<String> {
+fn report_commit(bytes: &[u8]) -> Option<Commit> {
     let report: ReportCommit = serde_json::from_slice(bytes).ok()?;
-    let commit = report.repository?.commit?;
-    let hex = commit.bytes().all(|byte| byte.is_ascii_hexdigit());
-    (hex && matches!(commit.len(), 40 | 64)).then_some(commit)
+    Commit::new(&report.repository?.commit?)
 }
 
 /// Returns how many commits `branch` is ahead of `commit`.
@@ -934,3 +935,6 @@ fn read_limited(path: &Path) -> std::io::Result<Vec<u8>> {
     }
     Ok(bytes)
 }
+
+#[cfg(test)]
+mod tests;

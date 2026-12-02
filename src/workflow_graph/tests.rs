@@ -84,6 +84,18 @@ fn a_cite_that_holds_both_a_pointer_and_lines_fails_the_schema() {
 }
 
 #[test]
+fn the_schema_admits_a_subject_read_at_a_sha256_commit_and_refuses_one_digit_short() {
+    let sha256 = "3d0e85285b4819d32b04cd569fe57a925558359d3d0e85285b4819d32b04cd56";
+    let mut admitted = example("small-flow");
+    admitted["subject"]["commit"] = json!(sha256);
+    let mut refused = example("small-flow");
+    refused["subject"]["commit"] = json!(&sha256[..63]);
+
+    assert!(admits(&admitted));
+    assert!(!admits(&refused));
+}
+
+#[test]
 fn the_schema_refuses_a_ninth_lane() {
     let mut record = example("small-flow");
     let lanes: Vec<Value> = (0..9)
