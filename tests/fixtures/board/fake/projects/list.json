@@ -177,7 +177,7 @@
        "landing": 0
       }
      },
-     "last_activity": "2026-11-18T09:00:00Z",
+     "last_activity": null,
      "path": "/projects/home.md",
      "name": "home",
      "title": "Home",
@@ -293,7 +293,8 @@
      "status": "active",
      "realm": "/team/projects/reading-group.md"
     }
-   ]
+   ],
+   "unreadable": []
   }
  }
 }

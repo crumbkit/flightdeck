@@ -3,6 +3,12 @@
 //! Board wraps each in a `board/call-report/v2`, whose `data.output` holds
 //! the plugin's answer. No struct denies unknown fields, so a field that
 //! Board adds later is ignored.
+//!
+//! The structs named `Board...` read a part of Board's reply that differs
+//! from the part of flightdeck's own document that carries it, and each
+//! turns into that part: a field Board prints as null where the document
+//! holds a value, or a field Board names differently. The contract tests
+//! in `tests/projects.rs` check these against a real Board build.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -74,8 +80,10 @@ pub(super) struct Counts {
     pub(super) tasks_open: usize,
     #[serde(default)]
     pub(super) tasks_done: usize,
+    /// The questions waiting in the project's folder, or null when Board's
+    /// plans plugin cannot answer.
     #[serde(default)]
-    pub(super) questions: usize,
+    pub(super) questions: Option<usize>,
     /// The change counts, or `None` until changes name their project.
     #[serde(default)]
     pub(super) changes: Option<ChangeCounts>,
@@ -88,7 +96,7 @@ pub(super) struct Listed {
     pub(super) name: String,
     pub(super) title: String,
     pub(super) status: Status,
-    #[serde(default)]
+    #[serde(default, alias = "reason")]
     pub(super) paused_reason: Option<String>,
     pub(super) board: String,
     pub(super) realm: String,
@@ -127,7 +135,9 @@ pub struct Project {
     /// the owner's intent.
     pub status: Status,
     /// Why the project is paused or dropped, or null.
-    #[serde(default)]
+    // Board names the field `reason`; flightdeck's document keeps
+    // `paused_reason`.
+    #[serde(default, alias = "reason")]
     pub paused_reason: Option<String>,
     /// The enclosing project's path, or null for a realm.
     #[serde(default)]
@@ -179,6 +189,14 @@ impl<T> Section<T> {
         match self {
             Self::Items(items) => Some(items),
             Self::Unavailable { .. } => None,
+        }
+    }
+
+    /// Returns the section with each item turned by `turn`.
+    pub(super) fn map<U>(self, turn: impl FnMut(T) -> U) -> Section<U> {
+        match self {
+            Self::Items(items) => Section::Items(items.into_iter().map(turn).collect()),
+            Self::Unavailable { unavailable } => Section::Unavailable { unavailable },
         }
     }
 
@@ -378,6 +396,144 @@ pub struct Change {
     pub touched: Option<String>,
 }
 
+/// A repository as Board prints it: its remote is null, with the
+/// reference's `code`, when Board cannot read the repository record.
+#[derive(Clone, Debug, Deserialize)]
+pub(super) struct BoardRepository {
+    path: String,
+    #[serde(default)]
+    remote: Option<String>,
+    #[serde(default)]
+    mounts: Vec<Mount>,
+}
+
+impl From<BoardRepository> for Repository {
+    fn from(repository: BoardRepository) -> Self {
+        let remote = repository
+            .remote
+            .unwrap_or_else(|| super::remote_of(&repository.path));
+        Self {
+            path: repository.path,
+            remote,
+            mounts: repository.mounts,
+        }
+    }
+}
+
+/// A task as Board prints it: a root that cannot be read has the `code` of
+/// why, and nulls elsewhere.
+#[derive(Clone, Debug, Deserialize)]
+pub(super) struct BoardTask {
+    path: String,
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    status: Option<String>,
+    #[serde(default)]
+    parent: Option<String>,
+    #[serde(default)]
+    depth: usize,
+    #[serde(default)]
+    code: Option<String>,
+    #[serde(default)]
+    claimed_by: Option<String>,
+    #[serde(default)]
+    due: Option<String>,
+    #[serde(default)]
+    summary: Option<String>,
+}
+
+impl From<BoardTask> for Task {
+    fn from(task: BoardTask) -> Self {
+        Self {
+            missing: task.code.is_some(),
+            path: task.path,
+            title: task.title,
+            status: task.status,
+            parent: task.parent,
+            depth: task.depth,
+            claimed_by: task.claimed_by,
+            due: task.due,
+            summary: task.summary,
+        }
+    }
+}
+
+/// A decision as Board prints it, whose text and time are null when the
+/// record holds none.
+#[derive(Clone, Debug, Deserialize)]
+pub(super) struct BoardDecision {
+    path: String,
+    #[serde(default)]
+    decision: Option<String>,
+    #[serde(default)]
+    decided: Option<String>,
+    #[serde(default)]
+    by: Option<String>,
+}
+
+impl From<BoardDecision> for Decision {
+    fn from(decision: BoardDecision) -> Self {
+        Self {
+            path: decision.path,
+            decision: decision.decision.unwrap_or_default(),
+            decided: decision.decided.unwrap_or_default(),
+            by: decision.by,
+        }
+    }
+}
+
+/// The type flightdeck gives a Markdown file in a project's folder that is
+/// no record, which Board prints with a null type.
+const FILE: &str = "file";
+
+/// A record in the project's folder as Board prints it, with a null type
+/// for Markdown that is no record.
+#[derive(Clone, Debug, Deserialize)]
+pub(super) struct BoardMember {
+    path: String,
+    #[serde(default, rename = "type")]
+    record_type: Option<String>,
+}
+
+impl From<BoardMember> for Member {
+    fn from(member: BoardMember) -> Self {
+        Self {
+            path: member.path,
+            record_type: member.record_type.unwrap_or_else(|| FILE.to_owned()),
+        }
+    }
+}
+
+/// The counts of `projects.show` as Board prints them: the task counts are
+/// null when the tasks section is unavailable, and the question count when
+/// the questions section is.
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+pub(super) struct BoardShowCounts {
+    #[serde(default)]
+    tasks_open: Option<usize>,
+    #[serde(default)]
+    tasks_done: Option<usize>,
+    #[serde(default)]
+    questions: Option<usize>,
+    #[serde(default)]
+    decisions: usize,
+    #[serde(default)]
+    changes: Option<ChangeCounts>,
+}
+
+impl From<BoardShowCounts> for ShowCounts {
+    fn from(counts: BoardShowCounts) -> Self {
+        Self {
+            tasks_open: counts.tasks_open.unwrap_or_default(),
+            tasks_done: counts.tasks_done.unwrap_or_default(),
+            questions: counts.questions.unwrap_or_default(),
+            decisions: counts.decisions,
+            changes: counts.changes,
+        }
+    }
+}
+
 /// The counts in `projects.show`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ShowCounts {
@@ -402,20 +558,20 @@ pub struct ShowCounts {
 #[derive(Clone, Debug, Deserialize)]
 pub(super) struct Show {
     pub(super) project: Project,
-    #[serde(default)]
-    pub(super) repos: Section<Repository>,
+    #[serde(default, rename = "repositories")]
+    pub(super) repos: Section<BoardRepository>,
     #[serde(default)]
     pub(super) children: Section<Child>,
     #[serde(default)]
-    pub(super) tasks: Section<Task>,
+    pub(super) tasks: Section<BoardTask>,
     #[serde(default)]
     pub(super) questions: Section<Question>,
     #[serde(default)]
-    pub(super) decisions: Section<Decision>,
+    pub(super) decisions: Section<BoardDecision>,
     #[serde(default)]
     pub(super) answers: Section<Answered>,
     #[serde(default)]
-    pub(super) records: Section<Member>,
+    pub(super) records: Section<BoardMember>,
     #[serde(default)]
     pub(super) changes: Section<Change>,
     #[serde(default)]
@@ -423,7 +579,7 @@ pub(super) struct Show {
     #[serde(default)]
     pub(super) workspaces: Section<Value>,
     #[serde(default)]
-    pub(super) counts: ShowCounts,
+    pub(super) counts: BoardShowCounts,
     #[serde(default)]
     pub(super) last_activity: Option<String>,
 }

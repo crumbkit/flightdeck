@@ -586,7 +586,7 @@ fn ordered(listed: Vec<wire::Listed>) -> Vec<ProjectRow> {
             repositories: project.repos.iter().map(|repo| remote_of(repo)).collect(),
             open_tasks: project.counts.tasks_open,
             done_tasks: project.counts.tasks_done,
-            questions: project.counts.questions,
+            questions: project.counts.questions.unwrap_or_default(),
             changes: project.counts.changes.map(|changes| changes.open),
             landing: project.counts.changes.map(|changes| changes.landing),
             last_activity: project.last_activity,
@@ -821,6 +821,7 @@ pub fn show(
         reason: NameError::Name,
     })?);
     let output: wire::Show = call(board, query, "projects show", Some(&path), stop)?;
+    let counts = ShowCounts::from(output.counts);
     let open_changes = |repository: &str| {
         output.changes.items().map(|changes| {
             changes
@@ -829,34 +830,27 @@ pub fn show(
                 .count()
         })
     };
-    let repos = match &output.repos {
-        Section::Items(repos) => Section::Items(
-            repos
-                .iter()
-                .map(|repository| RepositoryState {
-                    open_changes: open_changes(&repository.path),
-                    repository: repository.clone(),
-                })
-                .collect(),
-        ),
-        Section::Unavailable { unavailable } => Section::Unavailable {
-            unavailable: unavailable.clone(),
-        },
-    };
+    let repos = output.repos.map(|repository| {
+        let repository = Repository::from(repository);
+        RepositoryState {
+            open_changes: open_changes(&repository.path),
+            repository,
+        }
+    });
     Ok(ProjectShow {
-        headline: show_headline(&output.project.name, &output.counts),
+        headline: show_headline(&output.project.name, &counts),
         project: output.project,
         repos,
         children: output.children,
-        tasks: output.tasks,
+        tasks: output.tasks.map(Task::from),
         questions: output.questions,
-        decisions: output.decisions,
+        decisions: output.decisions.map(Decision::from),
         answers: output.answers,
-        records: output.records,
+        records: output.records.map(Member::from),
         changes: output.changes,
         evals: output.evals,
         workspaces: output.workspaces,
-        counts: output.counts,
+        counts,
         last_activity: output.last_activity,
     })
 }

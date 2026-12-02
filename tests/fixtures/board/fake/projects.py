@@ -2,11 +2,14 @@
 """Writes the fake board's projects documents into projects/.
 
 Each file is the document that `board projects list --json` or `board
-projects show --path <path> --json` prints, as the projects plugin's plan
-describes it: a board/call-report/v2 whose data.output is the plugin's
-answer. Every project, task, question and change in them is invented, and
+projects show --path <path> --json` prints: a board/call-report/v2 whose
+data.output is the plugin's answer. Every project, task, question and change in them is invented, and
 every count in them follows from the items listed, so a test can compare
 the page's headline with the reply.
+
+The contract test in tests/projects.rs compares these documents with what a
+real Board build prints when BOARD_BIN names one. Its KNOWN_GAPS list names
+each field these documents print that Board does not print yet.
 
 Run it from any directory: python3 tests/fixtures/board/fake/projects.py
 """
@@ -35,9 +38,10 @@ def task(path, title, status="open", parent=None, depth=0, **extra):
         "path": path,
         "title": title,
         "status": status,
-        "parent": parent,
         "depth": depth,
-        "missing": False,
+        "parent": parent,
+        "through": None,
+        "code": None,
     }
     row.update(extra)
     return row
@@ -48,14 +52,15 @@ def missing(path):
         "path": path,
         "title": None,
         "status": None,
-        "parent": None,
         "depth": 0,
-        "missing": True,
+        "parent": None,
+        "through": None,
+        "code": "board::ref::dangling",
     }
 
 
 def counts(tasks, questions, decisions, changes):
-    readable = [t for t in tasks if not t["missing"]]
+    readable = [t for t in tasks if t["code"] is None]
     open_tasks = sum(1 for t in readable if t["status"] != "done")
     done_tasks = sum(1 for t in readable if t["status"] == "done")
     change_counts = None
@@ -155,6 +160,12 @@ def change(path, title, phase, repo, pr=None, waits_on=None, owner=False, worksp
     }
 
 
+def repo(name, mounts=()):
+    # Board prints path, remote and code; mounts is a field the projects
+    # plugin does not print yet (KNOWN_GAPS in tests/projects.rs).
+    return {"path": R + name, "remote": "crumbkit/" + name, "code": None, "mounts": list(mounts)}
+
+
 board_changes = [
     change("/changes/changes-open-within-budget", "Board answers changes open within the session budget", "land", "board", 276),
     change("/changes/a-task-names-its-records-in-a-typed-refs-list", "A task names its records in a typed refs list", "plan", "board", None, "your approval", True, touched="2026-11-22T03:00:00Z"),
@@ -171,17 +182,17 @@ board_show = {
         "name": "board",
         "title": "Board keeps typed records in git",
         "status": "active",
-        "paused_reason": None,
+        "reason": None,
         "parent": "/projects/crumbverse.md",
         "board": "/",
         "realm": "/projects/crumbverse.md",
         "ancestors": [{"path": "/projects/crumbverse.md", "name": "crumbverse", "title": "Crumbverse tools"}],
         "body": "Board keeps typed records in git and answers within an agent's session budget.\n\n## Steps\n\n- Release 0.1.0 to colleagues.\n- Keep every call within the session budget.\n",
     },
-    "repos": [
-        {"path": R + "board", "remote": "crumbkit/board", "mounts": [{"path": "/repos/board", "checkout": "/srv/checkouts/board", "follow": "origin/main"}]},
-        {"path": R + "board-app", "remote": "crumbkit/board-app", "mounts": [{"path": "/repos/board-app", "checkout": "/srv/checkouts/board-app", "follow": "origin/main"}]},
-        {"path": R + "homebrew-tap", "remote": "crumbkit/homebrew-tap", "mounts": []},
+    "repositories": [
+        repo("board", [{"path": "/repos/board", "checkout": "/srv/checkouts/board", "follow": "origin/main"}]),
+        repo("board-app", [{"path": "/repos/board-app", "checkout": "/srv/checkouts/board-app", "follow": "origin/main"}]),
+        repo("homebrew-tap"),
     ],
     "children": [
         {"path": "/projects/projects-plugin.md", "name": "projects-plugin", "title": "Projects are typed records", "status": "active", "tasks_open": 6, "questions": 1},
@@ -190,7 +201,7 @@ board_show = {
     "questions": board_questions,
     "decisions": board_decisions,
     "answers": board_answers,
-    "records": [{"path": "/projects/board/notes.md", "type": "file"}],
+    "records": [{"path": "/projects/board/notes.md", "type": None}],
     "changes": board_changes,
     "evals": {"unavailable": "projects::evals::unlinked"},
     "workspaces": {"unavailable": "projects::workspaces::unlinked"},
@@ -219,16 +230,16 @@ flightdeck_show = {
         "name": "flightdeck",
         "title": "Flightdeck runs and inspects everything from one place",
         "status": "active",
-        "paused_reason": None,
+        "reason": None,
         "parent": "/projects/crumbverse.md",
         "board": "/",
         "realm": "/projects/crumbverse.md",
         "ancestors": [{"path": "/projects/crumbverse.md", "name": "crumbverse", "title": "Crumbverse tools"}],
         "body": None,
     },
-    "repos": [
-        {"path": R + "flightdeck", "remote": "crumbkit/flightdeck", "mounts": [{"path": "/repos/flightdeck", "checkout": "/srv/checkouts/flightdeck", "follow": None}]},
-        {"path": R + "jumpgate", "remote": "crumbkit/jumpgate", "mounts": []},
+    "repositories": [
+        repo("flightdeck", [{"path": "/repos/flightdeck", "checkout": "/srv/checkouts/flightdeck", "follow": None}]),
+        repo("jumpgate"),
     ],
     "children": [],
     "tasks": flightdeck_tasks,
@@ -262,14 +273,14 @@ weekly_show = {
         "name": "weekly-list",
         "title": "The shared reading list publishes weekly",
         "status": "active",
-        "paused_reason": None,
+        "reason": None,
         "parent": "/team/projects/reading-group.md",
         "board": "/team",
         "realm": "/team/projects/reading-group.md",
         "ancestors": [{"path": "/team/projects/reading-group.md", "name": "reading-group", "title": "The reading group"}],
         "body": None,
     },
-    "repos": [{"path": R + "reading-list", "remote": "crumbkit/reading-list", "mounts": []}],
+    "repositories": [repo("reading-list")],
     "children": [],
     "tasks": weekly_tasks,
     "questions": weekly_questions,
@@ -281,6 +292,37 @@ weekly_show = {
     "workspaces": {"unavailable": "projects::workspaces::unlinked"},
     "counts": counts(weekly_tasks, weekly_questions, [], weekly_changes),
     "last_activity": "2026-11-22T23:30:00Z",
+}
+
+# The realm home: no parent, no repository, no task and nothing in its
+# folder, so no last activity.
+home_show = {
+    "project": {
+        "path": "/projects/home.md",
+        "name": "home",
+        "title": "Home",
+        "status": "active",
+        "reason": None,
+        "parent": None,
+        "board": "/",
+        "realm": "/projects/home.md",
+        "ancestors": [],
+        "body": "# Home\n",
+    },
+    "repositories": [],
+    "children": [
+        {"path": "/projects/dotfiles.md", "name": "dotfiles", "title": "Dotfiles set up a new Mac in one run", "status": "active", "tasks_open": 3, "questions": 0},
+    ],
+    "tasks": [],
+    "questions": [],
+    "decisions": [],
+    "answers": [],
+    "records": [],
+    "changes": {"unavailable": "projects::changes::unlinked"},
+    "evals": {"unavailable": "projects::evals::unlinked"},
+    "workspaces": {"unavailable": "projects::workspaces::unlinked"},
+    "counts": counts([], [], [], None),
+    "last_activity": None,
 }
 
 
@@ -304,7 +346,7 @@ def listed(show=None, **row):
             board=project["board"],
             realm=project["realm"],
             parent=project["parent"],
-            repos=[repo["path"] for repo in show["repos"]],
+            repos=[repo["path"] for repo in show["repositories"]],
             counts={k: v for k, v in show["counts"].items() if k != "decisions"},
             last_activity=show["last_activity"],
         )
@@ -334,7 +376,7 @@ projects = [
     simple("/projects/shelf.md", "shelf", "Shelf keeps a reading list", CV, CV, status="done",
            repos=[R + "shelf"], counts={"tasks_open": 0, "tasks_done": 12, "questions": 0, "changes": {"open": 0, "landing": 0}},
            last_activity="2026-10-02T09:00:00Z"),
-    simple(HOME, "home", "Home", HOME, None, last_activity="2026-11-18T09:00:00Z"),
+    simple(HOME, "home", "Home", HOME, None),
     simple("/projects/dotfiles.md", "dotfiles", "Dotfiles set up a new Mac in one run", HOME, HOME,
            repos=[R + "dotfiles"], counts={"tasks_open": 3, "tasks_done": 4, "questions": 0, "changes": {"open": 0, "landing": 0}},
            last_activity="2026-11-18T09:00:00Z"),
@@ -350,7 +392,8 @@ projects = [
     listed(weekly_show),
 ]
 
-write("list.json", report("list", {"projects": projects}))
+write("list.json", report("list", {"projects": projects, "unreadable": []}))
 write("board.json", report("show", board_show))
 write("flightdeck.json", report("show", flightdeck_show))
 write("team_weekly-list.json", report("show", weekly_show))
+write("home.json", report("show", home_show))

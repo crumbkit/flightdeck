@@ -8,7 +8,7 @@
     "name": "weekly-list",
     "title": "The shared reading list publishes weekly",
     "status": "active",
-    "paused_reason": null,
+    "reason": null,
     "parent": "/team/projects/reading-group.md",
     "board": "/team",
     "realm": "/team/projects/reading-group.md",
@@ -21,10 +21,11 @@
     ],
     "body": null
    },
-   "repos": [
+   "repositories": [
     {
      "path": "/repositories/crumbkit/reading-list",
      "remote": "crumbkit/reading-list",
+     "code": null,
      "mounts": []
     }
    ],
@@ -34,33 +35,37 @@
      "path": "/team/tasks/weekly-list.md",
      "title": "Publish the reading list every Friday",
      "status": "open",
-     "parent": null,
      "depth": 0,
-     "missing": false
+     "parent": null,
+     "through": null,
+     "code": null
     },
     {
      "path": "/team/tasks/weekly-list-feed.md",
      "title": "The list has a feed",
      "status": "open",
-     "parent": "/team/tasks/weekly-list.md",
      "depth": 1,
-     "missing": false
+     "parent": "/team/tasks/weekly-list.md",
+     "through": null,
+     "code": null
     },
     {
      "path": "/team/tasks/weekly-list-archive.md",
      "title": "Each week stays in an archive",
      "status": "open",
-     "parent": "/team/tasks/weekly-list.md",
      "depth": 1,
-     "missing": false
+     "parent": "/team/tasks/weekly-list.md",
+     "through": null,
+     "code": null
     },
     {
      "path": "/team/tasks/weekly-list-template.md",
      "title": "One template for every week",
      "status": "open",
-     "parent": "/team/tasks/weekly-list.md",
      "depth": 1,
-     "missing": false
+     "parent": "/team/tasks/weekly-list.md",
+     "through": null,
+     "code": null
     }
    ],
    "questions": [

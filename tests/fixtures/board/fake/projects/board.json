@@ -8,7 +8,7 @@
     "name": "board",
     "title": "Board keeps typed records in git",
     "status": "active",
-    "paused_reason": null,
+    "reason": null,
     "parent": "/projects/crumbverse.md",
     "board": "/",
     "realm": "/projects/crumbverse.md",
@@ -21,10 +21,11 @@
     ],
     "body": "Board keeps typed records in git and answers within an agent's session budget.\n\n## Steps\n\n- Release 0.1.0 to colleagues.\n- Keep every call within the session budget.\n"
    },
-   "repos": [
+   "repositories": [
     {
      "path": "/repositories/crumbkit/board",
      "remote": "crumbkit/board",
+     "code": null,
      "mounts": [
       {
        "path": "/repos/board",
@@ -36,6 +37,7 @@
     {
      "path": "/repositories/crumbkit/board-app",
      "remote": "crumbkit/board-app",
+     "code": null,
      "mounts": [
       {
        "path": "/repos/board-app",
@@ -47,6 +49,7 @@
     {
      "path": "/repositories/crumbkit/homebrew-tap",
      "remote": "crumbkit/homebrew-tap",
+     "code": null,
      "mounts": []
     }
    ],
@@ -65,9 +68,10 @@
      "path": "/tasks/board-010-release.md",
      "title": "Release Board 0.1.0 to colleagues",
      "status": "open",
-     "parent": null,
      "depth": 0,
-     "missing": false,
+     "parent": null,
+     "through": null,
+     "code": null,
      "due": "2026-11-30",
      "summary": "Finish the installer and Board.app frame check, then plan the release change for your approval and build it."
     },
@@ -75,9 +79,10 @@
      "path": "/tasks/board-010-installer.md",
      "title": "Finish the installer for a personal board",
      "status": "claimed",
-     "parent": "/tasks/board-010-release.md",
      "depth": 1,
-     "missing": false,
+     "parent": "/tasks/board-010-release.md",
+     "through": null,
+     "code": null,
      "claimed_by": "session 4f1a",
      "due": "2026-11-26"
     },
@@ -85,114 +90,128 @@
      "path": "/tasks/board-010-frame-check.md",
      "title": "Board.app passes its v12 frame check",
      "status": "blocked",
-     "parent": "/tasks/board-010-release.md",
      "depth": 1,
-     "missing": false
+     "parent": "/tasks/board-010-release.md",
+     "through": null,
+     "code": null
     },
     {
      "path": "/tasks/board-010-plan.md",
      "title": "Plan the release change",
      "status": "open",
-     "parent": "/tasks/board-010-release.md",
      "depth": 1,
-     "missing": false
+     "parent": "/tasks/board-010-release.md",
+     "through": null,
+     "code": null
     },
     {
      "path": "/repos/notes-personal/tasks/getting-started.md",
      "title": "Write getting-started for a newcomer",
      "status": "open",
-     "parent": "/tasks/board-010-release.md",
      "depth": 1,
-     "missing": false
+     "parent": "/tasks/board-010-release.md",
+     "through": null,
+     "code": null
     },
     {
      "path": "/repos/notes-personal/tasks/clean-account.md",
      "title": "Try it on a clean user account",
      "status": "open",
-     "parent": "/repos/notes-personal/tasks/getting-started.md",
      "depth": 2,
-     "missing": false
+     "parent": "/repos/notes-personal/tasks/getting-started.md",
+     "through": null,
+     "code": null
     },
     {
      "path": "/tasks/board-010-notes.md",
      "title": "Write the release notes",
      "status": "done",
-     "parent": "/tasks/board-010-release.md",
      "depth": 1,
-     "missing": false
+     "parent": "/tasks/board-010-release.md",
+     "through": null,
+     "code": null
     },
     {
      "path": "/tasks/session-budget.md",
      "title": "Board answers within the session budget",
      "status": "open",
-     "parent": null,
      "depth": 0,
-     "missing": false
+     "parent": null,
+     "through": null,
+     "code": null
     },
     {
      "path": "/tasks/changes-open-fast.md",
      "title": "changes open answers in under one second",
      "status": "claimed",
-     "parent": "/tasks/session-budget.md",
      "depth": 1,
-     "missing": false,
+     "parent": "/tasks/session-budget.md",
+     "through": null,
+     "code": null,
      "claimed_by": "session 9c02"
     },
     {
      "path": "/tasks/rules-check-paths.md",
      "title": "rules check reads only the paths it names",
      "status": "open",
-     "parent": "/tasks/session-budget.md",
      "depth": 1,
-     "missing": false
+     "parent": "/tasks/session-budget.md",
+     "through": null,
+     "code": null
     },
     {
      "path": "/tasks/budget-benchmark.md",
      "title": "A benchmark guards both in CI",
      "status": "open",
-     "parent": "/tasks/session-budget.md",
      "depth": 1,
-     "missing": false
+     "parent": "/tasks/session-budget.md",
+     "through": null,
+     "code": null
     },
     {
      "path": "/tasks/budget-profile.md",
      "title": "Profile the slowest calls",
      "status": "done",
-     "parent": "/tasks/session-budget.md",
      "depth": 1,
-     "missing": false
+     "parent": "/tasks/session-budget.md",
+     "through": null,
+     "code": null
     },
     {
      "path": "/tasks/autosync.md",
      "title": "Board syncs every board often and safely",
      "status": "open",
-     "parent": null,
      "depth": 0,
-     "missing": false
+     "parent": null,
+     "through": null,
+     "code": null
     },
     {
      "path": "/tasks/autosync-scan.md",
      "title": "Scan each push for secrets",
      "status": "open",
-     "parent": "/tasks/autosync.md",
      "depth": 1,
-     "missing": false
+     "parent": "/tasks/autosync.md",
+     "through": null,
+     "code": null
     },
     {
      "path": "/tasks/autosync-interval.md",
      "title": "Sync on an interval",
      "status": "done",
-     "parent": "/tasks/autosync.md",
      "depth": 1,
-     "missing": false
+     "parent": "/tasks/autosync.md",
+     "through": null,
+     "code": null
     },
     {
      "path": "/repos/notes-shared/tasks/tidy-the-plugin-index.md",
      "title": null,
      "status": null,
-     "parent": null,
      "depth": 0,
-     "missing": true
+     "parent": null,
+     "through": null,
+     "code": "board::ref::dangling"
     }
    ],
    "questions": [
@@ -278,7 +297,7 @@
    "records": [
     {
      "path": "/projects/board/notes.md",
-     "type": "file"
+     "type": null
     }
    ],
    "changes": [
