@@ -1831,3 +1831,29 @@ fn an_approve_of_the_change_the_chosen_options_approves_field_names_runs() {
         "{runs}"
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn an_approval_passes_boards_state_through_to_the_page() {
+    for state in ["asked", "refused", "approved"] {
+        let setup = Setup::without_tool().board_env("FAKE_BOARD_APPROVE", state);
+        serving(setup, |running| {
+            let token = running.token();
+
+            let reply = act(
+                running,
+                &token,
+                &json!({"action": "answer", "question": "/projects/board/questions/typed-refs-plan", "option": "a", "approves": "/changes/a-task-names-its-records-in-a-typed-refs-list"}),
+            );
+
+            assert_eq!(reply.status, 200, "{state}: {}", reply.json());
+            let approve = &reply.json()["steps"][1];
+            assert_eq!(approve["output"]["state"], state, "{approve}");
+            assert_eq!(
+                approve["output"]["path"],
+                "/changes/a-task-names-its-records-in-a-typed-refs-list"
+            );
+            Then::Stop
+        });
+    }
+}

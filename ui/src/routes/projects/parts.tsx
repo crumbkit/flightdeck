@@ -68,8 +68,48 @@ export function Seg<T extends string>({
   );
 }
 
-/** Returns what a step's result says: done, or Board's code and words. */
+/** Board's code of an approval the owner refused at the Touch ID prompt. */
+const APPROVE_REFUSED = "board::settings::refused";
+
+/**
+ * Returns the outcome of a `changes approve` step that exited 0, read from
+ * Board's `state`: the Touch ID request is still open (`asked`), the owner
+ * refused it (`refused`), or the change is approved; or null for any other
+ * step, or an approval with no state.
+ */
+function approval(
+  step: Step,
+): { state: "asked" | "refused" | "approved"; change: string; code: string } | null {
+  if (!step.ok || step.argv[1] !== "changes" || step.argv[2] !== "approve") {
+    return null;
+  }
+  const output = typeof step.output === "object" && step.output !== null ? step.output : {};
+  const state = "state" in output ? output.state : null;
+  if (state !== "asked" && state !== "refused" && state !== "approved") {
+    return null;
+  }
+  const path = "path" in output && typeof output.path === "string" ? output.path : null;
+  const code = "code" in output && typeof output.code === "string" ? output.code : APPROVE_REFUSED;
+  return { state, change: path ?? step.argv[step.argv.length - 1] ?? "", code };
+}
+
+/** Returns whether a step's line reads as a failure: a failed step, or a refused approval. */
+function failed(step: Step): boolean {
+  return !step.ok || approval(step)?.state === "refused";
+}
+
+/** Returns what a step's result says: done, an approval's outcome, or Board's code and words. */
 function stepWords(step: Step): string {
+  const approved = approval(step);
+  if (approved?.state === "asked") {
+    return `Board is waiting for your Touch ID to approve ${approved.change}.`;
+  }
+  if (approved?.state === "refused") {
+    return `The approval of ${approved.change} was refused (${approved.code}). The change is not approved.`;
+  }
+  if (approved?.state === "approved") {
+    return `Approved ${approved.change}.`;
+  }
   if (step.ok) {
     return `Ran ${step.argv.join(" ")}.`;
   }
@@ -85,8 +125,8 @@ export function Result({ reply }: { reply: ActionReply }) {
       {reply.steps.map((step) => (
         <p
           key={step.argv.join(" ")}
-          className={cn("pj-result", !step.ok && "pj-result-bad")}
-          data-ok={step.ok}
+          className={cn("pj-result", failed(step) && "pj-result-bad")}
+          data-ok={!failed(step)}
         >
           {stepWords(step)}
         </p>

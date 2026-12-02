@@ -19,6 +19,9 @@
 #   projects plugin: a usage failure and exit code 2.
 # - FAKE_BOARD_REFUSE=<code> answers each button's command with a failure
 #   of that code and exit code 1.
+# - FAKE_BOARD_APPROVE=<state> answers `changes approve` as Board does when
+#   it exits 0: with the change's path and the approval's state, asked,
+#   refused or approved.
 here=$(dirname "$0")
 
 if [ -n "${FAKE_BOARD_LOG:-}" ]; then
@@ -94,6 +97,10 @@ if [ -n "${write:-}" ]; then
   if [ -n "${FAKE_BOARD_REFUSE:-}" ]; then
     echo '{"schema":"board/failure/v1","code":"'"$FAKE_BOARD_REFUSE"'","message":"the fake board refuses '"$1 $2"'","recovery":{"kind":"retry"}}'
     exit 1
+  fi
+  if [ "$1 $2" = "changes approve" ] && [ -n "${FAKE_BOARD_APPROVE:-}" ]; then
+    echo '{"schema":"board/call-report/v2","data":{"capability":"approve","output":{"path":"'"$4"'","plan":"'"$4"'/plans/20261121T2310Z.md","answer":null,"effect":null,"state":"'"$FAKE_BOARD_APPROVE"'"}}}'
+    exit 0
   fi
   echo '{"schema":"board/call-report/v2","data":{"capability":"'"$2"'","output":{"done":true}}}'
 fi

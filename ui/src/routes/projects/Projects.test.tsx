@@ -6,6 +6,7 @@ import type { Place } from "@/lib/place";
 import { makeQueryClient } from "@/queryClient";
 import { boardProject, flightdeckProject, projectsList } from "../../../tests/fixtures/projects";
 import Projects from "./Projects";
+import { Result } from "./parts";
 
 /** What the action route answers: the command that ran, and `changes approve` after an answer that approves. */
 function ranAll(body: unknown) {
@@ -14,7 +15,13 @@ function ranAll(body: unknown) {
     typeof body === "object" && body !== null && "approves" in body && body.approves !== null;
   return {
     steps: approves
-      ? [step(["board", "plans", "answer"]), step(["board", "changes", "approve"])]
+      ? [
+          step(["board", "plans", "answer"]),
+          {
+            ...step(["board", "changes", "approve", "--path", "/changes/typed-refs"]),
+            output: { path: "/changes/typed-refs", state: "asked" },
+          },
+        ]
       : [step(["board", "ran"])],
   };
 }
@@ -267,7 +274,11 @@ describe("Project section pages", () => {
         approves: "/changes/a-task-names-its-records-in-a-typed-refs-list",
       }),
     );
-    expect(await within(card).findByText(/Ran board changes approve/)).toBeVisible();
+    expect(
+      await within(card).findByText(
+        "Board is waiting for your Touch ID to approve /changes/typed-refs.",
+      ),
+    ).toBeVisible();
   });
 
   it("answers an option that approves nothing without approving", async () => {
@@ -283,5 +294,54 @@ describe("Project section pages", () => {
     await vi.waitFor(() =>
       expect(acted).toHaveBeenCalledWith(expect.objectContaining({ option: "b", approves: null })),
     );
+  });
+});
+
+describe("the result line of changes approve", () => {
+  /** The reply of an answer whose approval ended in `state`. */
+  function approved(state: string) {
+    return {
+      steps: [
+        { argv: ["board", "plans", "answer"], ok: true, code: null, message: null, output: null },
+        {
+          argv: ["board", "changes", "approve", "--path", "/changes/typed-refs"],
+          ok: true,
+          code: null,
+          message: null,
+          output: { path: "/changes/typed-refs", state },
+        },
+      ],
+    };
+  }
+
+  it("says Board waits for Touch ID when the approval is asked", () => {
+    render(<Result reply={approved("asked")} />);
+
+    expect(
+      screen.getByText("Board is waiting for your Touch ID to approve /changes/typed-refs."),
+    ).toBeVisible();
+    expect(screen.queryByText(/Ran board changes approve/)).toBeNull();
+  });
+
+  it("says the approval was refused, with Board's code, when it is refused", () => {
+    render(<Result reply={approved("refused")} />);
+
+    const line = screen.getByText(
+      "The approval of /changes/typed-refs was refused (board::settings::refused). The change is not approved.",
+    );
+    expect(line).toHaveAttribute("data-ok", "false");
+    expect(screen.queryByText(/Ran board changes approve/)).toBeNull();
+  });
+
+  it("says the change is approved when it is approved", () => {
+    render(<Result reply={approved("approved")} />);
+
+    expect(screen.getByText("Approved /changes/typed-refs.")).toBeVisible();
+  });
+
+  it("keeps the plain line for a command that is no approval", () => {
+    render(<Result reply={approved("approved")} />);
+
+    expect(screen.getByText("Ran board plans answer.")).toBeVisible();
   });
 });
