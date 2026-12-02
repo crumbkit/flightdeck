@@ -836,6 +836,24 @@ describe("Add repository's options (artboard 67)", () => {
     window.localStorage.clear();
   });
 
+  it("tints every cell of the column it adds, as artboard 68 does", async () => {
+    window.localStorage.setItem(
+      "flightdeck.compliance.view.platform-standard",
+      JSON.stringify({ v: 1, removed: ["payments-api"], hidden: [] }),
+    );
+    const user = userEvent.setup();
+    await drawAt("#/");
+    expect(matrix().querySelectorAll(".cs-added")).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: "+ Add repository" }));
+    await user.click(screen.getByRole("button", { name: "Add payments-api" }));
+    const lines = [...matrix().querySelectorAll("tr")].filter(
+      (row) => row.querySelector("td.cs-r") !== null,
+    );
+    expect(lines.length).toBeGreaterThan(0);
+    expect(matrix().querySelectorAll("td.cs-added")).toHaveLength(lines.length);
+    expect(matrix().querySelectorAll("th.cs-added")).toHaveLength(1);
+  });
+
   it("says when each option's report was read, and at which commit", async () => {
     window.localStorage.setItem(
       "flightdeck.compliance.view.platform-standard",
@@ -869,7 +887,7 @@ describe("a grouped Compliance page (artboards 66 to 74)", () => {
   });
 
   it("sizes its repository columns by how many it draws, as artboards 66, 68, 69 and 74 do", async () => {
-    const two = OTHERS.concat(["board", "flightdeck", "crumbkit", "multiverse", "starmap"]).map(
+    const two = [...OTHERS, "board", "flightdeck", "crumbkit", "multiverse", "starmap"].map(
       (name) => `crumbkit/${name}`,
     );
     await drawGrouped(two);

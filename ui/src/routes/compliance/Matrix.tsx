@@ -85,6 +85,8 @@ interface LineProps {
   readonly document: ComplianceDocument;
   /** Whether the document draws groups as rows, which artboards 66 to 74 draw; otherwise signed artboard 54. */
   readonly grouped: boolean;
+  /** The repositories the reader added on this visit, whose cells are tinted. */
+  readonly added: readonly string[];
   readonly columns: readonly number[];
   readonly panel: PanelPlace | null;
   readonly openPanel: (place: PanelPlace | null) => void;
@@ -137,6 +139,7 @@ function NoReportCell({
 function MatrixLine({
   document,
   grouped,
+  added,
   row,
   columns,
   panel,
@@ -162,9 +165,11 @@ function MatrixLine({
         const cell = row.cells[index];
         const column = document.repositories[index];
         if (cell === undefined || column === undefined) return <td key={index} className="cs-r" />;
+        // A column added on this visit keeps its tint down every cell (artboard 68).
+        const r = added.includes(column.name) ? "cs-r cs-added" : "cs-r";
         if (cell.state === "absent") {
           return (
-            <td key={cell.repository} className="cs-r cs-dash">
+            <td key={cell.repository} className={`${r} cs-dash`}>
               <span aria-hidden="true">{cell.word}</span>
               <span className="cs-visually-hidden">{cell.spoken}</span>
             </td>
@@ -172,7 +177,7 @@ function MatrixLine({
         }
         if (column.report === "no_report" || column.report === "invalid_report") {
           return (
-            <td key={cell.repository} className="cs-r">
+            <td key={cell.repository} className={r}>
               <NoReportCell row={row} word={cell.word} grouped={grouped} />
             </td>
           );
@@ -200,7 +205,7 @@ function MatrixLine({
         if (row.joined !== null) {
           const selected = panel?.key === row.key && panel.index === index;
           return (
-            <td key={cell.repository} className={selected ? "cs-r cs-sel" : "cs-r"}>
+            <td key={cell.repository} className={selected ? `${r} cs-sel` : r}>
               <button
                 type="button"
                 className="cs-plain cs-cellbtn"
@@ -216,7 +221,7 @@ function MatrixLine({
         }
         const refused = refusalCode(row, index, column.name);
         return (
-          <td key={cell.repository} className="cs-r">
+          <td key={cell.repository} className={r}>
             <a
               href={repositoryHash(column.name, cellRule(row, column.name))}
               aria-label={refused === null ? cell.spoken : `${cell.spoken}, ${refused}`}
@@ -290,7 +295,7 @@ export function MatrixCard({
   const [menu, setMenu] = useState<string | null>(null);
   const span = columns.length + (panel === null ? 2 : 1);
   const grouped = (document.joined ?? []).length > 0;
-  const line = { document, grouped, columns, panel, openPanel };
+  const line = { document, grouped, added: stored.added, columns, panel, openPanel };
   const writtenJoined = view.written.rows.some((row) => row.joined !== null);
   const trial = view.trial;
   const hiddenLine = (category: Category) => {
