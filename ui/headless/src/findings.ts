@@ -30,8 +30,15 @@ const FINDING_MEANINGS: Readonly<Record<FindingKind, string>> = {
   lacking: "A contains rule's files lack an expression it asks for.",
 };
 
-/** Returns what a caption of `kind` means, naming the docs tree's last level from `row`'s checker when it lists its levels. */
+/**
+ * Returns what a caption of `kind` means, naming the docs tree's last level
+ * from `row`'s checker when it lists its levels, and naming a contains rule
+ * when `row`, the first row of a missing caption, is one.
+ */
 export function findingMeaning(kind: FindingKind, row: Row | undefined): string {
+  if (kind === "missing" && row !== undefined && checkKind(row.checker) === "contains") {
+    return "A contains rule found no file at any path it looks for.";
+  }
   const levels = row?.checker?.levels;
   if (kind === "too_deep" && Array.isArray(levels)) {
     return `A doc sits below level ${levels.length} of the docs tree.`;

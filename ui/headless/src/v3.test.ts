@@ -5,6 +5,7 @@ import { cellCaption, failureDetail, failurePhrase, measuredText } from "./cells
 import { captionKey, complianceView } from "./compliance.ts";
 import type { Cell, RepositoryColumn, Row, RuleFacts } from "./document.ts";
 import { fixtureDocument } from "./testDocuments.ts";
+import { findingMeaning } from "./findings.ts";
 import { checkerWord } from "./words.ts";
 
 const empty: RuleFacts = {
@@ -276,6 +277,16 @@ describe("the key under the matrix (artboard 72)", () => {
       "1 over level",
     ]);
     expect(captionKey(view)[1]?.meaning).toBe(
+      "An exists rule found no file at any path it looks for.",
+    );
+  });
+
+  it("names a contains rule in the missing entry when the first missing cell is a contains rule's, and an exists rule otherwise", () => {
+    const contains = { ...CONTAINS, checker: { ...CONTAINS.checker } };
+    expect(findingMeaning("missing", contains)).toBe(
+      "A contains rule found no file at any path it looks for.",
+    );
+    expect(findingMeaning("missing", EXISTS)).toBe(
       "An exists rule found no file at any path it looks for.",
     );
   });
