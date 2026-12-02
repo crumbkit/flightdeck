@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import { complianceAddress, complianceView } from "./compliance.ts";
+import { memberDetail } from "./joined.ts";
+import { matrixRows } from "./matrix.ts";
+import { fixtureDocument, withJoined } from "./testDocuments.ts";
+
+const RUST = { group: "/rules/groups/rust", title: "Rust", by: "one_row" } as const;
+const SERVER = { group: "/rules/groups/server", title: "Server", by: "written" } as const;
+
+describe("a group the config draws as one row (artboard 66)", () => {
+  const document = withJoined([RUST]);
+  const rows = matrixRows(document);
+  const rust = rows.find((row) => row.key === "joined /rules/groups/rust");
+
+  it("draws one row titled by the group, with its members' short names under it", () => {
+    expect(rust?.name).toBe("Rust");
+    expect(rust?.ids).toBe("5 rules · docs, file-size, no-serve-all, …");
+    expect(rust?.section).toBe("measured");
+  });
+
+  it("leaves out the member rows it stands for and keeps the rest", () => {
+    const keys = rows.map((row) => row.key);
+    expect(keys).not.toContain("/rules/rust/file-size imposed");
+    expect(keys).not.toContain("/rules/rust/server imposed");
+    expect(keys).toContain("/rules/rust/server repository");
+    expect(keys).toContain("/rules/docs/tree imposed");
+  });
+
+  it("shows each repository's own value under the chip, a failing value in the failing colour", () => {
+    expect(rust?.cells[0]?.word).toBe("current");
+    expect(rust?.cells[0]?.values).toEqual([{ text: "13 / 60", bad: false }]);
+    expect(rust?.cells[1]?.word).toBe("failing");
+    expect(rust?.cells[1]?.values).toEqual([{ text: "67 / 60", bad: true }]);
+  });
+
+  it("lists every member's value, each named, when the matrix is wide enough", () => {
+    const wide = rust?.cells[1]?.wide ?? [];
+    expect(wide[0]).toEqual({ text: "file-size 67 / 60", bad: true });
+    expect(wide).toContainEqual({ text: "rust 1.90.0", bad: true });
+    expect(rust?.cells[0]?.wide).toContainEqual({ text: "rust 1.100.0", bad: false });
+  });
+
+  it("says the no-report column's cell as that column says it", () => {
+    expect(rust?.cells[3]?.word).toBe("no report");
+  });
+
+  it("keeps a row per member rule in the Failing list", () => {
+    const view = complianceView(document, complianceAddress.parse(""));
+    const names = view.failing.items.map((item) => item.rule);
+    expect(names).toContain("/rules/rust/file-size");
+    expect(names).toContain("/rules/toolchains/rust");
+  });
+});
+
+describe("written rules drawn one row per group (artboard 66)", () => {
+  const rows = matrixRows(withJoined([SERVER]));
+  const server = rows.find((row) => row.key === "joined /rules/groups/server");
+
+  it("counts the group's rules that reach each repository in the chip", () => {
+    expect(server?.section).toBe("written");
+    expect(server?.cells[0]?.word).toBe("2 written");
+    expect(server?.cells[1]?.word).toBe("1 written");
+    expect(server?.checker).toBe("written");
+  });
+
+  it("names how many of them are owed obligations", () => {
+    expect(server?.cells[0]?.values).toEqual([{ text: "1 owed", bad: false }]);
+  });
+});
+
+describe("a document whose config joins no group", () => {
+  it("draws each rule in a row of its own, as before", () => {
+    const rows = matrixRows(fixtureDocument());
+    expect(rows.some((row) => row.joined !== null)).toBe(false);
+    expect(rows.map((row) => row.key)).toContain("/rules/rust/file-size imposed");
+  });
+});
+
+describe("the group panel's member values (artboard 71)", () => {
+  it("names a budget's file, its use, its limit and its unit", () => {
+    const document = withJoined([RUST]);
+    const row = document.rows.find((each) => each.id === "/rules/rust/file-size");
+    const cell = row?.cells[1];
+    if (row === undefined || cell === undefined) throw new Error("no file-size row");
+    expect(memberDetail(row, cell)).toBe("src/main.rs · 67 / 60 bytes");
+  });
+
+  it("names a version rule's file and the version it pins", () => {
+    const document = withJoined([RUST]);
+    const row = document.rows.find((each) => each.id === "/rules/toolchains/rust");
+    const cell = row?.cells[0];
+    if (row === undefined || cell === undefined) throw new Error("no toolchain row");
+    expect(memberDetail(row, cell)).toBe("rust-toolchain.toml · 1.100.0");
+  });
+});

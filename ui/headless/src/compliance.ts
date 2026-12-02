@@ -9,7 +9,7 @@
 import { counted } from "@crumbkit/ui/a11y";
 import { defineAddress, oneOf } from "@crumbkit/ui/address";
 import { failurePhrase, staleAge, stalePhrase } from "./cells.ts";
-import type { Cell, ComplianceDocument, RepositoryColumn, Row } from "./document.ts";
+import type { Cell, ComplianceDocument, RepositoryColumn, Row, StateCounts } from "./document.ts";
 import { FINDING_KINDS, findingMeaning } from "./findings.ts";
 import { type ColumnHead, columnHeads, type MatrixRow, matrixRows } from "./matrix.ts";
 import { NO_UPLOAD, namedRun, notRunSentence, noUpload, runName, superseded } from "./runs.ts";
@@ -219,13 +219,47 @@ function notCurrent(row: MatrixRow): boolean {
   );
 }
 
-/** Returns the page's headline, such as "6 checks fail in 5 repositories, 5 are stale, and 1 repository sent no report". */
-function headline(document: ComplianceDocument): string {
-  const failing = document.counts.failing;
+/** The cells of `document` that `columns` show, counted by state: the counted rows' and the trial rows'. */
+export function shownCounts(
+  document: ComplianceDocument,
+  columns: readonly number[],
+): { readonly counted: StateCounts; readonly trial: StateCounts; readonly failingIn: number } {
+  const zero = (): StateCounts => ({
+    failing: 0,
+    stale: 0,
+    not_readable: 0,
+    current: 0,
+    written: 0,
+    absent: 0,
+  });
+  const counted = zero();
+  const trial = zero();
+  const failingColumns = new Set<number>();
+  for (const row of document.rows) {
+    for (const index of columns) {
+      const cell = row.cells[index];
+      if (cell === undefined) continue;
+      if (row.trial === true) {
+        trial[cell.state] += 1;
+        continue;
+      }
+      counted[cell.state] += 1;
+      if (cell.state === "failing") failingColumns.add(index);
+    }
+  }
+  return { counted, trial, failingIn: failingColumns.size };
+}
+
+/** Returns the page's headline over the repositories at `columns`, such as "6 checks fail in 5 repositories, 5 are stale, and 1 repository sent no report". */
+function headline(document: ComplianceDocument, columns: readonly number[]): string {
+  const { counted: counts, failingIn } = shownCounts(document, columns);
+  const failing = counts.failing;
   if (failing === 0 && hasTrial(document)) return trialHeadline(document);
-  const stale = document.counts.stale;
-  const noReport = document.reports.no_report + document.reports.invalid_report;
-  const failingIn = document.repositories.filter((column) => column.counts.failing > 0).length;
+  const stale = counts.stale;
+  const noReport = columns.filter((index) => {
+    const report = document.repositories[index]?.report;
+    return report === "no_report" || report === "invalid_report";
+  }).length;
   const parts: string[] = [];
   if (failing > 0) {
     parts.push(
@@ -506,29 +540,40 @@ function summaries(
   });
 }
 
-/** Returns the Compliance page of `document` with the filter `address` holds. */
+/**
+ * Returns the Compliance page of `document` with the filter `address` holds,
+ * counting the repositories at `columns`, every one by default. The matrix
+ * draws each joined row in place of its members, and the lists name each
+ * rule.
+ */
 export function complianceView(
   document: ComplianceDocument,
   address: ComplianceAddress,
+  columns: readonly number[] = document.repositories.map((_, index) => index),
 ): ComplianceView {
   const every = matrixRows(document);
   const all = every.filter((row) => !row.trial);
   const trialAll = every.filter((row) => row.trial);
+  const each = matrixRows(document, { joined: false });
+  const eachRule = each.filter((row) => !row.trial);
+  const eachTrial = each.filter((row) => row.trial);
+  const shown = shownCounts(document, columns);
+  const counts = shown.counted;
   const keep = (rows: readonly MatrixRow[]) =>
     address.show === "not_current" ? rows.filter(notCurrent) : [...rows];
-  const shown = keep(all);
+  const kept = keep(all);
   const sections = (["measured", "zero", "suite"] as const)
     .map((key) => ({
       key,
       heading: HEADINGS[key],
-      rows: shown.filter((row) => row.section === key),
+      rows: kept.filter((row) => row.section === key),
     }))
     .filter((section) => section.rows.length > 0);
-  const written = shown.filter((row) => row.section === "written");
+  const written = kept.filter((row) => row.section === "written");
   const heads = columnHeads(document);
   const missing = missingItems(document);
   const days = counted(document.stale_after_days, "day");
-  const trialCounts = document.trial_counts ?? null;
+  const trialCounts = document.trial_counts === undefined ? null : shown.trial;
   const trialShown = keep(trialAll);
   const trialWritten = trialShown.filter((row) => row.section === "written");
   const older = olderReports(document);
@@ -545,7 +590,7 @@ export function complianceView(
           },
           listHeading: `Trial · ${trialFigures(trialCounts, ", ")}`,
           listCaption: "Warns only",
-          items: [...failingItems(document, trialAll), ...staleItems(document, trialAll)],
+          items: [...failingItems(document, eachTrial), ...staleItems(document, eachTrial)],
           older: olderSentence(older),
         };
   const trialTile: Tile[] =
@@ -563,35 +608,38 @@ export function complianceView(
         ];
   return {
     title: document.title,
-    headline: headline(document),
+    headline: headline(document, columns),
     snapshot: snapshotOf(document),
     show: address.show,
     tiles: [
       {
         key: "failing",
         label: "Failing",
-        count: document.counts.failing,
+        count: counts.failing,
         word: "failing",
         target: "failing",
       },
       {
         key: "stale",
         label: "Stale",
-        count: document.counts.stale,
+        count: counts.stale,
         word: "stale",
         target: "stale",
       },
       {
         key: "current",
         label: "Current",
-        count: document.counts.current,
+        count: counts.current,
         word: "current",
         target: null,
       },
       {
         key: "no_report",
         label: "No report",
-        count: document.reports.no_report + document.reports.invalid_report,
+        count: columns.filter((index) => {
+          const report = document.repositories[index]?.report;
+          return report === "no_report" || report === "invalid_report";
+        }).length,
         word: "no report",
         target: "missing",
       },
@@ -611,11 +659,11 @@ export function complianceView(
     trial,
     rollUp: trial === null ? null : trialRollUp(document),
     failing: {
-      count: document.counts.failing,
-      items: failingItems(document, all),
-      empty: trial !== null && document.counts.failing === 0 ? "No counted check fails." : null,
+      count: counts.failing,
+      items: failingItems(document, eachRule),
+      empty: trial !== null && counts.failing === 0 ? "No counted check fails." : null,
     },
-    stale: { count: document.counts.stale, items: staleItems(document, all) },
+    stale: { count: counts.stale, items: staleItems(document, eachRule) },
     missing: { count: missing.length, items: missing },
     repositories: summaries(document, heads),
   };

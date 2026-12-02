@@ -28,7 +28,9 @@
     "./groups": "./src/groups.ts",
     "./snapshot": "./src/snapshot.ts",
     "./runs": "./src/runs.ts",
-    "./trial": "./src/trial.ts"
+    "./trial": "./src/trial.ts",
+    "./joined": "./src/joined.ts",
+    "./shown": "./src/shown.ts"
   },
   "publishConfig": {
     "exports": {
@@ -79,6 +81,14 @@
       "./trial": {
         "types": "./dist/trial.d.ts",
         "default": "./dist/trial.js"
+      },
+      "./joined": {
+        "types": "./dist/joined.d.ts",
+        "default": "./dist/joined.js"
+      },
+      "./shown": {
+        "types": "./dist/shown.d.ts",
+        "default": "./dist/shown.js"
       }
     }
   },

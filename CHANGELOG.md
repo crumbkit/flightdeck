@@ -25,6 +25,21 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   names a change, `projects edit --remove-task`, `github merge`,
   `tasks claim`, `changes start`, `mount add` or `changes next`, or opens
   a mounted checkout.
+- The compliance config's optional `[matrix]` table draws the groups its
+  `one_row` names as one matrix row each, and with `written = "per-group"`
+  each group's written rules as one row. The document gains `joined`, with
+  each joined row's members and each cell's worst member state. A
+  `one_row` group no report carries fails the build with
+  `flightdeck::compliance::group_unknown`, and two that share a rule with
+  `flightdeck::compliance::group_overlap`; nothing is written.
+- The Compliance page shows each repository's own value under each chip,
+  heads each column with the repository's name under its organisation,
+  lists only the rows that reach two or more shown repositories unless
+  Rows › All rules is chosen, and opens a panel of a joined row's members
+  from its cell. Add repository, each column's remove menu, Categories and
+  Reset change which repositories and categories it shows, and the browser
+  keeps the choice for the next visit. The headline, tiles and lists count
+  only the shown repositories.
 
 ### Changed
 

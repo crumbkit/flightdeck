@@ -600,3 +600,368 @@ dl.cs-key dd {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* The grouped matrix and its live controls (artboards 66 to 74): the
+   organisation over its columns with a light line under its name, a joined
+   row's members under its title, each column's remove button and menu, the
+   tint of a column added on this visit, the Add repository and Categories
+   panels, a hidden category's line, the toast, and the group panel. */
+:root {
+  --org-line: light-dark(oklch(86% 0.008 240), oklch(30% 0.012 240));
+  --selected: light-dark(oklch(97.5% 0.012 230), oklch(22% 0.03 230));
+  --selected-ring: light-dark(oklch(55% 0.12 230), oklch(72% 0.12 225));
+  --toast: light-dark(oklch(96% 0.02 230), oklch(22% 0.04 230));
+  --toast-border: light-dark(oklch(88% 0.04 230), oklch(32% 0.05 230));
+  --option: light-dark(oklch(96% 0.02 230), oklch(24% 0.04 230));
+  --hidden-row: light-dark(oklch(98% 0.003 240), oklch(16% 0.01 240));
+  --pop-border: light-dark(oklch(80% 0.012 240), oklch(34% 0.012 240));
+}
+.cs-mx tr.cs-orgs td {
+  padding: 0 0 2px;
+  border-bottom: 0;
+}
+.cs-mx td.cs-org {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.cs-mx td.cs-org span {
+  display: block;
+  margin: 0 10px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--org-line);
+}
+.cs-mx tr.cs-names th {
+  border-bottom: 1px solid var(--border);
+}
+.cs-kind-head {
+  width: 150px;
+}
+.cs-ids {
+  display: block;
+  margin-top: 1px;
+  font: 12px var(--mono);
+  color: var(--muted-foreground);
+}
+.cs-hcell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.cs-x {
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--pop-border);
+  border-radius: 3px;
+  background: var(--card);
+  color: var(--quiet-foreground);
+  font-size: 13px;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+.cs-mx th:hover .cs-x,
+.cs-mx th:focus-within .cs-x,
+.cs-x[aria-expanded="true"] {
+  opacity: 1;
+}
+.cs-menu {
+  position: absolute;
+  right: 0;
+  top: 28px;
+  width: 260px;
+  background: var(--card);
+  border: 1px solid var(--pop-border);
+  border-radius: 4px;
+  box-shadow: 0 8px 24px oklch(30% 0.02 240 / 0.14);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 3;
+  text-align: left;
+  font-weight: 400;
+}
+.cs-menu button,
+.cs-menu a {
+  height: 34px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 0 10px;
+  font: 13px var(--sans);
+  color: var(--foreground);
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.cs-menu button:hover,
+.cs-menu a:hover,
+.cs-menu button:focus-visible {
+  background: var(--option);
+  text-decoration: none;
+}
+.cs-mx .cs-menu .cs-cap {
+  padding: 4px 10px 2px;
+  margin: 0;
+}
+.cs-mx th.cs-added,
+.cs-mx td.cs-added {
+  background: var(--selected);
+}
+.cs-btn {
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  border-radius: 3px;
+  font: 13px var(--sans);
+  color: var(--foreground);
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+a.cs-btn:hover {
+  text-decoration: none;
+}
+.cs-btn.cs-strong {
+  border-color: var(--input);
+}
+.cs-btn.cs-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-foreground);
+  font-weight: 500;
+}
+.cs-btn.cs-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--card);
+  font-weight: 500;
+}
+.cs-btn.cs-inline {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 400;
+}
+.cs-btn.cs-x {
+  width: 32px;
+  justify-content: center;
+  padding: 0;
+  opacity: 1;
+}
+.cs-mx tr.cs-grp .cs-hide {
+  opacity: 0;
+}
+.cs-mx tr.cs-grp:hover .cs-hide,
+.cs-mx tr.cs-grp:focus-within .cs-hide {
+  opacity: 1;
+}
+.cs-pop-anchor {
+  position: relative;
+  display: inline-flex;
+}
+.cs-pop {
+  position: absolute;
+  left: 0;
+  top: 38px;
+  width: 420px;
+  background: var(--card);
+  border: 1px solid var(--pop-border);
+  border-radius: 4px;
+  box-shadow: 0 8px 24px oklch(30% 0.02 240 / 0.14);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 4;
+}
+.cs-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cs-field label {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.cs-input {
+  height: 36px;
+  border: 1px solid var(--input);
+  border-radius: 3px;
+  padding: 0 10px;
+  font: 13px var(--mono);
+  color: var(--foreground);
+  background: var(--card);
+  width: 100%;
+}
+.cs-list-opts {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--hairline);
+  padding-top: 6px;
+}
+.cs-opt {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 3px;
+}
+.cs-opt.cs-hi {
+  background: var(--option);
+}
+.cs-opt > div {
+  min-width: 0;
+}
+.cs-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  font-size: 13px;
+}
+.cs-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+.cs-check .cs-cap {
+  margin-left: auto;
+}
+.cs-foot {
+  border-top: 1px solid var(--hairline);
+  padding-top: 8px;
+  margin-top: 4px;
+}
+.cs-dim {
+  opacity: 0.55;
+}
+.cs-toast {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  background: var(--toast);
+  border: 1px solid var(--toast-border);
+  border-radius: 3px;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.cs-mx tr.cs-hid td {
+  background: var(--hidden-row);
+  font-size: 12px;
+  color: var(--muted-foreground);
+  padding: 6px 8px;
+  border-top: 1px dashed var(--border);
+}
+.cs-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 14px;
+  align-items: start;
+}
+.cs-top-align {
+  align-items: flex-start;
+}
+.cs-h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.cs-mem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.cs-mem:last-of-type {
+  border-bottom: 0;
+}
+.cs-mem p {
+  margin: 0;
+  font-size: 13px;
+}
+.cs-small {
+  font-size: 12px;
+}
+.cs-owed {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.cs-val {
+  font: 12px var(--mono);
+  color: var(--quiet-foreground);
+}
+.cs-val.cs-bad {
+  color: var(--failing-foreground);
+}
+.cs-mx td.cs-sel {
+  box-shadow: inset 0 0 0 2px var(--selected-ring);
+  background: var(--selected);
+}
+.cs-cellbtn {
+  display: inline-flex;
+}
+.cs-narrow-only {
+  display: none;
+}
+@media (max-width: 900px) {
+  .cs-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Phone width (artboard 73): the controls stack, the tiles go to two
+   columns without their chips, the matrix drops its checker column and the
+   members' names, and each control is 44 px tall. */
+@media (max-width: 600px) {
+  .cs-wide-only {
+    display: none;
+  }
+  .cs-narrow-only {
+    display: inline;
+  }
+  .cs-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .cs-controls .cs-seg {
+    display: flex;
+  }
+  .cs-controls .cs-seg button {
+    flex: 1;
+    height: 44px;
+  }
+  .cs-controls .cs-btn {
+    height: 44px;
+  }
+  .cs-tiles,
+  .cs-tiles.cs-five {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .cs-tile .cs-chip,
+  .cs-tile.cs-muted {
+    display: none;
+  }
+  .cs-mx .cs-kind,
+  .cs-mx .cs-kind-head,
+  .cs-ids-names {
+    display: none;
+  }
+  .cs-pop {
+    width: min(358px, calc(100vw - 32px));
+  }
+}

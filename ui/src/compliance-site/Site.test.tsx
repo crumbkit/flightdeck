@@ -123,14 +123,14 @@ describe("the Compliance page", () => {
     expect(cells.map((cell) => cell.textContent)).toEqual([
       "Agent context stays under 1,000 words",
       "budget · words",
-      "current",
+      "current688 / 1,000",
       "failing1,212",
-      "current",
+      "current512 / 1,000",
       "stale9 d",
       "no report",
-      "current",
-      "current",
-      "current",
+      "current301 / 1,000",
+      "current744 / 1,000",
+      "current420 / 1,000",
     ]);
   });
 
@@ -151,7 +151,7 @@ describe("the Compliance page", () => {
   });
 
   it("draws the same filtered view when the page opens on a filtered address", async () => {
-    await drawAt("#/?show=not_current&tile=failing&group=Platform");
+    await drawAt("#/?show=not_current&tile=failing&group=Platform&rows=all");
     expect(screen.getByRole("button", { name: "Not current" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -181,7 +181,7 @@ describe("the Compliance page", () => {
 
   it("opens the written rules when their button is pressed", async () => {
     const user = userEvent.setup();
-    await drawAt("#/");
+    await drawAt("#/?rows=all");
     const button = screen.getByRole("button", { name: /^Show 7 written rules/ });
     expect(screen.queryByText("Test names are sentences")).not.toBeVisible();
     await user.click(button);
@@ -413,7 +413,9 @@ describe("a document with a refused report and an unknown checker", () => {
   it("shows a refused report's code in its column and still draws the other columns", async () => {
     await drawAt("#/", refusedSampleJson());
     const head = within(matrix()).getByRole("link", { name: /^legacy-cron, invalid report/ });
-    expect(present(head.closest("th") ?? undefined)).toHaveTextContent("invalid_report");
+    expect(head).toHaveTextContent("legacy-cron");
+    const card = screen.getByRole("region", { name: /Rules and checks by repository/ });
+    expect(card).toHaveTextContent(/legacy-cron: the newest report could not be read \(flightdeck::compliance::invalid_report/);
     const missing = screen.getByRole("region", { name: /Repositories without a current report/ });
     expect(missing).toHaveTextContent("flightdeck::compliance::invalid_report");
     const row = within(matrix())
@@ -536,7 +538,7 @@ describe("the pages as the signed artboards 52, 54 and 55 order and word them", 
   });
 
   it("lists the matrix's measured rules worst first: Agent context, Python file size, Node, Python, the iOS target, Terraform", async () => {
-    await drawAt("#/");
+    await drawAt("#/?rows=all");
     const names = matrixRowNames();
     const order = [
       "Agent context stays under 1,000 words",

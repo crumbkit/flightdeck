@@ -20,10 +20,22 @@ import { useDisclosure } from "./disclosure.ts";
 /** One of the lists a tile links to. */
 export type ListKey = NonNullable<Tile["target"]>;
 
-/** Returns the Compliance page of `document`, with its filter held in `address`. */
-export function useCompliance(document: ComplianceDocument, address: AddressSource) {
+/**
+ * Returns the Compliance page of `document`, with its filter held in
+ * `address`, counting the repositories at `columns`, every one by default.
+ */
+export function useCompliance(
+  document: ComplianceDocument,
+  address: AddressSource,
+  columns?: readonly number[],
+) {
   const [value, change] = useAddressState(complianceAddress, address);
-  const view: ComplianceView = useMemo(() => complianceView(document, value), [document, value]);
+  const shown = columns?.join(",");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the columns are compared by their indexes, which `shown` joins.
+  const view: ComplianceView = useMemo(
+    () => complianceView(document, value, columns),
+    [document, value, shown],
+  );
   const show = usePressed<ComplianceAddress["show"]>({
     mode: "one",
     value: value.show,

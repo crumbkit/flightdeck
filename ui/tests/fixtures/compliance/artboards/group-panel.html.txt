@@ -1,0 +1,122 @@
+<!doctype html>
+<!-- Artboard 71 (artifact version 1796153608-c658), a group cell's panel that the approved plan names, as the board stores it, with the web fonts' stylesheet and its canvas script removed. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>71 Group cell open</title>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:oklch(97% .005 240)}
+a{color:oklch(46% .15 230);text-decoration:none}a:hover{color:oklch(40% .15 230)}
+.wrap{font-family:"IBM Plex Sans",system-ui,sans-serif;color:oklch(18% .015 240);font-size:14px;line-height:1.45;display:flex;flex-direction:column;box-sizing:border-box;width:100%}
+.wrap *{box-sizing:border-box}
+.note{background:oklch(93% .006 240);padding:14px 28px;font-size:13px;color:oklch(32% .015 240);display:flex;flex-direction:column;gap:4px}
+.note p{margin:0;max-width:72rem}
+.note b{font-weight:600;color:oklch(18% .015 240)}
+.fd{padding:24px 28px;display:flex;flex-direction:column;gap:14px;max-width:1280px;width:100%;min-width:0}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none}
+h1{margin:0;font-size:22px;font-weight:600;text-wrap:balance}
+h2{margin:0;font-size:16px;font-weight:600}
+.sub{color:oklch(42% .015 240)}
+.cap{font-size:12px;color:oklch(42% .015 240)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.lab{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:oklch(42% .015 240)}
+.card{background:oklch(99.5% .002 240);border:1px solid oklch(86% .01 240);border-radius:3px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.chip{display:inline-flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:3px;padding:1px 8px;font-size:12px;white-space:nowrap;min-width:58px}
+.green{background:oklch(95% .035 150);color:oklch(32% .1 150)}
+.amber{background:oklch(95.5% .05 85);color:oklch(36% .1 75)}
+.red{background:oklch(95.5% .03 27);color:oklch(42% .18 27)}
+.quiet{background:oklch(94.5% .005 240);color:oklch(36% .015 240)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{text-align:left;font-weight:500;color:oklch(42% .015 240);font-size:12px;padding:4px 6px 6px 0;vertical-align:bottom}
+thead tr.names th{border-bottom:1px solid oklch(86% .01 240)}
+th.org{padding:0 0 2px;text-align:center}
+th.org span{display:block;margin:0 10px;padding-bottom:3px;border-bottom:1px solid oklch(86% .008 240);color:oklch(42% .015 240);font-weight:500}
+td{padding:6px 6px 6px 0;border-bottom:1px solid oklch(92% .006 240);vertical-align:middle}
+th.r,td.r{width:82px;text-align:center;padding-right:2px}
+td.r .v{display:block;margin-top:2px;font-size:12px;color:oklch(36% .015 240);white-space:nowrap}
+td.r .v.bad{color:oklch(42% .18 27)}
+td.name{padding-left:8px}
+td.sel{box-shadow:inset 0 0 0 2px oklch(55% .12 230);background:oklch(97.5% .012 230)}
+.ids{display:block;font:12px "JetBrains Mono",monospace;color:oklch(46% .012 240);margin-top:1px}
+tr.grp td{background:oklch(95.5% .005 240);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:oklch(42% .015 240);padding:6px 8px}
+.dash{color:oklch(64% .012 240)}
+.btn{height:32px;padding:0 11px;border:1px solid oklch(86% .01 240);background:oklch(99.5% .002 240);border-radius:3px;font:13px "IBM Plex Sans",sans-serif;color:oklch(18% .015 240);white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.btn.strong{border-color:oklch(58% .012 240)}
+.x{width:32px;justify-content:center;padding:0}
+.side{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;align-items:start}
+.mem{display:flex;flex-direction:column;gap:4px;padding:10px 0;border-bottom:1px solid oklch(92% .006 240)}
+.mem:last-of-type{border-bottom:0}
+.mem p{margin:0;font-size:13px}
+.val{font:12px "JetBrains Mono",monospace;color:oklch(36% .015 240)}
+.val.bad{color:oklch(42% .18 27)}
+@media (max-width:900px){.side{grid-template-columns:minmax(0,1fr)}}
+</style>
+</helmet>
+<div class="wrap">
+<div class="note">
+<p><b>71 · Group cell open.</b> Task: find out why crumbkit/flare fails Documentation budgets. The owner clicks the failing cell. A panel beside the matrix lists each member rule that reaches flare, with its requirement in full, its state and its value, failing first, then the members that do not reach flare. The matrix stays usable, and another cell replaces the panel's content.</p>
+<p>The study gives no case for expanding a group row in place, so the panel is the only way to see a group's members beyond the ids under its title. A written group cell opens the same panel, listing its rules with "owed" before an obligation.</p>
+</div>
+<div class="fd">
+<div>
+<div class="sub">Compliance</div>
+<div class="head"><h1>10 checks fail in 7 repositories, and 3 more are stale</h1><div class="row"><span class="cap">Read 4 min ago</span><button class="btn strong" type="button">Check again</button></div></div>
+</div>
+<div class="side">
+<div class="card">
+<div class="head"><div class="lab">Rules and checks by repository · 7 repositories</div></div>
+<div class="scroll">
+<table>
+<thead>
+<tr><th></th><th class="org" colspan="7"><span>crumbkit</span></th></tr>
+<tr class="names"><th style="padding-left:8px">Rule, group or check</th><th class="r"><a href="#">board</a></th><th class="r"><a href="#">flightdeck</a></th><th class="r"><a href="#">crumbkit</a></th><th class="r"><a href="#">deadband</a></th><th class="r"><a href="#">multiverse</a></th><th class="r"><a href="#">starmap</a></th><th class="r"><a href="#">flare</a></th></tr>
+</thead>
+<tbody>
+<tr class="grp"><td colspan="8">Rules measured on each check</td></tr>
+<tr><td class="name">Toolchains<span class="ids">7 rules · version</span></td>
+<td class="r"><span class="chip green">current</span><span class="v">rust 1.100.0</span></td><td class="r"><span class="chip green">current</span><span class="v">rust 1.100.0</span></td><td class="r"><span class="chip green">current</span><span class="v">rust 1.100.0</span></td><td class="r"><span class="chip green">current</span><span class="v">rust 1.100.0</span></td><td class="r"><span class="chip green">current</span><span class="v">rust 1.100.0</span></td><td class="r"><span class="chip green">current</span><span class="v">rust 1.100.0</span></td><td class="r"><span class="chip green">current</span><span class="v">rust 1.100.0</span></td></tr>
+<tr><td class="name">Documentation budgets<span class="ids">4 rules · budget · words</span></td>
+<td class="r dash">–</td><td class="r dash">–</td><td class="r"><span class="chip green">current</span><span class="v">198 / 200</span></td><td class="r"><span class="chip green">current</span><span class="v">191 / 200</span></td><td class="r dash">–</td><td class="r dash">–</td><td class="r sel"><span class="chip red">failing</span><span class="v bad">256 / 200</span></td></tr>
+<tr class="grp"><td colspan="8">Written rules, one row per group</td></tr>
+<tr><td class="name">Rust code<span class="ids">5 rules · written</span></td>
+<td class="r"><span class="chip quiet">1 written</span></td><td class="r dash">–</td><td class="r"><span class="chip quiet">2 written</span></td><td class="r"><span class="chip quiet">1 written</span></td><td class="r dash">–</td><td class="r dash">–</td><td class="r"><span class="chip quiet">4 written</span></td></tr>
+<tr><td class="name">Owed obligations<span class="ids">6 rules · written</span></td>
+<td class="r"><span class="chip quiet">3 written</span><span class="v">3 owed</span></td><td class="r dash">–</td><td class="r dash">–</td><td class="r"><span class="chip quiet">2 written</span></td><td class="r dash">–</td><td class="r dash">–</td><td class="r dash">–</td></tr>
+<tr><td colspan="8" class="cap" style="padding-left:8px">… 9 more rows, as artboard 66</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="card" role="region" aria-label="Documentation budgets for crumbkit/flare">
+<div class="head" style="align-items:flex-start"><div><div class="cap mono">crumbkit/flare</div><h2>Documentation budgets</h2></div><button class="btn x" type="button" aria-label="Close">×</button></div>
+<div class="row"><span class="chip red">failing</span><span class="cap">1 of 2 members that reach flare fails</span></div>
+<div>
+<div class="mem"><div class="row" style="justify-content:space-between"><span class="mono" style="font-size:12px">/rules/standards/agents-md</span><span class="chip red">failing</span></div>
+<p>An <span class="mono">AGENTS.md</span> has at most 200 words and holds only what no tool or other document tells an agent.</p>
+<span class="val bad">AGENTS.md · 256 / 200 words</span></div>
+<div class="mem"><div class="row" style="justify-content:space-between"><span class="mono" style="font-size:12px">/rules/standards/readme</span><span class="chip green">current</span></div>
+<p>A <span class="mono">README.md</span> outside <span class="mono">docs/</span> has at most 650 words, counted over the whole file.</p>
+<span class="val">README.md · 546 / 650 words</span></div>
+</div>
+<div class="cap">2 members do not reach crumbkit/flare: <span class="mono">board-app/docs-tree</span>, <span class="mono">handoff/lead-handoff-budget</span>.</div>
+<div class="row"><a class="btn" href="#">Open crumbkit/flare's page</a></div>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

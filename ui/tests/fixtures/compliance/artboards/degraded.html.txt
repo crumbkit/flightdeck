@@ -1,0 +1,93 @@
+<!doctype html>
+<!-- Artboard 74 (artifact version 1796153608-c658), the degraded states that the approved plan names, as the board stores it, with the web fonts' stylesheet and its canvas script removed. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>74 Degraded states</title>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:oklch(97% .005 240)}
+a{color:oklch(46% .15 230);text-decoration:none}a:hover{color:oklch(40% .15 230)}
+.wrap{font-family:"IBM Plex Sans",system-ui,sans-serif;color:oklch(18% .015 240);font-size:14px;line-height:1.45;display:flex;flex-direction:column;box-sizing:border-box;width:100%}
+.wrap *{box-sizing:border-box}
+.note{background:oklch(93% .006 240);padding:14px 28px;font-size:13px;color:oklch(32% .015 240);display:flex;flex-direction:column;gap:4px}
+.note p{margin:0;max-width:72rem}
+.note b{font-weight:600;color:oklch(18% .015 240)}
+.fd{padding:24px 28px;display:flex;flex-direction:column;gap:14px;max-width:1280px;width:100%;min-width:0}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none}
+.cap{font-size:12px;color:oklch(42% .015 240)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lab{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:oklch(42% .015 240)}
+.card{background:oklch(99.5% .002 240);border:1px solid oklch(86% .01 240);border-radius:3px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.chip{display:inline-flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:3px;padding:1px 8px;font-size:12px;white-space:nowrap;min-width:58px}
+.green{background:oklch(95% .035 150);color:oklch(32% .1 150)}
+.amber{background:oklch(95.5% .05 85);color:oklch(36% .1 75)}
+.red{background:oklch(95.5% .03 27);color:oklch(42% .18 27)}
+.quiet{background:oklch(94.5% .005 240);color:oklch(36% .015 240)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{text-align:left;font-weight:500;color:oklch(42% .015 240);font-size:12px;padding:4px 8px 6px 0;vertical-align:bottom}
+thead tr.names th{border-bottom:1px solid oklch(86% .01 240)}
+th.org{padding:0 0 2px;text-align:center}
+th.org span{display:block;margin:0 10px;padding-bottom:3px;border-bottom:1px solid oklch(86% .008 240);color:oklch(42% .015 240);font-weight:500}
+td{padding:6px 8px 6px 0;border-bottom:1px solid oklch(92% .006 240);vertical-align:middle}
+th.r,td.r{width:110px;text-align:center;padding-right:4px}
+td.r .v{display:block;margin-top:2px;font-size:12px;color:oklch(36% .015 240);white-space:nowrap}
+td.name{padding-left:8px}
+.ids{display:block;font:12px "JetBrains Mono",monospace;color:oklch(46% .012 240);margin-top:1px}
+.dash{color:oklch(64% .012 240)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:start}
+.errline{font:13px "JetBrains Mono",monospace;color:oklch(42% .18 27);background:oklch(97.5% .015 27);border:1px solid oklch(94% .035 27);border-radius:3px;padding:10px 12px;overflow-wrap:anywhere}
+@media (max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+</style>
+</helmet>
+<div class="wrap">
+<div class="note">
+<p><b>74 · Degraded.</b> Task: see what the page does when data is missing. Left: the owner added crumbkit/service-contracts, whose newest report cannot be read, so its column says no report in every cell it would fill, and the column stays until he removes it. In crumbkit/multiverse one member of Toolchains has an unreadable result, so the joined cell takes the worst member state, not readable, and names the member.</p>
+<p>Right: the two config errors the group-row plan defines. The build exits 1, writes nothing, and the page keeps the last good build.</p>
+</div>
+<div class="fd">
+<div class="grid2">
+<div class="card">
+<div class="lab">Rules and checks by repository · 3 of 8 columns drawn</div>
+<div class="scroll">
+<table>
+<thead>
+<tr><th></th><th class="org" colspan="3"><span>crumbkit</span></th></tr>
+<tr class="names"><th style="padding-left:8px">Rule, group or check</th><th class="r"><a href="#">multiverse</a></th><th class="r"><a href="#">flare</a></th><th class="r"><a href="#">service-contracts</a></th></tr>
+</thead>
+<tbody>
+<tr><td class="name">Toolchains<span class="ids">7 rules · version</span></td>
+<td class="r"><span class="chip quiet">not readable</span><span class="v">python unreadable</span></td><td class="r"><span class="chip green">current</span><span class="v">rust 1.100.0</span></td><td class="r"><span class="chip amber">no report</span></td></tr>
+<tr><td class="name">Documentation budgets<span class="ids">4 rules · budget · words</span></td>
+<td class="r dash">–</td><td class="r"><span class="chip red">failing</span><span class="v">256 / 200</span></td><td class="r"><span class="chip amber">no report</span></td></tr>
+<tr><td class="name">Publication boundaries<span class="ids">7 rules · written</span></td>
+<td class="r"><span class="chip quiet">6 written</span></td><td class="r"><span class="chip quiet">5 written</span></td><td class="r"><span class="chip amber">no report</span></td></tr>
+</tbody>
+</table>
+</div>
+<div class="cap"><span class="mono">crumbkit/service-contracts</span>: the newest report could not be read (<span class="mono">flightdeck::compliance::invalid_report</span> at <span class="mono">rows[4].result</span>). It stays on this page for your next visit until you remove it.</div>
+</div>
+<div class="card">
+<div class="lab">flightdeck compliance build</div>
+<div class="errline">flightdeck::compliance::group_unknown: [matrix] one_row names /rules/groups/toolchain, which no report carries</div>
+<div class="cap">Fix the path in the config, or write the group record.</div>
+<div class="errline">flightdeck::compliance::group_overlap: /rules/standards/agents-md is in two one_row groups, /rules/groups/documentation-budgets and /rules/groups/goals</div>
+<div class="cap">Narrow one group's members so each rule draws in one row.</div>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
