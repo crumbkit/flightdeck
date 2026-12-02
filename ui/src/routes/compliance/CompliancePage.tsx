@@ -410,7 +410,7 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
                   Show all rules
                 </button>
               </div>
-              {layout.single.map((item) => (
+              {layout.reachOne.map((item) => (
                 <div key={item.key} className="cs-item">
                   <div>
                     {item.name}

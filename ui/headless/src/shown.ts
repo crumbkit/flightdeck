@@ -64,6 +64,47 @@ export interface SingleItem {
   readonly word: string;
 }
 
+/** The most rules a written group may count for its item to fold into one with the repository's other small groups. */
+const FOLDED_RULES = 2;
+
+/**
+ * Returns the items of the list of rows that reach one of two repositories
+ * (artboard 69): grouped by repository in the matrix's column order; in
+ * each, the rows with a state first in the matrix's order, then the written
+ * groups from most rules to fewest, then one item for the groups of one or
+ * two rules, such as "Lifecycle and Owed obligations" with "1 and 2 written".
+ */
+function reachOne(
+  rows: readonly { row: MatrixRow; item: SingleItem; rules: number }[],
+  columns: readonly number[],
+  view: ComplianceView,
+): SingleItem[] {
+  return columns.flatMap((index) => {
+    const name = view.columns[index]?.name;
+    const own = rows.filter((each) => each.item.repository === name);
+    const written = own.filter(
+      (each) => each.row.joined !== null && each.row.section === "written",
+    );
+    const small = written.filter((each) => each.rules <= FOLDED_RULES);
+    const large = written
+      .filter((each) => each.rules > FOLDED_RULES)
+      .sort((a, b) => b.rules - a.rules);
+    const others = own.filter((each) => !written.includes(each));
+    const folded: SingleItem[] =
+      small.length < 2
+        ? small.map((each) => each.item)
+        : [
+            {
+              key: small.map((each) => each.item.key).join(" "),
+              name: andList(small.map((each) => each.item.name)),
+              repository: name ?? "",
+              word: `${andList(small.map((each) => String(each.rules)))} written`,
+            },
+          ];
+    return [...others.map((each) => each.item), ...large.map((each) => each.item), ...folded];
+  });
+}
+
 /** One entry of the Categories menu. */
 export interface CategoryEntry {
   readonly category: Category;
@@ -80,6 +121,8 @@ export interface MatrixLayout {
   readonly trial: readonly MatrixRow[];
   readonly hidden: readonly HiddenLine[];
   readonly single: readonly SingleItem[];
+  /** The list of rows that reach one of two repositories, as its items are drawn. */
+  readonly reachOne: readonly SingleItem[];
   readonly categories: readonly CategoryEntry[];
   /** Over the matrix, such as "13 rows reach two or more of them." */
   readonly caption: string;
@@ -157,16 +200,18 @@ export function matrixLayout(view: ComplianceView, choice: LayoutChoice): Matrix
   ];
   const trialRows = view.trial === null ? [] : [...view.trial.rows, ...view.trial.written.rows];
   const keeps = (row: MatrixRow) => !filtering || reached(row, columns).length >= 2;
-  const single: SingleItem[] = [];
+  const singles: { row: MatrixRow; item: SingleItem; rules: number }[] = [];
   if (filtering) {
     for (const row of parts.flatMap((section) => section.rows)) {
       const at = reached(row, columns);
       const index = at[0];
       const cell = index === undefined ? undefined : row.cells[index];
-      if (at.length !== 1 || cell === undefined) continue;
-      single.push({ key: row.key, name: row.name, repository: cell.repository, word: cell.word });
+      if (at.length !== 1 || index === undefined || cell === undefined) continue;
+      const item = { key: row.key, name: row.name, repository: cell.repository, word: cell.word };
+      singles.push({ row, item, rules: row.joined?.cells[index]?.reaching.length ?? 1 });
     }
   }
+  const single = singles.map((each) => each.item);
   const all = [...parts.flatMap((section) => section.rows), ...trialRows];
   // The menu, each hidden line and the caption count the same rows: those of
   // a category that the Rows choice keeps (artboard 70).
@@ -219,6 +264,7 @@ export function matrixLayout(view: ComplianceView, choice: LayoutChoice): Matrix
     trial,
     hidden,
     single,
+    reachOne: reachOne(singles, columns, view),
     categories,
     caption,
     sharing,

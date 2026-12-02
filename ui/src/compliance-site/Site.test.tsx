@@ -922,6 +922,24 @@ describe("a grouped Compliance page (artboards 66 to 74)", () => {
     expect(names).toContain("AGENTS.md");
   });
 
+  it("lists the rows that reach one of two repositories by repository, folding small written groups into one item, as artboard 69 does", async () => {
+    const two = [...OTHERS, "board", "flightdeck", "crumbkit", "multiverse", "starmap"].map(
+      (name) => `crumbkit/${name}`,
+    );
+    await drawGrouped(two);
+    const card = screen.getByRole("region", { name: /^Reach only one of them · 5 rows/ });
+    const items = [...card.querySelectorAll(".cs-item")].map((item) => [
+      item.firstElementChild?.firstChild?.textContent,
+      item.querySelector(".cs-cap")?.textContent,
+    ]);
+    expect(items).toEqual([
+      ["Review audit", "crumbkit/deadband · failing"],
+      ["Job control", "crumbkit/deadband · 4 written"],
+      ["Lifecycle and Owed obligations", "crumbkit/deadband · 1 and 2 written"],
+      ["Command-line output", "crumbkit/flare · 3 written"],
+    ]);
+  });
+
   it("folds the In trial section into one line with its row count and Show", async () => {
     const user = userEvent.setup();
     await drawGrouped();
