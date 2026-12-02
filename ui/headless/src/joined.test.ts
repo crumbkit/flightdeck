@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { complianceAddress, complianceView } from "./compliance.ts";
 import { memberDetail } from "./joined.ts";
 import { matrixRows } from "./matrix.ts";
-import { fixtureDocument, withJoined } from "./testDocuments.ts";
+import { fixtureDocument, withJoined, withStaleReport } from "./testDocuments.ts";
 
 const RUST = { group: "/rules/groups/rust", title: "Rust", by: "one_row" } as const;
 const SERVER = { group: "/rules/groups/server", title: "Server", by: "written" } as const;
@@ -113,5 +113,27 @@ describe("the fourth tile (artboards 66 to 71)", () => {
   it("stays No report when the config draws written rules one row each", () => {
     const view = complianceView(withJoined([RUST]), complianceAddress.parse(""));
     expect(view.tiles[3]).toMatchObject({ key: "no_report", label: "No report" });
+  });
+});
+
+describe("the headline of a grouped page (artboards 66 and 69)", () => {
+  const every = complianceAddress.parse("");
+
+  it("says none is stale when no shown check is stale", () => {
+    const view = complianceView(withJoined([RUST]), every, [0, 1]);
+    expect(view.headline).toBe("9 checks fail in 2 repositories, and none is stale");
+  });
+
+  it("says how many more checks are stale beside the failing ones", () => {
+    const document = withJoined([RUST], withStaleReport("owner/ci", 9));
+    const view = complianceView(document, every, [0, 1, 2]);
+    expect(view.headline).toMatch(
+      /^\d+ checks fail in 3 repositories, and \d+ more (is|are) stale$/,
+    );
+  });
+
+  it("keeps the headline of a page without [matrix] as signed artboard 54 words it", () => {
+    const view = complianceView(fixtureDocument(), every, [0, 1]);
+    expect(view.headline).toBe("9 checks fail in 2 repositories");
   });
 });

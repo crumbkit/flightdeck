@@ -250,7 +250,12 @@ export function shownCounts(
   return { counted, trial, failingIn: failingColumns.size };
 }
 
-/** Returns the page's headline over the repositories at `columns`, such as "6 checks fail in 5 repositories, 5 are stale, and 1 repository sent no report". */
+/**
+ * Returns the page's headline over the repositories at `columns`, such as "6
+ * checks fail in 5 repositories, 5 are stale, and 1 repository sent no
+ * report" (artboard 54), or on a grouped page "10 checks fail in 7
+ * repositories, and 3 more are stale" (artboard 66).
+ */
 function headline(document: ComplianceDocument, columns: readonly number[]): string {
   const { counted: counts, failingIn } = shownCounts(document, columns);
   const failing = counts.failing;
@@ -266,7 +271,11 @@ function headline(document: ComplianceDocument, columns: readonly number[]): str
       `${counted(failing, "check")} ${failing === 1 ? "fails" : "fail"} in ${counted(failingIn, "repository", "repositories")}`,
     );
   }
-  if (stale > 0) parts.push(`${stale} ${stale === 1 ? "is" : "are"} stale`);
+  // A grouped page counts its stale checks after its failing ones (artboards 66 and 69).
+  const grouped = failing > 0 && (document.joined ?? []).length > 0;
+  if (grouped)
+    parts.push(stale === 0 ? "none is stale" : `${stale} more ${stale === 1 ? "is" : "are"} stale`);
+  else if (stale > 0) parts.push(`${stale} ${stale === 1 ? "is" : "are"} stale`);
   if (noReport > 0) {
     parts.push(`${counted(noReport, "repository", "repositories")} sent no report`);
   }
