@@ -12,6 +12,15 @@
 //! reads its own token. A `path` source is copied, and a `url` source is
 //! refused.
 //!
+//! For a `board` source, the fetch runs `board -C <board> rules report
+//! --path <path>` (`crate::spawn::run_board_report`) and writes what it
+//! prints as `<owner>/<repo>.json`, then removes the record beside it. When
+//! Board does not start, refuses the report, prints more than flightdeck
+//! reads or prints no JSON, the row fails with Board's code or flightdeck's,
+//! the old report stays, and the fetch writes a
+//! `flightdeck/compliance-board-fetch/v1` record of the code beside it, so
+//! the build reads the column as one with no current report.
+//!
 //! The fetch passes over a run whose code came from another repository, such
 //! as a fork's pull request whose branch is also named main, and over every
 //! `pull_request` and `pull_request_target` run, so only the repository's
@@ -37,10 +46,14 @@ use crumbkit::{Code, Document, Problem, Row};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use self::record::{FetchRecord, FetchedRun, RUN_URL_PREFIX};
-use super::ComplianceError;
+use self::record::{BoardFetchRecord, FetchRecord, FetchedRun, RUN_URL_PREFIX};
 use super::config::{Repository, RepositoryName, Source, SourceKind};
-use crate::spawn::{Exit, GhQuery, Program, SpawnError, Stdout, branch_name, plain_name, run_gh};
+use super::{BoardAccess, ComplianceError, ConfigSource};
+use crate::spawn::{
+    Exit, GhQuery, Program, ReportLimits, SpawnError, Stdout, branch_name, plain_name, run_gh,
+};
+
+mod board;
 
 /// The code of a fetch that cannot start gh.
 pub const NO_GH: Code = Code::from_spelling("flightdeck::compliance::no_gh");
@@ -72,6 +85,13 @@ pub const ARTIFACT_UNEXPECTED: Code =
 /// The code of a repository whose files cannot be written.
 pub const WRITE_FAILED: Code = Code::from_spelling("flightdeck::compliance::write_failed");
 
+/// The code of a board report that Board ended without, such as one cut
+/// off by flightdeck's time limit or by a signal, or that is not JSON.
+pub const BOARD_FAILED: Code = Code::from_spelling("flightdeck::compliance::board_failed");
+
+/// The code of a board report larger than flightdeck reads.
+pub const OVER_BUDGET: Code = Code::from_spelling("flightdeck::output::over_budget");
+
 /// The code of a report whose commits since cannot be counted, because it
 /// names no commit.
 pub const NO_COMMIT: Code = Code::from_spelling("flightdeck::compliance::no_commit");
@@ -102,6 +122,18 @@ pub(crate) const COMPLIANCE_FETCH: Document<Vec<FetchRow>> = Document::new(
     "Each repository the config names, failed ones first, with what the fetch wrote for it: its newest run, the run its report came from and the commits since, or why it failed.",
 );
 
+/// The record that `flightdeck compliance fetch` writes beside the report it
+/// kept when Board refused a board source's newest report, which
+/// `compliance build` reads.
+pub(crate) const COMPLIANCE_BOARD_FETCH_RECORD: FileFormat = FileFormat::new(Document::<
+    BoardFetchRecord,
+>::new(
+    "flightdeck",
+    "compliance-board-fetch",
+    1,
+    "The record beside a board source's last report that compliance fetch wrote when Board refused its newest report: Board's code and when the fetch ran.",
+));
+
 /// The record that `flightdeck compliance fetch` writes beside each report
 /// from GitHub, which `compliance build` reads.
 pub(crate) const COMPLIANCE_FETCH_RECORD: FileFormat = FileFormat::new(
@@ -116,8 +148,10 @@ pub(crate) const COMPLIANCE_FETCH_RECORD: FileFormat = FileFormat::new(
 /// What `flightdeck compliance fetch` is given.
 #[derive(Clone, Debug)]
 pub struct FetchRequest {
-    /// The config file.
-    pub config: PathBuf,
+    /// The config file or record.
+    pub config: ConfigSource,
+    /// Board, which reads a config record and each board source's report.
+    pub board: BoardAccess,
     /// The directory to write `<owner>/<repo>.json` into for each
     /// repository.
     pub reports: PathBuf,
@@ -126,6 +160,9 @@ pub struct FetchRequest {
     pub gh: Option<Program>,
     /// When the fetch runs.
     pub fetched_at: jiff::Timestamp,
+    /// The digest of the name of the machine the fetch runs on, which each
+    /// board fetch record names; `None` when it cannot be read.
+    pub host_digest: Option<String>,
 }
 
 /// What the fetch did for one repository.
@@ -139,6 +176,8 @@ pub enum FetchState {
     NoReport,
     /// The `path` source's file was copied.
     Copied,
+    /// The `board` source's report was written.
+    Reported,
     /// Nothing was written, and the repository's old files are as they
     /// were. The one exception is a fetch whose new report is in place when
     /// writing its record fails and moving the old report back fails too.
@@ -150,7 +189,7 @@ pub enum FetchState {
 pub struct FetchRow {
     /// The repository, `owner/repo`.
     pub repository: String,
-    /// `fetched`, `no_report`, `copied` or `failed`.
+    /// `fetched`, `no_report`, `copied`, `reported` or `failed`.
     pub state: FetchState,
     /// The number of the newest finished run on the branch; null when the
     /// workflow has none or the fetch failed.
@@ -189,16 +228,23 @@ impl Row for FetchRow {
     const PROBLEM: Option<Problem<Self>> = Some(Problem::by("state", Self::failed));
 }
 
-/// Why one repository failed: its code and what happened.
+/// Why one repository failed: its code, flightdeck's or Board's, and what
+/// happened.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Failed {
-    code: Code<'static>,
+    code: String,
     message: String,
 }
 
 impl Failed {
     /// A failure of `code` saying `message`.
     fn new(code: Code<'static>, message: impl Into<String>) -> Self {
+        Self::owned(code.as_str().to_owned(), message)
+    }
+
+    /// A failure of another program's `code`, such as Board's, saying
+    /// `message`.
+    fn owned(code: String, message: impl Into<String>) -> Self {
         Self {
             code,
             message: message.into(),
@@ -217,11 +263,9 @@ impl Failed {
 /// GitHub artifact and gh does not start, before anything is written. A
 /// repository that fails is a row and no error.
 pub fn fetch(request: &FetchRequest) -> Result<Vec<FetchRow>, ComplianceError> {
-    let config = super::read_config(&request.config)?;
-    let base = request
-        .config
-        .parent()
-        .map_or_else(PathBuf::new, Path::to_path_buf);
+    let loaded = super::read_config(&request.config, &request.board)?;
+    let config = loaded.config;
+    let base = loaded.base;
     let needs_gh = config.repositories.iter().any(|repository| {
         repository
             .source
@@ -239,22 +283,23 @@ pub fn fetch(request: &FetchRequest) -> Result<Vec<FetchRow>, ComplianceError> {
         .iter()
         .map(|repository| {
             let name = repository.name.to_string();
-            fetch_one(
-                repository,
-                &request.reports,
-                &base,
-                gh.as_ref(),
-                &fetched_at,
+            let sources = Sources {
+                base: &base,
+                gh: gh.as_ref(),
+                board: request.board.program.as_ref(),
+                host_digest: request.host_digest.as_deref(),
+            };
+            fetch_one(repository, &request.reports, &sources, &fetched_at).unwrap_or_else(
+                |failed| FetchRow {
+                    repository: name,
+                    state: FetchState::Failed,
+                    newest_run: None,
+                    report_run: None,
+                    commits_since: None,
+                    code: Some(failed.code),
+                    message: Some(failed.message),
+                },
             )
-            .unwrap_or_else(|failed| FetchRow {
-                repository: name,
-                state: FetchState::Failed,
-                newest_run: None,
-                report_run: None,
-                commits_since: None,
-                code: Some(failed.code.as_str().to_owned()),
-                message: Some(failed.message),
-            })
         })
         .collect();
     // A stable sort keeps the config's order within the failed rows and
@@ -288,12 +333,21 @@ fn started_gh(program: Option<&Program>) -> Result<Program, ComplianceError> {
     }
 }
 
+/// What the fetch reads sources with: the directory their paths are read
+/// from, gh and Board.
+struct Sources<'a> {
+    base: &'a Path,
+    gh: Option<&'a Program>,
+    board: Option<&'a Program>,
+    /// The digest of the name of the machine the fetch runs on.
+    host_digest: Option<&'a str>,
+}
+
 /// Fetches one repository's report into `reports`.
 fn fetch_one(
     repository: &Repository,
     reports: &Path,
-    base: &Path,
-    gh: Option<&Program>,
+    sources: &Sources<'_>,
     fetched_at: &str,
 ) -> Result<FetchRow, Failed> {
     let source = repository.source.as_ref().ok_or_else(|| {
@@ -306,11 +360,21 @@ fn fetch_one(
     match source.kind {
         SourceKind::Url => Err(Failed::new(
             URL_SOURCE_UNSUPPORTED,
-            "the fetch reads a github-artifact or a path source, and not a url yet",
+            "the fetch reads a github-artifact, a path or a board source, and not a url yet",
         )),
-        SourceKind::Path => copy(&place, &repository.name, source, base),
+        SourceKind::Path => copy(&place, &repository.name, source, sources.base),
+        SourceKind::Board => board::report(
+            &place,
+            &repository.name,
+            source,
+            sources,
+            fetched_at,
+            ReportLimits::new(),
+        ),
         SourceKind::GithubArtifact => {
-            let gh = gh.ok_or_else(|| Failed::new(GH_FAILED, "gh is not started"))?;
+            let gh = sources
+                .gh
+                .ok_or_else(|| Failed::new(GH_FAILED, "gh is not started"))?;
             let github = GithubSource::of(source)?;
             from_github(gh, &place, &repository.name, &github, fetched_at)
         }

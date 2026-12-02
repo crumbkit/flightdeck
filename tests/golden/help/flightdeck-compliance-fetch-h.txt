@@ -3,12 +3,13 @@ Download each repository's newest rules report from its GitHub runs
 Usage: flightdeck compliance fetch [OPTIONS] --config <FILE> --reports <DIR>
 
 Options:
-      --config <FILE>  The flightdeck/compliance-config/v1 file, whose sources say where each report comes from
+      --config <FILE>  The flightdeck/compliance-config/v1 file, whose sources say where each report comes from, or board:<path> for a record in the board that FLIGHTDECK_BOARD names, or the personal board
       --reports <DIR>  The directory to write each report into, at <owner>/<repo>.json, with its record at <owner>/<repo>.fetch.json
   -h, --help           Print help (see more with '--help')
 
 Examples:
   flightdeck compliance fetch --config compliance.toml --reports reports
+  flightdeck compliance fetch --config board:/projects/compliance/compliance.toml --reports reports
 
 Effects: additive, idempotent, open-world.
 Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `flightdeck compliance fetch --help` describes them.
