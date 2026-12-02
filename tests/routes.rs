@@ -1892,6 +1892,9 @@ fn the_fake_board_moves_its_times_to_now_when_asked() {
     });
 }
 
+// The fake board keeps its marker under a path a Windows shell may not
+// write, as the other tests that hand it a scratch path do.
+#[cfg(unix)]
 #[test]
 fn the_fake_board_answers_the_first_poll_of_a_project_and_then_fails_its_questions_when_asked() {
     let state = tempfile::tempdir().unwrap();
