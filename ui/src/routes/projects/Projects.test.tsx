@@ -26,10 +26,17 @@ function ranAll(body: unknown) {
   };
 }
 
-/** Answers the projects routes with the fake board's documents, and records each action's body. */
+/** The confirmation id that the stub's preview route issues. */
+const issuedId = "0123456789abcdef0123456789abcdef";
+
+/** Answers the projects routes with the fake board's documents, and records each action's and preview's body. */
 function stubServer() {
   const acted = vi.fn();
   vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+    if (path === "/api/projects/previews") {
+      acted({ preview: JSON.parse(String(init?.body)) });
+      return Response.json({ argv: ["board", "previewed"], confirmation: issuedId });
+    }
     if (path === "/api/projects/actions") {
       const body: unknown = JSON.parse(String(init?.body));
       acted(body);
@@ -128,22 +135,25 @@ describe("One project", () => {
     );
   });
 
-  it("asks before Merge runs, showing the command", async () => {
+  it("asks before Merge runs, showing the command, and runs it with the id its preview issued", async () => {
     const acted = stubServer();
     renderPage(project("board", "show"));
 
     const changes = await screen.findByRole("region", { name: "Changes" });
     await userEvent.click(within(changes).getByRole("button", { name: "Merge" }));
-    const confirm = within(changes).getByRole("group", { name: "Confirm the command" });
+    const confirm = await within(changes).findByRole("group", { name: "Confirm the command" });
     expect(confirm).toHaveTextContent(
       "board github merge --change /changes/changes-open-within-budget",
     );
-    expect(acted).not.toHaveBeenCalled();
+    expect(acted.mock.calls).toEqual([
+      [{ preview: { action: "merge", change: "/changes/changes-open-within-budget" } }],
+    ]);
     await userEvent.click(within(confirm).getByRole("button", { name: "Run it" }));
     await vi.waitFor(() =>
       expect(acted).toHaveBeenCalledWith({
         action: "merge",
         change: "/changes/changes-open-within-budget",
+        confirmation: issuedId,
       }),
     );
   });
@@ -156,12 +166,13 @@ describe("One project", () => {
     const remove = within(tree).getByRole("button", { name: "Remove from project" });
     expect(remove.getAttribute("title")).toContain("--remove-task");
     await userEvent.click(remove);
-    await userEvent.click(within(tree).getByRole("button", { name: "Run it" }));
+    await userEvent.click(await within(tree).findByRole("button", { name: "Run it" }));
     await vi.waitFor(() =>
       expect(acted).toHaveBeenCalledWith({
         action: "remove_task",
         project: "/projects/board.md",
         task: "/repos/notes-shared/tasks/tidy-the-plugin-index.md",
+        confirmation: issuedId,
       }),
     );
   });

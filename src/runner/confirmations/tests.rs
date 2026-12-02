@@ -70,3 +70,56 @@ fn the_oldest_id_is_dropped_when_the_store_holds_its_most() {
         assert_eq!(confirmations.take(id, &remove_2(), now), Ok(()));
     }
 }
+
+/// Returns the argv of `board github merge --change <change>`.
+fn merge(change: &str) -> Vec<String> {
+    ["board", "github", "merge", "--change", change]
+        .map(str::to_owned)
+        .to_vec()
+}
+
+#[test]
+fn an_id_bound_to_an_argv_confirms_that_argv_once_and_never_another() {
+    let confirmations = Confirmations::new(Duration::from_secs(600));
+    let now = SystemClock.now().instant();
+    let for_a = confirmations.issue(merge("/changes/a"), now).unwrap();
+    let for_b = confirmations.issue(merge("/changes/b"), now).unwrap();
+
+    assert_eq!(
+        confirmations.take(&for_a, &merge("/changes/b"), now),
+        Err(Problem::Mismatch)
+    );
+    assert_eq!(
+        confirmations.take(&for_b, &merge("/changes/b"), now),
+        Ok(())
+    );
+    assert_eq!(
+        confirmations.take(&for_b, &merge("/changes/b"), now),
+        Err(Problem::Unknown)
+    );
+}
+
+#[test]
+fn an_id_bound_to_an_argv_expires_at_its_life() {
+    let confirmations = Confirmations::new(Duration::from_secs(600));
+    let start = SystemClock.now().instant();
+    let late = confirmations.issue(merge("/changes/a"), start).unwrap();
+    let in_time = confirmations.issue(merge("/changes/a"), start).unwrap();
+
+    assert_eq!(
+        confirmations.take(
+            &late,
+            &merge("/changes/a"),
+            start + Duration::from_secs(600)
+        ),
+        Err(Problem::Expired)
+    );
+    assert_eq!(
+        confirmations.take(
+            &in_time,
+            &merge("/changes/a"),
+            start + Duration::from_secs(599)
+        ),
+        Ok(())
+    );
+}
