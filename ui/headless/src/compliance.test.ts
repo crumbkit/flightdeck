@@ -110,7 +110,7 @@ describe("complianceView of the fixture (artboards 46, 54 and 56)", () => {
       [["owner/ci"], "docs/orphan.md is not linked from the tree."],
       [
         ["owner/api"],
-        "src/main.rs line 1, and 1 more match. The rule quotes match-only, so the matched text is not shown.",
+        "src/main.rs line 1, and 1 more match. The rule quotes match-only, which hides only its expression, and this page shows matched text only for a rule that quotes pattern.",
       ],
       [["owner/api"], "src/main.rs is 67 bytes, and the limit is 60."],
       [["owner/api"], "src/main.rs line 1: serve_every_route."],

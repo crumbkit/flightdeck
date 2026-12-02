@@ -122,7 +122,8 @@ export function findingCaption(row: Row, cell: Cell): string | null {
 /**
  * Returns a pattern rule's sentence: its first match's file and line, then
  * the matched text when the rule quotes `pattern`, which the build keeps only
- * then. A rule that quotes `match-only` says so in place of the text.
+ * then. Board's `match-only` hides only the expression; Flightdeck hides the
+ * matched text too, and the sentence says so in place of the text.
  */
 function matchedPhrase(row: Row, facts: RuleFacts): Phrase {
   const first = facts.findings[0];
@@ -133,7 +134,7 @@ function matchedPhrase(row: Row, facts: RuleFacts): Phrase {
   if (first.text !== null) return phrase(at, ": ", code(first.text), `${rest}.`);
   const hidden =
     checkerField(row.checker, "quote") === "match-only"
-      ? " The rule quotes match-only, so the matched text is not shown."
+      ? " The rule quotes match-only, which hides only its expression, and this page shows matched text only for a rule that quotes pattern."
       : "";
   return phrase(at, `${rest}.${hidden}`);
 }

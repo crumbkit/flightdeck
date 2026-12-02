@@ -131,8 +131,9 @@ pub struct Finding {
     /// The line the match starts on, from 1.
     pub line: u64,
     /// What matched, for a rule whose checker quotes `pattern`; null for a
-    /// rule that quotes `match-only` or names no quote, so a page never
-    /// shows the text such a rule keeps private.
+    /// rule that quotes `match-only` or names no quote. Board's `match-only`
+    /// hides only the expression; Flightdeck drops the matched text too, as
+    /// its own policy, so a page shows it only for a `pattern` rule.
     pub text: Option<String>,
 }
 

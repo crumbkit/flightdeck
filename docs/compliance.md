@@ -71,8 +71,10 @@
   does not know reads `not_readable`, and the report still reads, as
   Board's schema asks of a reader.
 - A pattern finding keeps its matched text only when the rule's checker
-  quotes `pattern`. A rule that quotes `match-only` or names no quote
-  keeps the file and line, so the page never shows its text.
+  quotes `pattern`. Board's `match-only` hides only the expression and
+  still quotes what matched. Flightdeck drops the matched text of a rule
+  that quotes `match-only` or names no quote as its own policy, and keeps
+  the file and line, so the page never shows that text.
 - A pattern, doc-tree, exists or contains rule that reaches a file is a
   measured rule. One whose only target is `body` stays a written rule.
 - Each row gains its rule's `targets` (`file`, `body`, or `unknown` for a

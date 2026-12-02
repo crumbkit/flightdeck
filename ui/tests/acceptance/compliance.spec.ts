@@ -609,9 +609,13 @@ async function v3Livery(element: Locator) {
   });
 }
 
-/** The sentences of artboard 72's Failing and Trial lists that the v3 sample's findings also make. */
+/**
+ * The sentences of artboard 72's Failing and Trial lists that the v3
+ * sample's findings also make. The match-only sentence says that Board's
+ * match-only hides only the expression, so its words differ from the
+ * artboard's and it is checked on its own.
+ */
 const V3_SENTENCES = [
-  "src/pages.rs line 12. The rule quotes match-only, so the matched text is not shown.",
   "docs/architecture.md line 41: src/main.rs:273, and 1 more match.",
   "docs/architecture/performance/warm/decisions.md is at level 5, and the tree stops at level 4.",
   "docs/architecture.md is a level 2 doc, over the 800 words level 2 allows.",
@@ -658,6 +662,9 @@ test("the Compliance page's v3 captions, key and sentences match artboard 72", a
   );
   const lists = await page.locator(".cs-item .cs-cap").allInnerTexts();
   for (const sentence of V3_SENTENCES) expect(lists).toContain(sentence);
+  expect(lists).toContain(
+    "src/pages.rs line 12. The rule quotes match-only, which hides only its expression, and this page shows matched text only for a rule that quotes pattern.",
+  );
   await expect(page.locator(".cs-key dt")).toHaveText([
     "1 match",
     "missing",

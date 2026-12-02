@@ -1115,7 +1115,7 @@
           "minimum": 0
         },
         "text": {
-          "description": "What matched, for a rule whose checker quotes `pattern`; null for a\nrule that quotes `match-only` or names no quote, so a page never\nshows the text such a rule keeps private.",
+          "description": "What matched, for a rule whose checker quotes `pattern`; null for a\nrule that quotes `match-only` or names no quote. Board's `match-only`\nhides only the expression; Flightdeck drops the matched text too, as\nits own policy, so a page shows it only for a `pattern` rule.",
           "type": [
             "string",
             "null"

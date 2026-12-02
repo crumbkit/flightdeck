@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { cellCaption, failureDetail, failurePhrase, measuredText } from "./cells.ts";
 import { captionKey, complianceView } from "./compliance.ts";
 import type { Cell, RepositoryColumn, Row, RuleFacts } from "./document.ts";
-import { fixtureDocument } from "./testDocuments.ts";
 import { findingMeaning } from "./findings.ts";
+import { fixtureDocument } from "./testDocuments.ts";
 import { checkerWord } from "./words.ts";
 
 const empty: RuleFacts = {
@@ -134,7 +134,7 @@ describe("a failing v3 cell's sentence, as the Failing and Trial lists give it (
       findings: [{ file: "/src/pages.rs", line: 12, text: null }],
     });
     expect(failureDetail(MATCH_ONLY, cell)).toBe(
-      "src/pages.rs line 12. The rule quotes match-only, so the matched text is not shown.",
+      "src/pages.rs line 12. The rule quotes match-only, which hides only its expression, and this page shows matched text only for a rule that quotes pattern.",
     );
   });
 
