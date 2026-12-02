@@ -38,8 +38,6 @@ export interface ColumnHead {
   readonly caption: string;
   /** Whether the report is older than the window. */
   readonly stale: boolean;
-  /** Whether the build read the repository's report, current or stale; a column with no report or an invalid one reaches no rule. */
-  readonly read: boolean;
   readonly spoken: string;
 }
 
@@ -96,7 +94,6 @@ export function columnHeads(document: ComplianceDocument): ColumnHead[] {
       name: column.name,
       caption,
       stale,
-      read: column.report === "current" || column.report === "stale",
       spoken: `${column.name}, ${caption}${stale ? ", stale" : ""}`,
     };
   });

@@ -101,15 +101,15 @@ export function categoryOf(row: MatrixRow): Category {
   }
 }
 
-/** Returns the indexes of `columns` where `row` reaches a repository whose report the build read, as `heads` say. */
-function reached(
-  row: MatrixRow,
-  columns: readonly number[],
-  heads: ComplianceView["columns"],
-): number[] {
+/**
+ * Returns the indexes of `columns` where `row` has a cell. A column with no
+ * readable report reaches each row it would fill, as artboard 74's
+ * service-contracts says "no report" in Documentation budgets.
+ */
+function reached(row: MatrixRow, columns: readonly number[]): number[] {
   return columns.filter((index) => {
     const cell = row.cells[index];
-    return cell !== undefined && cell.state !== "absent" && heads[index]?.read === true;
+    return cell !== undefined && cell.state !== "absent";
   });
 }
 
@@ -156,11 +156,11 @@ export function matrixLayout(view: ComplianceView, choice: LayoutChoice): Matrix
     { key: "written" as const, rows: view.written.rows },
   ];
   const trialRows = view.trial === null ? [] : [...view.trial.rows, ...view.trial.written.rows];
-  const keeps = (row: MatrixRow) => !filtering || reached(row, columns, view.columns).length >= 2;
+  const keeps = (row: MatrixRow) => !filtering || reached(row, columns).length >= 2;
   const single: SingleItem[] = [];
   if (filtering) {
     for (const row of parts.flatMap((section) => section.rows)) {
-      const at = reached(row, columns, view.columns);
+      const at = reached(row, columns);
       const index = at[0];
       const cell = index === undefined ? undefined : row.cells[index];
       if (at.length !== 1 || cell === undefined) continue;
@@ -170,7 +170,7 @@ export function matrixLayout(view: ComplianceView, choice: LayoutChoice): Matrix
   const all = [...parts.flatMap((section) => section.rows), ...trialRows];
   const categories: CategoryEntry[] = CATEGORIES.flatMap((category) => {
     const rows = all.filter(
-      (row) => categoryOf(row) === category && reached(row, columns, view.columns).length > 0,
+      (row) => categoryOf(row) === category && reached(row, columns).length > 0,
     );
     if (category === "trial" && view.trial === null) return [];
     return [
