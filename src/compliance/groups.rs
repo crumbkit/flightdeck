@@ -21,7 +21,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::document::{Row, StateCounts};
-use super::report::{Report, RuleSource};
+use super::report::{Report, ResultCounts, RuleSource};
 use super::state::{self, CellState};
 
 /// One group of rules and its roll-up in each repository.
@@ -50,7 +50,7 @@ pub struct GroupCell {
     /// How many of the group's members found each result, as the
     /// repository's report counted them; null when the report holds no
     /// such group.
-    pub counts: Option<BTreeMap<String, u64>>,
+    pub counts: Option<ResultCounts>,
     /// How many of the group's trial members' cells in this repository read
     /// each state; absent when no member of the group is in trial.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -116,7 +116,7 @@ pub(crate) fn roll_up(
                                 .groups
                                 .iter()
                                 .find(|group| group.id == id)
-                                .map(|group| group.counts.clone())
+                                .map(|group| group.counts)
                         }),
                     }
                 })

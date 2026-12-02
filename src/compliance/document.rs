@@ -22,8 +22,8 @@
 //! no report leaves a report beside it unread.
 //!
 //! A rule's `targets`, `judged_by` and `owed_by` come from the first read
-//! report by repository name that holds them. A superseded report takes no
-//! part, and a v2 report's null decides as a value does. When a later report
+//! report by repository name. A superseded report takes no part, and a null
+//! decides as a value does. When a later report
 //! gives one of them another value, the first still decides, and the
 //! document's `warnings` name the rule, the field and both reports. The
 //! build still succeeds.
@@ -40,8 +40,8 @@ use super::drift::Drift;
 use super::fetch::record::{FetchRecord, FetchedRun};
 use super::groups::{self, Group};
 use super::report::{
-    OwedBy, Refused, Report, RuleFacts, RuleRow, RuleSource, SourceRun, SuiteRow, SuiteRun, Target,
-    Unread,
+    self, OwedBy, Refused, Report, RuleFacts, RuleResult, RuleRow, RuleSource, SourceRun, SuiteRow,
+    SuiteRun, Target, Unread,
 };
 use super::state::{self, CellState};
 
@@ -238,9 +238,12 @@ pub struct RepositoryColumn {
     /// read.
     pub code: Option<String>,
     /// The path of the field that made the report invalid, such as
-    /// `rules[0].result`; null otherwise.
+    /// `rules[0].result`, or `$type` for a report older than
+    /// `rules/report/v3`; null otherwise.
     pub field: Option<String>,
-    /// What made the report invalid; null otherwise.
+    /// What made the report invalid, which for an older report names its
+    /// `$type`, the Board that wrote it and Board 0.1.10, the first release
+    /// that writes `rules/report/v3`; null otherwise.
     pub message: Option<String>,
     /// When the report was made; null without a readable report.
     pub generated: Option<String>,
@@ -342,14 +345,16 @@ impl BranchRun {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Section {
-    /// A budget or version rule, which a report measures.
+    /// A budget or version rule, or a pattern, tree, exists or contains rule
+    /// that reaches a file, which a report measures.
     Measured,
     /// A zero rule, read from a suite's newest run.
     Zero,
     /// A compliance suite, from its newest clean full run.
     Suite,
-    /// A pattern, judged or written rule, or one whose checker a report
-    /// cannot read, which a report lists and does not measure.
+    /// A judged or written rule, a pattern rule that reaches only a body,
+    /// or one whose checker a report cannot read, which a report lists and
+    /// does not measure.
     Written,
 }
 
@@ -423,7 +428,7 @@ pub struct Cell {
     pub code: Option<String>,
     /// The rule's `result` as the report gives it; null for a suite or an
     /// absent rule.
-    pub result: Option<String>,
+    pub result: Option<RuleResult>,
     /// What the rule's checker measured; null for a suite or an absent
     /// rule.
     pub facts: Option<RuleFacts>,
@@ -501,6 +506,12 @@ enum Column<'a> {
     Superseded(&'a Report),
     /// No report.
     Missing,
+    /// A report older than `rules/report/v3`, which the column draws as an
+    /// invalid report at `$type`.
+    Older {
+        found: &'a str,
+        board_version: Option<&'a str>,
+    },
     /// A report or a fetch record the build cannot read.
     Invalid {
         field: Option<&'a str>,
@@ -518,12 +529,22 @@ impl<'a> Column<'a> {
                     message,
                 };
             }
-            Err(Unread::Missing) | Ok(None) => None,
+            // The fetch record's reader never finds an older report.
+            Err(Unread::Missing | Unread::Older { .. }) | Ok(None) => None,
             Ok(Some(record)) => Some(record),
         };
         let report = match &read.report {
             Ok(report) => report,
             Err(Unread::Missing) => return Self::Missing,
+            Err(Unread::Older {
+                found,
+                board_version,
+            }) => {
+                return Self::Older {
+                    found,
+                    board_version: board_version.as_deref(),
+                };
+            }
             Err(Unread::Invalid { field, message }) => {
                 return Self::Invalid {
                     field: field.as_deref(),
@@ -557,7 +578,7 @@ impl<'a> Column<'a> {
     const fn readable(self) -> Option<&'a Report> {
         match self {
             Self::Read(report) => Some(report),
-            Self::Superseded(_) | Self::Missing | Self::Invalid { .. } => None,
+            Self::Superseded(_) | Self::Missing | Self::Older { .. } | Self::Invalid { .. } => None,
         }
     }
 }
@@ -578,13 +599,18 @@ fn utc(at: Timestamp) -> String {
 /// commit of the imposed set.
 type RowKey = (String, Option<RuleSource>);
 
-/// Returns the section of a rule whose checker is `checker`.
-fn section_of(checker: Option<&serde_json::Value>) -> Section {
+/// Returns the section of a rule whose checker is `checker` and which
+/// applies to `targets`. A pattern rule that reaches no file, only a body
+/// such as a pull request's, is one the report lists as written.
+fn section_of(checker: Option<&serde_json::Value>, targets: &[Target]) -> Section {
     match checker
         .and_then(|checker| checker.get("check"))
         .and_then(serde_json::Value::as_str)
     {
         Some("budget" | "version") => Section::Measured,
+        Some("pattern" | "tree" | "exists" | "contains") if targets.contains(&Target::File) => {
+            Section::Measured
+        }
         Some("zero") => Section::Zero,
         _ => Section::Written,
     }
@@ -754,21 +780,19 @@ struct DescribedBy<'a> {
 }
 
 /// Sets each row's `targets`, `judged_by` and `owed_by` from the first of
-/// `by_name`, the read reports sorted by repository name, that holds each
-/// field, and returns a warning for each later report that holds another
-/// value. A v2 report's null holds the field and decides; a v1 report, which
-/// has no such field, does not.
+/// `by_name`, the read reports sorted by repository name, and returns a
+/// warning for each later report that holds another value. A null decides
+/// as a value does.
 fn described(rows: &mut BTreeMap<RowKey, Row>, by_name: &[&Report]) -> Vec<BuildWarning> {
     /// Keeps `value` from `name` in `slot` when no report decided yet, and
     /// returns the repository that decided when `value` differs from what it
-    /// kept. `value` is `None` when the report lacks the field.
+    /// kept.
     fn first<'a, T: PartialEq + Clone>(
         slot: &mut Option<T>,
         from: &mut Option<&'a str>,
-        value: Option<Option<&T>>,
+        value: Option<&T>,
         name: &'a str,
     ) -> Option<&'a str> {
-        let value = value?;
         match *from {
             Some(decided) => (slot.as_ref() != value).then_some(decided),
             None => {
@@ -794,7 +818,7 @@ fn described(rows: &mut BTreeMap<RowKey, Row>, by_name: &[&Report]) -> Vec<Build
                     first(
                         &mut row.targets,
                         &mut from.targets,
-                        rule.targets.as_ref().map(Some),
+                        Some(&rule.targets),
                         name,
                     ),
                 ),
@@ -803,7 +827,7 @@ fn described(rows: &mut BTreeMap<RowKey, Row>, by_name: &[&Report]) -> Vec<Build
                     first(
                         &mut row.judged_by,
                         &mut from.judged_by,
-                        rule.judged_by.as_ref().map(Option::as_ref),
+                        rule.judged_by.as_ref(),
                         name,
                     ),
                 ),
@@ -812,7 +836,7 @@ fn described(rows: &mut BTreeMap<RowKey, Row>, by_name: &[&Report]) -> Vec<Build
                     first(
                         &mut row.owed_by,
                         &mut from.owed_by,
-                        rule.owed_by.as_ref().map(Option::as_ref),
+                        rule.owed_by.as_ref(),
                         name,
                     ),
                 ),
@@ -839,7 +863,7 @@ fn described(rows: &mut BTreeMap<RowKey, Row>, by_name: &[&Report]) -> Vec<Build
 fn empty_rule_row(rule: &RuleRow) -> Row {
     Row {
         id: rule.id.clone(),
-        section: section_of(rule.checker.as_ref()),
+        section: section_of(rule.checker.as_ref(), &rule.targets),
         source: Some(rule.source),
         trial: false,
         requirement: rule.requirement.clone(),
@@ -909,7 +933,7 @@ fn cell_of(
         Column::Missing => {
             return Cell::coded(repository, CellState::NotReadable, Some(NO_REPORT));
         }
-        Column::Invalid { .. } => {
+        Column::Older { .. } | Column::Invalid { .. } => {
             return Cell::coded(repository, CellState::NotReadable, Some(INVALID_REPORT));
         }
     };
@@ -941,7 +965,7 @@ fn cell_of(
         else {
             return Cell::absent(repository);
         };
-        let found = state::of_result(&rule.result);
+        let found = state::of_result(rule.result);
         Cell {
             repository: repository.to_owned(),
             state: if stale_report {
@@ -950,11 +974,8 @@ fn cell_of(
                 found
             },
             code: rule.code.clone(),
-            result: Some(rule.result.clone()),
-            facts: Some(RuleFacts {
-                pins: rule.pins.clone(),
-                ..rule.facts.clone()
-            }),
+            result: Some(rule.result),
+            facts: Some(rule.facts()),
             run: None,
             age_s: None,
         }
@@ -1000,6 +1021,15 @@ fn column_of(
     match report {
         Column::Missing | Column::Superseded(_) => {
             column.code = Some(NO_REPORT.to_owned());
+        }
+        Column::Older {
+            found,
+            board_version,
+        } => {
+            column.report = ReportState::InvalidReport;
+            column.code = Some(INVALID_REPORT.to_owned());
+            column.field = Some("$type".to_owned());
+            column.message = Some(report::older_message(found, board_version));
         }
         Column::Invalid { field, message } => {
             column.report = ReportState::InvalidReport;

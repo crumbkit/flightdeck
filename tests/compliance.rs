@@ -5,11 +5,13 @@
 //! The document the fixtures build is `tests/fixtures/compliance/
 //! compliance.json`, the sample that the pages and the headless packages
 //! read, and the text summary is `tests/golden/compliance/summary.txt`.
-//! The `rules/report/v1` reports that Board 0.1.2 printed are kept under
-//! `tests/fixtures/compliance/reports-v1/`, and the document they build is
-//! `tests/golden/compliance/v1.json`.
 //! `SNAPSHOTS=overwrite cargo test` rewrites both. The contract test needs
 //! the Board that `scripts/install-test-tools.sh` installs.
+//!
+//! `tests/fixtures/board/rules-report-v3-lacking.schema.json` is Board's
+//! v3 schema with the contains checker's `lacking` result, which Board's
+//! main does not yet print, so the pinned Board installs the copy without
+//! it. A report with a lacking contains rule is checked against it.
 
 #![cfg(test)]
 #![expect(
@@ -40,11 +42,6 @@ fn reports() -> PathBuf {
 /// Reads the JSON file at `path`.
 fn json_file(path: &Path) -> Value {
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
-}
-
-/// The v1 fixture reports directory.
-fn reports_v1() -> PathBuf {
-    here("tests/fixtures/compliance/reports-v1")
 }
 
 /// One hour after the reports in `reports` were made, so every report reads
@@ -153,13 +150,6 @@ fn compliance_build_json_prints_the_sample_document_that_matches_its_published_s
         &json_file(&here("tests/golden/schemas/flightdeck-compliance-v1.json")),
         &document,
     );
-}
-
-#[test]
-fn compliance_build_reads_board_0_1_2s_v1_reports_into_the_document_it_always_built() {
-    let output = build_of(&reports_v1(), &["--json"]);
-    assert_exit(&output, 0);
-    golden("tests/golden/compliance/v1.json", &output.stdout);
 }
 
 /// Copies the fixture reports of `names` into a new directory, with
@@ -363,7 +353,7 @@ fn an_invalid_report_fails_only_its_own_column() {
         )
         .unwrap();
     }
-    std::fs::write(owner.join("api.json"), "{\"$type\": \"rules/report/v1\"}").unwrap();
+    std::fs::write(owner.join("api.json"), "{\"$type\": \"rules/report/v2\"}").unwrap();
     let config = config();
     let output = flightdeck(&[
         "compliance",
@@ -387,22 +377,71 @@ fn an_invalid_report_fails_only_its_own_column() {
         ["current", "invalid_report", "current", "no_report"],
         "{document}"
     );
+    let api = &document["data"]["repositories"][1];
+    assert_eq!(api["field"], "$type");
+    let message = api["message"].as_str().unwrap();
+    assert!(
+        message.contains("rules/report/v2") && message.contains("Board 0.1.10"),
+        "{message}"
+    );
 }
 
 #[test]
-fn the_sample_reports_validate_against_the_copies_of_boards_schemas() {
-    for (schema, reports) in [
-        ("rules-report-v1.schema.json", reports_v1()),
-        ("rules-report-v2.schema.json", reports()),
-    ] {
-        let schema = json_file(&here(&format!("tests/fixtures/board/{schema}")));
-        for name in ["app", "api", "ci"] {
-            assert_valid(
-                &schema,
-                &json_file(&reports.join(format!("owner/{name}.json"))),
-            );
+fn the_sample_reports_validate_against_the_copy_of_boards_v3_schema() {
+    let schema = json_file(&here("tests/fixtures/board/rules-report-v3.schema.json"));
+    for name in ["app", "api", "ci"] {
+        let report = json_file(&reports().join(format!("owner/{name}.json")));
+        assert_eq!(report["$type"], "rules/report/v3");
+        assert_valid(&schema, &report);
+    }
+}
+
+/// owner/api's report as a Board with the contains checker prints it, with
+/// its exists rule turned into a contains rule whose files lack an
+/// expression.
+fn with_lacking() -> Value {
+    let mut report = json_file(&reports().join("owner/api.json"));
+    for rule in report["rules"].as_array_mut().unwrap() {
+        rule["lacking"] = serde_json::json!([]);
+        rule["omitted"]["lacking"] = serde_json::json!(0);
+        if rule["id"] == "/rules/docs/reference" {
+            rule["checker"] = serde_json::json!({"check": "contains", "file": "/patterns/sections.txt", "each": true});
+            rule["result"] = serde_json::json!("lacking");
+            rule["missing"] = serde_json::json!([]);
+            rule["lacking"] =
+                serde_json::json!([{"line": 2, "files": ["/docs/big.md"], "omitted": 0}]);
         }
     }
+    for group in report["groups"].as_array_mut().unwrap() {
+        group["counts"]["lacking"] = serde_json::json!(0);
+    }
+    report
+}
+
+#[test]
+fn a_report_with_a_lacking_contains_rule_validates_against_boards_v3_schema_with_lacking() {
+    let schema = json_file(&here(
+        "tests/fixtures/board/rules-report-v3-lacking.schema.json",
+    ));
+    assert_valid(&schema, &with_lacking());
+}
+
+#[test]
+fn the_sample_reports_lack_only_what_boards_v3_schema_with_lacking_adds() {
+    let schema = json_file(&here(
+        "tests/fixtures/board/rules-report-v3-lacking.schema.json",
+    ));
+    let report = json_file(&reports().join("owner/api.json"));
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    let errors: Vec<String> = validator
+        .iter_errors(&report)
+        .map(|error| error.to_string())
+        .collect();
+    assert!(!errors.is_empty());
+    assert!(
+        errors.iter().all(|error| error.contains("\"lacking\"")),
+        "{errors:#?}"
+    );
 }
 
 #[test]
@@ -435,7 +474,7 @@ fn pinned_board() -> PathBuf {
 
 #[cfg(unix)]
 #[test]
-fn the_copies_of_boards_report_schemas_match_what_the_pinned_board_installs() {
+fn the_copy_of_boards_v3_report_schema_matches_what_the_pinned_board_installs() {
     // This Board serves the report's schema through `board plugin enable
     // rules`, which writes it into a board's `.board/types/`, and not
     // through `board schemas show`.
@@ -472,15 +511,11 @@ fn the_copies_of_boards_report_schemas_match_what_the_pinned_board_installs() {
         "{}",
         String::from_utf8_lossy(&enabled.stderr)
     );
-    for version in ["v1", "v2"] {
-        assert_eq!(
-            json_file(&controls.join(format!(".board/types/rules/report/{version}.schema.json"))),
-            json_file(&here(&format!(
-                "tests/fixtures/board/rules-report-{version}.schema.json"
-            ))),
-            "the pinned Board's rules/report/{version} differs from the copy; run tests/fixtures/board/make-reports.sh with it"
-        );
-    }
+    assert_eq!(
+        json_file(&controls.join(".board/types/rules/report/v3.schema.json")),
+        json_file(&here("tests/fixtures/board/rules-report-v3.schema.json")),
+        "the pinned Board's rules/report/v3 differs from the copy; run tests/fixtures/board/make-reports.sh with it"
+    );
 }
 
 #[test]

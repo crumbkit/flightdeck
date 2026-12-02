@@ -1,9 +1,9 @@
 {
-  "$type": "rules/report/v2",
+  "$type": "rules/report/v3",
   "board": {
-    "rules_commit": "5a1823e5191c3322c92f2656886a6559db38ab70",
+    "rules_commit": "76a6aec6b0d3ffa249bcacb15e9151eb5f30ad06",
     "rules_from": "owner/controls",
-    "version": "0.1.7"
+    "version": "0.1.9"
   },
   "drift": {
     "differs": [
@@ -21,19 +21,22 @@
       "/rules/go/vet"
     ]
   },
-  "generated": "2026-11-28T19:23:37Z",
+  "generated": "2026-12-02T04:07:17Z",
   "groups": [
     {
       "counts": {
         "behind": 0,
+        "matched": 0,
+        "missing": 0,
         "missing_measure": 0,
         "no_run": 0,
         "not_zero": 0,
         "over": 0,
         "stale": 0,
+        "unlinked": 0,
         "unmeasured": 0,
         "unreadable": 0,
-        "within": 2,
+        "within": 3,
         "written": 3,
         "zero": 0
       },
@@ -49,11 +52,14 @@
     {
       "counts": {
         "behind": 0,
+        "matched": 0,
+        "missing": 0,
         "missing_measure": 0,
         "no_run": 0,
         "not_zero": 1,
         "over": 0,
         "stale": 0,
+        "unlinked": 0,
         "unmeasured": 0,
         "unreadable": 0,
         "within": 0,
@@ -84,7 +90,7 @@
     }
   ],
   "repository": {
-    "commit": "ec78d4ff6dbabf8ca27e7fc93fc127e98dfee4e7",
+    "commit": "44f19da427d0767e04fa5cb78a616a906091705c",
     "committed": "2026-11-20T09:00:00Z",
     "name": "owner/app",
     "uncommitted": false
@@ -92,6 +98,106 @@
   "rules": [
     {
       "behind": [],
+      "broken_links": [],
+      "checker": {
+        "check": "exists"
+      },
+      "code": null,
+      "files": [
+        "/docs/commands.md"
+      ],
+      "findings": [],
+      "groups": [],
+      "id": "/rules/docs/reference",
+      "judged_by": null,
+      "kind": "standing",
+      "max": null,
+      "missing": [],
+      "omitted": {
+        "behind": 0,
+        "broken_links": 0,
+        "files": 0,
+        "findings": 0,
+        "over": 0,
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
+      },
+      "over": [],
+      "over_level": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": "A reader finds every command in one place.",
+      "requirement": "Each repository has a command reference.",
+      "result": "within",
+      "show": "edit",
+      "source": "imposed",
+      "targets": [
+        "file"
+      ],
+      "too_deep": [],
+      "unreached": [],
+      "used": null,
+      "zero": null
+    },
+    {
+      "behind": [],
+      "broken_links": [],
+      "checker": {
+        "check": "tree",
+        "levels": [
+          50,
+          20,
+          20,
+          20
+        ],
+        "links": true,
+        "unit": "words"
+      },
+      "code": null,
+      "files": [
+        "/DOCS.md",
+        "/docs/commands.md"
+      ],
+      "findings": [],
+      "groups": [],
+      "id": "/rules/docs/tree",
+      "judged_by": null,
+      "kind": "standing",
+      "max": null,
+      "missing": [],
+      "omitted": {
+        "behind": 0,
+        "broken_links": 0,
+        "files": 0,
+        "findings": 0,
+        "over": 0,
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
+      },
+      "over": [],
+      "over_level": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": "A reader finds each doc from DOCS.md.",
+      "requirement": "The docs are a tree within their level budgets.",
+      "result": "within",
+      "show": "edit",
+      "source": "imposed",
+      "targets": [
+        "file"
+      ],
+      "too_deep": [],
+      "unreached": [],
+      "used": null,
+      "zero": null
+    },
+    {
+      "behind": [],
+      "broken_links": [],
       "checker": {
         "check": "zero",
         "measures": [
@@ -102,6 +208,7 @@
       },
       "code": null,
       "files": [],
+      "findings": [],
       "groups": [
         "/rules/groups/server"
       ],
@@ -109,13 +216,20 @@
       "judged_by": null,
       "kind": "standing",
       "max": null,
+      "missing": [],
       "omitted": {
         "behind": 0,
+        "broken_links": 0,
         "files": 0,
+        "findings": 0,
         "over": 0,
-        "pins": 0
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
       },
       "over": [],
+      "over_level": [],
       "owed_by": null,
       "pins": [],
       "purpose": "The v1 signer can be removed.",
@@ -126,21 +240,25 @@
       "targets": [
         "file"
       ],
+      "too_deep": [],
+      "unreached": [],
       "used": null,
       "zero": {
-        "age_s": 378001,
+        "age_s": 378002,
         "measures": {
           "remaining": 2
         },
-        "run": "/suites/signer-callers/runs/20261124T1018Z",
+        "run": "/suites/signer-callers/runs/20261127T1902Z",
         "suite": "/suites/signer-callers"
       }
     },
     {
       "behind": [],
+      "broken_links": [],
       "checker": null,
       "code": null,
       "files": [],
+      "findings": [],
       "groups": [
         "/rules/groups/server"
       ],
@@ -148,17 +266,24 @@
       "judged_by": null,
       "kind": "obligation",
       "max": null,
+      "missing": [],
       "omitted": {
         "behind": 0,
+        "broken_links": 0,
         "files": 0,
+        "findings": 0,
         "over": 0,
-        "pins": 0
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
       },
       "over": [],
+      "over_level": [],
       "owed_by": {
         "number": 1460,
-        "ref": "/github/owner/app/pulls/1460",
-        "type": "github/pull/v1",
+        "ref": "/gh/owner/app/pulls/1460",
+        "type": "github/pull/v2",
         "url": "https://github.com/owner/app/pull/1460"
       },
       "pins": [],
@@ -170,11 +295,14 @@
       "targets": [
         "file"
       ],
+      "too_deep": [],
+      "unreached": [],
       "used": null,
       "zero": null
     },
     {
       "behind": [],
+      "broken_links": [],
       "checker": {
         "check": "pattern",
         "file": "/patterns/customers.txt",
@@ -182,18 +310,26 @@
       },
       "code": null,
       "files": [],
+      "findings": [],
       "groups": [],
       "id": "/rules/privacy/customer-names",
       "judged_by": null,
       "kind": "standing",
       "max": null,
+      "missing": [],
       "omitted": {
         "behind": 0,
+        "broken_links": 0,
         "files": 0,
+        "findings": 0,
         "over": 0,
-        "pins": 0
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
       },
       "over": [],
+      "over_level": [],
       "owed_by": null,
       "pins": [],
       "purpose": "Pull requests are read outside the company.",
@@ -204,14 +340,63 @@
       "targets": [
         "body"
       ],
+      "too_deep": [],
+      "unreached": [],
       "used": null,
       "zero": null
     },
     {
       "behind": [],
+      "broken_links": [],
+      "checker": {
+        "check": "pattern",
+        "file": "/patterns/owner.txt",
+        "quote": "match-only"
+      },
+      "code": null,
+      "files": [],
+      "findings": [],
+      "groups": [],
+      "id": "/rules/privacy/owner-name",
+      "judged_by": null,
+      "kind": "standing",
+      "max": null,
+      "missing": [],
+      "omitted": {
+        "behind": 0,
+        "broken_links": 0,
+        "files": 0,
+        "findings": 0,
+        "over": 0,
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
+      },
+      "over": [],
+      "over_level": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": "The code is read outside the company.",
+      "requirement": "No Rust file names the owner.",
+      "result": "within",
+      "show": "edit",
+      "source": "imposed",
+      "targets": [
+        "file"
+      ],
+      "too_deep": [],
+      "unreached": [],
+      "used": null,
+      "zero": null
+    },
+    {
+      "behind": [],
+      "broken_links": [],
       "checker": null,
       "code": null,
       "files": [],
+      "findings": [],
       "groups": [
         "/rules/groups/rust"
       ],
@@ -219,13 +404,20 @@
       "judged_by": "/suites/review",
       "kind": "standing",
       "max": null,
+      "missing": [],
       "omitted": {
         "behind": 0,
+        "broken_links": 0,
         "files": 0,
+        "findings": 0,
         "over": 0,
-        "pins": 0
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
       },
       "over": [],
+      "over_level": [],
       "owed_by": null,
       "pins": [],
       "purpose": "A reader learns an item from its page.",
@@ -236,11 +428,14 @@
       "targets": [
         "file"
       ],
+      "too_deep": [],
+      "unreached": [],
       "used": null,
       "zero": null
     },
     {
       "behind": [],
+      "broken_links": [],
       "checker": {
         "check": "budget",
         "max": 60,
@@ -251,6 +446,7 @@
       "files": [
         "/src/main.rs"
       ],
+      "findings": [],
       "groups": [
         "/rules/groups/rust"
       ],
@@ -258,13 +454,20 @@
       "judged_by": null,
       "kind": "standing",
       "max": 60,
+      "missing": [],
       "omitted": {
         "behind": 0,
+        "broken_links": 0,
         "files": 0,
+        "findings": 0,
         "over": 0,
-        "pins": 0
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
       },
       "over": [],
+      "over_level": [],
       "owed_by": null,
       "pins": [],
       "purpose": "A reader takes in a small file whole.",
@@ -275,14 +478,65 @@
       "targets": [
         "file"
       ],
+      "too_deep": [],
+      "unreached": [],
       "used": 13,
       "zero": null
     },
     {
       "behind": [],
+      "broken_links": [],
+      "checker": {
+        "check": "pattern",
+        "file": "/patterns/serve-all.txt",
+        "quote": "pattern"
+      },
+      "code": null,
+      "files": [],
+      "findings": [],
+      "groups": [
+        "/rules/groups/rust"
+      ],
+      "id": "/rules/rust/no-serve-all",
+      "judged_by": null,
+      "kind": "standing",
+      "max": null,
+      "missing": [],
+      "omitted": {
+        "behind": 0,
+        "broken_links": 0,
+        "files": 0,
+        "findings": 0,
+        "over": 0,
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
+      },
+      "over": [],
+      "over_level": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": "Each route has its own handler.",
+      "requirement": "No handler serves every route.",
+      "result": "within",
+      "show": "edit",
+      "source": "imposed",
+      "targets": [
+        "file"
+      ],
+      "too_deep": [],
+      "unreached": [],
+      "used": null,
+      "zero": null
+    },
+    {
+      "behind": [],
+      "broken_links": [],
       "checker": null,
       "code": null,
       "files": [],
+      "findings": [],
       "groups": [
         "/rules/groups/rust",
         "/rules/groups/server"
@@ -291,13 +545,20 @@
       "judged_by": null,
       "kind": "standing",
       "max": null,
+      "missing": [],
       "omitted": {
         "behind": 0,
+        "broken_links": 0,
         "files": 0,
+        "findings": 0,
         "over": 0,
-        "pins": 0
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
       },
       "over": [],
+      "over_level": [],
       "owed_by": null,
       "pins": [],
       "purpose": "A reader finds the handler of a route.",
@@ -308,11 +569,14 @@
       "targets": [
         "file"
       ],
+      "too_deep": [],
+      "unreached": [],
       "used": null,
       "zero": null
     },
     {
       "behind": [],
+      "broken_links": [],
       "checker": {
         "at_least": "1.99",
         "capture": "channel = \"([0-9.]+)\"",
@@ -322,6 +586,7 @@
       "files": [
         "/rust-toolchain.toml"
       ],
+      "findings": [],
       "groups": [
         "/rules/groups/rust"
       ],
@@ -329,13 +594,20 @@
       "judged_by": null,
       "kind": "standing",
       "max": null,
+      "missing": [],
       "omitted": {
         "behind": 0,
+        "broken_links": 0,
         "files": 0,
+        "findings": 0,
         "over": 0,
-        "pins": 0
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
       },
       "over": [],
+      "over_level": [],
       "owed_by": null,
       "pins": [
         {
@@ -352,29 +624,40 @@
       "targets": [
         "file"
       ],
+      "too_deep": [],
+      "unreached": [],
       "used": null,
       "zero": null
     },
     {
       "behind": [],
+      "broken_links": [],
       "checker": {
         "check": "judged",
         "rubric": "/rubrics/missing.md"
       },
       "code": "board::ref::dangling",
       "files": [],
+      "findings": [],
       "groups": [],
       "id": "/rules/writing/plain",
       "judged_by": null,
       "kind": "standing",
       "max": null,
+      "missing": [],
       "omitted": {
         "behind": 0,
+        "broken_links": 0,
         "files": 0,
+        "findings": 0,
         "over": 0,
-        "pins": 0
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
       },
       "over": [],
+      "over_level": [],
       "owed_by": null,
       "pins": [],
       "purpose": "Readers skim it.",
@@ -385,29 +668,40 @@
       "targets": [
         "file"
       ],
+      "too_deep": [],
+      "unreached": [],
       "used": null,
       "zero": null
     },
     {
       "behind": [],
+      "broken_links": [],
       "checker": {
         "check": "judged",
         "rubric": "/rubrics/plain.md"
       },
       "code": null,
       "files": [],
+      "findings": [],
       "groups": [],
       "id": "/rules/writing/plain-pr",
       "judged_by": null,
       "kind": "standing",
       "max": null,
+      "missing": [],
       "omitted": {
         "behind": 0,
+        "broken_links": 0,
         "files": 0,
+        "findings": 0,
         "over": 0,
-        "pins": 0
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
       },
       "over": [],
+      "over_level": [],
       "owed_by": null,
       "pins": [],
       "purpose": "Reviewers skim it.",
@@ -418,26 +712,37 @@
       "targets": [
         "body"
       ],
+      "too_deep": [],
+      "unreached": [],
       "used": null,
       "zero": null
     },
     {
       "behind": [],
+      "broken_links": [],
       "checker": null,
       "code": null,
       "files": [],
+      "findings": [],
       "groups": [],
       "id": "/rules/app/handlers",
       "judged_by": null,
       "kind": "standing",
       "max": null,
+      "missing": [],
       "omitted": {
         "behind": 0,
+        "broken_links": 0,
         "files": 0,
+        "findings": 0,
         "over": 0,
-        "pins": 0
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
       },
       "over": [],
+      "over_level": [],
       "owed_by": null,
       "pins": [],
       "purpose": "Only this repository wants it.",
@@ -448,14 +753,18 @@
       "targets": [
         "file"
       ],
+      "too_deep": [],
+      "unreached": [],
       "used": null,
       "zero": null
     },
     {
       "behind": [],
+      "broken_links": [],
       "checker": null,
       "code": null,
       "files": [],
+      "findings": [],
       "groups": [
         "/rules/groups/rust",
         "/rules/groups/server"
@@ -464,13 +773,20 @@
       "judged_by": null,
       "kind": "standing",
       "max": null,
+      "missing": [],
       "omitted": {
         "behind": 0,
+        "broken_links": 0,
         "files": 0,
+        "findings": 0,
         "over": 0,
-        "pins": 0
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
       },
       "over": [],
+      "over_level": [],
       "owed_by": null,
       "pins": [],
       "purpose": "A reader finds the handler of a route.",
@@ -481,6 +797,8 @@
       "targets": [
         "file"
       ],
+      "too_deep": [],
+      "unreached": [],
       "used": null,
       "zero": null
     }
@@ -493,12 +811,12 @@
       "groups": [],
       "id": "/suites/app-rust-standard",
       "run": {
-        "commit": "9d46d0f0b40c1bf936725358986b2382018a96c3",
+        "commit": "72068e8f41ee12ec833c44fc89ecb5b18f74e25f",
         "commits_since": 1,
         "commits_since_code": null,
         "failed": [],
-        "finished": "2026-11-25T10:23:36Z",
-        "id": "/suites/app-rust-standard/runs/20261125T0953Z",
+        "finished": "2026-11-28T19:07:15Z",
+        "id": "/suites/app-rust-standard/runs/20261128T1837Z",
         "outcome": "pass"
       }
     }
