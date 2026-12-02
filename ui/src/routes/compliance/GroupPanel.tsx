@@ -6,8 +6,8 @@
 import { CELL_STATES_WORST_FIRST, type Cell } from "@crumbkit/flightdeck-headless/document";
 import { memberDetail } from "@crumbkit/flightdeck-headless/joined";
 import type { MatrixRow } from "@crumbkit/flightdeck-headless/matrix";
-import { cellWord, shortName } from "@crumbkit/flightdeck-headless/words";
-import { repositoryHash, StateChip } from "./parts.tsx";
+import { cellWord, requirementPhrase, shortName } from "@crumbkit/flightdeck-headless/words";
+import { PhraseText, repositoryHash, StateChip } from "./parts.tsx";
 
 /** The verb of a joined cell's summary, by its state and how many members decide it. */
 function decides(state: Cell["state"], count: number): string {
@@ -98,7 +98,11 @@ export function GroupPanel({
               </div>
               <p>
                 {owed ? <span className="cs-owed">owed </span> : null}
-                {member.requirement ?? member.id}
+                {member.requirement === null ? (
+                  member.id
+                ) : (
+                  <PhraseText phrase={requirementPhrase(member.requirement)} />
+                )}
               </p>
               {value === null ? null : (
                 <span className={own.state === "failing" ? "cs-val cs-bad" : "cs-val"}>

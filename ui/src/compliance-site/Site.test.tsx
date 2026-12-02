@@ -908,6 +908,20 @@ describe("a grouped Compliance page (artboards 66 to 74)", () => {
     expect(matrix()).toHaveClass("cs-cols-narrow");
   });
 
+  it("sets the file and folder names of a member's requirement in the mono face in the group panel", async () => {
+    const user = userEvent.setup();
+    await drawGrouped();
+    const budgets = present(
+      within(matrix())
+        .getAllByRole("row")
+        .find((row) => row.textContent?.startsWith("Documentation budgets")),
+    );
+    await user.click(within(budgets).getAllByRole("button").at(-1) as HTMLElement);
+    const panel = screen.getByRole("region", { name: /^Documentation budgets for / });
+    const names = [...panel.querySelectorAll(".cs-mem p .cs-mono")].map((each) => each.textContent);
+    expect(names).toContain("AGENTS.md");
+  });
+
   it("folds the In trial section into one line with its row count and Show", async () => {
     const user = userEvent.setup();
     await drawGrouped();
