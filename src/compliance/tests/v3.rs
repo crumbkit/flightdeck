@@ -212,6 +212,7 @@ fn a_v1_report_is_an_older_report_that_names_both_versions_and_board_0_1_10() {
             &format!("Board {version}"),
             "Board 0.1.10",
             "rules/report/v2 or rules/report/v3",
+            "run a Board that writes rules/report/v2 or rules/report/v3",
         ] {
             assert!(message.contains(words), "{message}");
         }

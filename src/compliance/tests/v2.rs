@@ -235,13 +235,170 @@ fn a_v2_field_of_the_wrong_type_is_an_invalid_report_at_its_path() {
     }
 }
 
+/// The copy of Board's `rules/report/v2` schema.
+const V2_SCHEMA: &str = include_str!("../../../tests/fixtures/board/rules-report-v2.schema.json");
+
+/// The fields that v2's schema requires of the definition `name`.
+fn required(name: &str) -> Vec<String> {
+    let schema = value(V2_SCHEMA);
+    schema["$defs"][name]["required"]
+        .as_array()
+        .unwrap_or_else(|| panic!("no required list of {name}"))
+        .iter()
+        .map(|field| field.as_str().unwrap().to_owned())
+        .collect()
+}
+
 #[test]
-fn a_v2_report_without_a_field_v2_requires_is_an_invalid_report() {
-    let mut api = value(API_V2);
-    let version = rule_at(&api, "/rules/toolchains/rust");
-    api["rules"][version]
-        .as_object_mut()
-        .unwrap()
-        .remove("pins");
-    assert!(matches!(read(&api), Err(Unread::Invalid { .. })));
+fn a_v2_row_without_any_field_v2s_schema_requires_is_an_invalid_report() {
+    let api = value(API_V2);
+    // A budget row, whose nullable fields hold values, and a row whose
+    // nullable fields are null, so a field reads required whatever it holds.
+    for id in ["/rules/rust/file-size", "/rules/rust/docs"] {
+        let at = rule_at(&api, id);
+        let fields = required("Row");
+        assert!(fields.len() > 20, "{fields:?}");
+        for field in fields {
+            let mut report = api.clone();
+            report["rules"][at].as_object_mut().unwrap().remove(&field);
+            let unread = read(&report).unwrap_err();
+            assert!(
+                matches!(&unread, Unread::Invalid { message, .. } if message.contains(&format!("missing field `{field}`"))),
+                "{id} without {field}: {unread:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_v2_rows_omitted_and_a_groups_counts_need_every_field_v2s_schema_requires() {
+    let api = value(API_V2);
+    let at = rule_at(&api, "/rules/rust/file-size");
+    for field in required("Omitted") {
+        let mut report = api.clone();
+        report["rules"][at]["omitted"]
+            .as_object_mut()
+            .unwrap()
+            .remove(&field);
+        assert!(read(&report).is_err(), "omitted without {field}");
+    }
+    for field in required("Counts") {
+        let mut report = api.clone();
+        report["groups"][0]["counts"]
+            .as_object_mut()
+            .unwrap()
+            .remove(&field);
+        assert!(read(&report).is_err(), "counts without {field}");
+    }
+}
+
+#[test]
+fn a_v2_row_with_every_field_v2s_schema_requires_reads() {
+    let api = value(API_V2);
+    for rule in api["rules"].as_array().unwrap() {
+        let mut fields: Vec<&String> = rule.as_object().unwrap().keys().collect();
+        fields.sort();
+        let mut expected = required("Row");
+        expected.sort();
+        assert_eq!(
+            fields,
+            expected.iter().collect::<Vec<_>>(),
+            "{}",
+            rule["id"]
+        );
+    }
+    assert!(read(&api).is_ok());
+}
+
+#[test]
+fn a_v2_row_whose_result_only_v3_gives_reads_not_readable() {
+    for result in ["matched", "unlinked", "missing", "lacking"] {
+        let mut api = value(API_V2);
+        let at = rule_at(&api, "/rules/rust/file-size");
+        api["rules"][at]["result"] = json!(result);
+        let document = built(
+            [missing(), read(&api), missing(), missing()],
+            &after(&[API_V2]),
+        );
+        let found = cell(
+            row(
+                &document,
+                "/rules/rust/file-size",
+                Some(RuleSource::Imposed),
+            ),
+            "owner/api",
+        );
+        assert_eq!(found.state, CellState::NotReadable, "{result}");
+        assert_eq!(found.result, Some(RuleResult::Unknown), "{result}");
+    }
+}
+
+#[test]
+fn a_v2_row_whose_result_v2_gives_still_reads_its_state() {
+    let api = value(API_V2);
+    let document = built(
+        [missing(), read(&api), missing(), missing()],
+        &after(&[API_V2]),
+    );
+    let found = cell(
+        row(
+            &document,
+            "/rules/rust/file-size",
+            Some(RuleSource::Imposed),
+        ),
+        "owner/api",
+    );
+    assert_eq!(found.result, Some(RuleResult::Over));
+    assert_eq!(found.state, CellState::Failing);
+}
+
+/// `report`, a v2 report, with a pattern row for `/rules/rust/no-serve-all`
+/// that reaches a file, which v2 lists as written.
+fn with_v2_pattern_row(report: &str) -> serde_json::Value {
+    let mut report = value(report);
+    let at = rule_at(&report, "/rules/privacy/customer-names");
+    let mut rule = report["rules"][at].clone();
+    rule["id"] = json!("/rules/rust/no-serve-all");
+    rule["checker"] =
+        json!({"check": "pattern", "file": "/patterns/serve-all.txt", "quote": "pattern"});
+    rule["targets"] = json!(["file"]);
+    rule["result"] = json!("written");
+    report["rules"].as_array_mut().unwrap().push(rule);
+    report
+}
+
+#[test]
+fn a_rule_a_v3_report_measures_sits_with_the_measured_rules_when_a_v2_column_comes_first() {
+    let app = with_v2_pattern_row(APP_V2);
+    let document = built(
+        [read(&app), read(&value(API)), missing(), missing()],
+        &after(&[APP_V2, API]),
+    );
+    let pattern = row(
+        &document,
+        "/rules/rust/no-serve-all",
+        Some(RuleSource::Imposed),
+    );
+    assert_eq!(pattern.section, Section::Measured);
+    assert_eq!(cell(pattern, "owner/api").state, CellState::Failing);
+    assert_eq!(cell(pattern, "owner/app").state, CellState::Written);
+    assert_eq!(cell(pattern, "owner/app").result, Some(RuleResult::Written));
+}
+
+#[test]
+fn a_rule_a_v3_report_measures_sits_with_the_measured_rules_when_the_v3_column_comes_first() {
+    let api = with_v2_pattern_row(API_V2);
+    let document = built(
+        [read(&value(APP)), read(&api), missing(), missing()],
+        &after(&[API_V2, APP]),
+    );
+    let pattern = row(
+        &document,
+        "/rules/rust/no-serve-all",
+        Some(RuleSource::Imposed),
+    );
+    assert_eq!(pattern.section, Section::Measured);
+    assert_eq!(cell(pattern, "owner/app").state, CellState::Current);
+    assert_eq!(cell(pattern, "owner/api").state, CellState::Written);
+    assert_eq!(cell(pattern, "owner/api").result, Some(RuleResult::Written));
 }

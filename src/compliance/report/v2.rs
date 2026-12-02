@@ -9,38 +9,50 @@
 //! v2 report into v3's types with those lists empty and those counts 0, and
 //! marks each row [`Version::V2`], so a v2 report reads and draws as
 //! Flightdeck 0.5 drew it. A field that v2's schema requires is required
-//! here too, and a field of the wrong type is named by its path.
+//! here too, and a field of the wrong type is named by its path. A field v2
+//! does not have reads as Flightdeck 0.5 read it: it is left out. A result
+//! only v3 lists reads as unknown.
 
 use serde::Deserialize;
 
 use super::facts::{CountsRead, FileOver, OmittedRead, Pin, RuleResult, ZeroRead};
 use super::{GroupRow, OwedBy, Report, RuleRow, RuleSource, Target, Version};
 
-/// One rule that reaches a repository, as a v2 report holds it.
+/// One rule that reaches a repository, as a v2 report holds it. v2's
+/// schema requires every field, null or not, so each `Option` is read with
+/// `Option::deserialize`, which serde does not let a missing field skip.
+/// v2 has no `paths`, which the v3 row holds as `None` for it.
 #[derive(Clone, Debug, Deserialize)]
 pub(super) struct RuleRowV2 {
     id: String,
     source: RuleSource,
     groups: Vec<String>,
+    #[serde(deserialize_with = "Option::deserialize")]
     requirement: Option<String>,
+    #[serde(deserialize_with = "Option::deserialize")]
     purpose: Option<String>,
     kind: String,
     show: String,
+    #[serde(deserialize_with = "Option::deserialize")]
     checker: Option<serde_json::Value>,
     result: RuleResult,
+    #[serde(deserialize_with = "Option::deserialize")]
     code: Option<String>,
-    #[serde(default)]
-    paths: Option<Vec<String>>,
     targets: Vec<Target>,
+    #[serde(deserialize_with = "Option::deserialize")]
     judged_by: Option<String>,
+    #[serde(deserialize_with = "Option::deserialize")]
     owed_by: Option<OwedBy>,
+    #[serde(deserialize_with = "Option::deserialize")]
     used: Option<u64>,
+    #[serde(deserialize_with = "Option::deserialize")]
     max: Option<u64>,
     files: Vec<String>,
     over: Vec<FileOver>,
     behind: Vec<Pin>,
     pins: Vec<Pin>,
     omitted: OmittedV2,
+    #[serde(deserialize_with = "Option::deserialize")]
     zero: Option<ZeroRead>,
 }
 
@@ -105,9 +117,9 @@ fn rule(row: RuleRowV2) -> RuleRow {
         kind: row.kind,
         show: row.show,
         checker: row.checker,
-        result: row.result,
+        result: v2_result(row.result),
         code: row.code,
-        paths: row.paths,
+        paths: None,
         targets: row.targets,
         judged_by: row.judged_by,
         owed_by: row.owed_by,
@@ -138,6 +150,18 @@ fn rule(row: RuleRowV2) -> RuleRow {
         },
         zero: row.zero,
         version: Version::V2,
+    }
+}
+
+/// Returns `result` as a v2 row gives it. A result that only v3 lists, such
+/// as `matched`, is not one v2 writes, so it reads as unknown and the cell
+/// reads not readable, as Flightdeck 0.5 read a result outside v2's list.
+const fn v2_result(result: RuleResult) -> RuleResult {
+    match result {
+        RuleResult::Matched | RuleResult::Unlinked | RuleResult::Missing | RuleResult::Lacking => {
+            RuleResult::Unknown
+        }
+        other => other,
     }
 }
 

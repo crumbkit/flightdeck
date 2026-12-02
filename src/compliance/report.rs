@@ -516,14 +516,14 @@ fn body<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Unread> {
 }
 
 /// Returns the message of a column whose report is `found` from Board
-/// `board_version`, which names the versions the build reads and the first
-/// Board that writes v3.
+/// `board_version`, which names the versions the build reads, a Board that
+/// writes each, and asks for a Board that writes one of them.
 pub(crate) fn older_message(found: &str, board_version: Option<&str>) -> String {
     let from = board_version.map_or_else(
         || "a Board that names no version".to_owned(),
         |version| format!("Board {version}"),
     );
     format!(
-        "the report is {found} from {from}, and flightdeck reads {V2_TYPE} or {REPORT_TYPE}, which Board {FIRST_V3_BOARD} is the first release to write; run Board {FIRST_V3_BOARD} or later where the report is made"
+        "the report is {found} from {from}, and flightdeck reads {V2_TYPE} or {REPORT_TYPE}; Board 0.1.9 writes {V2_TYPE}, and Board {FIRST_V3_BOARD} is the first release to write {REPORT_TYPE}; run a Board that writes {V2_TYPE} or {REPORT_TYPE} where the report is made"
     )
 }
