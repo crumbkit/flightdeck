@@ -62,6 +62,22 @@ async function columnNames(page: Page): Promise<string[]> {
   return matrix(page).locator("thead th.cs-r a").allInnerTexts();
 }
 
+/** jumpgate's column head, which a retrying assertion waits for. */
+function jumpgateHead(page: Page) {
+  return matrix(page).locator("thead th.cs-r a", { hasText: /^jumpgate$/ });
+}
+
+/** Whether the page has stored a view that no longer takes `name` off it. */
+async function storedShows(page: Page, name: string): Promise<boolean> {
+  return page.evaluate(
+    ([key, quoted]) => {
+      const text = window.localStorage.getItem(key);
+      return text !== null && !text.includes(quoted);
+    },
+    [VIEW_KEY, JSON.stringify(name)] as const,
+  );
+}
+
 /** Points at a column's header, which shows its remove button, and opens the menu. */
 async function openColumnMenu(page: Page, name: string) {
   await matrix(page)
@@ -202,11 +218,14 @@ test("Add repository lists the config's repositories that are not on the page an
   await expect(dialog).toContainText("Kept for your next visit.");
   await dialog.getByRole("button", { name: "Add crumbkit/jumpgate" }).click();
   await expect(dialog).toBeHidden();
-  expect(await columnNames(page)).toContain("jumpgate");
+  await expect(jumpgateHead(page)).toHaveCount(1);
   await expect(matrix(page).locator("th.cs-added")).toHaveCount(1);
+  // The reload must come after the page has stored the addition, or the
+  // next load can find no stored view and seed the default one again.
+  await expect.poll(() => storedShows(page, "crumbkit/jumpgate")).toBe(true);
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  expect(await columnNames(page)).toContain("jumpgate");
+  await expect(jumpgateHead(page)).toHaveCount(1);
   await page.keyboard.press("Escape");
 });
 
