@@ -914,6 +914,13 @@
           "description": "The imposed rule set that drift is measured against.",
           "$ref": "#/$defs/ImposedSet"
         },
+        "joined": {
+          "description": "Each matrix row that stands for several rules, as the config's\n`[matrix]` asks: the `one_row` groups in the config's order, then the\nwritten groups by path; absent when the config asks for none. The\nmembers keep their own rows in `rows`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JoinedRow"
+          }
+        },
         "next_build_at": {
           "description": "When the next build runs, from the config's `[build] every_hours`;\nnull when the config names no interval.",
           "type": [
@@ -1239,6 +1246,99 @@
         "from",
         "root",
         "commit"
+      ]
+    },
+    "JoinedBy": {
+      "description": "How a joined row joined.",
+      "oneOf": [
+        {
+          "description": "The config names the group in `[matrix] one_row`.",
+          "type": "string",
+          "const": "one_row"
+        },
+        {
+          "description": "The group's written rules, under `[matrix] written = \"per-group\"`.",
+          "type": "string",
+          "const": "written"
+        }
+      ]
+    },
+    "JoinedCell": {
+      "description": "A joined row's cell in one repository.",
+      "type": "object",
+      "properties": {
+        "deciding": {
+          "description": "The members whose cell here reads `state`, by path, such as the one\nmember whose result cannot be read; empty when `state` is absent.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reaching": {
+          "description": "The members whose cell here does not read absent, by path.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "repository": {
+          "description": "The repository's name.",
+          "type": "string"
+        },
+        "state": {
+          "description": "The worst state of the members' cells in this repository, or\n`absent` when no member reaches it.",
+          "$ref": "#/$defs/CellState"
+        }
+      },
+      "required": [
+        "repository",
+        "state",
+        "reaching",
+        "deciding"
+      ]
+    },
+    "JoinedRow": {
+      "description": "One row of the matrix that stands for several rules.",
+      "type": "object",
+      "properties": {
+        "by": {
+          "description": "How the row joined: `one_row`, because the config names the group in\n`[matrix] one_row`, or `written`, for a group's written rules under\n`written = \"per-group\"`.",
+          "$ref": "#/$defs/JoinedBy"
+        },
+        "cells": {
+          "description": "The row's cell in each repository, in the order of the document's\n`repositories`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JoinedCell"
+          }
+        },
+        "group": {
+          "description": "The group's path, such as `/rules/groups/toolchains`.",
+          "type": "string"
+        },
+        "members": {
+          "description": "The ids of the rules the row stands for, by path.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "section": {
+          "description": "The matrix section the row draws in: its first member's section, in\nthe order measured, zero, suite, written.",
+          "$ref": "#/$defs/Section"
+        },
+        "title": {
+          "description": "The group's name for people, or its path when no report names it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "group",
+        "title",
+        "by",
+        "section",
+        "members",
+        "cells"
       ]
     },
     "Lack": {

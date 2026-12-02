@@ -96,6 +96,17 @@
           "description": "The imposed rule set that every repository's rules are compared\nwith.",
           "$ref": "#/$defs/ImposedFile"
         },
+        "matrix": {
+          "description": "How the Compliance page's matrix draws groups of rules; each group's\nrule draws in a row of its own when left out.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MatrixFile"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "repositories": {
           "description": "Each repository whose report the build reads, in the order the\npages show them.",
           "type": "array",
@@ -175,6 +186,33 @@
         "name",
         "from"
       ]
+    },
+    "MatrixFile": {
+      "description": "How the matrix draws groups of rules, as a person writes it.",
+      "type": "object",
+      "properties": {
+        "one_row": {
+          "description": "The paths of the groups whose members draw as one row, such as\n`/rules/groups/toolchains`, in the order the matrix lists them. A\nreport must carry each group, and no rule may be in two of them.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "written": {
+          "description": "`per-rule`, the default, draws each written rule in a row of its\nown; `per-group` draws the written rules of each group as one row.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Written"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false
     },
     "RepositoryFile": {
       "description": "One repository, as the config names it.",
@@ -290,6 +328,21 @@
           "description": "An address that serves the report.",
           "type": "string",
           "const": "url"
+        }
+      ]
+    },
+    "Written": {
+      "description": "How the matrix draws written rules.",
+      "oneOf": [
+        {
+          "description": "Each written rule in a row of its own.",
+          "type": "string",
+          "const": "per-rule"
+        },
+        {
+          "description": "The written rules of each group as one row.",
+          "type": "string",
+          "const": "per-group"
         }
       ]
     }
