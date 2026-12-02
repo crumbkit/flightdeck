@@ -193,6 +193,11 @@ fn open(
         .launch_code()
         .ok_or_else(|| OpenError::Opener(io::Error::other("the session has no launch code")))?;
     let opener = Opener::write(&origin, code).map_err(OpenError::Opener)?;
+    let mode = if args.read_only {
+        Mode::ReadOnly
+    } else {
+        Mode::Full
+    };
     let (server, about) = match loaded {
         Some((tool, program)) => {
             let commands = match tool.commands().len() {
@@ -204,11 +209,6 @@ fn open(
                 printable(tool.name()),
                 printable(tool.version())
             );
-            let mode = if args.read_only {
-                Mode::ReadOnly
-            } else {
-                Mode::Full
-            };
             let runner = Runner::new(
                 tool,
                 program,
@@ -232,7 +232,7 @@ fn open(
             "workspaces".to_owned(),
         ),
     };
-    let server = server.workspaces(mxv).workflows(board);
+    let server = server.workspaces(mxv).workflows(board, mode);
 
     // The origin comes first, so a tool's name cannot push it out of view.
     let _ = writeln!(lines, "{origin} · {about}");

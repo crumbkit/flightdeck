@@ -192,6 +192,9 @@ pub enum BoardQuery {
     /// `board projects show --path <path>`: one project with everything
     /// that belongs to it, in one document.
     Project(BoardPath),
+    /// `board get <path>`: one record, such as a question whose options
+    /// an answer button checks.
+    Get(BoardPath),
 }
 
 impl BoardQuery {
@@ -227,6 +230,7 @@ impl BoardQuery {
                 words
             }
             Self::Projects => vec!["projects".to_owned(), "list".to_owned()],
+            Self::Get(path) => vec!["get".to_owned(), path.as_str().to_owned()],
             Self::Project(path) => vec![
                 "projects".to_owned(),
                 "show".to_owned(),

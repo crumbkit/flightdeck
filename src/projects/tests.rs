@@ -290,22 +290,25 @@ fn an_answer_whose_option_approves_a_change_is_followed_by_changes_approve_and_w
     assert_eq!(
         lines,
         [
+            "--personal get /projects/board/questions/typed-refs-plan --json --no-input",
             "--personal plans answer --path /projects/board/questions/typed-refs-plan --option a --words=Approved --json --no-input",
             "--personal changes approve --path /changes/a-task-names-its-records-in-a-typed-refs-list --json --no-input",
         ]
     );
-    // The two lines are every command that ran: no decision is written.
+    // The read of the question and the two writes are every command that
+    // ran: no decision is written.
     assert!(reply.steps.iter().all(|step| step.ok));
 }
 
 #[test]
 fn a_refused_answer_runs_no_approval_and_names_boards_code() {
     let (reply, lines) = acted(
-        r#"{"action":"answer","question":"/projects/board/questions/typed-refs-plan","option":"a","approves":"/changes/typed-refs"}"#,
+        r#"{"action":"answer","question":"/projects/board/questions/typed-refs-plan","option":"a","approves":"/changes/a-task-names-its-records-in-a-typed-refs-list"}"#,
         &[("FAKE_BOARD_REFUSE", "board::put::stale")],
     );
 
-    assert_eq!(lines.len(), 1, "{lines:?}");
+    // The read of the question, then the refused answer, and no approval.
+    assert_eq!(lines.len(), 2, "{lines:?}");
     assert_eq!(reply.steps.len(), 1);
     assert!(!reply.steps[0].ok);
     assert_eq!(reply.steps[0].code.as_deref(), Some("board::put::stale"));

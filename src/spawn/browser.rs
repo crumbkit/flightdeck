@@ -22,7 +22,7 @@
 
 use std::ffi::OsStr;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use crumbkit_process::{Outcome, RunOptions, Scope};
@@ -69,28 +69,63 @@ pub fn open_browser(page: &Path) -> Result<Exit, SpawnError> {
     open_with(opener.as_ref(), page, BROWSER_TIME_LIMIT)
 }
 
-/// Opens the checkout `directory` in the system's file browser and returns
-/// how the opener ended.
+/// The extensions of the directory packages that the system's opener
+/// hands to an application, such as System Settings for `.prefPane` or
+/// Installer for `.pkg`, rather than showing them in the file browser.
+///
+/// The list covers the packages macOS ships handlers for. It misses a
+/// package type that an installed application declares; asking Launch
+/// Services whether a directory is a package would catch those.
+const PACKAGES: &[&str] = &[
+    "app",
+    "appex",
+    "bundle",
+    "framework",
+    "kext",
+    "mpkg",
+    "pkg",
+    "plugin",
+    "prefpane",
+    "qlgenerator",
+    "saver",
+    "service",
+    "workflow",
+    "xpc",
+];
+
+/// Returns the real path of the checkout `directory`, with every link
+/// resolved, or `None` when it is not absolute, is no directory, holds no
+/// `.git`, or any part of its real path is a package.
+#[must_use]
+pub fn checkout_path(directory: &Path) -> Option<PathBuf> {
+    if !directory.is_absolute() {
+        return None;
+    }
+    let real = directory.canonicalize().ok()?;
+    let package = real.components().any(|part| {
+        Path::new(part.as_os_str())
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| PACKAGES.contains(&extension.to_ascii_lowercase().as_str()))
+    });
+    (!package && real.is_dir() && real.join(".git").exists()).then_some(real)
+}
+
+/// Opens the checkout `directory` in the system's file browser, at its real
+/// path, and returns how the opener ended.
 ///
 /// # Errors
 ///
 /// Returns [`SpawnError::Start`] with [`io::ErrorKind::InvalidInput`]
-/// before any process starts when `directory` is not absolute, is no
-/// directory, holds no `.git` or ends in `.app`, and as [`open_browser`]
-/// does otherwise.
+/// before any process starts when [`checkout_path`] refuses `directory`,
+/// and as [`open_browser`] does otherwise.
 pub fn open_checkout(directory: &Path) -> Result<Exit, SpawnError> {
-    let application = directory
-        .extension()
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("app"));
-    if !directory.is_absolute()
-        || application
-        || !directory.is_dir()
-        || !directory.join(".git").exists()
-    {
+    let Some(directory) = checkout_path(directory) else {
         return Err(SpawnError::Start(io::Error::from(
             io::ErrorKind::InvalidInput,
         )));
-    }
+    };
+    let directory = directory.as_path();
     let Some(opener) = OPENER else {
         return Err(SpawnError::Start(io::Error::from(
             io::ErrorKind::Unsupported,

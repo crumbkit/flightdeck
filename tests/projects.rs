@@ -244,6 +244,7 @@ fn within(departure: &str, gap: &str) -> bool {
 }
 
 #[test]
+#[ignore = "needs BOARD_BIN set to a Board build; run with --ignored"]
 fn the_fake_projects_documents_have_the_fields_and_types_a_real_board_prints() {
     let Some(bin) = contract::board_bin() else {
         eprintln!(
@@ -302,6 +303,7 @@ fn the_fake_projects_documents_have_the_fields_and_types_a_real_board_prints() {
 }
 
 #[test]
+#[ignore = "needs BOARD_BIN set to a Board build; run with --ignored"]
 fn flightdeck_reads_a_real_boards_projects_list_and_show() {
     let Some(bin) = contract::board_bin() else {
         eprintln!(
@@ -330,7 +332,7 @@ fn flightdeck_reads_a_real_boards_projects_list_and_show() {
         .collect();
     assert_eq!(names, ["home", "tool", "old"]);
     assert_eq!(list["data"][2]["status"], "paused");
-    assert_eq!(list["summary"]["questions"], 1);
+    assert_eq!(list["summary"]["questions"], 2);
     assert_exit(&show, 0);
     let shown: Value = serde_json::from_slice(&show.stdout).unwrap();
     let data = &shown["data"];
@@ -357,6 +359,10 @@ fn flightdeck_reads_a_real_boards_projects_list_and_show() {
     );
     assert_eq!(data["children"][0]["name"], "old");
     assert_eq!(data["questions"][0]["options"][1]["id"], "b");
+    assert_eq!(
+        data["questions"][1]["options"][0]["approves"],
+        "/changes/tool-ships/plans/r1.md"
+    );
     assert_eq!(data["decisions"][0]["decision"], "Ship a plugin");
     assert_eq!(data["records"][0]["path"], "/projects/tool/notes.md");
     assert_eq!(data["counts"]["tasks_open"], 1);
@@ -367,6 +373,6 @@ fn flightdeck_reads_a_real_boards_projects_list_and_show() {
     );
     assert_eq!(
         data["headline"],
-        "tool has 1 question for you and 1 open task; Board cannot list its changes yet"
+        "tool has 2 questions for you and 1 open task; Board cannot list its changes yet"
     );
 }

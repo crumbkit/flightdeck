@@ -28,7 +28,7 @@ def report(capability, output):
 
 
 def write(name, document):
-    HERE.mkdir(exist_ok=True)
+    (HERE / name).parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(document, indent=1, ensure_ascii=False) + "\n"
     (HERE / name).write_text(text)
 
@@ -106,6 +106,8 @@ board_tasks = [
     task("/tasks/autosync-interval.md", "Sync on an interval", "done", "/tasks/autosync.md", 1),
     missing("/repos/notes-shared/tasks/tidy-the-plugin-index.md"),
 ]
+# The plan revision that option a of the typed-refs question approves.
+TYPED_REFS_PLAN = "/changes/a-task-names-its-records-in-a-typed-refs-list/plans/20261121T2310Z.md"
 board_questions = [
     {
         "path": "/projects/board/questions/typed-refs-plan",
@@ -114,7 +116,8 @@ board_questions = [
         "blocks": "/changes/a-task-names-its-records-in-a-typed-refs-list",
         "session": "session 7d3e",
         "options": [
-            {"id": "a", "text": "Approve the plan for /changes/a-task-names-its-records-in-a-typed-refs-list"},
+            {"id": "a", "text": "Approve the plan for /changes/a-task-names-its-records-in-a-typed-refs-list",
+             "approves": TYPED_REFS_PLAN},
             {"id": "b", "text": "Send it back with a note"},
         ],
         "recommendation": "a",
@@ -397,3 +400,38 @@ write("board.json", report("show", board_show))
 write("flightdeck.json", report("show", flightdeck_show))
 write("team_weekly-list.json", report("show", weekly_show))
 write("home.json", report("show", home_show))
+
+# `board get <question> --json` of each question, as a plans/question/v2
+# record, which the answer button reads to check the change it approves.
+# typed-refs-rework is in no show: its option b's text mentions a change
+# that it does not approve.
+rework = {
+    "path": "/projects/board/questions/typed-refs-rework",
+    "question": "Approve the plan for typed refs, or rework it?",
+    "asked": "2026-11-22T23:40:00Z",
+    "blocks": None,
+    "session": None,
+    "options": [
+        {"id": "a", "text": "Approve the plan", "approves": TYPED_REFS_PLAN},
+        {"id": "b", "text": "No, rework /changes/typed-refs-rework first"},
+    ],
+    "recommendation": "a",
+    "why": None,
+}
+
+
+def record(question):
+    fields = {"$type": "plans/question/v2", "by": {"session": "local_0a1b"}, "status": "open"}
+    for key in ("question", "asked", "options", "recommendation", "why", "blocks"):
+        if question[key] is not None:
+            fields[key] = question[key]
+    return {
+        "schema": "board/get-report/v2",
+        "data": [{"location": {"display": question["path"]}, "record": fields}],
+        "failures": [],
+    }
+
+
+for question in board_questions + weekly_questions + [rework]:
+    key = question["path"].lstrip("/").replace("/", "_")
+    write("get/" + key + ".json", record(question))

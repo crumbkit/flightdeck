@@ -104,11 +104,17 @@ describe("words", () => {
     ]);
   });
 
-  it("finds the change that an option approves", () => {
-    expect(approvesOf({ id: "a", text: "Approve the plan for /changes/typed-refs" })).toBe(
-      "/changes/typed-refs",
-    );
-    expect(approvesOf({ id: "b", text: "Send it back with a note" })).toBeNull();
+  it("finds the change whose plan an option's approves field names", () => {
+    expect(
+      approvesOf({ id: "a", text: "Approve it", approves: "/changes/typed-refs/plans/r1.md" }),
+    ).toBe("/changes/typed-refs");
+    expect(approvesOf({ id: "b", text: "Send it back with a note", approves: null })).toBeNull();
+  });
+
+  it("approves no change that only an option's words mention", () => {
+    expect(
+      approvesOf({ id: "b", text: "No, rework /changes/typed-refs first", approves: null }),
+    ).toBeNull();
   });
 
   it("heads the task tree with its open, claimed and blocked counts", () => {

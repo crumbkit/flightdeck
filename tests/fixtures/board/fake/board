@@ -1,7 +1,7 @@
 #!/bin/sh
 # A fake board for the workflows and projects tests. It answers the two
-# queries and the log that flightdeck runs, and `projects list` and
-# `projects show --path`, with the documents beside it, as Board prints
+# queries and the log that flightdeck runs, `projects list`,
+# `projects show --path` and `get` of a question, with the documents beside it, as Board prints
 # them with --json. make.py and projects.py write them. Every project,
 # change, commit and title in them is invented. It answers each command
 # that a project page's button runs with a plugin call's report.
@@ -74,6 +74,15 @@ projects)
     ;;
   *) write=1 ;;
   esac
+  ;;
+get)
+  key=$(printf '%s' "${2#/}" | tr / _)
+  if [ -f "$here/projects/get/$key.json" ]; then
+    cat "$here/projects/get/$key.json"
+  else
+    echo '{"schema":"board/failure/v1","code":"board::path::not_found","message":"nothing is at '"$2"'","recovery":{"kind":"run","call":"board ls /"}}'
+    exit 1
+  fi
   ;;
 plans | changes | tasks | github | mount) write=1 ;;
 *)

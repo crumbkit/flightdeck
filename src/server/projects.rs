@@ -10,7 +10,12 @@
 //! once and hold Board's index only lightly while agents write. One button
 //! runs at a time too, on its own turn, so a write never waits for a poll.
 //! The server's stop cancels the call in progress.
+//!
+//! The routes remember the checkouts that each show reported, by their real
+//! paths, and open only one of those.
 
+use std::collections::BTreeSet;
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 use crumbkit::Failure;
@@ -19,27 +24,57 @@ use crumbkit_process::Cancel;
 use super::document;
 use super::reply::Reply;
 use crate::lock::lock;
-use crate::projects::{self, Action, BoardMount, NameError, ProjectName, ProjectsError};
+use crate::projects::{
+    self, Action, BoardMount, NameError, ProjectName, ProjectShow, ProjectsError,
+};
+use crate::spawn;
 use crate::workflows::Board;
 
-/// The projects routes' Board, their stop, and the turns of the reads and
-/// the buttons.
+/// The projects routes' Board, whether the page is read-only, their stop,
+/// and the turns of the reads and the buttons.
 #[derive(Debug)]
 pub(super) struct Projects {
     board: Board,
+    read_only: bool,
     stop: Cancel,
     read_turn: Mutex<()>,
     write_turn: Mutex<()>,
+    checkouts: Mutex<BTreeSet<PathBuf>>,
+}
+
+#[cfg(unix)]
+#[cfg(test)]
+mod tests;
+
+/// Returns the real path of the checkout `asked`, when it is one of the
+/// real paths in `shown`, or `None`.
+fn reported(shown: &BTreeSet<PathBuf>, asked: &str) -> Option<PathBuf> {
+    spawn::checkout_path(std::path::Path::new(asked)).filter(|real| shown.contains(real))
+}
+
+/// Returns the real path of each checkout that `shown` reports.
+fn checkouts_of(shown: &ProjectShow) -> impl Iterator<Item = PathBuf> + '_ {
+    shown
+        .repos
+        .items()
+        .into_iter()
+        .flatten()
+        .flat_map(|repo| &repo.repository.mounts)
+        .filter_map(|mount| mount.checkout.as_deref())
+        .filter_map(|checkout| spawn::checkout_path(std::path::Path::new(checkout)))
 }
 
 impl Projects {
-    /// Returns the routes of `board`.
-    pub(super) fn new(board: Board) -> Self {
+    /// Returns the routes of `board`, which refuse every button that writes
+    /// to the board when `read_only` is set.
+    pub(super) fn new(board: Board, read_only: bool) -> Self {
         Self {
             board,
+            read_only,
             stop: Cancel::new(),
             read_turn: Mutex::new(()),
             write_turn: Mutex::new(()),
+            checkouts: Mutex::new(BTreeSet::new()),
         }
     }
 
@@ -59,17 +94,42 @@ impl Projects {
             Err(reason) => return reply(Err(ProjectsError::Name { reason })),
         };
         let _turn = lock(&self.read_turn);
-        reply(projects::show(&self.board, &mount, &name, &self.stop).map(|shown| shown.to_json()))
+        reply(
+            projects::show(&self.board, &mount, &name, &self.stop).map(|shown| {
+                lock(&self.checkouts).extend(checkouts_of(&shown));
+                shown.to_json()
+            }),
+        )
     }
 
     /// Answers `POST /api/projects/actions` with the button's `body`. A body
     /// that is no action gets 422, as does an action whose path, option or
-    /// text no Board command takes, and neither starts Board.
+    /// text no Board command takes, and neither starts Board. On a
+    /// read-only page, an action that writes to the board gets 403 and
+    /// starts no Board.
     pub(super) fn act(&self, body: &[u8]) -> Reply {
         let Ok(action) = serde_json::from_slice::<Action>(body) else {
             return reply(Err(ProjectsError::Action {
                 reason: "the body is no action the project pages send",
             }));
+        };
+        if self.read_only
+            && let Some(name) = action.write_name()
+        {
+            return reply(Err(ProjectsError::ReadOnly { action: name }));
+        }
+        let action = match action {
+            Action::OpenCheckout { checkout } => {
+                let Some(real) = reported(&lock(&self.checkouts), &checkout) else {
+                    return reply(Err(ProjectsError::Action {
+                        reason: "the checkout is not one that a project's page showed",
+                    }));
+                };
+                Action::OpenCheckout {
+                    checkout: real.to_string_lossy().into_owned(),
+                }
+            }
+            action => action,
         };
         let _turn = lock(&self.write_turn);
         reply(projects::act(&self.board, &action, &self.stop).map(|done| done.to_json()))
@@ -112,12 +172,13 @@ fn reply(result: Result<Vec<u8>, ProjectsError>) -> Reply {
 }
 
 /// Returns the HTTP status of a projects failure: 422 for a name or a
-/// button that flightdeck refuses, 404 for a name with no project, 500 for
+/// button that flightdeck refuses, 403 for a write on a read-only page, 404 for a name with no project, 500 for
 /// a Board that will not start, and 502 for a Board that has no projects
 /// plugin or whose call failed.
 const fn status_of(error: &ProjectsError) -> u16 {
     match error {
         ProjectsError::Name { .. } | ProjectsError::Action { .. } => 422,
+        ProjectsError::ReadOnly { .. } => 403,
         ProjectsError::NotFound { .. } => 404,
         ProjectsError::BoardMissing { .. } => 500,
         ProjectsError::NoPlugin { .. } | ProjectsError::BoardFailed { .. } => 502,

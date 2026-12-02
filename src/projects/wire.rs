@@ -297,6 +297,10 @@ pub struct Choice {
     pub id: String,
     /// What the option says.
     pub text: String,
+    /// The plan revision of a change that choosing the option approves,
+    /// such as `/changes/x/plans/r1.md`, or null when it approves none.
+    #[serde(default)]
+    pub approves: Option<String>,
 }
 
 /// One question waiting on the owner.

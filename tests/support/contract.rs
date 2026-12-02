@@ -7,7 +7,8 @@
 //! configuration, data or cache. It holds a realm `home`, its child `tool`
 //! and `tool`'s paused child `old`. `tool` names a repository record, two
 //! root tasks, one of which no file holds, a task below the first, a
-//! waiting question with two options, a decision and a Markdown file in its
+//! waiting question with two options, a typed question whose option
+//! approves a plan, a decision and a Markdown file in its
 //! folder.
 
 #![expect(
@@ -72,6 +73,10 @@ const RECORDS: &[(&str, &str)] = &[
     (
         "projects/tool/questions/way.json",
         r#"{"$type": "plans/question/v1", "question": "Which way?", "by": {"session": "local_0a1b"}, "asked": "2026-11-30T10:00:00Z", "status": "open", "options": [{"id": "a", "text": "This way"}, {"id": "b", "text": "That way"}], "recommendation": "a", "why": "It is shorter."}"#,
+    ),
+    (
+        "projects/tool/questions/plan.json",
+        r#"{"$type": "plans/question/v2", "question": "Approve the plan?", "by": {"session": "local_0a1b"}, "asked": "2026-11-30T11:00:00Z", "status": "open", "options": [{"id": "yes", "text": "Approve it", "approves": "/changes/tool-ships/plans/r1.md"}, {"id": "no", "text": "No, rework /changes/other first"}], "recommendation": "yes"}"#,
     ),
     ("projects/tool/notes.md", "# Notes\n"),
 ];

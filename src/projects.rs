@@ -61,6 +61,10 @@ pub const PROJECT_NAME: Code = Code::from_spelling("flightdeck::projects::name")
 /// Board.
 pub const ACTION_REFUSED: Code = Code::from_spelling("flightdeck::projects::action");
 
+/// The code of a button that writes to the board, which a page served with
+/// `--read-only` refuses before Board starts.
+pub const READ_ONLY: Code = Code::from_spelling("flightdeck::projects::read_only");
+
 /// Board's code of a command line it cannot parse, which a Board without
 /// the projects plugin prints for `board projects`.
 const USAGE: &str = "board::cli::usage";
@@ -293,6 +297,16 @@ pub enum ProjectsError {
         /// What was wrong with the request.
         reason: &'static str,
     },
+    /// A button that writes to the board, on a page served read-only.
+    #[failure(
+        code = READ_ONLY,
+        hint = "start flightdeck open without --read-only to run this button",
+        field(action = *action),
+    )]
+    ReadOnly {
+        /// The action the button named, such as `merge`.
+        action: &'static str,
+    },
 }
 
 impl fmt::Display for ProjectsError {
@@ -317,6 +331,10 @@ impl fmt::Display for ProjectsError {
             Self::NotFound { path } => write!(f, "the board holds no project at {path}"),
             Self::Name { reason } => reason.fmt(f),
             Self::Action { reason } => write!(f, "flightdeck sends no such command: {reason}"),
+            Self::ReadOnly { action } => write!(
+                f,
+                "this page is read-only, so flightdeck runs no {action}, which writes to the board"
+            ),
         }
     }
 }

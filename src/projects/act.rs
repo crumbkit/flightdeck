@@ -3,11 +3,14 @@
 //! runs it, and answers with what Board printed. Board writes and commits
 //! whatever the command changes; flightdeck writes nothing.
 //!
-//! An answer whose option names a change, such as "Approve the plan for
-//! /changes/typed-refs", sends that change in `approves`. Once `board plans
+//! An answer whose option approves a change's plan, as the option's typed
+//! `approves` field says, sends that change in `approves`. Before anything
+//! runs, flightdeck reads the question with `board get` and refuses an
+//! `approves` that is not the change the chosen option's own `approves`
+//! field names; words in an option's text never count. Once `board plans
 //! answer` succeeds, flightdeck runs `board changes approve` of it, which
-//! asks the owner for Touch ID. Flightdeck never approves a change itself, and
-//! writes no decision.
+//! asks the owner for Touch ID. Flightdeck never approves a change itself,
+//! and writes no decision.
 
 use std::path::Path;
 
@@ -18,9 +21,9 @@ use serde_json::Value;
 
 use super::ProjectsError;
 use crate::spawn::{
-    self, BoardPath, BoardWrite, Exit, Finished, OptionId, SpawnError, Stdout, Words,
+    self, BoardPath, BoardQuery, BoardWrite, Exit, Finished, OptionId, SpawnError, Stdout, Words,
 };
-use crate::workflows::Board;
+use crate::workflows::{Board, read};
 
 /// One button's request, as the page sends it to `POST
 /// /api/projects/actions`.
@@ -121,6 +124,86 @@ impl ActionReply {
     }
 }
 
+/// The schema id of `board get --json`.
+const GET: &str = "board/get-report/v2";
+
+/// What `board get --json` of a question prints, as far as the answer
+/// button reads it: each option's id and the plan revision it approves.
+#[derive(Deserialize)]
+struct Got {
+    data: Vec<GotRecord>,
+}
+
+/// One record that `board get` read.
+#[derive(Deserialize)]
+struct GotRecord {
+    #[serde(default)]
+    record: Option<GotQuestion>,
+}
+
+/// The options of a question record.
+#[derive(Deserialize)]
+struct GotQuestion {
+    #[serde(default)]
+    options: Vec<GotOption>,
+}
+
+/// One option of a question record.
+#[derive(Deserialize)]
+struct GotOption {
+    id: String,
+    #[serde(default)]
+    approves: Option<String>,
+}
+
+/// Returns the change whose plan revision `approves` names, such as
+/// `/changes/x` for `/changes/x/plans/r1.md`, or `approves` itself when it
+/// names no revision.
+#[must_use]
+pub(super) fn change_of(approves: &str) -> &str {
+    approves
+        .split_once("/plans/")
+        .map_or(approves, |(change, _)| change)
+}
+
+/// Checks that option `option` of `question`, as Board reads it, approves
+/// the plan of `change`.
+///
+/// # Errors
+///
+/// Returns [`ProjectsError::Action`] when it does not, and the failure of
+/// the read when Board cannot read the question.
+fn check_approves(
+    board: &Board,
+    question: &BoardPath,
+    option: &str,
+    change: &str,
+    stop: &Cancel,
+) -> Result<(), ProjectsError> {
+    let mut answers = board
+        .run(&[BoardQuery::Get(question.clone())], board.budget(), stop)
+        .map_err(|_| ProjectsError::BoardMissing {
+            program: board.shown(),
+        })?
+        .into_iter();
+    let got: Got = read(answers.next(), GET)
+        .map_err(|answer| ProjectsError::of(answer, board, "get", Some(question.as_str())))?;
+    let approved = got
+        .data
+        .into_iter()
+        .filter_map(|each| each.record)
+        .flat_map(|record| record.options)
+        .find(|each| each.id == option)
+        .and_then(|each| each.approves);
+    if approved.as_deref().map(change_of) == Some(change) {
+        Ok(())
+    } else {
+        Err(ProjectsError::Action {
+            reason: "the chosen option does not approve that change",
+        })
+    }
+}
+
 /// The code of a write that printed no document flightdeck can read.
 const NO_DOCUMENT: &str = "flightdeck::projects::no_document";
 
@@ -138,6 +221,25 @@ enum Plan {
 }
 
 impl Action {
+    /// Returns the action's name when it writes to the board, which a
+    /// read-only page refuses, or `None` for showing a change's next step
+    /// and opening a checkout, which write nothing.
+    #[must_use]
+    pub const fn write_name(&self) -> Option<&'static str> {
+        match self {
+            Self::Answer { approves: None, .. } => Some("answer"),
+            Self::Answer {
+                approves: Some(_), ..
+            } => Some("answer and approve"),
+            Self::RemoveTask { .. } => Some("remove_task"),
+            Self::Merge { .. } => Some("merge"),
+            Self::Claim { .. } => Some("claim"),
+            Self::StartChange { .. } => Some("start_change"),
+            Self::Mount { .. } => Some("mount"),
+            Self::Next { .. } | Self::OpenCheckout { .. } => None,
+        }
+    }
+
     /// Returns the commands that the action runs, or why it is refused.
     fn plan(&self) -> Result<Plan, ProjectsError> {
         Ok(Plan::Board(match self {
@@ -304,6 +406,15 @@ pub fn act(board: &Board, action: &Action, stop: &Cancel) -> Result<ActionReply,
             return Ok(ActionReply { steps: vec![step] });
         }
     };
+    if let Action::Answer {
+        option,
+        approves: Some(change),
+        ..
+    } = action
+        && let Some(BoardWrite::Answer { question, .. }) = writes.first()
+    {
+        check_approves(board, question, option, change, stop)?;
+    }
     let mut steps = Vec::new();
     for write in &writes {
         if stop.is_cancelled() {

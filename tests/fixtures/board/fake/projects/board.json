@@ -224,7 +224,8 @@
      "options": [
       {
        "id": "a",
-       "text": "Approve the plan for /changes/a-task-names-its-records-in-a-typed-refs-list"
+       "text": "Approve the plan for /changes/a-task-names-its-records-in-a-typed-refs-list",
+       "approves": "/changes/a-task-names-its-records-in-a-typed-refs-list/plans/20261121T2310Z.md"
       },
       {
        "id": "b",

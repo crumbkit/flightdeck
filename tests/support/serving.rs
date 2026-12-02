@@ -298,7 +298,7 @@ pub(crate) fn serving(setup: Setup, test: impl FnOnce(&Running<'_>) -> Then) -> 
     }
     let server = server
         .workspaces(Mxv::new(mxv))
-        .workflows(Board::new(board, BoardAt::Personal));
+        .workflows(Board::new(board, BoardAt::Personal), setup.mode);
     let stop = AtomicBool::new(false);
     std::thread::scope(|scope| {
         let handle = scope.spawn(|| server.run(&*clock, &stop));

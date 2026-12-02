@@ -25,6 +25,7 @@ codes that no start provokes:
   flightdeck::projects::not_found: Only a Board that lacks the projects plugin or the project provokes it, and a command line sets no variable; tests/projects.rs provokes it with a fake board.
   flightdeck::projects::name: Only the page's route returns it; the command line refuses such a name or mount as a usage error before flightdeck runs.
   flightdeck::projects::action: Only the page's button route returns it; no command of flightdeck runs a button's command.
+  flightdeck::projects::read_only: Only the page's button route returns it; no command of flightdeck runs a button's command.
   flightdeck::plugin::no_data_home: Only an environment with no data directory, or a plugins directory that cannot be written, provokes it; tests/plugin.rs and src/plugin/tests.rs provoke them.
   flightdeck::plugin::install_failed: Only an environment with no data directory, or a plugins directory that cannot be written, provokes it; tests/plugin.rs and src/plugin/tests.rs provoke them.
   flightdeck::run::*: No flightdeck command runs a tool's commands yet; the runner returns the code.

@@ -384,10 +384,12 @@ impl Server {
     }
 
     /// Returns the server with the workflows and projects routes, which
-    /// read the workflow graphs and the projects of `board`.
+    /// read the workflow graphs and the projects of `board`. With
+    /// [`Mode::ReadOnly`], the projects buttons that write to the board are
+    /// refused.
     #[must_use]
-    pub fn workflows(mut self, board: Board) -> Self {
-        self.shared.projects = Some(Projects::new(board.clone()));
+    pub fn workflows(mut self, board: Board, mode: Mode) -> Self {
+        self.shared.projects = Some(Projects::new(board.clone(), mode == Mode::ReadOnly));
         self.shared.workflows = Some(Workflows::new(board));
         self
     }

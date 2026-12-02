@@ -121,7 +121,7 @@ const Task = z.object({
 });
 export type Task = z.infer<typeof Task>;
 
-const Choice = z.object({ id: z.string(), text: z.string() });
+const Choice = z.object({ id: z.string(), text: z.string(), approves: z.string().nullable() });
 export type Choice = z.infer<typeof Choice>;
 
 const Question = z.object({

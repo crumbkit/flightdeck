@@ -155,9 +155,17 @@ export function lineOf(action: Action): string {
   return commandOf(action).join(" ");
 }
 
-/** Returns the change path that an option's words name, such as "Approve the plan for /changes/x", or null. */
+/**
+ * Returns the change whose plan the option approves, from the option's typed
+ * `approves` field, such as `/changes/x` for `/changes/x/plans/r1.md`, or
+ * null. A change that only the option's words mention is never approved.
+ */
 export function approvesOf(choice: Choice): string | null {
-  return /(?:^|\s)(\/changes\/[a-z0-9][a-z0-9-]*)/.exec(choice.text)?.[1] ?? null;
+  if (choice.approves === null) {
+    return null;
+  }
+  const at = choice.approves.indexOf("/plans/");
+  return at === -1 ? choice.approves : choice.approves.slice(0, at);
 }
 
 /** Returns whether a task is open: readable and not done. */

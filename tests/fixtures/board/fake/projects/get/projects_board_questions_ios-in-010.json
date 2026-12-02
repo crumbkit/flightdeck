@@ -1,0 +1,37 @@
+{
+ "schema": "board/get-report/v2",
+ "data": [
+  {
+   "location": {
+    "display": "/projects/board/questions/ios-in-010"
+   },
+   "record": {
+    "$type": "plans/question/v2",
+    "by": {
+     "session": "local_0a1b"
+    },
+    "status": "open",
+    "question": "Does the 0.1.0 release ship Board.app for iPhone as well as the Mac?",
+    "asked": "2026-11-22T23:20:00Z",
+    "options": [
+     {
+      "id": "a",
+      "text": "Mac only; iPhone follows in 0.2.0"
+     },
+     {
+      "id": "b",
+      "text": "Mac and iPhone together"
+     },
+     {
+      "id": "c",
+      "text": "Wait and decide after the frame check passes"
+     }
+    ],
+    "recommendation": "a",
+    "why": "the iPhone build still fails its frame check, and colleagues use the Mac first.",
+    "blocks": "/changes/release-board-0-1-0"
+   }
+  }
+ ],
+ "failures": []
+}

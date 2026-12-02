@@ -11,7 +11,11 @@
       "board": "/",
       "realm": "/projects/crumbverse.md",
       "ancestors": [
-        { "path": "/projects/crumbverse.md", "name": "crumbverse", "title": "Crumbverse tools" }
+        {
+          "path": "/projects/crumbverse.md",
+          "name": "crumbverse",
+          "title": "Crumbverse tools"
+        }
       ],
       "body": "Board keeps typed records in git and answers within an agent's session budget.\n\n## Steps\n\n- Release 0.1.0 to colleagues.\n- Keep every call within the session budget.\n"
     },
@@ -21,7 +25,11 @@
         "path": "/repositories/crumbkit/board",
         "remote": "crumbkit/board",
         "mounts": [
-          { "path": "/repos/board", "checkout": "/srv/checkouts/board", "follow": "origin/main" }
+          {
+            "path": "/repos/board",
+            "checkout": "/srv/checkouts/board",
+            "follow": "origin/main"
+          }
         ],
         "open_changes": 5
       },
@@ -242,9 +250,14 @@
         "options": [
           {
             "id": "a",
-            "text": "Approve the plan for /changes/a-task-names-its-records-in-a-typed-refs-list"
+            "text": "Approve the plan for /changes/a-task-names-its-records-in-a-typed-refs-list",
+            "approves": "/changes/a-task-names-its-records-in-a-typed-refs-list/plans/20261121T2310Z.md"
           },
-          { "id": "b", "text": "Send it back with a note" }
+          {
+            "id": "b",
+            "text": "Send it back with a note",
+            "approves": null
+          }
         ],
         "recommendation": "a",
         "why": "the plan follows your 22 Nov answer and its data is signed."
@@ -256,9 +269,21 @@
         "blocks": "/changes/release-board-0-1-0",
         "session": "session 4f1a",
         "options": [
-          { "id": "a", "text": "Mac only; iPhone follows in 0.2.0" },
-          { "id": "b", "text": "Mac and iPhone together" },
-          { "id": "c", "text": "Wait and decide after the frame check passes" }
+          {
+            "id": "a",
+            "text": "Mac only; iPhone follows in 0.2.0",
+            "approves": null
+          },
+          {
+            "id": "b",
+            "text": "Mac and iPhone together",
+            "approves": null
+          },
+          {
+            "id": "c",
+            "text": "Wait and decide after the frame check passes",
+            "approves": null
+          }
         ],
         "recommendation": "a",
         "why": "the iPhone build still fails its frame check, and colleagues use the Mac first."
@@ -300,7 +325,12 @@
         "answered": "2026-11-22T02:50:00Z"
       }
     ],
-    "records": [{ "path": "/projects/board/notes.md", "type": "file" }],
+    "records": [
+      {
+        "path": "/projects/board/notes.md",
+        "type": "file"
+      }
+    ],
     "changes": [
       {
         "path": "/changes/changes-open-within-budget",
@@ -391,14 +421,21 @@
         "touched": "2026-11-20T23:00:00Z"
       }
     ],
-    "evals": { "unavailable": "projects::evals::unlinked" },
-    "workspaces": { "unavailable": "projects::workspaces::unlinked" },
+    "evals": {
+      "unavailable": "projects::evals::unlinked"
+    },
+    "workspaces": {
+      "unavailable": "projects::workspaces::unlinked"
+    },
     "counts": {
       "tasks_open": 12,
       "tasks_done": 3,
       "questions": 2,
       "decisions": 3,
-      "changes": { "open": 6, "landing": 1 }
+      "changes": {
+        "open": 6,
+        "landing": 1
+      }
     },
     "last_activity": "2026-11-23T01:18:00Z"
   },

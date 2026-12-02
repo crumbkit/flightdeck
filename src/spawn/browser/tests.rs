@@ -66,3 +66,55 @@ fn opening_a_checkout_refuses_an_application_or_a_folder_without_git_before_any_
         );
     }
 }
+
+#[test]
+fn opening_a_checkout_refuses_a_package_or_a_link_to_one_before_any_process_starts() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut refused = Vec::new();
+    for package in [
+        "Pane.prefPane",
+        "Setup.pkg",
+        "Flow.workflow",
+        "Inner.bundle",
+    ] {
+        let path = directory.path().join(package);
+        std::fs::create_dir_all(path.join(".git")).unwrap();
+        refused.push(path);
+    }
+    let inside = directory.path().join("Tool.app/Contents/checkout");
+    std::fs::create_dir_all(inside.join(".git")).unwrap();
+    refused.push(inside);
+    let link = directory.path().join("innocent");
+    std::os::unix::fs::symlink(directory.path().join("Pane.prefPane"), &link).unwrap();
+    refused.push(link);
+
+    for path in &refused {
+        let error = open_checkout(path).unwrap_err();
+
+        assert!(
+            matches!(&error, SpawnError::Start(error) if error.kind() == std::io::ErrorKind::InvalidInput),
+            "{}: {error:?}",
+            path.display()
+        );
+    }
+}
+
+#[test]
+fn a_checkout_is_a_git_directory_whose_real_path_holds_no_package() {
+    let directory = tempfile::tempdir().unwrap();
+    let checkout = directory.path().join("work/board");
+    std::fs::create_dir_all(checkout.join(".git")).unwrap();
+    let link = directory.path().join("board-link");
+    std::os::unix::fs::symlink(&checkout, &link).unwrap();
+
+    for admitted in [&checkout, &link] {
+        let real = super::checkout_path(admitted).unwrap();
+
+        assert_eq!(
+            real,
+            checkout.canonicalize().unwrap(),
+            "{}",
+            admitted.display()
+        );
+    }
+}

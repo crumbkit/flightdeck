@@ -81,7 +81,7 @@ pub use self::board::{
     BOARD_AT_ONCE, BOARD_STDOUT_LIMIT, BOARD_TIME_LIMIT, BoardAt, BoardBudget, BoardLimits,
     BoardPath, BoardQuery, Commit, GRAPHS_UNDER, RecordType,
 };
-pub use self::browser::{BROWSER_TIME_LIMIT, open_browser, open_checkout};
+pub use self::browser::{BROWSER_TIME_LIMIT, checkout_path, open_browser, open_checkout};
 pub use self::gh::{GH_DOWNLOAD_LIMIT, GH_TIME_LIMIT, RUNS_LISTED};
 pub(crate) use self::gh::{GhQuery, branch_name, gh, plain_name, run_gh};
 pub(crate) use self::help::measure_help;

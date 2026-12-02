@@ -824,6 +824,14 @@
       "description": "One option of a question.",
       "type": "object",
       "properties": {
+        "approves": {
+          "description": "The plan revision of a change that choosing the option approves,\nsuch as `/changes/x/plans/r1.md`, or null when it approves none.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
         "id": {
           "description": "The option's id, which `board plans answer --option` takes.",
           "type": "string"
@@ -835,7 +843,8 @@
       },
       "required": [
         "id",
-        "text"
+        "text",
+        "approves"
       ]
     },
     "Decision": {
