@@ -1,6 +1,6 @@
 import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
 import type { ComplianceSource } from "@crumbkit/flightdeck-headless/source";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -898,7 +898,11 @@ describe("a grouped Compliance page (artboards 66 to 74)", () => {
   it("copies a stored view into the address without adding a history entry", async () => {
     const entries = window.history.length;
     await drawGrouped(["crumbkit/jumpgate"], ["suites"]);
-    expect(window.location.hash).toBe("#/?removed=crumbkit%2Fjumpgate&hidden=suites");
+    // The page writes the address in an effect, which can run after the
+    // heading is drawn.
+    await waitFor(() =>
+      expect(window.location.hash).toBe("#/?removed=crumbkit%2Fjumpgate&hidden=suites"),
+    );
     expect(window.history.length).toBe(entries + 1);
   });
 
@@ -1096,6 +1100,24 @@ describe("a grouped Compliance page with the board's own column", () => {
       expect(chip).toHaveClass("cs-stale");
       expect(chip.textContent).toBe("no report");
     }
+  });
+
+  it("says nothing under the matrix about a board with no report and no refused fetch, and the Missing list names it", async () => {
+    const failed = withFailedBoardFetch(BOARD_COLUMN, sampleDocument());
+    const unread = {
+      ...failed,
+      repositories: failed.repositories.map((column) =>
+        column.name === BOARD_COLUMN ? { ...column, fetch_failure: null } : column,
+      ),
+    };
+    await drawAt("#/", grouped(unread));
+    expect(
+      reportSentences().filter(
+        (each) => each.includes("This board") || each.includes(BOARD_COLUMN),
+      ),
+    ).toEqual([]);
+    const missing = screen.getByRole("region", { name: /Repositories without a current report/ });
+    expect(missing).toHaveTextContent("this board");
   });
 
   it("says nothing about a board whose report was read", async () => {
