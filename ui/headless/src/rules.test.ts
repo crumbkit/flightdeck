@@ -113,13 +113,14 @@ describe("rulesView of the fixture (artboards 52 and 53)", () => {
     expect(view.reportsCurrent).toBe(3);
   });
 
-  it("counts the rules by the checkers the Rules artboard lists and the doc-tree and exists checkers v3 measures, by when an agent is shown them and by kind", () => {
+  it("counts the rules by the checkers the Rules artboard lists and the doc-tree, exists and contains checkers v3 measures, by when an agent is shown them and by kind", () => {
     expect(CHECKERS).toEqual([
       "budget",
       "version",
       "pattern",
       "tree",
       "exists",
+      "contains",
       "judged",
       "written",
     ]);
@@ -142,6 +143,40 @@ describe("rulesView of the fixture (artboards 52 and 53)", () => {
       ["standing", 13],
       ["obligation", 1],
     ]);
+  });
+});
+
+describe("rulesView of a document with a contains rule", () => {
+  /** The fixture with a contains rule beside its exists rule. */
+  function withContains() {
+    const document = fixtureDocument();
+    const exists = document.rows.find((row) => row.id === "/rules/docs/reference");
+    if (exists === undefined) throw new Error("the fixture has no exists rule");
+    const contains = {
+      ...exists,
+      id: "/rules/docs/sections",
+      requirement: "Each README has the sections the pattern file names",
+      checker: { check: "contains", file: "/patterns/sections.txt", each: true },
+    };
+    return { ...document, rows: [...document.rows, contains] };
+  }
+
+  it("counts it under a contains checker, so the Checkers card counts every rule but the zero rule", () => {
+    const view = rulesView(withContains(), all);
+    expect(view.checkers.find((entry) => entry.key === "contains")).toMatchObject({
+      label: "contains",
+      count: 1,
+      meaning: "Files at the rule's paths hold each expression it asks for",
+    });
+    expect(view.checkers.reduce((sum, entry) => sum + entry.count, 0)).toBe(view.total - 1);
+  });
+
+  it("keeps it alone under the contains chip, beside the fixture with no contains rule", () => {
+    const address = rulesAddress.parse("?checker=contains");
+    expect(rulesView(withContains(), address).rules.map((rule) => rule.id)).toEqual([
+      "/rules/docs/sections",
+    ]);
+    expect(rulesView(fixtureDocument(), address).rules).toEqual([]);
   });
 });
 
