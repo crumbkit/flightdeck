@@ -114,6 +114,19 @@ describe("a failing v3 cell's caption says what failed (artboard 72)", () => {
     expect(cellCaption(TREE, tooDeep, column)).toBe("1 too deep");
   });
 
+  it("counts every kind of problem a tree rule reports in one caption, beside a twin with one kind", () => {
+    const all = failing("over", {
+      over_level: [{ file: "/docs/big.md", level: 2, used: 22, max: 20 }],
+      too_deep: [{ file: "/docs/a/b/c/deep.md", level: 5 }],
+      unreached: ["/docs/big.md", "/docs/orphan.md"],
+    });
+    expect(cellCaption(TREE, all, column)).toBe("1 over level, 1 too deep, 2 unlinked");
+    const one = failing("over", {
+      too_deep: [{ file: "/docs/a/b/c/deep.md", level: 5 }],
+    });
+    expect(cellCaption(TREE, one, column)).toBe("1 too deep");
+  });
+
   it("counts a contains rule's lacking expressions", () => {
     const lacking = failing("lacking", {
       lacking: [{ line: 2, files: ["/README.md"], omitted: 0 }],
@@ -273,8 +286,9 @@ describe("the key under the matrix (artboard 72)", () => {
     expect(captionKey(view).map((entry) => entry.caption)).toEqual([
       "2 matches",
       "missing",
-      "1 unlinked",
+      "2 unlinked",
       "1 over level",
+      "1 too deep",
     ]);
     expect(captionKey(view)[1]?.meaning).toBe(
       "An exists rule found no file at any path it looks for.",

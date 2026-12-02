@@ -189,8 +189,8 @@ export function captionKey(view: ComplianceView): KeyEntry[] {
   const first = new Map<string, { caption: string; row: MatrixRow }>();
   for (const row of rows) {
     for (const cell of row.cells) {
-      if (cell.finding !== null && cell.caption !== null && !first.has(cell.finding)) {
-        first.set(cell.finding, { caption: cell.caption, row });
+      for (const part of cell.findings) {
+        if (!first.has(part.kind)) first.set(part.kind, { caption: part.caption, row });
       }
     }
   }

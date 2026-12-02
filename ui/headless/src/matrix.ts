@@ -11,7 +11,7 @@ import {
   type Row,
   type Section,
 } from "./document.ts";
-import { type FindingKind, findingKind } from "./findings.ts";
+import { type FindingKind, type FindingPart, findingKind, findingParts } from "./findings.ts";
 import {
   ageWord,
   cellWord,
@@ -42,6 +42,8 @@ export interface MatrixCell {
   readonly caption: string | null;
   /** The kind of a failing v3 rule's caption, such as "matches", which the key under the matrix explains; null otherwise. */
   readonly finding: FindingKind | null;
+  /** Each part of a failing v3 rule's caption with its kind, which the key under the matrix explains; empty otherwise. */
+  readonly findings: readonly FindingPart[];
   /** What a screen reader says for the cell: its repository, its row, its state and its caption. */
   readonly spoken: string;
 }
@@ -104,6 +106,7 @@ function matrixCell(name: string, row: Row, cell: Cell, column: RepositoryColumn
     word: cellWord(cell.state, cell.code),
     caption,
     finding: findingKind(row, cell),
+    findings: findingParts(row, cell),
     spoken: caption === null ? spoken : `${spoken}, ${caption}`,
   };
 }

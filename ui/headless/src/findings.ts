@@ -98,12 +98,16 @@ function found(row: Row, cell: Cell): Found | null {
   return kind === null || cell.facts === null ? null : { kind, facts: cell.facts };
 }
 
-/** Returns a failing v3 cell's caption, such as "2 matches" or "1 over level", or null for any other cell. */
-export function findingCaption(row: Row, cell: Cell): string | null {
-  const finding = found(row, cell);
-  if (finding === null) return null;
-  const count = counts(finding.facts);
-  switch (finding.kind) {
+/** One part of a failing v3 cell's caption: its kind and its words, such as "1 too deep". */
+export interface FindingPart {
+  readonly kind: FindingKind;
+  readonly caption: string;
+}
+
+/** Returns the words of one kind of caption from `facts`. */
+function partCaption(kind: FindingKind, facts: RuleFacts): string {
+  const count = counts(facts);
+  switch (kind) {
     case "matches":
       return counted(count.matches, "match", "matches");
     case "missing":
@@ -117,6 +121,34 @@ export function findingCaption(row: Row, cell: Cell): string | null {
     case "lacking":
       return `${count.lacking} lacking`;
   }
+}
+
+/**
+ * Returns each part of a failing v3 cell's caption, or none for any other
+ * cell. A tree rule gives one part for each kind of problem it reports, in
+ * the key's order: docs over their level, docs too deep, then unlinked docs.
+ */
+export function findingParts(row: Row, cell: Cell): FindingPart[] {
+  const finding = found(row, cell);
+  if (finding === null) return [];
+  const { kind, facts } = finding;
+  if (checkKind(row.checker) !== "tree") return [{ kind, caption: partCaption(kind, facts) }];
+  const count = counts(facts);
+  const kinds: FindingKind[] = [
+    ...(count.overLevel > 0 ? (["over_level"] as const) : []),
+    ...(count.tooDeep > 0 ? (["too_deep"] as const) : []),
+    ...(count.unreached + count.broken > 0 ? (["unlinked"] as const) : []),
+  ];
+  return (kinds.length === 0 ? [kind] : kinds).map((each) => ({
+    kind: each,
+    caption: partCaption(each, facts),
+  }));
+}
+
+/** Returns a failing v3 cell's caption, such as "2 matches" or "1 over level, 1 too deep", or null for any other cell. */
+export function findingCaption(row: Row, cell: Cell): string | null {
+  const parts = findingParts(row, cell);
+  return parts.length === 0 ? null : parts.map((part) => part.caption).join(", ");
 }
 
 /**
