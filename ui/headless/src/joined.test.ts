@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { complianceAddress, complianceView } from "./compliance.ts";
-import { memberDetail } from "./joined.ts";
+import { memberDetail, membersLine } from "./joined.ts";
 import { matrixRows } from "./matrix.ts";
 import { fixtureDocument, withJoined, withStaleReport } from "./testDocuments.ts";
 
@@ -135,5 +135,47 @@ describe("the headline of a grouped page (artboards 66 and 69)", () => {
   it("keeps the headline of a page without [matrix] as signed artboard 54 words it", () => {
     const view = complianceView(fixtureDocument(), every, [0, 1]);
     expect(view.headline).toBe("9 checks fail in 2 repositories");
+  });
+});
+
+describe("the line under a joined row's title (artboard 66)", () => {
+  /** Returns the line of a one-row group of `members`. */
+  function lineOf(members: readonly string[]): string {
+    return membersLine({
+      group: "/rules/groups/toolchain",
+      title: "Toolchains",
+      by: "one_row",
+      section: "measured",
+      members: [...members],
+      cells: [],
+    });
+  }
+
+  it("names the language rules and counts the version-file rules", () => {
+    const ids = [
+      "go",
+      "node",
+      "node-version-file",
+      "python",
+      "python-version-file",
+      "ruby",
+      "rust",
+    ];
+    expect(lineOf(ids.map((id) => `/rules/toolchains/${id}`))).toBe(
+      "7 rules · go, node, python, ruby, rust, 2 version files",
+    );
+  });
+
+  it("says one version file in the singular", () => {
+    expect(lineOf(["/rules/toolchains/go", "/rules/toolchains/node-version-file"])).toBe(
+      "2 rules · go, 1 version file",
+    );
+  });
+
+  it("names three members and an ellipsis when five or more have no version file to count", () => {
+    const ids = ["module-lines", "rust-7", "rust-10", "standards-profiles", "rust-4"];
+    expect(lineOf(ids.map((id) => `/rules/standards/${id}`))).toBe(
+      "5 rules · module-lines, rust-7, rust-10, …",
+    );
   });
 });

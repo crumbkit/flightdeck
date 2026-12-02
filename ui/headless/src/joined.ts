@@ -24,8 +24,14 @@ export interface CellValue {
   readonly bad: boolean;
 }
 
-/** The most member names a joined row lists under its title before it ends the list with "…". */
+/** The most entries a joined row lists under its title before it ends the list with "…". */
 const NAMES_SHOWN = 4;
+
+/** The most entries it lists when it counts the version-file rules in one entry, as artboard 66's Toolchains does. */
+const NAMES_SHOWN_FOLDED = 6;
+
+/** The end of a version-file rule's short name, such as node-version-file. */
+const VERSION_FILE = "-version-file";
 
 /**
  * Returns what one member measured in one repository, or null when it
@@ -73,9 +79,11 @@ function closeness(row: Row, cell: Cell): number {
 /**
  * Returns the line under a joined row's title: how many rules it stands for
  * and their short names, such as "4 rules · agents-md, readme, docs-tree,
- * handoff". Past four names it shows three and "…"; members that share one
- * short name, such as a rule each repository keeps under its own folder, are
- * named once, "in each repository".
+ * handoff". The version-file rules are counted in one entry after the other
+ * names, as "7 rules · go, node, python, ruby, rust, 2 version files" (artboard
+ * 66). Past four entries, or six when one counts version files, it shows
+ * three and "…"; members that share one short name, such as a rule each
+ * repository keeps under its own folder, are named once, "in each repository".
  */
 export function membersLine(joined: JoinedRow): string {
   const names = [...new Set(joined.members.map(shortName))];
@@ -83,8 +91,14 @@ export function membersLine(joined: JoinedRow): string {
   if (names.length === 1 && joined.members.length > 1) {
     return `${count} · ${names[0]} in each repository`;
   }
+  const files = names.filter((name) => name.endsWith(VERSION_FILE)).length;
+  const entries = [
+    ...names.filter((name) => !name.endsWith(VERSION_FILE)),
+    ...(files === 0 ? [] : [counted(files, "version file")]),
+  ];
+  const most = files === 0 ? NAMES_SHOWN : NAMES_SHOWN_FOLDED;
   const shown =
-    names.length <= NAMES_SHOWN ? names.join(", ") : `${names.slice(0, 3).join(", ")}, …`;
+    entries.length <= most ? entries.join(", ") : `${entries.slice(0, 3).join(", ")}, …`;
   return `${count} · ${shown}`;
 }
 
