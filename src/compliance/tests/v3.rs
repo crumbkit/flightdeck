@@ -1,5 +1,6 @@
 //! Unit tests of the `rules/report/v3` reader: the results, findings and
-//! counts it adds, and the older and other reports it refuses.
+//! counts it adds, and the older and other reports it refuses. The
+//! `rules/report/v2` reader beside it is tested in `v2.rs`.
 
 use serde_json::{Value, json};
 
@@ -184,8 +185,8 @@ fn a_report_from_a_board_before_lacking_reads_with_nothing_lacking() {
 }
 
 #[test]
-fn a_v1_or_v2_report_is_an_older_report_that_names_board_0_1_10() {
-    for (kind, version) in [("rules/report/v1", "0.1.2"), ("rules/report/v2", "0.1.9")] {
+fn a_v1_report_is_an_older_report_that_names_both_versions_and_board_0_1_10() {
+    for (kind, version) in [("rules/report/v1", "0.1.2")] {
         let mut app = value(APP);
         app["$type"] = json!(kind);
         app["board"]["version"] = json!(version);
@@ -206,7 +207,12 @@ fn a_v1_or_v2_report_is_an_older_report_that_names_board_0_1_10() {
         assert_eq!(column.code.as_deref(), Some(INVALID_REPORT));
         assert_eq!(column.field.as_deref(), Some("$type"));
         let message = column.message.as_deref().unwrap();
-        for words in [kind, &format!("Board {version}"), "Board 0.1.10"] {
+        for words in [
+            kind,
+            &format!("Board {version}"),
+            "Board 0.1.10",
+            "rules/report/v2 or rules/report/v3",
+        ] {
             assert!(message.contains(words), "{message}");
         }
         assert_eq!(document.repositories[1].report, ReportState::Current);
@@ -216,12 +222,12 @@ fn a_v1_or_v2_report_is_an_older_report_that_names_board_0_1_10() {
 #[test]
 fn an_older_report_that_names_no_board_version_is_still_an_older_report() {
     let mut app = value(APP);
-    app["$type"] = json!("rules/report/v2");
+    app["$type"] = json!("rules/report/v1");
     app.as_object_mut().unwrap().remove("board");
     assert_eq!(
         read(&app).unwrap_err(),
         Unread::Older {
-            found: "rules/report/v2".to_owned(),
+            found: "rules/report/v1".to_owned(),
             board_version: None,
         }
     );
@@ -236,13 +242,17 @@ fn a_v3_report_is_not_an_older_report() {
 }
 
 #[test]
-fn another_type_is_an_invalid_report_that_names_rules_report_v3() {
+fn another_type_is_an_invalid_report_that_names_both_versions_flightdeck_reads() {
     for kind in [json!("rules/report/v4"), json!("rules/check/v1"), json!(3)] {
         let mut app = value(APP);
         app["$type"] = kind.clone();
         let unread = read(&app).unwrap_err();
         assert!(
-            invalid_at(&unread, "$type", "rules/report/v3"),
+            invalid_at(
+                &unread,
+                "$type",
+                "flightdeck reads rules/report/v2 or rules/report/v3"
+            ),
             "{kind}: {unread:?}"
         );
     }

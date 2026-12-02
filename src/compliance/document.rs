@@ -41,7 +41,7 @@ use super::fetch::record::{FetchRecord, FetchedRun};
 use super::groups::{self, Group};
 use super::report::{
     self, OwedBy, Refused, Report, RuleFacts, RuleResult, RuleRow, RuleSource, SourceRun, SuiteRow,
-    SuiteRun, Target, Unread,
+    SuiteRun, Target, Unread, Version,
 };
 use super::state::{self, CellState};
 
@@ -599,16 +599,25 @@ fn utc(at: Timestamp) -> String {
 /// commit of the imposed set.
 type RowKey = (String, Option<RuleSource>);
 
-/// Returns the section of a rule whose checker is `checker` and which
-/// applies to `targets`. A pattern rule that reaches no file, only a body
-/// such as a pull request's, is one the report lists as written.
-fn section_of(checker: Option<&serde_json::Value>, targets: &[Target]) -> Section {
+/// Returns the section of a rule whose checker is `checker`, which applies
+/// to `targets`, from a report of `version`. A pattern rule that reaches no
+/// file, only a body such as a pull request's, is one the report lists as
+/// written. A v2 report measures no pattern rule and holds no tree, exists
+/// or contains rule, so each of its rules but a budget, version or zero
+/// rule is written, as Flightdeck 0.5 drew it.
+fn section_of(
+    checker: Option<&serde_json::Value>,
+    targets: &[Target],
+    version: Version,
+) -> Section {
     match checker
         .and_then(|checker| checker.get("check"))
         .and_then(serde_json::Value::as_str)
     {
         Some("budget" | "version") => Section::Measured,
-        Some("pattern" | "tree" | "exists" | "contains") if targets.contains(&Target::File) => {
+        Some("pattern" | "tree" | "exists" | "contains")
+            if version == Version::V3 && targets.contains(&Target::File) =>
+        {
             Section::Measured
         }
         Some("zero") => Section::Zero,
@@ -863,7 +872,7 @@ fn described(rows: &mut BTreeMap<RowKey, Row>, by_name: &[&Report]) -> Vec<Build
 fn empty_rule_row(rule: &RuleRow) -> Row {
     Row {
         id: rule.id.clone(),
-        section: section_of(rule.checker.as_ref(), &rule.targets),
+        section: section_of(rule.checker.as_ref(), &rule.targets, rule.version),
         source: Some(rule.source),
         trial: false,
         requirement: rule.requirement.clone(),

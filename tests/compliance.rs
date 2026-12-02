@@ -5,7 +5,13 @@
 //! The document the fixtures build is `tests/fixtures/compliance/
 //! compliance.json`, the sample that the pages and the headless packages
 //! read, and the text summary is `tests/golden/compliance/summary.txt`.
-//! `SNAPSHOTS=overwrite cargo test` rewrites both. The contract test needs
+//! The `rules/report/v2` reports that Board 0.1.7 printed are kept under
+//! `tests/fixtures/compliance/reports-v2/`, and are read until the owner's
+//! board runs Board 0.1.10. The document they build is
+//! `tests/golden/compliance/v2.json`, and `v2-0.5.json` beside it is the
+//! document Flightdeck 0.5 built from them.
+//! `SNAPSHOTS=overwrite cargo test` rewrites the goldens, and never
+//! `v2-0.5.json`. The contract test needs
 //! the Board that `scripts/install-test-tools.sh` installs.
 //!
 //! `tests/fixtures/board/rules-report-v3-lacking.schema.json` is Board's
@@ -354,7 +360,7 @@ fn an_invalid_report_fails_only_its_own_column() {
         )
         .unwrap();
     }
-    std::fs::write(owner.join("api.json"), "{\"$type\": \"rules/report/v2\"}").unwrap();
+    std::fs::write(owner.join("api.json"), "{\"$type\": \"rules/report/v1\"}").unwrap();
     let config = config();
     let output = flightdeck(&[
         "compliance",
@@ -382,9 +388,150 @@ fn an_invalid_report_fails_only_its_own_column() {
     assert_eq!(api["field"], "$type");
     let message = api["message"].as_str().unwrap();
     assert!(
-        message.contains("rules/report/v2") && message.contains("Board 0.1.10"),
+        message.contains("rules/report/v1")
+            && message.contains("Board 0.1.10")
+            && message.contains("rules/report/v2 or rules/report/v3"),
         "{message}"
     );
+}
+
+/// The v2 fixture reports directory: the reports Board 0.1.7 printed, which
+/// Flightdeck 0.5 read.
+fn reports_v2() -> PathBuf {
+    here("tests/fixtures/compliance/reports-v2")
+}
+
+/// Writes owner/app's and owner/ci's reports from `app_ci` and owner/api's
+/// from `api`, which are fixture report directories, into a new directory.
+fn mixed(app_ci: &Path, api: &Path) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let owner = dir.path().join("owner");
+    std::fs::create_dir(&owner).unwrap();
+    for (name, from) in [("app", app_ci), ("api", api), ("ci", app_ci)] {
+        std::fs::copy(
+            from.join(format!("owner/{name}.json")),
+            owner.join(format!("{name}.json")),
+        )
+        .unwrap();
+    }
+    dir
+}
+
+/// Runs `flightdeck compliance build --json` over the fixture config and
+/// the reports in `reports` at `at`, and returns the document.
+fn build_json_at(reports: &Path, at: &str) -> Value {
+    let config = config();
+    let output = flightdeck(&[
+        "compliance",
+        "build",
+        "--config",
+        config.to_str().unwrap(),
+        "--reports",
+        reports.to_str().unwrap(),
+        "--built-at",
+        at,
+        "--json",
+    ]);
+    assert_exit(&output, 0);
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
+/// The report states of `document`'s columns, in order.
+fn report_states(document: &Value) -> Vec<&str> {
+    document["data"]["repositories"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|column| column["report"].as_str().unwrap())
+        .collect()
+}
+
+/// Fails unless every field of `expected` is in `actual` with the same
+/// value, at every depth; `actual` may hold more fields. `path` names
+/// where the two are compared.
+fn assert_holds(actual: &Value, expected: &Value, path: &str) {
+    match (actual, expected) {
+        (Value::Object(actual), Value::Object(expected)) => {
+            for (key, value) in expected {
+                let at = format!("{path}.{key}");
+                let found = actual.get(key).unwrap_or_else(|| panic!("{at} is missing"));
+                assert_holds(found, value, &at);
+            }
+        }
+        (Value::Array(actual), Value::Array(expected)) => {
+            assert_eq!(actual.len(), expected.len(), "{path} has another length");
+            for (index, (found, value)) in actual.iter().zip(expected).enumerate() {
+                assert_holds(found, value, &format!("{path}[{index}]"));
+            }
+        }
+        _ => assert_eq!(actual, expected, "{path} differs"),
+    }
+}
+
+#[test]
+fn compliance_build_reads_v2_reports_into_every_field_flightdeck_0_5_built_from_them() {
+    let output = build_of(&reports_v2(), &["--json"]);
+    assert_exit(&output, 0);
+    golden("tests/golden/compliance/v2.json", &output.stdout);
+    let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_valid(
+        &json_file(&here("tests/golden/schemas/flightdeck-compliance-v1.json")),
+        &document,
+    );
+    // The document Flightdeck 0.5 built from the same reports. The v3
+    // reader added fields, such as the v3 lists of a cell's facts; every
+    // field 0.5 wrote keeps its value.
+    assert_holds(
+        &document,
+        &json_file(&here("tests/golden/compliance/v2-0.5.json")),
+        "",
+    );
+}
+
+#[test]
+fn a_page_with_v2_and_v3_reports_builds_every_column() {
+    let dir = mixed(&reports_v2(), &reports());
+    // An hour after the v3 report, which is the later; the v2 reports are
+    // still within the window.
+    let document = build_json_at(dir.path(), &built_at_of(&reports()));
+    assert_eq!(
+        report_states(&document),
+        ["current", "current", "current", "no_report"],
+        "{document}"
+    );
+}
+
+#[test]
+fn a_report_of_another_type_reads_invalid_and_names_both_versions() {
+    let dir = mixed(&reports_v2(), &reports());
+    std::fs::write(
+        dir.path().join("owner/api.json"),
+        "{\"$type\": \"rules/report/v4\"}",
+    )
+    .unwrap();
+    let document = build_json_at(dir.path(), &built_at_of(&reports_v2()));
+    assert_eq!(
+        report_states(&document),
+        ["current", "invalid_report", "current", "no_report"],
+        "{document}"
+    );
+    let api = &document["data"]["repositories"][1];
+    assert_eq!(api["field"], "$type");
+    let message = api["message"].as_str().unwrap();
+    assert!(
+        message.contains("flightdeck reads rules/report/v2 or rules/report/v3"),
+        "{message}"
+    );
+}
+
+#[test]
+fn the_v2_reports_validate_against_the_copy_of_boards_v2_schema() {
+    let schema = json_file(&here("tests/fixtures/board/rules-report-v2.schema.json"));
+    for name in ["app", "api", "ci"] {
+        let report = json_file(&reports_v2().join(format!("owner/{name}.json")));
+        assert_eq!(report["$type"], "rules/report/v2");
+        assert_valid(&schema, &report);
+    }
 }
 
 #[test]

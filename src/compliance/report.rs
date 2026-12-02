@@ -1,9 +1,12 @@
 //! The reader of Board's `rules/report/v3` documents, which `board rules
 //! report` prints in each repository's CI run. v3 gives pattern, tree,
 //! exists and contains rules results of their own, with the findings each
-//! kind lists ([`facts`]). A `rules/report/v1` or `rules/report/v2` report
-//! is refused as [`Unread::Older`], whose message names Board 0.1.10, the
-//! first release that writes v3; any other `$type` is an invalid report.
+//! kind lists ([`facts`]). Until the owner's board runs Board 0.1.10, the
+//! first release that writes v3, the reader also reads the
+//! `rules/report/v2` that Board 0.1.9 and earlier write ([`v2`]), into the
+//! same types with v3's lists empty. A `rules/report/v1` report is refused
+//! as [`Unread::Older`], whose message names Board 0.1.10; any other `$type`
+//! is an invalid report.
 //!
 //! The types copy only the fields the build uses. A field of the wrong type
 //! fails the report, and [`read`] names the field's path. A rule's `result`
@@ -13,11 +16,13 @@
 //! main before that checker leaves out; they read as empty and 0.
 
 pub(crate) mod facts;
+mod v2;
 
 use std::io::Read as _;
 use std::path::Path;
 
 use schemars::JsonSchema;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 pub use self::facts::{
@@ -29,9 +34,14 @@ use self::facts::{CountsRead, Found, OmittedRead};
 /// The `$type` a report holds.
 pub(crate) const REPORT_TYPE: &str = "rules/report/v3";
 
-/// The `$type`s of the reports that Board 0.1.9 and earlier wrote, which
+/// The `$type` of the reports that Board 0.1.9 and earlier write, which the
+/// build reads beside [`REPORT_TYPE`] until the owner's board runs Board
+/// 0.1.10.
+const V2_TYPE: &str = "rules/report/v2";
+
+/// The `$type`s of the reports that Board 0.1.2 and earlier wrote, which
 /// the build refuses as older reports.
-const OLDER_TYPES: [&str; 2] = ["rules/report/v1", "rules/report/v2"];
+const OLDER_TYPES: [&str; 1] = ["rules/report/v1"];
 
 /// The first Board release that writes [`REPORT_TYPE`].
 pub(crate) const FIRST_V3_BOARD: &str = "0.1.10";
@@ -40,9 +50,11 @@ pub(crate) const FIRST_V3_BOARD: &str = "0.1.10";
 /// cut at 20 items, so a real one is far smaller.
 const REPORT_LIMIT: u64 = 16 * 1024 * 1024;
 
-/// One repository's `rules/report/v3` document.
+/// One repository's `rules/report/v3` document, or a `rules/report/v2` one
+/// read into the same types. The v2 reader reads its own rows as `R` and
+/// `G` and then turns them into v3's.
 #[derive(Clone, Debug, Deserialize)]
-pub(crate) struct Report {
+pub(crate) struct Report<R = RuleRow, G = GroupRow> {
     /// When `board rules report` ran.
     pub(crate) generated: jiff::Timestamp,
     /// The repository the report measured.
@@ -54,9 +66,9 @@ pub(crate) struct Report {
     /// The imposed rule set.
     pub(crate) imposed: ImposedRead,
     /// Each rule that reaches the repository.
-    pub(crate) rules: Vec<RuleRow>,
+    pub(crate) rules: Vec<R>,
     /// Each group and the state its members roll up to.
-    pub(crate) groups: Vec<GroupRow>,
+    pub(crate) groups: Vec<G>,
     /// Each compliance suite that names the repository.
     pub(crate) suites: Vec<SuiteRow>,
     /// Where the repository's own rules differ from the imposed set.
@@ -178,6 +190,20 @@ pub(crate) struct RuleRow {
     pub(crate) omitted: OmittedRead,
     /// What a zero rule's suite's latest run reported, or null.
     pub(crate) zero: Option<ZeroRead>,
+    /// The version of the report the row came from, which decides whether a
+    /// pattern rule is measured: v2 measures none.
+    #[serde(skip)]
+    pub(crate) version: Version,
+}
+
+/// The version of the report a row came from.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Version {
+    /// `rules/report/v2`, from Board 0.1.9 or earlier.
+    V2,
+    /// `rules/report/v3`.
+    #[default]
+    V3,
 }
 
 impl RuleRow {
@@ -358,8 +384,8 @@ pub struct Refused {
 pub(crate) enum Unread {
     /// No file is at the report's path.
     Missing,
-    /// The file is a report that Board 0.1.9 or earlier wrote, of a
-    /// `$type` before [`REPORT_TYPE`].
+    /// The file is a `rules/report/v1` report, which Board 0.1.2 and
+    /// earlier wrote.
     Older {
         /// The report's `$type`, such as `rules/report/v2`.
         found: String,
@@ -382,8 +408,7 @@ pub(crate) enum Unread {
 /// # Errors
 ///
 /// Returns [`Unread::Missing`] when no file is at `path`,
-/// [`Unread::Older`] when the file is a `rules/report/v1` or
-/// `rules/report/v2` report, and [`Unread::Invalid`] when the file cannot be
+/// [`Unread::Older`] when the file is a `rules/report/v1` report, and [`Unread::Invalid`] when the file cannot be
 /// read, is larger than the build reads, is not JSON, holds another
 /// `$type`, holds a field of the wrong type, or names another repository
 /// than `expected`.
@@ -455,29 +480,31 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Report, Unread> {
         message: format!("the report is not a JSON object: {error}"),
     })?;
     match head.kind.as_ref().and_then(serde_json::Value::as_str) {
-        Some(REPORT_TYPE) => {}
-        Some(kind) if OLDER_TYPES.contains(&kind) => {
-            return Err(Unread::Older {
-                found: kind.to_owned(),
-                board_version: head
-                    .board
-                    .as_ref()
-                    .and_then(|board| board.get("version"))
-                    .and_then(serde_json::Value::as_str)
-                    .map(str::to_owned),
-            });
-        }
-        _ => {
-            return Err(Unread::Invalid {
-                field: Some("$type".to_owned()),
-                message: format!(
-                    "$type is {}, and flightdeck reads {REPORT_TYPE}",
-                    head.kind
-                        .map_or_else(|| "missing".to_owned(), |kind| kind.to_string())
-                ),
-            });
-        }
+        Some(REPORT_TYPE) => body(bytes),
+        Some(V2_TYPE) => body(bytes).map(v2::into_v3),
+        Some(kind) if OLDER_TYPES.contains(&kind) => Err(Unread::Older {
+            found: kind.to_owned(),
+            board_version: head
+                .board
+                .as_ref()
+                .and_then(|board| board.get("version"))
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned),
+        }),
+        _ => Err(Unread::Invalid {
+            field: Some("$type".to_owned()),
+            message: format!(
+                "$type is {}, and flightdeck reads {V2_TYPE} or {REPORT_TYPE}",
+                head.kind
+                    .map_or_else(|| "missing".to_owned(), |kind| kind.to_string())
+            ),
+        }),
     }
+}
+
+/// Reads the whole report from `bytes` as `T`, naming the path of a field
+/// of the wrong type.
+fn body<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Unread> {
     let mut deserializer = serde_json::Deserializer::from_slice(bytes);
     serde_path_to_error::deserialize(&mut deserializer).map_err(|error| {
         let field = error.path().to_string();
@@ -489,13 +516,14 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Report, Unread> {
 }
 
 /// Returns the message of a column whose report is `found` from Board
-/// `board_version`, which names the first Board that writes v3.
+/// `board_version`, which names the versions the build reads and the first
+/// Board that writes v3.
 pub(crate) fn older_message(found: &str, board_version: Option<&str>) -> String {
     let from = board_version.map_or_else(
         || "a Board that names no version".to_owned(),
         |version| format!("Board {version}"),
     );
     format!(
-        "the report is {found} from {from}, and flightdeck reads {REPORT_TYPE}, which Board {FIRST_V3_BOARD} is the first release to write; run Board {FIRST_V3_BOARD} or later where the report is made"
+        "the report is {found} from {from}, and flightdeck reads {V2_TYPE} or {REPORT_TYPE}, which Board {FIRST_V3_BOARD} is the first release to write; run Board {FIRST_V3_BOARD} or later where the report is made"
     )
 }

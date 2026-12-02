@@ -32,10 +32,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   doc-tree, exists and contains rules get measured cells. A failing cell
   reads `matched`, `unlinked`, `missing` or `lacking`, and the Compliance
   page captions it, explains the captions in a key under the matrix, and
-  gives its sentence in the Failing and Trial lists. A v1 or v2 report now
-  makes its column `invalid_report`, with a message that names Board
-  0.1.10, the first release that writes v3. This release ships after the
-  boards that make the reports run Board 0.1.10.
+  gives its sentence in the Failing and Trial lists. A v1 report now makes
+  its column `invalid_report`, with a message that names Board 0.1.10, the
+  first release that writes v3.
+- The build still reads `rules/report/v2`, which Board 0.1.9 and earlier
+  write, beside v3, until the owner's board runs Board 0.1.10. A v2 column
+  draws as it did in 0.5.0, and a page can hold v2 and v3 columns. Any
+  other `$type` makes its column `invalid_report`, with a message that
+  names both versions.
 
 ## [0.5.0] - 2026-12-01
 

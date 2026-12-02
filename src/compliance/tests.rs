@@ -14,6 +14,7 @@ use super::report::{self, OwedBy, Pin, Report, RuleResult, RuleSource, Target, U
 use super::state::{self, CellState};
 
 mod trial;
+mod v2;
 mod v3;
 
 /// The config of the fixtures.
