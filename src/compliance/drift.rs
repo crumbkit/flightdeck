@@ -30,14 +30,15 @@ pub struct Drift {
     /// the config's `imposed.root`.
     pub other_set: bool,
     /// Whether the report read an older commit of the set: its
-    /// `board.rules_commit` is not the commit `--rules-commit` names. Null
-    /// when the build was given no `--rules-commit`.
+    /// `board.rules_commit` is not the document's `imposed.commit`, which
+    /// `--rules-commit` or the newest report on the set names. Null when the
+    /// document names no commit.
     pub behind: Option<bool>,
 }
 
 impl Drift {
     /// Returns the drift of `report` from `imposed`, whose current commit
-    /// is `rules_commit` when the build was told it.
+    /// is `rules_commit` when the build has one.
     pub(crate) fn of(report: &Report, imposed: &Imposed, rules_commit: Option<&str>) -> Self {
         let other_set = report.board.rules_from.as_deref() != Some(imposed.from.as_str())
             || report.imposed.root != imposed.root;

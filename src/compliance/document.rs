@@ -181,13 +181,28 @@ pub struct ImposedSet {
     pub from: String,
     /// The set's root in the rules board.
     pub root: String,
-    /// The set's current commit, from `--rules-commit`; null when the build
-    /// was not told it.
+    /// The set's current commit: from `--rules-commit`, or else the
+    /// `board.rules_commit` of the newest readable report on the set; null
+    /// when the build was not told one and no such report names one.
     pub commit: Option<String>,
+    /// Where `commit` came from: `flag` or `newest_report`; null when
+    /// `commit` is null.
+    pub commit_from: Option<CommitFrom>,
     /// The branch of the set's repository that the build read, from
     /// `--rules-branch`; absent when the build was not told it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub branch: Option<String>,
+}
+
+/// Where the imposed set's commit came from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CommitFrom {
+    /// The build was told it with `--rules-commit`.
+    Flag,
+    /// The newest readable report that read the config's imposed set, by
+    /// `generated`, named it; a tie goes to the config's first repository.
+    NewestReport,
 }
 
 /// How many cells read each state.
@@ -416,7 +431,7 @@ pub struct Row {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub trial: bool,
     /// What the files must do, from the first report that holds the rule,
-    /// taking first the reports on the `--rules-commit` commit; null for a
+    /// taking first the reports on the imposed set's commit; null for a
     /// suite or a rule that cannot be read.
     pub requirement: Option<String>,
     /// Why the requirement exists; null as for `requirement`.
@@ -426,10 +441,11 @@ pub struct Row {
     /// When the rule is shown to an agent; null for a suite.
     pub show: Option<String>,
     /// What a program checks, as the first report that holds the rule
-    /// gives it, taking first the reports on the `--rules-commit` commit;
+    /// gives it, taking first the reports on the imposed set's commit;
     /// null for a suite or a rule without one.
     pub checker: Option<serde_json::Value>,
-    /// The paths of the groups the rule is in, in any report.
+    /// The paths of the groups the rule or suite is in, in any report; a
+    /// v2 report's suite is in none.
     pub groups: Vec<String>,
     /// How many cases the suite lists, from the first report that holds
     /// it; null for a rule.
@@ -723,8 +739,14 @@ fn rows_of<'a>(reports: impl Iterator<Item = (&'a Report, bool)>) -> BTreeMap<Ro
             }
         }
         for suite in &report.suites {
-            rows.entry((suite.id.clone(), None))
+            let row = rows
+                .entry((suite.id.clone(), None))
                 .or_insert_with(|| empty_suite_row(suite));
+            for group in &suite.groups {
+                if !row.groups.contains(group) {
+                    row.groups.push(group.clone());
+                }
+            }
         }
     }
     rows
@@ -741,12 +763,18 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
         .collect();
     let columns: Vec<Column<'_>> = reads.iter().map(Column::of).collect();
     let readable: Vec<Option<&Report>> = columns.iter().map(|column| column.readable()).collect();
+    let (rules_commit, commit_from) = imposed_commit(config, &readable, inputs);
+    // The inputs with the imposed set's commit, whether the flag or the
+    // newest report named it.
+    let resolved = Inputs {
+        rules_commit: rules_commit.clone(),
+        ..inputs.clone()
+    };
     // A row describes its rule as the first report that holds it gives it,
     // so the reports on the current commit of the imposed set come first,
     // and a superseded report comes last.
     let on_commit = |report: &&Report| {
-        inputs.rules_commit.is_some()
-            && report.board.rules_commit.as_deref() == inputs.rules_commit.as_deref()
+        rules_commit.is_some() && report.board.rules_commit.as_deref() == rules_commit.as_deref()
     };
     let (current, others): (Vec<&Report>, Vec<&Report>) =
         readable.iter().flatten().copied().partition(on_commit);
@@ -808,7 +836,7 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
                 repository.group.clone(),
                 *column,
                 config,
-                inputs,
+                &resolved,
                 window_s,
                 column_counts,
             );
@@ -844,7 +872,8 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
             name: config.imposed.name.clone(),
             from: config.imposed.from.clone(),
             root: config.imposed.root.clone(),
-            commit: inputs.rules_commit.clone(),
+            commit: rules_commit,
+            commit_from,
             branch: inputs.rules_branch.clone(),
         },
         counts,
@@ -858,6 +887,35 @@ pub(crate) fn build(config: &Config, reads: &[Read], inputs: &Inputs) -> Complia
         warnings,
         site: None,
     }
+}
+
+/// Returns the imposed set's current commit and where it came from:
+/// `--rules-commit` when the build was told it, or else the
+/// `board.rules_commit` of the newest of `readable` by `generated` that read
+/// the config's imposed set, the same `rules_from` and root, and names a
+/// commit. `readable` is in the config's order, and a tie goes to the first.
+fn imposed_commit(
+    config: &Config,
+    readable: &[Option<&Report>],
+    inputs: &Inputs,
+) -> (Option<String>, Option<CommitFrom>) {
+    if let Some(commit) = &inputs.rules_commit {
+        return (Some(commit.clone()), Some(CommitFrom::Flag));
+    }
+    let mut newest: Option<(Timestamp, &str)> = None;
+    for report in readable.iter().flatten() {
+        let on_set = report.board.rules_from.as_deref() == Some(config.imposed.from.as_str())
+            && report.imposed.root == config.imposed.root;
+        let Some(commit) = report.board.rules_commit.as_deref() else {
+            continue;
+        };
+        if on_set && newest.is_none_or(|(generated, _)| report.generated > generated) {
+            newest = Some((report.generated, commit));
+        }
+    }
+    newest.map_or((None, None), |(_, commit)| {
+        (Some(commit.to_owned()), Some(CommitFrom::NewestReport))
+    })
 }
 
 /// Which report decided each of a row's `targets`, `judged_by` and
@@ -1073,7 +1131,9 @@ fn cell_of(
 }
 
 /// Returns the column of the repository `name`, under `group`, which draws
-/// `report`, with `counts` its cells' counts.
+/// `report`, with `counts` its cells' counts. Its drift reads behind when
+/// its report read another commit than `inputs.rules_commit`, the imposed
+/// set's.
 fn column_of(
     name: String,
     group: Option<String>,

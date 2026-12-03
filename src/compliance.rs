@@ -73,7 +73,7 @@ pub const TRIAL_OUTSIDE_ROOT: Code =
 pub const GROUP_UNKNOWN: Code = Code::from_spelling("flightdeck::compliance::group_unknown");
 
 /// The code of a config whose `[matrix] one_row` names two groups that share
-/// a rule.
+/// a rule or a suite.
 pub const GROUP_OVERLAP: Code = Code::from_spelling("flightdeck::compliance::group_overlap");
 
 /// The code of an `--out` directory that the document cannot be written
@@ -183,10 +183,11 @@ pub enum ComplianceError {
         /// What is wrong.
         message: String,
     },
-    /// The config's `[matrix] one_row` names two groups that share a rule.
+    /// The config's `[matrix] one_row` names two groups that share a rule
+    /// or a suite.
     #[failure(
         code = GROUP_OVERLAP,
-        hint = "narrow one group's members so each rule draws in one row, then build again; nothing was written",
+        hint = "narrow one group's members so each rule and suite draws in one row, then build again; nothing was written",
         field(line = line.map_or(crumbkit::FieldValue::Null, |line| crumbkit::FieldValue::from(u64::try_from(line).unwrap_or(u64::MAX)))),
     )]
     GroupOverlap {
