@@ -716,10 +716,10 @@ dl.cs-key dd {
   display: inline-block;
   opacity: 1;
 }
+/* ColumnMenu.tsx places the menu in the window from its header cell's box,
+   so the matrix's scroller does not clip it. */
 .cs-menu {
-  position: absolute;
-  right: 0;
-  top: 28px;
+  position: fixed;
   width: 260px;
   background: var(--card);
   border: 1px solid var(--pop-border);

@@ -556,3 +556,70 @@ test("after Reset the page is no wider than its window", async ({ page }) => {
   expect(await columnNames(page)).toHaveLength(16);
   expect(await documentWidth(page)).toBeLessThanOrEqual(1440);
 });
+
+/**
+ * Opens all 16 repositories in a `width` px window, scrolls the matrix to its
+ * right edge and opens the last column's menu, returning the scroller and the
+ * scroll position it had before the menu opened.
+ */
+async function openLastColumnMenu(page: Page, width: number) {
+  await page.setViewportSize({ width, height: 900 });
+  await openGrouped(page, { removed: [] });
+  expect(await columnNames(page)).toHaveLength(16);
+  const scroller = matrix(page).locator(".cs-scroll");
+  await scroller.evaluate((element) => {
+    element.scrollLeft = element.scrollWidth;
+  });
+  // Pointing at the header shows its options button, which widens the cell,
+  // so the position is read once the button is in view and before it is clicked.
+  const last = matrix(page).locator("thead th.cs-r").last();
+  await last.hover();
+  const trigger = last.getByRole("button", { name: /^Options for / });
+  await trigger.scrollIntoViewIfNeeded();
+  const before = await scroller.evaluate((element) => element.scrollLeft);
+  expect(before).toBeGreaterThan(0);
+  await trigger.click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  return { scroller, before };
+}
+
+for (const width of [1440, 390]) {
+  test(`with all 16 repositories shown and the last column's menu open, the page is no wider than a ${width} px window and the menu shows whole inside it`, async ({
+    page,
+  }) => {
+    const { scroller, before } = await openLastColumnMenu(page, width);
+    expect(await documentWidth(page)).toBeLessThanOrEqual(width);
+    expect(await scroller.evaluate((element) => getComputedStyle(element).overflowX)).toBe("auto");
+    expect(await scroller.evaluate((element) => element.scrollLeft)).toBe(before);
+    const box = await page.getByRole("menu").boundingBox();
+    expect(box).not.toBeNull();
+    if (box === null) return;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(900);
+  });
+
+  test(`with all 16 repositories shown in a ${width} px window, the last column's menu takes the keys and removes its column`, async ({
+    page,
+  }) => {
+    await openLastColumnMenu(page, width);
+    const menu = page.getByRole("menu");
+    const remove = menu.getByRole("menuitem", { name: "Remove from this page" });
+    const open = menu.getByRole("menuitem", { name: "Open its page" });
+    await expect(remove).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(open).toBeFocused();
+    await expect(open).toHaveAttribute("href", /#\/repositories\//);
+    await page.keyboard.press("ArrowUp");
+    await expect(remove).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    const last = matrix(page).locator("thead th.cs-r").last();
+    const trigger = last.getByRole("button", { name: /^Options for / });
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await menu.getByRole("menuitem", { name: "Remove from this page" }).click();
+    expect(await columnNames(page)).toHaveLength(15);
+  });
+}

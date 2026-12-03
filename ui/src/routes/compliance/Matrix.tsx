@@ -401,7 +401,7 @@ export function MatrixCard({
           </span>
         )}
       </div>
-      <div className="cs-scroll" style={menu === null ? undefined : { overflow: "visible" }}>
+      <div className="cs-scroll">
         <table className={grouped ? `cs-mx cs-grouped ${columnWidth(columns.length)}` : "cs-mx"}>
           <thead>
             {orgs.some((run) => run.owner !== "") ? (
