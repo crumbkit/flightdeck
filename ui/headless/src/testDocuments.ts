@@ -350,6 +350,70 @@ export function withSupersededReport(
   return recount({ ...document, repositories, rows });
 }
 
+/** One group to join as the build joins it: its path, its title and how it joins. */
+interface JoinAs {
+  readonly group: string;
+  readonly title: string;
+  readonly by: "one_row" | "written";
+}
+
+/**
+ * Returns `document`, the fixture by default, with a joined row for each of
+ * `groups`, as the build writes `joined`: the counted imposed rows the group
+ * holds, written rows alone for a written group, and each cell's worst state,
+ * the members that reach it and the members that decide it.
+ */
+export function withJoined(
+  groups: readonly JoinAs[],
+  document: ComplianceDocument = fixtureDocument(),
+): ComplianceDocument {
+  const sections = ["measured", "zero", "suite", "written"] as const;
+  const joined = groups.flatMap(({ group, title, by }) => {
+    const members = document.rows
+      .filter(
+        (row) =>
+          row.source === "imposed" &&
+          row.trial !== true &&
+          row.groups.includes(group) &&
+          (by === "one_row" || row.section === "written"),
+      )
+      .sort((a, b) => a.id.localeCompare(b.id));
+    const first = Math.min(...members.map((row) => sections.indexOf(row.section)));
+    const section = sections[first];
+    if (section === undefined) return [];
+    return [
+      {
+        group,
+        title,
+        by,
+        section,
+        members: members.map((row) => row.id),
+        cells: document.repositories.map((column, index) => {
+          const states = members.map((row) => ({
+            id: row.id,
+            state: row.cells[index]?.state ?? ("absent" as const),
+          }));
+          const rank = Math.min(
+            5,
+            ...states.map((each) => CELL_STATES_WORST_FIRST.indexOf(each.state)),
+          );
+          const state = CELL_STATES_WORST_FIRST[rank] ?? "absent";
+          return {
+            repository: column.name,
+            state,
+            reaching: states.filter((each) => each.state !== "absent").map((each) => each.id),
+            deciding:
+              state === "absent"
+                ? []
+                : states.filter((each) => each.state === state).map((each) => each.id),
+          };
+        }),
+      },
+    ];
+  });
+  return { ...document, joined };
+}
+
 /** Returns `document`, the fixture by default, with the column of `name` read from a board at `/`, as a board source gives it. */
 export function withBoardColumn(
   name: string,

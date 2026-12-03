@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { boardNote, boardReport, columnOrder, matrixHeading, placeName } from "./board.ts";
+import {
+  boardNote,
+  boardReport,
+  columnOrder,
+  columnsCounted,
+  matrixHeading,
+  placeName,
+} from "./board.ts";
 import { complianceAddress, complianceView } from "./compliance.ts";
 import { columnHeads } from "./matrix.ts";
 import { repositoryAddress, repositoryView } from "./repository.ts";
@@ -42,6 +49,11 @@ describe("a board's own column (artboard 63)", () => {
     expect(matrixHeading(fixtureDocument(), [0, 1, 2, 3])).toBe(
       "Rules and checks by repository · 4 repositories",
     );
+  });
+
+  it("counts the shown columns as the phone's shorter heading says them", () => {
+    expect(columnsCounted(document, [2, 0, 1, 3])).toBe("1 board and 3 repositories");
+    expect(columnsCounted(document, [0, 1])).toBe("2 repositories");
   });
 
   it("is named this board in the lists, and a repository by its name", () => {
@@ -97,6 +109,15 @@ describe("a board's own column (artboard 63)", () => {
       ),
     );
     expect(view.headline).toContain(" places");
+  });
+
+  it("calls the failing columns repositories once the reader removes the board's column", () => {
+    const shown = [0, 1, 3];
+    const view = complianceView(document, every, shown);
+    expect(view.headline).toMatch(/ in \d+ repositor(y|ies)\b/);
+    expect(view.headline).not.toContain(" place");
+    // Its twin: with the board's column shown, they are places.
+    expect(complianceView(document, every, [2, ...shown]).headline).toContain(" places");
   });
 
   it("has no report card for a repository's column", () => {

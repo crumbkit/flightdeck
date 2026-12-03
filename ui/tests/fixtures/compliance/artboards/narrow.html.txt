@@ -1,0 +1,106 @@
+<!doctype html>
+<!-- Artboard 73 (artifact version 1796153608-c658), the page at phone width that the approved plan names, as the board stores it, with the web fonts' stylesheet and its canvas script removed. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>73 Phone width, two repositories</title>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:oklch(97% .005 240)}
+a{color:oklch(46% .15 230);text-decoration:none}a:hover{color:oklch(40% .15 230)}
+.wrap{font-family:"IBM Plex Sans",system-ui,sans-serif;color:oklch(18% .015 240);font-size:14px;line-height:1.45;display:flex;flex-direction:column;box-sizing:border-box;width:390px;min-height:1240px;background:oklch(97% .005 240)}
+.wrap *{box-sizing:border-box}
+.note{background:oklch(93% .006 240);padding:12px 16px;font-size:12px;color:oklch(32% .015 240)}
+.note p{margin:0}
+.note b{font-weight:600;color:oklch(18% .015 240)}
+.fd{padding:16px;display:flex;flex-direction:column;gap:12px}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none}
+h1{margin:0;font-size:19px;font-weight:600;text-wrap:balance}
+.sub{color:oklch(42% .015 240)}
+.cap{font-size:12px;color:oklch(42% .015 240)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lab{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:oklch(42% .015 240)}
+.card{background:oklch(99.5% .002 240);border:1px solid oklch(86% .01 240);border-radius:3px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.chip{display:inline-flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:3px;padding:1px 8px;font-size:12px;white-space:nowrap;min-width:58px}
+.green{background:oklch(95% .035 150);color:oklch(32% .1 150)}
+.red{background:oklch(95.5% .03 27);color:oklch(42% .18 27)}
+.amber{background:oklch(95.5% .05 85);color:oklch(36% .1 75)}
+.quiet{background:oklch(94.5% .005 240);color:oklch(36% .015 240)}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tile{background:oklch(99.5% .002 240);border:1px solid oklch(86% .01 240);border-radius:3px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;gap:6px;color:oklch(18% .015 240);font-size:13px}
+.big{font:500 19px "JetBrains Mono",monospace}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{text-align:left;font-weight:500;color:oklch(42% .015 240);font-size:12px;padding:4px 4px 6px 0;vertical-align:bottom}
+thead tr.names th{border-bottom:1px solid oklch(86% .01 240)}
+th.org{padding:0 0 2px;text-align:center}
+th.org span{display:block;margin:0 6px;padding-bottom:3px;border-bottom:1px solid oklch(86% .008 240);color:oklch(42% .015 240);font-weight:500}
+td{padding:6px 4px 6px 0;border-bottom:1px solid oklch(92% .006 240);vertical-align:middle}
+th.r,td.r{width:96px;text-align:center}
+td.r .v{display:block;margin-top:2px;font-size:12px;color:oklch(36% .015 240);white-space:nowrap}
+td.r .v.bad{color:oklch(42% .18 27)}
+tr.grp td{background:oklch(95.5% .005 240);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:oklch(42% .015 240);padding:5px 6px}
+.ids{display:block;font-size:12px;color:oklch(46% .012 240)}
+.seg{display:flex;gap:4px}
+.seg button,.btn{height:44px;padding:0 12px;border:1px solid oklch(86% .01 240);background:oklch(99.5% .002 240);border-radius:3px;font:13px "IBM Plex Sans",sans-serif;color:oklch(18% .015 240);white-space:nowrap}
+.seg button{flex:1}
+.seg button.on{background:oklch(93% .035 230);border-color:oklch(93% .035 230);color:oklch(30% .1 230);font-weight:500}
+.btn.strong{border-color:oklch(58% .012 240)}
+.item{display:flex;flex-direction:column;gap:2px;padding:7px 0;border-bottom:1px solid oklch(92% .006 240)}
+.item:last-child{border-bottom:0}
+</style>
+</helmet>
+<div class="wrap">
+<div class="note"><p><b>73 · Phone width.</b> Task: check deadband against flare on a phone. Artboard 69 at 390 px: the controls stack, the tiles go to two columns, and the two repository columns still fit beside the row titles. With more repositories the matrix scrolls sideways inside its card.</p></div>
+<div class="fd">
+<div><div class="sub">Compliance</div><h1>2 checks fail in 2 repositories, and none is stale</h1><div class="cap">Read 4 min ago</div></div>
+<div class="row"><button class="btn strong" type="button">+ Add repository</button><button class="btn" type="button">Categories: all 4 ▾</button></div>
+<div class="seg"><button class="on" type="button">Shared rules</button><button type="button">All rules</button></div>
+<div class="cap">Showing 2 of the config's 16 repositories. Kept for your next visit.</div>
+<div class="tiles">
+<div class="tile"><span>Failing</span><span class="big">2</span></div>
+<div class="tile"><span>Stale</span><span class="big">0</span></div>
+<div class="tile"><span>Current</span><span class="big">13</span></div>
+<div class="tile"><span>Written</span><span class="big">23</span></div>
+</div>
+<div class="card">
+<div class="lab">By repository · 6 shared rows</div>
+<table>
+<thead>
+<tr><th></th><th class="org" colspan="2"><span>crumbkit</span></th></tr>
+<tr class="names"><th>Rule or group</th><th class="r"><a href="#">deadband</a></th><th class="r"><a href="#">flare</a></th></tr>
+</thead>
+<tbody>
+<tr class="grp"><td colspan="3">Measured</td></tr>
+<tr><td>Toolchains<span class="ids">7 rules</span></td><td class="r"><span class="chip green">current</span><span class="v">rust 1.100.0</span></td><td class="r"><span class="chip green">current</span><span class="v">rust 1.100.0</span></td></tr>
+<tr><td>Documentation budgets<span class="ids">4 rules</span></td><td class="r"><span class="chip green">current</span><span class="v">191 / 200</span></td><td class="r"><span class="chip red">failing</span><span class="v bad">256 / 200</span></td></tr>
+<tr class="grp"><td colspan="3">Written</td></tr>
+<tr><td>Publication boundaries</td><td class="r"><span class="chip quiet">5 written</span></td><td class="r"><span class="chip quiet">5 written</span></td></tr>
+<tr><td>Rust code</td><td class="r"><span class="chip quiet">1 written</span></td><td class="r"><span class="chip quiet">4 written</span></td></tr>
+<tr><td>Tests and reviews</td><td class="r"><span class="chip quiet">1 written</span></td><td class="r"><span class="chip quiet">2 written</span></td></tr>
+<tr><td>Dependencies</td><td class="r"><span class="chip quiet">1 written</span></td><td class="r"><span class="chip quiet">1 written</span></td></tr>
+</tbody>
+</table>
+<div class="cap">5 rows reach only one of them. All rules shows them.</div>
+</div>
+<div class="card">
+<div class="lab">Failing now · 2</div>
+<div>
+<div class="item"><span><a class="mono" href="#">crumbkit/flare</a> · AGENTS.md at most 200 words</span><span class="cap"><span class="mono">AGENTS.md</span> has 256 words, and the limit is 200.</span></div>
+<div class="item"><span><a class="mono" href="#">crumbkit/deadband</a> · Review audit</span><span class="cap">The newest full run, 18 days ago, failed.</span></div>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

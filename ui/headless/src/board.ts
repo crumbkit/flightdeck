@@ -33,12 +33,16 @@ export function columnOrder(document: ComplianceDocument, columns: readonly numb
   return [...columns.filter(board), ...columns.filter((index) => !board(index))];
 }
 
-/** Returns the matrix's heading over `columns`, such as "Rules and checks by repository · 1 board and 2 repositories". */
-export function matrixHeading(document: ComplianceDocument, columns: readonly number[]): string {
+/** Returns `columns` counted, such as "1 board and 2 repositories", or "3 repositories" with no board. */
+export function columnsCounted(document: ComplianceDocument, columns: readonly number[]): string {
   const boards = columns.filter((index) => isBoard(document.repositories[index])).length;
   const repositories = counted(columns.length - boards, "repository", "repositories");
-  const what = boards === 0 ? repositories : `${counted(boards, "board")} and ${repositories}`;
-  return `Rules and checks by repository · ${what}`;
+  return boards === 0 ? repositories : `${counted(boards, "board")} and ${repositories}`;
+}
+
+/** Returns the matrix's heading over `columns`, such as "Rules and checks by repository · 1 board and 2 repositories". */
+export function matrixHeading(document: ComplianceDocument, columns: readonly number[]): string {
+  return `Rules and checks by repository · ${columnsCounted(document, columns)}`;
 }
 
 /** Returns how a list names the column of `name`: "this board" for a board, or else its name. */
@@ -144,9 +148,13 @@ export function recheck(column: RepositoryColumn, next: "snapshot" | "read"): Re
   };
 }
 
-/** Returns the noun for `count` columns: "place" or "places" when the document has a board, since a board is not a repository. */
-export function placesNoun(document: ComplianceDocument, count: number): string {
-  return document.repositories.some(isBoard)
+/** Returns the noun for `count` columns: "place" or "places" when `columns`, the shown ones, hold a board, since a board is not a repository. */
+export function placesNoun(
+  document: ComplianceDocument,
+  columns: readonly number[],
+  count: number,
+): string {
+  return columns.some((index) => isBoard(document.repositories[index]))
     ? counted(count, "place")
     : counted(count, "repository", "repositories");
 }

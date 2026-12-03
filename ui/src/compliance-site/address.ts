@@ -1,7 +1,10 @@
 // The Compliance site's address, held in the page's hash so the one file
 // needs no server: "#/" is the Compliance page, "#/rules" the Rules page and
 // "#/repositories/<name>" one repository's page, each with its filters as a
-// query, such as "#/rules?kind=standing". The browser stores nothing else.
+// query, such as "#/rules?kind=standing". The Compliance page's query also
+// holds its removed repositories and hidden categories, which the storage
+// owner, src/storage.ts, keeps for the next visit as well
+// (src/routes/compliance/stored.ts).
 import type { AddressSource } from "@crumbkit/ui/react";
 import { useCallback, useSyncExternalStore } from "react";
 
@@ -76,15 +79,22 @@ function subscribe(onChange: () => void): () => void {
   return () => window.removeEventListener("hashchange", onChange);
 }
 
+/** Moves to `search` on the current page, as a new history entry unless `replace` is set. */
+export type Navigate = (search: string, options?: { readonly replace?: boolean }) => void;
+
 /** Returns the site's place, which changes with the hash, and a function that moves to another query on the same page. */
-export function usePlace(): { readonly place: Place; readonly navigate: (search: string) => void } {
+export function usePlace(): { readonly place: Place; readonly navigate: Navigate } {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash);
   const place = parsePlace(hash);
   const route = place.route;
   const key = placeHash(route);
   const navigate = useCallback(
-    (search: string) => {
-      window.location.hash = `${key}${search}`;
+    (search: string, options?: { readonly replace?: boolean }) => {
+      const hash = `${key}${search}`;
+      // A replaced entry is a fragment navigation too, so it fires
+      // hashchange and the page reads the new place.
+      if (options?.replace === true) window.location.replace(hash);
+      else window.location.hash = hash;
     },
     [key],
   );

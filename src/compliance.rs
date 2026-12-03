@@ -26,6 +26,7 @@ mod document;
 mod drift;
 pub mod fetch;
 mod groups;
+mod joined;
 mod report;
 pub mod site;
 mod state;
@@ -40,8 +41,8 @@ use std::path::{Path, PathBuf};
 use crumbkit::help::FileFormat;
 use crumbkit::{Code, Document, Failure, Prose};
 
-use self::config::source::read_config;
 pub use self::config::source::{BoardAccess, ConfigSource};
+use self::config::source::{problem_error, read_config};
 pub use self::document::{
     BuildRun, BuildWarning, Cell, ComplianceDocument, FetchFailure, INVALID_REPORT, ImposedSet,
     Machine, NO_REPORT, Place, REPORTS_DISAGREE, ReportCounts, ReportState, RepositoryColumn, Row,
@@ -51,6 +52,7 @@ pub use self::drift::Drift;
 pub use self::fetch::record::{BoardFetchRecord, FetchRecord, FetchedRun};
 pub use self::fetch::{FetchRequest, FetchRow, FetchState, fetch};
 pub use self::groups::{Group, GroupCell};
+pub use self::joined::{JoinedBy, JoinedCell, JoinedRow};
 pub use self::report::{
     BrokenLink, Differs, FailedCase, FileOver, Finding, Lack, LevelOver, MeasureValue, Omitted,
     OwedBy, Pin, Refused, ResultCounts, RuleFacts, RuleResult, RuleSource, SourceRun, SuiteRun,
@@ -65,6 +67,14 @@ pub const CONFIG_INVALID: Code = Code::from_spelling("flightdeck::compliance::co
 /// `[imposed] root`.
 pub const TRIAL_OUTSIDE_ROOT: Code =
     Code::from_spelling("flightdeck::compliance::trial_outside_root");
+
+/// The code of a config whose `[matrix] one_row` names a group that no
+/// report carries.
+pub const GROUP_UNKNOWN: Code = Code::from_spelling("flightdeck::compliance::group_unknown");
+
+/// The code of a config whose `[matrix] one_row` names two groups that share
+/// a rule.
+pub const GROUP_OVERLAP: Code = Code::from_spelling("flightdeck::compliance::group_overlap");
 
 /// The code of an `--out` directory that the document cannot be written
 /// into.
@@ -160,6 +170,31 @@ pub enum ComplianceError {
         /// What is wrong.
         message: String,
     },
+    /// The config's `[matrix] one_row` names a group that no report
+    /// carries.
+    #[failure(
+        code = GROUP_UNKNOWN,
+        hint = "fix the group's path in the config, or write the group record, then build again; nothing was written",
+        field(line = line.map_or(crumbkit::FieldValue::Null, |line| crumbkit::FieldValue::from(u64::try_from(line).unwrap_or(u64::MAX)))),
+    )]
+    GroupUnknown {
+        /// The line, from 1, that names the group.
+        line: Option<usize>,
+        /// What is wrong.
+        message: String,
+    },
+    /// The config's `[matrix] one_row` names two groups that share a rule.
+    #[failure(
+        code = GROUP_OVERLAP,
+        hint = "narrow one group's members so each rule draws in one row, then build again; nothing was written",
+        field(line = line.map_or(crumbkit::FieldValue::Null, |line| crumbkit::FieldValue::from(u64::try_from(line).unwrap_or(u64::MAX)))),
+    )]
+    GroupOverlap {
+        /// The line, from 1, that names the second group.
+        line: Option<usize>,
+        /// What is wrong.
+        message: String,
+    },
     /// The document cannot be written into the `--out` directory.
     #[failure(
         code = OUT_FAILED,
@@ -229,7 +264,23 @@ impl fmt::Display for ComplianceError {
             Self::TrialOutsideRoot {
                 line: None,
                 message,
+            }
+            | Self::GroupUnknown {
+                line: None,
+                message,
+            }
+            | Self::GroupOverlap {
+                line: None,
+                message,
             } => write!(f, "the config is invalid: {message}"),
+            Self::GroupUnknown {
+                line: Some(line),
+                message,
+            }
+            | Self::GroupOverlap {
+                line: Some(line),
+                message,
+            } => write!(f, "the config is invalid at line {line}: {message}"),
             Self::OutFailed { message } => write!(f, "cannot write the site: {message}"),
             Self::NoPage => write!(
                 f,
@@ -289,8 +340,11 @@ fn host_digest_of(name: &str) -> String {
 ///
 /// Returns [`ComplianceError::ConfigInvalid`] when the config cannot be
 /// read or used, and [`ComplianceError::TrialOutsideRoot`] when its trial
-/// folder is not under its root. A report that is missing or invalid gives its column a
-/// code and is no error.
+/// folder is not under its root. Returns [`ComplianceError::GroupUnknown`]
+/// when its `[matrix] one_row` names a group no report carries, and
+/// [`ComplianceError::GroupOverlap`] when it names two groups that share a
+/// rule. A report that is missing or invalid gives its column a code and is
+/// no error.
 pub fn build(request: &BuildRequest) -> Result<ComplianceDocument, ComplianceError> {
     let loaded = read_config(&request.config, &request.board)?;
     let config = loaded.config;
@@ -308,6 +362,19 @@ pub fn build(request: &BuildRequest) -> Result<ComplianceDocument, ComplianceErr
             }
         })
         .collect();
+    let reports: Vec<&report::Report> = reads
+        .iter()
+        .filter_map(|read| read.report.as_ref().ok())
+        .collect();
+    // A missing report carries nothing, but one that is present and
+    // unreadable may carry a group the config names.
+    let unreadable = reads.iter().any(|read| {
+        matches!(
+            read.report,
+            Err(report::Unread::Older { .. } | report::Unread::Invalid { .. })
+        )
+    });
+    joined::check(&config.matrix, &reports, unreadable).map_err(problem_error)?;
     let inputs = document::Inputs {
         built_at: request.built_at,
         build_run: request.build_run.clone(),

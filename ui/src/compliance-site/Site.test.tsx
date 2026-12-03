@@ -1,10 +1,20 @@
+import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document";
 import type { ComplianceSource } from "@crumbkit/flightdeck-headless/source";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  withBoardColumn,
+  withFailedBoardFetch,
+  withJoined,
+} from "../../headless/src/testDocuments.ts";
+import { GROUPED_SET, groupedSampleJson, OTHERS } from "../../tests/fixtures/compliance/grouped.ts";
+import {
+  BOARD_COLUMN,
+  boardJson,
   REFUSAL_CODE,
   refusedSampleJson,
+  sampleDocument,
   sampleJson,
   trialSampleJson,
 } from "../../tests/fixtures/compliance/sample.ts";
@@ -123,14 +133,14 @@ describe("the Compliance page", () => {
     expect(cells.map((cell) => cell.textContent)).toEqual([
       "Agent context stays under 1,000 words",
       "budget · words",
-      "current",
+      "current688 / 1,000",
       "failing1,212",
-      "current",
+      "current512 / 1,000",
       "stale9 d",
       "no report",
-      "current",
-      "current",
-      "current",
+      "current301 / 1,000",
+      "current744 / 1,000",
+      "current420 / 1,000",
     ]);
   });
 
@@ -151,7 +161,7 @@ describe("the Compliance page", () => {
   });
 
   it("draws the same filtered view when the page opens on a filtered address", async () => {
-    await drawAt("#/?show=not_current&tile=failing&group=Platform");
+    await drawAt("#/?show=not_current&tile=failing&group=Platform&rows=all");
     expect(screen.getByRole("button", { name: "Not current" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -181,7 +191,7 @@ describe("the Compliance page", () => {
 
   it("opens the written rules when their button is pressed", async () => {
     const user = userEvent.setup();
-    await drawAt("#/");
+    await drawAt("#/?rows=all");
     const button = screen.getByRole("button", { name: /^Show 7 written rules/ });
     expect(screen.queryByText("Test names are sentences")).not.toBeVisible();
     await user.click(button);
@@ -546,7 +556,7 @@ describe("the pages as the signed artboards 52, 54 and 55 order and word them", 
   });
 
   it("lists the matrix's measured rules worst first: Agent context, Python file size, Node, Python, the iOS target, Terraform", async () => {
-    await drawAt("#/");
+    await drawAt("#/?rows=all");
     const names = matrixRowNames();
     const order = [
       "Agent context stays under 1,000 words",
@@ -682,5 +692,440 @@ describe("the Compliance page of a document with no trial row (artboard 61)", ()
     expect(matrix().querySelector(".cs-trial")).toBeNull();
     expect(screen.queryByRole("region", { name: /^Trial/ })).toBeNull();
     expect(screen.queryByRole("region", { name: /^Group roll-up/ })).toBeNull();
+  });
+});
+
+describe("the tiles' counts while a tile narrows the matrix", () => {
+  /** The count the tile labelled `label` shows. */
+  function tileCount(label: RegExp): string {
+    const tile = screen.getByRole("button", { name: label });
+    return tile.querySelector(".cs-big")?.textContent ?? "";
+  }
+
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("keeps the headline and every tile's count when No report is pressed", async () => {
+    const user = userEvent.setup();
+    await drawAt("#/");
+    const headline = screen.getByRole("heading", { level: 1 }).textContent;
+    const before = [/^Failing/, /^Stale/, /^Current/].map(tileCount);
+    await user.click(screen.getByRole("button", { name: /^No report/ }));
+    expect(window.location.hash).toBe("#/?tile=no_report");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(headline);
+    expect([/^Failing/, /^Stale/, /^Current/].map(tileCount)).toEqual(before);
+  });
+
+  it("drops the Failing tile's count when the reader removes a failing repository", async () => {
+    await drawAt("#/");
+    const before = Number(tileCount(/^Failing/));
+    window.localStorage.setItem(
+      "flightdeck.compliance.view.platform-standard",
+      JSON.stringify({ v: 1, removed: ["web-portal"], hidden: [] }),
+    );
+    cleanup();
+    await drawAt("#/");
+    expect(Number(tileCount(/^Failing/))).toBeLessThan(before);
+  });
+});
+
+describe("a column header's menu", () => {
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("is opened by a button that says it opens the column's options, and takes the focus", async () => {
+    const user = userEvent.setup();
+    await drawAt("#/");
+    const trigger = within(matrix()).getByRole("button", { name: "Options for payments-api" });
+    expect(trigger).toHaveAttribute("aria-haspopup", "menu");
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(within(matrix()).getByRole("menuitem", { name: "Remove from this page" })).toHaveFocus();
+  });
+
+  it("closes on Escape and gives the focus back to its button", async () => {
+    const user = userEvent.setup();
+    await drawAt("#/");
+    const trigger = within(matrix()).getByRole("button", { name: "Options for payments-api" });
+    await user.click(trigger);
+    await user.keyboard("{Escape}");
+    expect(within(matrix()).queryByRole("menu")).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("closes on a click outside it", async () => {
+    const user = userEvent.setup();
+    await drawAt("#/");
+    await user.click(within(matrix()).getByRole("button", { name: "Options for payments-api" }));
+    await user.click(screen.getByRole("heading", { level: 1 }));
+    expect(within(matrix()).queryByRole("menu")).toBeNull();
+  });
+
+  it("moves between its items with the arrow keys", async () => {
+    const user = userEvent.setup();
+    await drawAt("#/");
+    await user.click(within(matrix()).getByRole("button", { name: "Options for payments-api" }));
+    await user.keyboard("{ArrowDown}");
+    expect(within(matrix()).getByRole("menuitem", { name: "Open its page" })).toHaveFocus();
+    await user.keyboard("{ArrowUp}");
+    expect(within(matrix()).getByRole("menuitem", { name: "Remove from this page" })).toHaveFocus();
+  });
+
+  it("removes the column when Remove from this page is chosen", async () => {
+    const user = userEvent.setup();
+    await drawAt("#/");
+    await user.click(within(matrix()).getByRole("button", { name: "Options for payments-api" }));
+    await user.click(within(matrix()).getByRole("menuitem", { name: "Remove from this page" }));
+    expect(within(matrix()).queryByRole("link", { name: /^payments-api/ })).toBeNull();
+  });
+});
+
+describe("the Compliance page of a document without [matrix] (signed artboard 54)", () => {
+  /** Returns the matrix's header cell of the column named `name`. */
+  function columnHead(name: string): HTMLElement {
+    const heads = within(matrix()).getAllByRole("columnheader");
+    return present(heads.find((head) => head.querySelector("a")?.textContent === name));
+  }
+
+  it("heads each column with its name in the mono face and its report's age, a stale chip or a no report chip", async () => {
+    await drawAt("#/");
+    expect(columnHead("payments-api")).toHaveTextContent(/^payments-api.*report 3 h$/);
+    const stale = columnHead("identity-service");
+    expect(stale).toHaveTextContent("report 9 d");
+    expect(within(stale).getByText("stale", { selector: "span.cs-chip" })).toBeInTheDocument();
+    const missing = columnHead("mobile-app");
+    expect(
+      within(missing).getByText("no report", { selector: "span.cs-chip" }),
+    ).toBeInTheDocument();
+    expect(columnHead("payments-api").querySelector("a")).toHaveAccessibleName(
+      "payments-api, report 3 h",
+    );
+  });
+
+  it("captions the matrix with what sits under each name and heads its first column Rule or check", async () => {
+    await drawAt("#/");
+    const card = screen.getByRole("region", { name: /Rules and checks by repository/ });
+    expect(card.querySelector(".cs-head")).toHaveTextContent(
+      "Under each name: the age of its newest report at the snapshot. Under a suite's state: run age · commits since.",
+    );
+    expect(within(matrix()).getAllByRole("columnheader")[0]?.textContent).toBe("Rule or check");
+  });
+
+  it("draws Show and its note on the left and Group on the right of one row above the tiles", async () => {
+    await drawAt("#/");
+    const note = screen.getByText("Filters run in the page, and they change nothing.");
+    const row = present(note.parentElement?.parentElement ?? undefined);
+    expect(within(row).getByRole("group", { name: "Show" })).toBeInTheDocument();
+    expect(within(row).getByRole("group", { name: "Group" })).toBeInTheDocument();
+    expect(within(row).queryByRole("group", { name: "Rows" })).toBeNull();
+  });
+
+  it("writes each cell of a column with no report as plain grey text", async () => {
+    await drawAt("#/?rows=all");
+    const rows = within(matrix()).getAllByRole("row");
+    const agentRow = present(rows.find((row) => row.textContent?.startsWith("Agent context")));
+    const cell = present(within(agentRow).getAllByRole("cell")[6]);
+    expect(cell.querySelector(".cs-chip")).toBeNull();
+    expect(cell.querySelector(".cs-cap")?.textContent).toBe("no report");
+  });
+
+  it("draws under the matrix the key and the stale line, with no legend of values and no note on the missing column", async () => {
+    await drawAt("#/");
+    const card = screen.getByRole("region", { name: /Rules and checks by repository/ });
+    expect(card).not.toHaveTextContent("Under a version rule");
+    expect(card).not.toHaveTextContent("It stays on this page");
+    expect(card).toHaveTextContent(/Stale means/);
+  });
+});
+
+describe("Add repository's options (artboard 67)", () => {
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("tints every cell of the column it adds, as artboard 68 does", async () => {
+    window.localStorage.setItem(
+      "flightdeck.compliance.view.platform-standard",
+      JSON.stringify({ v: 1, removed: ["payments-api"], hidden: [] }),
+    );
+    const user = userEvent.setup();
+    await drawAt("#/");
+    expect(matrix().querySelectorAll(".cs-added")).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: "+ Add repository" }));
+    await user.click(screen.getByRole("button", { name: "Add payments-api" }));
+    const lines = [...matrix().querySelectorAll("tr")].filter(
+      (row) => row.querySelector("td.cs-r") !== null,
+    );
+    expect(lines.length).toBeGreaterThan(0);
+    expect(matrix().querySelectorAll("td.cs-added")).toHaveLength(lines.length);
+    expect(matrix().querySelectorAll("th.cs-added")).toHaveLength(1);
+  });
+
+  it("says when each option's report was read, and at which commit", async () => {
+    window.localStorage.setItem(
+      "flightdeck.compliance.view.platform-standard",
+      JSON.stringify({ v: 1, removed: ["payments-api"], hidden: [] }),
+    );
+    const user = userEvent.setup();
+    await drawAt("#/");
+    await user.click(screen.getByRole("button", { name: "+ Add repository" }));
+    const dialog = screen.getByRole("dialog", { name: "Add a repository" });
+    expect(within(dialog).getByText(/^Report read /).textContent).toMatch(
+      /^Report read 3 h ago · commit [0-9a-f]{7}$/,
+    );
+  });
+});
+
+describe("a grouped Compliance page (artboards 66 to 74)", () => {
+  /** Draws the grouped sample with `removed` stored as the reader's choice, artboard 66's nine by default. */
+  async function drawGrouped(
+    removed: readonly string[] = OTHERS.map((name) => `crumbkit/${name}`),
+    hidden: readonly string[] = [],
+  ) {
+    window.localStorage.setItem(
+      `flightdeck.compliance.view.${GROUPED_SET}`,
+      JSON.stringify({ v: 1, removed, hidden }),
+    );
+    return drawAt("#/", groupedSampleJson());
+  }
+
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("copies a stored view into the address without adding a history entry", async () => {
+    const entries = window.history.length;
+    await drawGrouped(["crumbkit/jumpgate"], ["suites"]);
+    // The page writes the address in an effect, which can run after the
+    // heading is drawn.
+    await waitFor(() =>
+      expect(window.location.hash).toBe("#/?removed=crumbkit%2Fjumpgate&hidden=suites"),
+    );
+    expect(window.history.length).toBe(entries + 1);
+  });
+
+  it("keeps the view in the address beside the page's filters when a tile is pressed", async () => {
+    const user = userEvent.setup();
+    await drawGrouped(["crumbkit/jumpgate"]);
+    await user.click(screen.getByRole("button", { name: /^Failing/ }));
+    expect(window.location.hash).toBe("#/?tile=failing&removed=crumbkit%2Fjumpgate");
+  });
+
+  it("sizes its repository columns by how many it draws, as artboards 66, 68, 69 and 74 do", async () => {
+    const two = [...OTHERS, "board", "flightdeck", "crumbkit", "multiverse", "starmap"].map(
+      (name) => `crumbkit/${name}`,
+    );
+    await drawGrouped(two);
+    expect(matrix()).toHaveClass("cs-cols-wide");
+    cleanup();
+    window.localStorage.clear();
+    await drawGrouped(two.slice(0, -1));
+    expect(matrix()).toHaveClass("cs-cols-mid");
+    cleanup();
+    window.localStorage.clear();
+    await drawGrouped();
+    expect(matrix()).not.toHaveClass("cs-cols-wide");
+    expect(matrix()).not.toHaveClass("cs-cols-mid");
+    expect(matrix()).not.toHaveClass("cs-cols-narrow");
+    cleanup();
+    window.localStorage.clear();
+    await drawGrouped(OTHERS.slice(1).map((name) => `crumbkit/${name}`));
+    expect(matrix()).toHaveClass("cs-cols-narrow");
+  });
+
+  it("sets the file and folder names of a member's requirement in the mono face in the group panel", async () => {
+    const user = userEvent.setup();
+    await drawGrouped();
+    const budgets = present(
+      within(matrix())
+        .getAllByRole("row")
+        .find((row) => row.textContent?.startsWith("Documentation budgets")),
+    );
+    await user.click(present(within(budgets).getAllByRole("button").at(-1)));
+    const panel = screen.getByRole("region", { name: /^Documentation budgets for / });
+    const names = [...panel.querySelectorAll(".cs-mem p .cs-mono")].map((each) => each.textContent);
+    expect(names).toContain("AGENTS.md");
+  });
+
+  it("lists the rows that reach one of two repositories by repository, folding small written groups into one item, as artboard 69 does", async () => {
+    const two = [...OTHERS, "board", "flightdeck", "crumbkit", "multiverse", "starmap"].map(
+      (name) => `crumbkit/${name}`,
+    );
+    await drawGrouped(two);
+    const card = screen.getByRole("region", { name: /^Reach only one of them · 5 rows/ });
+    const items = [...card.querySelectorAll(".cs-item")].map((item) => [
+      item.firstElementChild?.firstChild?.textContent,
+      item.querySelector(".cs-cap")?.textContent,
+    ]);
+    expect(items).toEqual([
+      ["Review audit", "crumbkit/deadband · failing"],
+      ["Job control", "crumbkit/deadband · 4 written"],
+      ["Lifecycle and Owed obligations", "crumbkit/deadband · 1 and 2 written"],
+      ["Command-line output", "crumbkit/flare · 3 written"],
+    ]);
+  });
+
+  it("gives a phone the shared row count in the heading, group titles alone and one line on the rows left out, as artboard 73 does", async () => {
+    const two = [...OTHERS, "board", "flightdeck", "crumbkit", "multiverse", "starmap"].map(
+      (name) => `crumbkit/${name}`,
+    );
+    await drawGrouped(two);
+    const card = screen.getByRole("region", { name: /by repository/i });
+    expect(card.querySelector("h2 .cs-narrow-only")?.textContent).toBe(
+      "By repository · 6 shared rows",
+    );
+    expect(card.querySelector(".cs-head > .cs-cap")).toHaveClass("cs-wide-only");
+    const line = within(card).getByText("5 rows reach only one of them. All rules shows them.");
+    expect(line).toHaveClass("cs-narrow-only");
+    const written = present(
+      within(matrix())
+        .getAllByRole("row")
+        .find((row) => row.textContent?.startsWith("Publication boundaries")),
+    );
+    expect(written.querySelector(".cs-ids")).toHaveClass("cs-wide-only");
+    const toolchains = present(
+      within(matrix())
+        .getAllByRole("row")
+        .find((row) => row.textContent?.startsWith("Toolchains")),
+    );
+    expect(toolchains.querySelector(".cs-ids")).not.toHaveClass("cs-wide-only");
+    const single = screen.getByRole("region", { name: /^Reach only one of them/ });
+    expect(single).toHaveClass("cs-wide-only");
+    const orgs = present(matrix().querySelector("tr.cs-orgs") ?? undefined);
+    expect([...orgs.children].map((cell) => cell.className)).toEqual(["", "cs-kind", "cs-org"]);
+  });
+
+  it("folds the In trial section into one line with its row count and Show", async () => {
+    const user = userEvent.setup();
+    await drawGrouped();
+    const line = present(matrix().querySelector<HTMLElement>("tr.cs-trial") ?? undefined);
+    expect(line.textContent).toMatch(/^In trial, warns only · \d+ rows?Show ▸$/);
+    expect(matrix().querySelector(".cs-tag-trial")).toBeNull();
+    const show = within(line).getByRole("button", { name: "Show ▸" });
+    expect(show).toHaveAttribute("aria-expanded", "false");
+    await user.click(show);
+    expect(show).toHaveAttribute("aria-expanded", "true");
+    const count = Number(/· (\d+) rows?/.exec(line.textContent ?? "")?.[1]);
+    expect(matrix().querySelectorAll("tr:has(.cs-tag-trial)")).toHaveLength(count);
+  });
+});
+
+describe("the lists over the repositories the reader keeps", () => {
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  /** Draws the sample with `removed` stored as the reader's choice. */
+  async function drawWithout(removed: readonly string[]) {
+    window.localStorage.setItem(
+      "flightdeck.compliance.view.platform-standard",
+      JSON.stringify({ v: 1, removed, hidden: [] }),
+    );
+    return drawAt("#/");
+  }
+
+  it("counts only the shown repositories without a current report in that list's heading", async () => {
+    await drawWithout(["mobile-app"]);
+    expect(
+      screen.getByRole("heading", { name: /^Repositories without a current report/ }).textContent,
+    ).toBe("Repositories without a current report · 1");
+  });
+
+  it("counts every repository without a current report when none is removed", async () => {
+    await drawWithout([]);
+    expect(
+      screen.getByRole("heading", { name: /^Repositories without a current report/ }).textContent,
+    ).toBe("Repositories without a current report · 2");
+  });
+
+  it("names only the shown repositories in a Failing item that groups several", async () => {
+    await drawWithout(["billing-worker"]);
+    const failing = screen.getByRole("region", { name: /^Failing · / });
+    const item = [...failing.querySelectorAll(".cs-item")].find((each) =>
+      each.textContent?.includes("v1 webhook signer"),
+    );
+    expect(item?.textContent).toMatch(/^payments-api · No service/);
+  });
+
+  it("names every repository of a grouped Failing item when none is removed", async () => {
+    await drawWithout([]);
+    const failing = screen.getByRole("region", { name: /^Failing · / });
+    const item = [...failing.querySelectorAll(".cs-item")].find((each) =>
+      each.textContent?.includes("v1 webhook signer"),
+    );
+    expect(item?.textContent).toMatch(/^payments-api, billing-worker · No service/);
+  });
+});
+
+describe("a grouped Compliance page with the board's own column", () => {
+  /** Returns `data` as compliance.json holds it, with its first two counted rows in one group, joined as the build joins a `one_row` group. */
+  function grouped(data: ComplianceDocument): unknown {
+    const group = "/rules/groups/sample";
+    let left = 2;
+    const rows = data.rows.map((row) => {
+      if (left === 0 || row.source !== "imposed" || row.trial === true || row.section === "written")
+        return row;
+      left -= 1;
+      return { ...row, groups: [group] };
+    });
+    return boardJson(withJoined([{ group, title: "Sample", by: "one_row" }], { ...data, rows }));
+  }
+
+  /** Returns the matrix card's sentences that say a column's report is missing or unreadable. */
+  function reportSentences() {
+    const card = screen.getByRole("region", { name: /Rules and checks by repository/ });
+    return within(card)
+      .queryAllByText(/no report was found for it|could not be read/)
+      .map((each) => (each.closest(".cs-cap")?.textContent ?? "").replace(/\s+/g, " ").trim());
+  }
+
+  it("says the refused board's sentence once, without a degraded line under its repository name", async () => {
+    await drawAt("#/", grouped(withFailedBoardFetch(BOARD_COLUMN, sampleDocument())));
+    const board = reportSentences().filter(
+      (each) => each.includes("This board") || each.includes(BOARD_COLUMN),
+    );
+    expect(board).toHaveLength(1);
+    expect(board[0]).toMatch(/^This board's report could not be read: board::query::timeout\./);
+    // A repository that sent no report keeps its degraded line.
+    expect(reportSentences().some((each) => each.startsWith("mobile-app"))).toBe(true);
+  });
+
+  it("draws the refused board's kept cells with artboard 65's chip of each cell's word", async () => {
+    await drawAt("#/", grouped(withFailedBoardFetch(BOARD_COLUMN, sampleDocument())));
+    const chips = [...matrix().querySelectorAll("td.cs-boardcol .cs-chip")];
+    expect(chips.length).toBeGreaterThan(0);
+    for (const chip of chips) {
+      expect(chip).toHaveClass("cs-stale");
+      expect(chip.textContent).toBe("no report");
+    }
+  });
+
+  it("says nothing under the matrix about a board with no report and no refused fetch, and the Missing list names it", async () => {
+    const failed = withFailedBoardFetch(BOARD_COLUMN, sampleDocument());
+    const unread = {
+      ...failed,
+      repositories: failed.repositories.map((column) =>
+        column.name === BOARD_COLUMN ? { ...column, fetch_failure: null } : column,
+      ),
+    };
+    await drawAt("#/", grouped(unread));
+    expect(
+      reportSentences().filter(
+        (each) => each.includes("This board") || each.includes(BOARD_COLUMN),
+      ),
+    ).toEqual([]);
+    const missing = screen.getByRole("region", { name: /Repositories without a current report/ });
+    expect(missing).toHaveTextContent("this board");
+  });
+
+  it("says nothing about a board whose report was read", async () => {
+    await drawAt("#/", grouped(withBoardColumn(BOARD_COLUMN, sampleDocument())));
+    expect(
+      reportSentences().filter(
+        (each) => each.includes("This board") || each.includes(BOARD_COLUMN),
+      ),
+    ).toEqual([]);
   });
 });

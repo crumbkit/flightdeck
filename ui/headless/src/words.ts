@@ -283,6 +283,30 @@ export function code(text: string): Piece {
   return { code: text };
 }
 
+/**
+ * A file or folder name inside a sentence: an optional run of folders, then
+ * a name with an extension of two to five characters that starts with a
+ * letter, such as AGENTS.md or src/main.rs, a dotfile such as .nvmrc, or a
+ * folder with its trailing slash, such as docs/. A version such as 22.12,
+ * an abbreviation such as e.g., words joined by a slash and a sentence's
+ * full stop do not match. This is a heuristic over prose; a requirement
+ * that writes a name some other way stays in the body face.
+ */
+const FILE_NAME =
+  /(?<![\w./-])((?:[\w-]+\/)*(?:[\w-]+\.[A-Za-z][A-Za-z0-9]{1,4}|\.[A-Za-z][\w-]*)|(?:[\w.-]+\/)+)(?![\w/-])/g;
+
+/** Returns a requirement with its file and folder names in the mono face, as artboard 71 sets them. */
+export function requirementPhrase(text: string): Phrase {
+  const parts: Piece[] = [];
+  let at = 0;
+  for (const match of text.matchAll(FILE_NAME)) {
+    parts.push(text.slice(at, match.index), mono(match[0]));
+    at = match.index + match[0].length;
+  }
+  parts.push(text.slice(at));
+  return phrase(...parts);
+}
+
 /** Returns pieces and phrases as one phrase, with neighbouring words joined and empty words dropped. */
 export function phrase(...parts: readonly (Piece | Phrase)[]): Phrase {
   const out: Piece[] = [];

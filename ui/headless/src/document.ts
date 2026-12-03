@@ -12,6 +12,7 @@ import {
   type DriftSchema,
   type GroupCellSchema,
   type GroupSchema,
+  type JoinedRowSchema,
   type ReportStateSchema,
   RepositoryColumnSchema,
   RowSchema,
@@ -86,6 +87,9 @@ export type Group = z.infer<typeof GroupSchema>;
 
 /** One group's roll-up in one repository. */
 export type GroupCell = z.infer<typeof GroupCellSchema>;
+
+/** One matrix row that stands for several rules, as the config's `[matrix]` asks. */
+export type JoinedRow = z.infer<typeof JoinedRowSchema>;
 
 const PageDocumentSchema = ComplianceDocumentSchema.extend({
   built_at: timeSchema,

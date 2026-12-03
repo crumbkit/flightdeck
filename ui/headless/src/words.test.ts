@@ -12,6 +12,7 @@ import {
   numberWord,
   phraseText,
   reportWord,
+  requirementPhrase,
   rowName,
   shortCommit,
   shortMoment,
@@ -165,5 +166,38 @@ describe("compareVersions", () => {
       "1.90.0",
       "1.100.0",
     ]);
+  });
+});
+
+describe("a requirement's file and folder names (artboard 71)", () => {
+  it("sets a file name in the mono face", () => {
+    expect(
+      requirementPhrase(
+        "An AGENTS.md has at most 200 words and holds only what no tool or other document tells an agent.",
+      ),
+    ).toEqual([
+      "An ",
+      { mono: "AGENTS.md" },
+      " has at most 200 words and holds only what no tool or other document tells an agent.",
+    ]);
+  });
+
+  it("sets a folder name and a path in the mono face", () => {
+    expect(
+      requirementPhrase("A README.md outside docs/ has at most 650 words, as src/main.rs does."),
+    ).toEqual([
+      "A ",
+      { mono: "README.md" },
+      " outside ",
+      { mono: "docs/" },
+      " has at most 650 words, as ",
+      { mono: "src/main.rs" },
+      " does.",
+    ]);
+  });
+
+  it("leaves versions, abbreviations, slashes between words and a sentence's full stop as words", () => {
+    const text = "Node is at least 22.12, e.g. 26.13.0, and/or newer than the file.";
+    expect(requirementPhrase(text)).toEqual([text]);
   });
 });

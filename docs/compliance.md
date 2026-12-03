@@ -222,6 +222,41 @@
 - To count a rule, move it out of the trial folder in the rules board. The
   next build counts it.
 
+## Groups drawn as one row
+
+- The config's optional `[matrix]` table says how the Compliance page's
+  matrix draws groups of rules:
+  - `one_row` lists the paths of groups whose members draw as one row,
+    such as `["/rules/groups/toolchains"]`, in the order the matrix lists
+    them.
+  - `written` is `per-rule`, the default, which draws each written rule in
+    a row of its own, or `per-group`, which draws each group's written
+    rules as one row.
+- The build checks the table before it writes anything:
+  - A `one_row` group that no report carries, neither in its `groups` nor
+    in a rule's `groups`, fails with `flightdeck::compliance::group_unknown`
+    and the line that names it. When a configured repository sent a report
+    the build cannot read, such as a rules/report/v1 report or one that is
+    not JSON, that report may carry the group, so the build writes the page
+    and names that report instead.
+  - An imposed rule in two `one_row` groups fails with
+    `flightdeck::compliance::group_overlap`, naming the rule and both
+    groups.
+  - Any other `written` word fails with
+    `flightdeck::compliance::config_invalid`, naming `[matrix] written`.
+- The document gains `joined`, one entry per joined row: the group's path
+  and title, `by` (`one_row` or `written`), the matrix section of its first
+  member, its members' ids, and one cell per repository. A cell's `state`
+  is the worst of its members' states, `reaching` names the members that
+  reach the repository, and `deciding` the members whose state it took,
+  such as the one member whose result cannot be read. Without `[matrix]`
+  the document has no `joined` and is the document of an earlier build.
+- Members are the counted imposed rows whose `groups` name the group, as
+  for a group's roll-up. A repository's own rules and trial rows keep their
+  own rows. A rule in a `one_row` group draws only in that row, and `rows`
+  still holds each member, so the Rules page and a repository's page are
+  unchanged.
+
 ## The files the build writes
 
 `flightdeck compliance build --out <DIR>` writes two files:
@@ -237,10 +272,11 @@
   allows inline script and style, and `data:` images, and nothing else.
 - It has three pages, reached from the top bar and kept in the address
   after `#`:
-  - `#/`: the Compliance page. It shows the headline, the Show and Group
-    chips, the count tiles that narrow the matrix, the matrix of rules and
-    checks by repository, and the lists of failing checks, repositories
-    without a current report and stale checks.
+  - `#/`: the Compliance page. It shows the headline, Add repository,
+    Categories, the Rows, Show and Group chips, the count tiles that narrow
+    the matrix, the matrix of rules and checks by repository, and the lists
+    of failing checks, repositories without a current report and stale
+    checks.
   - `#/rules`: the Rules page. It shows each repository's report with its
     run, commit and age, and the rules table with its Kind, Checker, Shown
     and State chips. A stale report's run says how often its controls job
@@ -268,6 +304,52 @@
   `board rules report --path /` as the command that checks it again.
 - Filters, the sort and the selected rule live in the address, so a reload
   or a shared link opens the same view.
+- The Compliance page's matrix:
+  - heads each column with the repository's name, under one header for its
+    organisation with a light line over its columns;
+  - draws a joined row with the group's title and its members' short
+    names, and shows under each cell's chip the repository's own value: the
+    pinned version, a budget's use against its limit, a suite's run age, or
+    for a written group how many of its rules reach the repository and how
+    many are owed. With two repositories or fewer each member's value is
+    listed;
+  - opens a panel beside it when a joined row's cell is pressed, listing
+    each member that reaches the repository, failing first, with its
+    requirement, state and value, then the members that do not reach it;
+  - lists only the rows that reach two or more shown repositories. Rows ›
+    All rules, `?rows=all`, lists every row. With two repositories the
+    rows that reach one of them are listed beside the Failing list, and a
+    failing check whose row the matrix leaves out says so;
+  - says, under the matrix, why a column with no readable report reads "no
+    report" in each cell, with the code and field of an unreadable report
+    and the message of a report older than `rules/report/v3`.
+- Add repository lists the config's repositories that are not on the page,
+  with each report's age and commit. A column header's menu removes its
+  column. Categories hides or shows the measured rules, the suites, the
+  written rules and the trial rows, and each hidden one keeps a line in the
+  matrix with its row count and Show. Reset shows every repository and
+  category. The headline, the tiles and the lists count only the shown
+  repositories, in every category. Under `written = "per-group"` the
+  fourth tile counts the written rules' cells in the shown repositories in
+  place of No report.
+- At phone width the controls stack and are 44 px tall, the tiles go to two
+  columns without their chips, and the matrix drops its Checker column and
+  the members' names and shows one value per cell.
+- The page keeps the removed repositories and hidden categories in its
+  address, as `#/?removed=owner%2Fa,owner%2Fb&hidden=suites,written`, so a
+  reload, a bookmark or a link keeps them in every browser. It also keeps
+  them in the browser's `localStorage`, under
+  `flightdeck.compliance.view.<imposed set name>`, as
+  `{"v":1,"removed":[...],"hidden":[...]}`, for a visit that opens the page
+  with no view in its address; the page then writes the stored view into
+  the address. A view in the address wins over the stored one, and the
+  page stores it. An address view with a key given twice, an encoding that
+  does not decode, an empty name or an unknown category is ignored whole,
+  as is a stored value that fails its shape. A removed repository the
+  config no longer lists is dropped, and a repository the config adds later
+  shows. A browser that refuses storage, such as a private window or a
+  Flare share's frame, keeps the choices in the address only, and the page
+  says "Not kept: this browser does not let the page store it".
 - The page follows the system's light or dark appearance.
 - Links to the build run and to each report's GitHub Actions run open in
   a new tab. The page itself makes no request for them.
@@ -301,5 +383,5 @@
   with `flightdeck::output::over_budget` after both files are written, and
   no warning is printed.
   Publish that page as a workflow artifact only.
-- The empty page is held under 110 kB brotli by the `compliance page`
+- The empty page is held under 115 kB brotli by the `compliance page`
   budget in `ui/package.json`.

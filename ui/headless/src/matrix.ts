@@ -13,11 +13,20 @@ import {
   CELL_STATES_WORST_FIRST,
   type Cell,
   type ComplianceDocument,
+  type JoinedRow,
   type RepositoryColumn,
   type Row,
   type Section,
 } from "./document.ts";
 import { type FindingKind, type FindingPart, findingKind, findingParts } from "./findings.ts";
+import {
+  type CellValue,
+  joinedCell,
+  joinedChecker,
+  memberRows,
+  membersLine,
+  memberValue,
+} from "./joined.ts";
 import {
   ageWord,
   cellWord,
@@ -41,6 +50,8 @@ export interface ColumnHead {
   readonly caption: string;
   /** Whether the report is older than the window. */
   readonly stale: boolean;
+  /** Whether the build read the repository's report, current or stale; the shared-rules filter counts only these columns. */
+  readonly read: boolean;
   readonly spoken: string;
 }
 
@@ -56,6 +67,10 @@ export interface MatrixCell {
   readonly finding: FindingKind | null;
   /** Each part of a failing v3 rule's caption with its kind, which the key under the matrix explains; empty otherwise. */
   readonly findings: readonly FindingPart[];
+  /** The values under the chip in a matrix of more than two repositories, such as "rust 1.100.0" or "256 / 200". */
+  readonly values: readonly CellValue[];
+  /** The values under the chip in a matrix of two repositories or fewer, each member's named. */
+  readonly wide: readonly CellValue[];
   /** What a screen reader says for the cell: its repository, its row, its state and its caption. */
   readonly spoken: string;
 }
@@ -72,8 +87,12 @@ export interface MatrixRow {
   readonly name: string;
   /** What checks it, such as "budget · words" or "<repo>-rust-standard". */
   readonly checker: string;
-  /** The document's rows the matrix row is built from: one for a rule, one per repository for a suite. */
+  /** The document's rows the matrix row is built from: one for a rule, one per repository for a suite, each member of a joined row. */
   readonly rows: readonly Row[];
+  /** The joined row it draws, for a group drawn as one row; null otherwise. */
+  readonly joined: JoinedRow | null;
+  /** Under a joined row's title: its rule count and members' short names; null otherwise. */
+  readonly ids: string | null;
   readonly cells: readonly MatrixCell[];
 }
 
@@ -95,6 +114,7 @@ export function columnHeads(document: ComplianceDocument): ColumnHead[] {
       board,
       caption,
       stale,
+      read: column.report === "current" || column.report === "stale",
       spoken: `${named}, ${caption}${stale ? ", stale" : ""}`,
     };
   });
@@ -118,14 +138,24 @@ export function suiteName(rest: string): string {
 function matrixCell(name: string, row: Row, cell: Cell, column: RepositoryColumn): MatrixCell {
   const caption = cellCaption(row, cell, column);
   const spoken = `${column.name}, ${name}: ${spokenState(cell.state, cell.code)}`;
+  const finding = findingKind(row, cell);
+  // A current cell shows its own value, such as its pin; any other cell
+  // keeps its caption, a failing pin or budget in the failing colour.
+  const failed = cell.state === "failing" && (cell.result === "over" || cell.result === "behind");
+  const value = cell.state === "current" ? memberValue(row, cell, false) : null;
+  const shown = value === null ? [] : [value];
+  const values = caption === null ? shown : [{ text: caption, bad: finding !== null || failed }];
+  const said = values.map((each) => each.text).join(", ");
   return {
     repository: column.name,
     state: cell.state,
     word: cellWord(cell.state, cell.code),
     caption,
-    finding: findingKind(row, cell),
+    finding,
     findings: findingParts(row, cell),
-    spoken: caption === null ? spoken : `${spoken}, ${caption}`,
+    values,
+    wide: values,
+    spoken: said === "" ? spoken : `${spoken}, ${said}`,
   };
 }
 
@@ -140,6 +170,8 @@ function ruleRow(document: ComplianceDocument, row: Row): MatrixRow {
     name,
     checker: checkerWord(row.checker, false),
     rows: [row],
+    joined: null,
+    ids: null,
     cells: document.repositories.map((column, index) => {
       const cell = row.cells[index] ?? absent(column.name);
       return matrixCell(name, row, cell, column);
@@ -209,6 +241,8 @@ function suiteRows(document: ComplianceDocument, rows: readonly Row[]): MatrixRo
       name,
       checker: `<repo>-${pattern}`,
       rows: members,
+      joined: null,
+      ids: null,
       cells,
     });
   }
@@ -221,21 +255,70 @@ function worstRank(row: MatrixRow): number {
   return Math.min(CELL_STATES_WORST_FIRST.length, ...ranks.filter((rank) => rank >= 0));
 }
 
+/** Returns the v3 caption parts of the members of `joined` that reach the cell at `index`. */
+function memberFindings(joined: JoinedRow, members: readonly Row[], index: number): FindingPart[] {
+  const reaching = joined.cells[index]?.reaching ?? [];
+  return members.flatMap((member) => {
+    const cell = member.cells[index];
+    return cell === undefined || !reaching.includes(member.id) ? [] : findingParts(member, cell);
+  });
+}
+
+/** Returns the matrix row of a joined row, whose cells read the members' rows. */
+function joinedRow(document: ComplianceDocument, joined: JoinedRow): MatrixRow {
+  const members = memberRows(document, joined);
+  return {
+    key: `joined ${joined.group}`,
+    id: joined.group,
+    section: joined.section,
+    trial: false,
+    name: joined.title,
+    checker: joinedChecker(joined, members),
+    rows: members,
+    joined,
+    ids: membersLine(joined),
+    cells: document.repositories.map((column, index) => ({
+      ...joinedCell(joined, members, index, column),
+      caption: null,
+      finding: null,
+      // Each reaching member's v3 caption parts, so the key under the
+      // matrix explains the captions the joined cell shows.
+      findings: memberFindings(joined, members, index),
+    })),
+  };
+}
+
 /**
- * Returns every row of the matrix, in the document's order of sections. The
+ * Returns every row of the matrix, in the document's order of sections.
+ * Joined rows come first in their section, in the config's order, as
+ * artboard 66 lists Toolchains above Documentation budgets. The other
  * measured rules list the worst first, as artboard 54 lists its failing
  * rules above its stale ones and those above the current ones, and keep the
- * document's order between rows of one state.
+ * document's order between rows of one state. Each joined row in the
+ * document takes the place of its members, drawn first in its section,
+ * unless `joined` is false, as for the Failing and Stale lists, which name
+ * each rule.
  */
-export function matrixRows(document: ComplianceDocument): MatrixRow[] {
-  const suites = document.rows.filter((row) => row.section === "suite");
-  const rules = (section: Section) =>
-    document.rows.filter((row) => row.section === section).map((row) => ruleRow(document, row));
-  const measured = rules("measured");
+export function matrixRows(
+  document: ComplianceDocument,
+  { joined = true }: { readonly joined?: boolean } = {},
+): MatrixRow[] {
+  const joins = joined ? (document.joined ?? []) : [];
+  const drawn = new Set(joins.flatMap((each) => each.members));
+  const own = document.rows.filter((row) => !(row.source === "imposed" && drawn.has(row.id)));
+  const suites = own.filter((row) => row.section === "suite");
+  const joinedIn = (section: Section) =>
+    joins.filter((each) => each.section === section).map((each) => joinedRow(document, each));
+  const ownIn = (section: Section) =>
+    own.filter((row) => row.section === section).map((row) => ruleRow(document, row));
+  const rules = (section: Section) => [...joinedIn(section), ...ownIn(section)];
+  const measured = ownIn("measured");
   const ranks = new Map(measured.map((row) => [row.key, worstRank(row)]));
   return [
+    ...joinedIn("measured"),
     ...measured.sort((a, b) => (ranks.get(a.key) ?? 0) - (ranks.get(b.key) ?? 0)),
     ...rules("zero"),
+    ...joins.filter((each) => each.section === "suite").map((each) => joinedRow(document, each)),
     ...suiteRows(document, suites),
     ...rules("written"),
   ];

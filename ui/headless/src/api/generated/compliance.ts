@@ -221,6 +221,30 @@ export const ImposedSetSchema = z.object({
   root: z.string(),
 });
 
+/** How a joined row joined. */
+export const JoinedBySchema = z.enum(["one_row", "written"]);
+
+/** A joined row's cell in one repository. */
+export const JoinedCellSchema = z.object({
+  deciding: z.array(z.string()),
+  reaching: z.array(z.string()),
+  repository: z.string(),
+  state: CellStateSchema,
+});
+
+/** Which part of the matrix a row sits in. */
+export const SectionSchema = z.enum(["measured", "zero", "suite", "written"]);
+
+/** One row of the matrix that stands for several rules. */
+export const JoinedRowSchema = z.object({
+  by: JoinedBySchema,
+  cells: z.array(JoinedCellSchema),
+  group: z.string(),
+  members: z.array(z.string()),
+  section: SectionSchema,
+  title: z.string(),
+});
+
 /** How many repositories' reports read each state. */
 export const ReportCountsSchema = z.object({
   current: z.number().int().nonnegative(),
@@ -320,9 +344,6 @@ export const OwedBySchema = z.object({
   url: z.string().nullable(),
 });
 
-/** Which part of the matrix a row sits in. */
-export const SectionSchema = z.enum(["measured", "zero", "suite", "written"]);
-
 /** Where a rule comes from. Board's schema allows only these two values,
  * so a report with another is invalid at that rule's `source`. */
 export const RuleSourceSchema = z.enum(["imposed", "repository"]);
@@ -369,6 +390,7 @@ export const ComplianceDocumentSchema = z.object({
   counts: StateCountsSchema,
   groups: z.array(GroupSchema),
   imposed: ImposedSetSchema,
+  joined: z.array(JoinedRowSchema).optional(),
   next_build_at: z.string().nullable(),
   reports: ReportCountsSchema,
   repositories: z.array(RepositoryColumnSchema),

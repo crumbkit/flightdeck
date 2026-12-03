@@ -82,7 +82,7 @@ function remaining(facts: RuleFacts): number | null {
 }
 
 /** Returns a suite run's caption: its age, or "today", and its commits since, such as "2 d · +6". */
-function runCaption(run: SuiteRun | null, ageS: number | null): string {
+export function runCaption(run: SuiteRun | null, ageS: number | null): string {
   if (run === null) return "no run";
   let age = "no time";
   if (ageS !== null) age = underADay(ageS) ? "today" : ageWord(ageS);

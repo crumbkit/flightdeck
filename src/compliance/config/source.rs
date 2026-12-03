@@ -8,7 +8,7 @@ use crumbkit_process::Cancel;
 use serde::Deserialize;
 
 use super::super::{BOARD_CONFIG_PREFIX, ComplianceError};
-use super::{Config, Origin, ProblemKind};
+use super::{Config, ConfigProblem, Origin, ProblemKind};
 use crate::spawn::{self, BoardAt, BoardLimits, BoardPath, BoardQuery, Exit, Program, Stdout};
 
 /// Where the config comes from: a file, or a record in the board.
@@ -109,21 +109,27 @@ pub(in crate::compliance) fn read_config(
     } else {
         Origin::File
     };
-    let config = Config::parse_from(&text, origin).map_err(|problem| match problem.kind {
-        ProblemKind::Invalid => ComplianceError::ConfigInvalid {
-            line: problem.line,
-            message: problem.message,
-        },
-        ProblemKind::TrialOutsideRoot => ComplianceError::TrialOutsideRoot {
-            line: problem.line,
-            message: problem.message,
-        },
-    })?;
+    let config = Config::parse_from(&text, origin).map_err(problem_error)?;
     Ok(Loaded {
         config,
         base,
         record,
     })
+}
+
+/// Returns the failure of a config's `problem`.
+pub(in crate::compliance) fn problem_error(problem: ConfigProblem) -> ComplianceError {
+    let ConfigProblem {
+        kind,
+        line,
+        message,
+    } = problem;
+    match kind {
+        ProblemKind::Invalid => ComplianceError::ConfigInvalid { line, message },
+        ProblemKind::TrialOutsideRoot => ComplianceError::TrialOutsideRoot { line, message },
+        ProblemKind::GroupUnknown => ComplianceError::GroupUnknown { line, message },
+        ProblemKind::GroupOverlap => ComplianceError::GroupOverlap { line, message },
+    }
 }
 
 /// What `board get --json` prints: each record's text, and each failure.

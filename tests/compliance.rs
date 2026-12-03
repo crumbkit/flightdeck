@@ -686,3 +686,189 @@ fn rules_commit_marks_a_report_of_another_commit_behind_and_refuses_a_value_that
     let output = build(&["--rules-commit", "main"]);
     assert_exit(&output, 2);
 }
+
+/// Runs `flightdeck compliance build --json --out <dir>/site` over the
+/// fixture reports with the fixture config and `matrix` after it, and returns
+/// the output, the site directory and the line of the config that holds
+/// `marker`.
+fn build_with_matrix(matrix: &str, marker: &str) -> (Output, tempfile::TempDir, usize) {
+    build_with_matrix_from(matrix, marker, &reports())
+}
+
+/// Builds as [`build_with_matrix`] does, reading the reports in `reports`.
+fn build_with_matrix_from(
+    matrix: &str,
+    marker: &str,
+    reports: &Path,
+) -> (Output, tempfile::TempDir, usize) {
+    let dir = tempfile::tempdir().unwrap();
+    let text = format!("{}\n{matrix}", std::fs::read_to_string(config()).unwrap());
+    let line = text
+        .lines()
+        .position(|line| line.starts_with(marker))
+        .map_or(0, |at| at + 1);
+    let path = dir.path().join("compliance.toml");
+    std::fs::write(&path, text).unwrap();
+    let out = dir.path().join("site");
+    std::fs::create_dir(&out).unwrap();
+    // A copy of the fixture reports differs only in the reports a test
+    // breaks, so the time comes from the fixture's own owner/app report.
+    let at = built_at_of(&crate::reports());
+    let output = flightdeck(&[
+        "compliance",
+        "build",
+        "--config",
+        path.to_str().unwrap(),
+        "--reports",
+        reports.to_str().unwrap(),
+        "--built-at",
+        &at,
+        "--out",
+        out.to_str().unwrap(),
+        "--json",
+    ]);
+    (output, dir, line)
+}
+
+/// The files the build wrote into the site directory of `dir`.
+fn site_files(dir: &tempfile::TempDir) -> usize {
+    std::fs::read_dir(dir.path().join("site")).unwrap().count()
+}
+
+#[test]
+fn a_config_without_matrix_builds_todays_golden_document() {
+    let output = build(&["--json"]);
+    assert_exit(&output, 0);
+    let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(document["data"].get("joined").is_none(), "{document}");
+    golden("tests/fixtures/compliance/compliance.json", &output.stdout);
+}
+
+#[test]
+fn an_unknown_one_row_group_exits_1_and_writes_nothing() {
+    let (output, dir, line) = build_with_matrix(
+        "[matrix]\none_row = [\"/rules/groups/toolchain\"]\n",
+        "one_row",
+    );
+    assert_exit(&output, 1);
+    let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(failure["code"], "flightdeck::compliance::group_unknown");
+    assert_eq!(failure["fields"]["line"], line, "{failure}");
+    assert!(
+        failure["message"]
+            .as_str()
+            .unwrap()
+            .contains("[matrix] one_row names /rules/groups/toolchain, which no report carries"),
+        "{failure}"
+    );
+    assert_eq!(site_files(&dir), 0, "nothing was written");
+}
+
+#[test]
+fn an_unknown_one_row_group_builds_when_a_report_cannot_be_read() {
+    // A report the build cannot read, such as a rules/report/v1 report or
+    // one that is not JSON, may carry the group, so the build writes the
+    // page and names that report.
+    let unreadable: [fn(&str) -> String; 2] = [
+        |text| text.replacen("rules/report/v3", "rules/report/v1", 1),
+        |_| "this is not JSON".to_owned(),
+    ];
+    for rewrite in unreadable {
+        let copied = tempfile::tempdir().unwrap();
+        let owner = copied.path().join("owner");
+        std::fs::create_dir(&owner).unwrap();
+        for entry in std::fs::read_dir(reports().join("owner")).unwrap() {
+            let path = entry.unwrap().path();
+            let text = std::fs::read_to_string(&path).unwrap();
+            let text = if path.ends_with("app.json") {
+                rewrite(&text)
+            } else {
+                text
+            };
+            std::fs::write(owner.join(path.file_name().unwrap()), text).unwrap();
+        }
+        let (output, dir, _) = build_with_matrix_from(
+            "[matrix]\none_row = [\"/rules/groups/toolchain\"]\n",
+            "one_row",
+            copied.path(),
+        );
+        assert_exit(&output, 0);
+        let written = json_file(&dir.path().join("site/compliance.json"));
+        let app = written["data"]["repositories"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|column| column["name"] == "owner/app")
+            .unwrap()
+            .clone();
+        assert_eq!(app["report"], "invalid_report", "{app}");
+    }
+}
+
+#[test]
+fn a_known_group_builds() {
+    let (output, dir, _) =
+        build_with_matrix("[matrix]\none_row = [\"/rules/groups/rust\"]\n", "one_row");
+    assert_exit(&output, 0);
+    let written = json_file(&dir.path().join("site/compliance.json"));
+    let joined = &written["data"]["joined"];
+    assert_eq!(joined[0]["group"], "/rules/groups/rust", "{joined}");
+    assert_eq!(joined[0]["by"], "one_row");
+    assert_valid(
+        &json_file(&here("tests/golden/schemas/flightdeck-compliance-v1.json")),
+        &written,
+    );
+}
+
+#[test]
+fn a_rule_in_two_one_row_groups_exits_1() {
+    let (output, dir, line) = build_with_matrix(
+        "[matrix]\none_row = [\"/rules/groups/rust\", \"/rules/groups/server\"]\n",
+        "one_row",
+    );
+    assert_exit(&output, 1);
+    let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(failure["code"], "flightdeck::compliance::group_overlap");
+    assert_eq!(failure["fields"]["line"], line, "{failure}");
+    assert!(
+        failure["message"].as_str().unwrap().contains(
+            "/rules/rust/server is in two one_row groups, /rules/groups/rust and /rules/groups/server"
+        ),
+        "{failure}"
+    );
+    assert_eq!(site_files(&dir), 0, "nothing was written");
+}
+
+#[test]
+fn an_unknown_written_word_exits_1_with_config_invalid_naming_the_field() {
+    let (output, dir, line) = build_with_matrix("[matrix]\nwritten = \"per-team\"\n", "written");
+    assert_exit(&output, 1);
+    let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(failure["code"], "flightdeck::compliance::config_invalid");
+    assert_eq!(failure["fields"]["line"], line, "{failure}");
+    assert!(
+        failure["message"]
+            .as_str()
+            .unwrap()
+            .contains("[matrix] written"),
+        "{failure}"
+    );
+    assert_eq!(site_files(&dir), 0, "nothing was written");
+}
+
+#[test]
+fn the_per_group_written_word_builds_a_written_row_per_group() {
+    let (output, dir, _) = build_with_matrix("[matrix]\nwritten = \"per-group\"\n", "written");
+    assert_exit(&output, 0);
+    let written = json_file(&dir.path().join("site/compliance.json"));
+    let by: Vec<&Value> = written["data"]["joined"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| &row["by"])
+        .collect();
+    assert!(
+        !by.is_empty() && by.iter().all(|by| *by == "written"),
+        "{by:?}"
+    );
+}
