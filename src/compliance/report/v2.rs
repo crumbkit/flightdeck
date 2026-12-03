@@ -16,7 +16,7 @@
 use serde::Deserialize;
 
 use super::facts::{CountsRead, FileOver, OmittedRead, Pin, RuleResult, ZeroRead};
-use super::{GroupRow, OwedBy, Report, RuleRow, RuleSource, Target, Version};
+use super::{GroupRow, OwedBy, Report, RuleRow, RuleSource, SuiteRow, Target, Version};
 
 /// One rule that reaches a repository, as a v2 report holds it. v2's
 /// schema requires every field, null or not, so each `Option` is read with
@@ -100,7 +100,14 @@ pub(super) fn into_v3(report: Report<RuleRowV2, GroupRowV2>) -> Report {
         imposed: report.imposed,
         rules: report.rules.into_iter().map(rule).collect(),
         groups: report.groups.into_iter().map(group).collect(),
-        suites: report.suites,
+        suites: report
+            .suites
+            .into_iter()
+            .map(|suite| SuiteRow {
+                groups: Vec::new(),
+                ..suite
+            })
+            .collect(),
         drift: report.drift,
         refused: report.refused,
     }
@@ -188,5 +195,6 @@ fn group(row: GroupRowV2) -> GroupRow {
             unmeasured: counts.unmeasured,
             unreadable: counts.unreadable,
         },
+        suites: None,
     }
 }

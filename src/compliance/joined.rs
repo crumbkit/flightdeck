@@ -7,15 +7,18 @@
 //! that reach the repository and the members that decide the state, so the
 //! page can show each repository's own values from `rows`.
 //!
-//! Members are the imposed rows whose `groups` name the group, as for a
-//! group's roll-up ([`super::groups`]): a repository's own rules and the
-//! trial rows are left out, and each keeps its row of its own. A rule in a
-//! `one_row` group draws only in that group's row, so it is never also in a
-//! written group's row. A written rule in two groups that are not `one_row`
-//! draws in both groups' rows.
+//! Members are the imposed rows and the suite rows whose `groups` name the
+//! group, as for a group's roll-up ([`super::groups`]): a repository's own
+//! rules and the trial rows are left out, and each keeps its row of its
+//! own. A rule or suite in a `one_row` group draws only in that group's
+//! row, so a rule is never also in a written group's row, and the pages
+//! draw no row of its own for the suite. A written rule in two groups that
+//! are not `one_row` draws in both groups' rows; a written group's row
+//! holds no suite.
 //!
 //! [`check`] refuses a config whose `one_row` names a group that no report
-//! carries, or two groups that share a rule, before anything is built.
+//! carries, or two groups that share a rule or a suite, before anything is
+//! built.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -42,7 +45,7 @@ pub struct JoinedRow {
     /// The matrix section the row draws in: its first member's section, in
     /// the order measured, zero, suite, written.
     pub section: Section,
-    /// The ids of the rules the row stands for, by path.
+    /// The ids of the rules and suites the row stands for, by path.
     pub members: Vec<String>,
     /// The row's cell in each repository, in the order of the document's
     /// `repositories`.
@@ -85,7 +88,7 @@ pub struct JoinedCell {
 /// no report carries a group `one_row` names and every report that was sent
 /// could be read, and a
 /// [`ProblemKind::GroupOverlap`] problem at the second group's line when an
-/// imposed rule is in two of them.
+/// imposed rule or a suite is in two of them.
 pub(crate) fn check(
     matrix: &Matrix,
     reports: &[&Report],
@@ -106,6 +109,13 @@ pub(crate) fn check(
                 .or_default()
                 .extend(rule.groups.iter().map(String::as_str));
         }
+        for suite in &report.suites {
+            carried.extend(suite.groups.iter().map(String::as_str));
+            groups_of
+                .entry(suite.id.as_str())
+                .or_default()
+                .extend(suite.groups.iter().map(String::as_str));
+        }
     }
     for one in &matrix.one_row {
         if !unreadable && !carried.contains(one.group.as_str()) {
@@ -119,7 +129,7 @@ pub(crate) fn check(
             });
         }
     }
-    for (rule, groups) in &groups_of {
+    for (member, groups) in &groups_of {
         let mut named = matrix
             .one_row
             .iter()
@@ -129,7 +139,7 @@ pub(crate) fn check(
                 kind: ProblemKind::GroupOverlap,
                 line: Some(second.line),
                 message: format!(
-                    "{rule} is in two one_row groups, {} and {}",
+                    "{member} is in two one_row groups, {} and {}",
                     first.group, second.group
                 ),
             });
@@ -150,7 +160,9 @@ pub(crate) fn join(
 ) -> Vec<JoinedRow> {
     let counted: Vec<&Row> = rows
         .iter()
-        .filter(|row| row.source == Some(RuleSource::Imposed) && !row.trial)
+        .filter(|row| {
+            (row.source == Some(RuleSource::Imposed) || row.section == Section::Suite) && !row.trial
+        })
         .collect();
     let members_of = |group: &str| -> Vec<&Row> {
         counted

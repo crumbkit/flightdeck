@@ -436,3 +436,19 @@ fn a_superseded_v3_report_leaves_a_rule_a_v2_report_lists_as_written_with_the_wr
     assert_eq!(pattern.section, Section::Written);
     assert_eq!(cell(pattern, "owner/app").state, CellState::Written);
 }
+
+#[test]
+fn a_v2_reports_suites_join_no_group_and_its_groups_count_no_suite() {
+    let mut app = value(APP_V2);
+    app["suites"][0]["groups"] = json!(["/rules/groups/rust"]);
+    app["groups"][0]["suites"] = json!({"pass": 1, "fail": 0, "no_run": 0});
+    let document = built(
+        [read(&app), missing(), missing(), missing()],
+        &after(&[APP_V2]),
+    );
+    let suite = row(&document, "/suites/app-rust-standard", None);
+    assert!(suite.groups.is_empty(), "{:?}", suite.groups);
+    let rust = group(&document, "/rules/groups/rust");
+    assert!(rust.members.iter().all(|id| id.starts_with("/rules/")));
+    assert_eq!(rust.cells[0].suites, None);
+}

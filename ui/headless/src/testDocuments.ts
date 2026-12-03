@@ -359,9 +359,10 @@ interface JoinAs {
 
 /**
  * Returns `document`, the fixture by default, with a joined row for each of
- * `groups`, as the build writes `joined`: the counted imposed rows the group
- * holds, written rows alone for a written group, and each cell's worst state,
- * the members that reach it and the members that decide it.
+ * `groups`, as the build writes `joined`: the counted imposed rows and the
+ * suite rows the group holds, written rows alone for a written group, and
+ * each cell's worst state, the members that reach it and the members that
+ * decide it.
  */
 export function withJoined(
   groups: readonly JoinAs[],
@@ -372,8 +373,7 @@ export function withJoined(
     const members = document.rows
       .filter(
         (row) =>
-          row.source === "imposed" &&
-          row.trial !== true &&
+          ((row.source === "imposed" && row.trial !== true) || row.section === "suite") &&
           row.groups.includes(group) &&
           (by === "one_row" || row.section === "written"),
       )

@@ -4,7 +4,8 @@
 //! repository's extra rules, the imposed rules it holds with other fields,
 //! and the imposed rules that reach none of its files. The build copies
 //! those and adds the two facts that need the config: whether the report
-//! read another set, and whether it read an older commit of the set.
+//! read another set, and whether it read a different commit of the set
+//! from the one the build chose.
 //! Drift sits beside a repository's cells and never changes their state.
 
 use schemars::JsonSchema;
@@ -29,15 +30,18 @@ pub struct Drift {
     /// is not the config's `imposed.from`, or its `imposed.root` is not
     /// the config's `imposed.root`.
     pub other_set: bool,
-    /// Whether the report read an older commit of the set: its
-    /// `board.rules_commit` is not the commit `--rules-commit` names. Null
-    /// when the build was given no `--rules-commit`.
+    /// Whether the report read a different commit of the set from the one
+    /// the build chose: its `board.rules_commit` is not the document's
+    /// `imposed.commit`, which `--rules-commit` or the newest report on the
+    /// set names. Without `--rules-commit` the chosen commit is the newest
+    /// report's, so a report that reads true need not have read an older
+    /// commit. Null when the document names no commit.
     pub behind: Option<bool>,
 }
 
 impl Drift {
     /// Returns the drift of `report` from `imposed`, whose current commit
-    /// is `rules_commit` when the build was told it.
+    /// is `rules_commit` when the build has one.
     pub(crate) fn of(report: &Report, imposed: &Imposed, rules_commit: Option<&str>) -> Self {
         let other_set = report.board.rules_from.as_deref() != Some(imposed.from.as_str())
             || report.imposed.root != imposed.root;

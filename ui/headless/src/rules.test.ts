@@ -403,3 +403,24 @@ describe("rulesView's captions from a rules/report/v3 report (artboard 52)", () 
     expect(captionOf(withRow(owed, { owed_by: null }), owed)).toBe("owed by a landed change");
   });
 });
+
+describe("rulesView's drift notes (artboard 75)", () => {
+  it("notes each report that reads an older commit of the imposed set", () => {
+    const document = fixtureDocument();
+    const behind = {
+      ...document,
+      repositories: document.repositories.map((column, index) =>
+        index === 1 && column.drift !== null
+          ? { ...column, drift: { ...column.drift, behind: true } }
+          : column,
+      ),
+    };
+    expect(rulesView(behind, rulesAddress.parse("")).commitNotes).toEqual([
+      "owner/api drifts in another rule: it reads an older commit of the imposed set. It keeps this one as the set says.",
+    ]);
+  });
+
+  it("notes none when every report reads the imposed commit", () => {
+    expect(rulesView(fixtureDocument(), rulesAddress.parse("")).commitNotes).toEqual([]);
+  });
+});

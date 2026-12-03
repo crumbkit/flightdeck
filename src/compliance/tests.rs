@@ -13,7 +13,9 @@ use super::fetch::record::{self as fetch_record, BoardFetchRecord, FetchRecord, 
 use super::report::{self, OwedBy, Pin, Report, RuleResult, RuleSource, Target, Unread};
 use super::state::{self, CellState};
 
+mod imposed;
 mod joined;
+mod suites;
 mod trial;
 mod v2;
 mod v3;

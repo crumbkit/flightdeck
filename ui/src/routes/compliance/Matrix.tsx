@@ -159,7 +159,9 @@ function MatrixLine({
       <RowName row={row} panel={panel !== null} />
       {panel !== null ? null : (
         <td className="cs-kind">
-          {suite ? (
+          {/* A suite's checker is its pattern, set in mono; a group's
+              "suite, written" is words, in the column's plain face. */}
+          {suite && row.joined === null ? (
             <span className="cs-mono" style={{ fontSize: 12 }}>
               {row.checker}
             </span>

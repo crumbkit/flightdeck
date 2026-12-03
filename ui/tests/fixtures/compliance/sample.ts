@@ -145,6 +145,7 @@ function trialSampleDocument(older: string | null = null): ComplianceDocument {
           repository: column.name,
           state: "absent" as const,
           counts: null,
+          suites: null,
         })),
       },
     ],

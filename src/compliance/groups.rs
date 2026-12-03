@@ -3,7 +3,10 @@
 //!
 //! A group's members are the imposed rows whose `groups` name it, which
 //! the build has merged from every report's rules, so a rule such as
-//! `rust-server` counts in both `rust` and `server`. A repository's own
+//! `rust-server` counts in both `rust` and `server`, and the suite rows
+//! whose `groups` name it, from each v3 report's `suites[].groups`. A
+//! failing suite run turns its group failing, and a suite with no run turns
+//! it stale. A repository's own
 //! rules are left out, even its copy of an imposed rule, which Board never
 //! measures: drift sits beside a state and never changes one. The build
 //! recomputes each roll-up from the cells, worst first, because a
@@ -20,8 +23,8 @@ use std::collections::BTreeMap;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use super::document::{Row, StateCounts};
-use super::report::{Report, ResultCounts, RuleSource};
+use super::document::{Row, Section, StateCounts};
+use super::report::{Report, ResultCounts, RuleSource, SuiteCounts};
 use super::state::{self, CellState};
 
 /// One group of rules and its roll-up in each repository.
@@ -31,7 +34,7 @@ pub struct Group {
     pub id: String,
     /// The group's name for people, or its path when no report names it.
     pub title: String,
-    /// The ids of the imposed rules in the group, by path.
+    /// The ids of the imposed rules and the suites in the group, by path.
     pub members: Vec<String>,
     /// The group's roll-up in each repository, in the order of the
     /// document's `repositories`.
@@ -51,6 +54,10 @@ pub struct GroupCell {
     /// repository's report counted them; null when the report holds no
     /// such group.
     pub counts: Option<ResultCounts>,
+    /// How many of the group's member suites passed, failed and had no run,
+    /// as the repository's report counted them; null when the report holds
+    /// no such group or is a v2 report.
+    pub suites: Option<SuiteCounts>,
     /// How many of the group's trial members' cells in this repository read
     /// each state; absent when no member of the group is in trial.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -66,8 +73,9 @@ pub(crate) fn roll_up(
     rows: &[Row],
 ) -> Vec<Group> {
     let mut titles: BTreeMap<&str, &str> = BTreeMap::new();
-    // Each group's imposed rows by path. Rows are keyed by path and
-    // source, so a path has one imposed row.
+    // Each group's imposed rows and suite rows by path. Rows are keyed by
+    // path and source, so a path has one imposed row, and a suite's path
+    // is never a rule's.
     let mut members: BTreeMap<&str, BTreeMap<&str, &Row>> = BTreeMap::new();
     for report in reports.iter().flatten() {
         for group in &report.groups {
@@ -77,7 +85,7 @@ pub(crate) fn roll_up(
     }
     for row in rows
         .iter()
-        .filter(|row| row.source == Some(RuleSource::Imposed))
+        .filter(|row| row.source == Some(RuleSource::Imposed) || row.section == Section::Suite)
     {
         for group in &row.groups {
             members.entry(group).or_default().insert(&row.id, row);
@@ -107,17 +115,14 @@ pub(crate) fn roll_up(
                         }
                         counts
                     });
+                    let row =
+                        report.and_then(|report| report.groups.iter().find(|group| group.id == id));
                     GroupCell {
                         repository: repository.clone(),
                         state: state::worst(states),
                         trial_counts,
-                        counts: report.and_then(|report| {
-                            report
-                                .groups
-                                .iter()
-                                .find(|group| group.id == id)
-                                .map(|group| group.counts.into())
-                        }),
+                        counts: row.map(|group| group.counts.into()),
+                        suites: row.and_then(|group| group.suites),
                     }
                 })
                 .collect();

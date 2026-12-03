@@ -7,7 +7,7 @@
 import { boardTag } from "@crumbkit/flightdeck-headless/board";
 import type { RepositoryColumn } from "@crumbkit/flightdeck-headless/document";
 import type { RuleEntry } from "@crumbkit/flightdeck-headless/rules";
-import { shortCommit } from "@crumbkit/flightdeck-headless/words";
+import { commitSource, shortCommit } from "@crumbkit/flightdeck-headless/words";
 import {
   CHECKER_CHIPS,
   KIND_CHIPS,
@@ -128,12 +128,18 @@ export function RulesPage({ document, search, navigate }: PageProps) {
               <>
                 {" "}
                 at <span className="cs-mono">{shortCommit(imposed.commit)}</span>
+                {commitSource(imposed)}
               </>
             )}
             . Each repository's own main run publishes its report, and this page shows the newest
             one at the snapshot.
           </span>
         </div>
+        {view.commitNotes.map((note) => (
+          <div className="cs-row" key={note}>
+            <span className="cs-cap">{note}</span>
+          </div>
+        ))}
       </div>
 
       <div className="cs-tiles">

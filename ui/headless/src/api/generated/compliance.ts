@@ -166,6 +166,9 @@ export const CellSchema = z.object({
   state: CellStateSchema,
 });
 
+/** Where the imposed set's commit came from. */
+export const CommitFromSchema = z.enum(["flag", "newest_report"]);
+
 /** How many cells read each state. */
 export const StateCountsSchema = z.object({
   absent: z.number().int().nonnegative(),
@@ -196,11 +199,20 @@ export const ResultCountsSchema = z.object({
   zero: z.number().int().nonnegative(),
 });
 
+/** How many of a group's member suites had each outcome in their newest
+ * qualifying run, as a report counts them. A group cell copies it as it is. */
+export const SuiteCountsSchema = z.object({
+  fail: z.number().int().nonnegative(),
+  no_run: z.number().int().nonnegative(),
+  pass: z.number().int().nonnegative(),
+});
+
 /** One group's roll-up in one repository. */
 export const GroupCellSchema = z.object({
   counts: ResultCountsSchema.nullable(),
   repository: z.string(),
   state: CellStateSchema,
+  suites: SuiteCountsSchema.nullable(),
   trial_counts: StateCountsSchema.nullable().optional(),
 });
 
@@ -216,6 +228,7 @@ export const GroupSchema = z.object({
 export const ImposedSetSchema = z.object({
   branch: z.string().nullable().optional(),
   commit: z.string().nullable(),
+  commit_from: CommitFromSchema.nullable(),
   from: z.string(),
   name: z.string(),
   root: z.string(),

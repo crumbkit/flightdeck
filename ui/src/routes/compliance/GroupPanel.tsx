@@ -1,11 +1,18 @@
 // The panel a joined row's cell opens beside the matrix (artboard 71): each
 // member rule that reaches the repository, failing first, with its
 // requirement in full, its state and its value, then the members that do
-// not reach it. Another cell replaces its content, and the matrix stays
-// usable.
-import { CELL_STATES_WORST_FIRST, type Cell } from "@crumbkit/flightdeck-headless/document";
-import { memberDetail } from "@crumbkit/flightdeck-headless/joined";
+// not reach it. A member suite shows its title and the sentence the Failing
+// or Stale list gives it, and another repository's suite is no member that
+// fails to reach this one (artboard 77). Another cell replaces its content,
+// and the matrix stays usable.
+import {
+  CELL_STATES_WORST_FIRST,
+  type Cell,
+  type ComplianceDocument,
+} from "@crumbkit/flightdeck-headless/document";
+import { memberDetail, notReaching } from "@crumbkit/flightdeck-headless/joined";
 import type { MatrixRow } from "@crumbkit/flightdeck-headless/matrix";
+import { suiteTitle } from "@crumbkit/flightdeck-headless/repository";
 import { cellWord, requirementPhrase, shortName } from "@crumbkit/flightdeck-headless/words";
 import { PhraseText, repositoryHash, StateChip } from "./parts.tsx";
 
@@ -41,13 +48,28 @@ function summaryLine(
   return `${deciding} of ${reaching} members that reach ${short} ${decides(state, deciding)}`;
 }
 
+/** A member's words in the panel: a suite's title, or a rule's requirement in full, or its path when it has none. */
+function MemberName({
+  member,
+  repository,
+}: {
+  readonly member: MatrixRow["rows"][number];
+  readonly repository: string;
+}) {
+  if (member.section === "suite") return <>{suiteTitle(member.id, repository)}</>;
+  if (member.requirement === null) return <>{member.id}</>;
+  return <PhraseText phrase={requirementPhrase(member.requirement)} />;
+}
+
 /** The panel of `row`'s cell in `repository`, the column at `index`. */
 export function GroupPanel({
+  document,
   row,
   index,
   repository,
   onClose,
 }: {
+  readonly document: ComplianceDocument;
   readonly row: MatrixRow;
   readonly index: number;
   readonly repository: string;
@@ -68,7 +90,7 @@ export function GroupPanel({
     .sort(
       (a, b) => rank(a.own.state) - rank(b.own.state) || a.member.id.localeCompare(b.member.id),
     );
-  const away = joined.members.filter((id) => !cell.reaching.includes(id));
+  const away = notReaching(document, joined, index);
   const written = cell.state === "written";
   const summary = summaryLine(written, reaching.length, cell.deciding.length, short, cell.state);
   return (
@@ -98,11 +120,7 @@ export function GroupPanel({
               </div>
               <p>
                 {owed ? <span className="cs-owed">owed </span> : null}
-                {member.requirement === null ? (
-                  member.id
-                ) : (
-                  <PhraseText phrase={requirementPhrase(member.requirement)} />
-                )}
+                <MemberName member={member} repository={repository} />
               </p>
               {value === null ? null : (
                 <span className={own.state === "failing" ? "cs-val cs-bad" : "cs-val"}>

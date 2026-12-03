@@ -14,6 +14,10 @@
 //! unknown and never fails the report. Two lists come from Board's contains
 //! checker, a rule's `lacking` and the `lacking` counts, which a Board on
 //! main before that checker leaves out; they read as empty and 0.
+//!
+//! A suite's `groups` and a group's `suites` make the suite a member of
+//! each group it names. A v2 report carries both too, and the v2 reader
+//! drops them, so its suites join no group, as Flightdeck 0.6 read them.
 
 pub(crate) mod facts;
 mod v2;
@@ -299,6 +303,22 @@ pub(crate) struct GroupRow {
     pub(crate) title: String,
     /// How many of the group's members found each result.
     pub(crate) counts: CountsRead,
+    /// How many of the group's member suites had each outcome in their
+    /// newest qualifying run; `None` for a v2 report, whose suites join no
+    /// group.
+    pub(crate) suites: Option<SuiteCounts>,
+}
+
+/// How many of a group's member suites had each outcome in their newest
+/// qualifying run, as a report counts them. A group cell copies it as it is.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+pub struct SuiteCounts {
+    /// Suites whose newest run passed.
+    pub pass: u64,
+    /// Suites whose newest run failed.
+    pub fail: u64,
+    /// Suites with no qualifying run, or whose `runs.latest` refused.
+    pub no_run: u64,
 }
 
 /// One compliance suite that names the repository.
@@ -312,6 +332,10 @@ pub(crate) struct SuiteRow {
     pub(crate) run: Option<SuiteRun>,
     /// Why `runs.latest` refused, or null.
     pub(crate) code: Option<String>,
+    /// The paths of the groups whose member patterns match the suite, as
+    /// Board sorts them; empty for a v2 report's suite, which joins no
+    /// group.
+    pub(crate) groups: Vec<String>,
 }
 
 /// A suite's newest qualifying run. A cell copies it as it is.

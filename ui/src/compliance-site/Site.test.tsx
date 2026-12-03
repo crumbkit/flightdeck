@@ -8,7 +8,14 @@ import {
   withFailedBoardFetch,
   withJoined,
 } from "../../headless/src/testDocuments.ts";
-import { GROUPED_SET, groupedSampleJson, OTHERS } from "../../tests/fixtures/compliance/grouped.ts";
+import {
+  GROUPED_SET,
+  groupedSampleJson,
+  newestCommitSampleJson,
+  OTHERS,
+  panelSampleJson,
+  reviewsSampleJson,
+} from "../../tests/fixtures/compliance/grouped.ts";
 import {
   BOARD_COLUMN,
   boardJson,
@@ -1127,5 +1134,106 @@ describe("a grouped Compliance page with the board's own column", () => {
         (each) => each.includes("This board") || each.includes(BOARD_COLUMN),
       ),
     ).toEqual([]);
+  });
+});
+
+describe("the imposed commit's source (artboard 75)", () => {
+  /** The words after the commit that say the newest report named it. */
+  const NEWEST = "4be19a0, the rules commit of the newest report.";
+
+  it("says the newest report named the commit in the Compliance page's last line", async () => {
+    await drawAt("#/", newestCommitSampleJson());
+    expect(screen.getByText(/^Built against/)).toHaveTextContent(
+      `Built against crumbverse in owner/crumbverse-controls at ${NEWEST} The snapshot is one file`,
+    );
+  });
+
+  it("says the newest report named the commit under the Rules page's headline", async () => {
+    await drawAt("#/rules", newestCommitSampleJson());
+    expect(screen.getByText(/^Against crumbverse/)).toHaveTextContent(
+      `Against crumbverse in owner/crumbverse-controls at ${NEWEST} Each repository's own main run`,
+    );
+  });
+
+  it("notes under the Rules page's headline a report that reads an older commit", async () => {
+    await drawAt("#/rules", newestCommitSampleJson());
+    expect(screen.getByText(/^crumbkit\/starmap drifts in another rule/)).toHaveTextContent(
+      "crumbkit/starmap drifts in another rule: it reads an older commit of the imposed set. It keeps this one as the set says.",
+    );
+  });
+
+  it("notes no report under the Rules page's headline when each reads the imposed commit", async () => {
+    await drawAt("#/rules", groupedSampleJson());
+    expect(screen.queryByText(/drifts in another rule/)).toBeNull();
+  });
+
+  it("prints the line as before when the build was told the commit", async () => {
+    await drawAt("#/", groupedSampleJson());
+    expect(screen.getByText(/^Built against/)).toHaveTextContent(
+      "Built against crumbverse in owner/crumbverse-controls at 4be19a0. The snapshot is one file",
+    );
+  });
+});
+
+describe("a group with suites drawn as one row (artboards 76 and 77)", () => {
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  async function drawReviews(json: unknown = reviewsSampleJson()) {
+    window.localStorage.setItem(
+      `flightdeck.compliance.view.${GROUPED_SET}`,
+      JSON.stringify({ v: 1, removed: OTHERS.map((name) => `crumbkit/${name}`), hidden: [] }),
+    );
+    return drawAt("#/", json);
+  }
+
+  /** The matrix row whose name starts with `name`. */
+  function rowNamed(name: string) {
+    return present(
+      within(matrix())
+        .getAllByRole("row")
+        .find((row) => row.textContent?.startsWith(name)),
+    );
+  }
+
+  it("draws Tests and reviews among the suites, with each suite's age or no run, and no Review audit row", async () => {
+    await drawReviews();
+    expect(matrixRowNames().some((name) => name.startsWith("Review audit"))).toBe(false);
+    const tests = rowNamed("Tests and reviews");
+    expect(tests).toHaveTextContent("3 rules, 6 suites");
+    // The Checker cell sets its words in the column's plain face, as
+    // "version" and "written" are, and not as a suite's pattern.
+    const kind = present(tests.querySelector("td.cs-kind") ?? undefined);
+    expect(kind).toHaveTextContent("suite, written");
+    expect(kind.querySelector(".cs-mono")).toBeNull();
+    const cells = [...tests.querySelectorAll("td.cs-r")].map((cell) => cell.textContent);
+    expect(cells).toEqual([
+      "staleno run",
+      "staleno run",
+      "failing14 d",
+      "failing18 d",
+      "failing13 d",
+      "staleno run",
+      "2 written",
+    ]);
+  });
+
+  it("lists the failing review suite first in the group panel, with its title and the Failing list's sentence", async () => {
+    const user = userEvent.setup();
+    await drawReviews(panelSampleJson());
+    const tests = rowNamed("Tests and reviews");
+    await user.click(present(within(tests).getAllByRole("button")[3]));
+    const panel = screen.getByRole("region", { name: "Tests and reviews for crumbkit/deadband" });
+    expect(panel).toHaveTextContent("1 of 2 members that reach deadband fails");
+    const first = present([...panel.querySelectorAll(".cs-mem")][0]);
+    expect(first).toHaveTextContent("/suites/deadband-review");
+    expect(first).toHaveTextContent("Review audit");
+    expect(first).toHaveTextContent(
+      "The run at 5c02e7b, 18 days ago, failed 1 case: boundary-typing.",
+    );
+    expect(panel).toHaveTextContent(
+      "2 members do not reach crumbkit/deadband: board/record-paths, hangar/full-audit-before-release.",
+    );
   });
 });

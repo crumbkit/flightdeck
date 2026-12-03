@@ -880,6 +880,21 @@
         }
       ]
     },
+    "CommitFrom": {
+      "description": "Where the imposed set's commit came from.",
+      "oneOf": [
+        {
+          "description": "The build was told it with `--rules-commit`.",
+          "type": "string",
+          "const": "flag"
+        },
+        {
+          "description": "The newest readable report that read the config's imposed set, by\n`generated`, named it; a tie goes to the config's first repository.",
+          "type": "string",
+          "const": "newest_report"
+        }
+      ]
+    },
     "ComplianceDocument": {
       "description": "The compliance of every repository the config names, as the pages draw\nit.",
       "type": "object",
@@ -1033,7 +1048,7 @@
       "type": "object",
       "properties": {
         "behind": {
-          "description": "Whether the report read an older commit of the set: its\n`board.rules_commit` is not the commit `--rules-commit` names. Null\nwhen the build was given no `--rules-commit`.",
+          "description": "Whether the report read a different commit of the set from the one\nthe build chose: its `board.rules_commit` is not the document's\n`imposed.commit`, which `--rules-commit` or the newest report on the\nset names. Without `--rules-commit` the chosen commit is the newest\nreport's, so a report that reads true need not have read an older\ncommit. Null when the document names no commit.",
           "type": [
             "boolean",
             "null"
@@ -1200,7 +1215,7 @@
           "type": "string"
         },
         "members": {
-          "description": "The ids of the imposed rules in the group, by path.",
+          "description": "The ids of the imposed rules and the suites in the group, by path.",
           "type": "array",
           "items": {
             "type": "string"
@@ -1241,6 +1256,17 @@
           "description": "The worst state of the members' cells in this repository, leaving\nout the members in trial, or `absent` when no other member reaches\nit.",
           "$ref": "#/$defs/CellState"
         },
+        "suites": {
+          "description": "How many of the group's member suites passed, failed and had no run,\nas the repository's report counted them; null when the report holds\nno such group or is a v2 report.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SuiteCounts"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "trial_counts": {
           "description": "How many of the group's trial members' cells in this repository read\neach state; absent when no member of the group is in trial.",
           "anyOf": [
@@ -1256,7 +1282,8 @@
       "required": [
         "repository",
         "state",
-        "counts"
+        "counts",
+        "suites"
       ]
     },
     "ImposedSet": {
@@ -1271,10 +1298,21 @@
           ]
         },
         "commit": {
-          "description": "The set's current commit, from `--rules-commit`; null when the build\nwas not told it.",
+          "description": "The set's current commit: from `--rules-commit`, or else the\n`board.rules_commit` of the newest readable report on the set; null\nwhen the build was not told one and no such report names one.",
           "type": [
             "string",
             "null"
+          ]
+        },
+        "commit_from": {
+          "description": "Where `commit` came from: `flag` or `newest_report`; null when\n`commit` is null.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CommitFrom"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "from": {
@@ -1294,7 +1332,8 @@
         "name",
         "from",
         "root",
-        "commit"
+        "commit",
+        "commit_from"
       ]
     },
     "JoinedBy": {
@@ -1366,7 +1405,7 @@
           "type": "string"
         },
         "members": {
-          "description": "The ids of the rules the row stands for, by path.",
+          "description": "The ids of the rules and suites the row stands for, by path.",
           "type": "array",
           "items": {
             "type": "string"
@@ -2103,10 +2142,10 @@
           }
         },
         "checker": {
-          "description": "What a program checks, as the first report that holds the rule\ngives it, taking first the reports on the `--rules-commit` commit;\nnull for a suite or a rule without one."
+          "description": "What a program checks, as the first report that holds the rule\ngives it, taking first the reports on the imposed set's commit;\nnull for a suite or a rule without one."
         },
         "groups": {
-          "description": "The paths of the groups the rule is in, in any report.",
+          "description": "The paths of the groups the rule or suite is in, in any report; a\nv2 report's suite is in none.",
           "type": "array",
           "items": {
             "type": "string"
@@ -2159,7 +2198,7 @@
           ]
         },
         "requirement": {
-          "description": "What the files must do, from the first report that holds the rule,\ntaking first the reports on the `--rules-commit` commit; null for a\nsuite or a rule that cannot be read.",
+          "description": "What the files must do, from the first report that holds the rule,\ntaking first the reports on the imposed set's commit; null for a\nsuite or a rule that cannot be read.",
           "type": [
             "string",
             "null"
@@ -2587,6 +2626,35 @@
         "current",
         "written",
         "absent"
+      ]
+    },
+    "SuiteCounts": {
+      "description": "How many of a group's member suites had each outcome in their newest\nqualifying run, as a report counts them. A group cell copies it as it is.",
+      "type": "object",
+      "properties": {
+        "fail": {
+          "description": "Suites whose newest run failed.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "no_run": {
+          "description": "Suites with no qualifying run, or whose `runs.latest` refused.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "pass": {
+          "description": "Suites whose newest run passed.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "pass",
+        "fail",
+        "no_run"
       ]
     },
     "SuiteRun": {

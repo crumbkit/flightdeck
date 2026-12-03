@@ -157,7 +157,7 @@ function line(column: RepositoryColumn, { row, cell }: Reached): Line {
 }
 
 /** Returns a repository's suite's name, such as "Rust standard audit" for /suites/api-rust-standard. */
-function suiteTitle(path: string, repository: string): string {
+export function suiteTitle(path: string, repository: string): string {
   const name = shortName(path);
   const prefix = `${shortName(repository)}-`;
   return suiteName(name.startsWith(prefix) ? name.slice(prefix.length) : name);
