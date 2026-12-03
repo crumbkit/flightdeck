@@ -191,6 +191,12 @@ export interface RulesView {
     readonly rules: readonly RuleEntry[];
   };
   readonly reports: readonly ReportLine[];
+  /**
+   * One note for each report that reads another commit of the imposed set
+   * than the one the build chose, drawn under the headline as artboard 75
+   * draws it.
+   */
+  readonly commitNotes: readonly string[];
   /** How many repositories have a current report, for the phone's "Reports · 6 of 8 current". */
   readonly reportsCurrent: number;
   /** Every rule after the filters, sorted. */
@@ -563,6 +569,12 @@ export function rulesView(document: ComplianceDocument, address: RulesAddress): 
       rules: imposed,
     },
     reports,
+    commitNotes: document.repositories
+      .filter((column) => column.drift?.behind === true)
+      .map(
+        (column) =>
+          `${column.name} drifts in another rule: it reads an older commit of the imposed set. It keeps this one as the set says.`,
+      ),
     reportsCurrent: reports.filter((report) => report.report === "current").length,
     rules,
     total: entries.length,

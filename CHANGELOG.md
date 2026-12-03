@@ -24,6 +24,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   suite in two `one_row` groups fails the build with
   `flightdeck::compliance::group_overlap`. A v2 report's suites join no
   group.
+- A `flightdeck/compliance/v1` document written before these changes no
+  longer validates against the schema, because `imposed.commit_from` and
+  each group cell's `suites` are now required. Build the document again
+  with this release.
 
 - Every place that reads a commit id accepts the same ids: 40 or 64
   lowercase hexadecimal digits, so a SHA-256 commit works everywhere. A

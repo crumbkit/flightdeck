@@ -11,6 +11,7 @@ import {
   groupedSampleJson,
   newestCommitSampleJson,
   OTHERS,
+  panelSampleJson,
   reviewsSampleJson,
 } from "../fixtures/compliance/grouped";
 import { expectNoAccessibilityViolations, test } from "./checks";
@@ -23,6 +24,8 @@ const degraded = pageWith(degradedSampleJson());
 const reviews = pageWith(reviewsSampleJson());
 
 const newestCommit = pageWith(newestCommitSampleJson());
+
+const panelSample = pageWith(panelSampleJson());
 
 /** The stored view's key for the grouped sample's imposed set. */
 const VIEW_KEY = `flightdeck.compliance.view.${GROUPED_SET}`;
@@ -659,19 +662,30 @@ test("the last line and the Rules page's headline say the newest report named th
   const foot = await lineOf(page.locator(".fd > .card:first-child > .foot"));
   const told = await lineOf(page.locator(".fd > .card:first-child > .foot").nth(1));
   const against = await lineOf(page.locator(".fd > .card:nth-child(2) > .cap"));
+  const drifts = await lineOf(page.locator(".fd > .card:nth-child(3) > .cap"));
   await openGrouped(page, { path: newestCommit });
   expect(await lineOf(page.locator('div.cs-cap:has-text("Built against")'))).toEqual(foot);
   await page.goto(`${pathToFileURL(newestCommit).href}#/rules`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   expect(await lineOf(page.locator('span.cs-cap:has-text("Against crumbverse")'))).toEqual(against);
+  expect(await lineOf(page.locator('span.cs-cap:has-text("drifts in another rule")'))).toEqual(
+    drifts,
+  );
   await page.goto(`${pathToFileURL(grouped).href}#/`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   expect(await lineOf(page.locator('div.cs-cap:has-text("Built against")'))).toEqual(told);
+  await page.goto(`${pathToFileURL(grouped).href}#/rules`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByText(/drifts in another rule/)).toHaveCount(0);
 });
 
 test("a group with suites draws as one row among the suites, each cell with its suite's age, as artboard 76 does", async ({
   page,
 }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setContent(readFileSync(join(artboards, "group-with-suites.html.txt"), "utf8"));
+  // The Checker cell's words, in the column's plain face as "version" is.
+  const checker = await lineOf(page.locator('tr:has-text("Tests and reviews") > td.kind'));
   await matchesArtboard(
     page,
     "group-with-suites",
@@ -689,6 +703,7 @@ test("a group with suites draws as one row among the suites, each cell with its 
     .locator("tr")
     .filter({ hasText: /^Tests and reviews/ });
   await expect(tests.locator(".cs-ids")).toHaveText(/^3 rules, 6 suites · /);
+  expect(await lineOf(tests.locator("td.cs-kind"))).toEqual(checker);
   await expect(tests).toContainText("18 d");
   await expect(
     matrix(page)
@@ -700,8 +715,11 @@ test("a group with suites draws as one row among the suites, each cell with its 
 test("a group cell's panel lists a failing review suite with its sentence, as artboard 77 does", async ({
   page,
 }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setContent(readFileSync(join(artboards, "suite-in-panel.html.txt"), "utf8"));
+  const away = await lineOf(page.locator(".side > .card:last-child > .cap"));
   const open = async () => {
-    await openGrouped(page, { path: reviews });
+    await openGrouped(page, { path: panelSample });
     const tests = matrix(page)
       .locator("tr")
       .filter({ hasText: /^Tests and reviews/ });
@@ -726,6 +744,6 @@ test("a group cell's panel lists a failing review suite with its sentence, as ar
   await expect(panel.locator(".cs-mem").first()).toContainText("/suites/deadband-review");
   await expect(panel.locator(".cs-mem").first()).toContainText("Review audit");
   await expect(panel).toContainText("failed 1 case: boundary-typing.");
-  await expect(panel).toContainText("2 members do not reach crumbkit/deadband");
+  expect(await lineOf(panel.locator('.cs-cap:has-text("do not reach")'))).toEqual(away);
   await expectNoAccessibilityViolations(page);
 });

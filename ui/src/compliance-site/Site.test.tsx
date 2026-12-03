@@ -13,6 +13,7 @@ import {
   groupedSampleJson,
   newestCommitSampleJson,
   OTHERS,
+  panelSampleJson,
   reviewsSampleJson,
 } from "../../tests/fixtures/compliance/grouped.ts";
 import {
@@ -1154,6 +1155,18 @@ describe("the imposed commit's source (artboard 75)", () => {
     );
   });
 
+  it("notes under the Rules page's headline a report that reads an older commit", async () => {
+    await drawAt("#/rules", newestCommitSampleJson());
+    expect(screen.getByText(/^crumbkit\/starmap drifts in another rule/)).toHaveTextContent(
+      "crumbkit/starmap drifts in another rule: it reads an older commit of the imposed set. It keeps this one as the set says.",
+    );
+  });
+
+  it("notes no report under the Rules page's headline when each reads the imposed commit", async () => {
+    await drawAt("#/rules", groupedSampleJson());
+    expect(screen.queryByText(/drifts in another rule/)).toBeNull();
+  });
+
   it("prints the line as before when the build was told the commit", async () => {
     await drawAt("#/", groupedSampleJson());
     expect(screen.getByText(/^Built against/)).toHaveTextContent(
@@ -1167,12 +1180,12 @@ describe("a group with suites drawn as one row (artboards 76 and 77)", () => {
     window.localStorage.clear();
   });
 
-  async function drawReviews() {
+  async function drawReviews(json: unknown = reviewsSampleJson()) {
     window.localStorage.setItem(
       `flightdeck.compliance.view.${GROUPED_SET}`,
       JSON.stringify({ v: 1, removed: OTHERS.map((name) => `crumbkit/${name}`), hidden: [] }),
     );
-    return drawAt("#/", reviewsSampleJson());
+    return drawAt("#/", json);
   }
 
   /** The matrix row whose name starts with `name`. */
@@ -1189,6 +1202,11 @@ describe("a group with suites drawn as one row (artboards 76 and 77)", () => {
     expect(matrixRowNames().some((name) => name.startsWith("Review audit"))).toBe(false);
     const tests = rowNamed("Tests and reviews");
     expect(tests).toHaveTextContent("3 rules, 6 suites");
+    // The Checker cell sets its words in the column's plain face, as
+    // "version" and "written" are, and not as a suite's pattern.
+    const kind = present(tests.querySelector("td.cs-kind") ?? undefined);
+    expect(kind).toHaveTextContent("suite, written");
+    expect(kind.querySelector(".cs-mono")).toBeNull();
     const cells = [...tests.querySelectorAll("td.cs-r")].map((cell) => cell.textContent);
     expect(cells).toEqual([
       "staleno run",
@@ -1203,7 +1221,7 @@ describe("a group with suites drawn as one row (artboards 76 and 77)", () => {
 
   it("lists the failing review suite first in the group panel, with its title and the Failing list's sentence", async () => {
     const user = userEvent.setup();
-    await drawReviews();
+    await drawReviews(panelSampleJson());
     const tests = rowNamed("Tests and reviews");
     await user.click(present(within(tests).getAllByRole("button")[3]));
     const panel = screen.getByRole("region", { name: "Tests and reviews for crumbkit/deadband" });
@@ -1215,7 +1233,7 @@ describe("a group with suites drawn as one row (artboards 76 and 77)", () => {
       "The run at 5c02e7b, 18 days ago, failed 1 case: boundary-typing.",
     );
     expect(panel).toHaveTextContent(
-      "2 members do not reach crumbkit/deadband: standards/full-audit, standards/record-paths.",
+      "2 members do not reach crumbkit/deadband: board/record-paths, hangar/full-audit-before-release.",
     );
   });
 });

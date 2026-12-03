@@ -251,6 +251,9 @@ const WRITTEN_GROUPS: readonly {
   },
 ];
 
+/** Tests and reviews' members as artboard 77's group panel names them. */
+const PANEL_MEMBERS = ["tests-first", "board/record-paths", "hangar/full-audit-before-release"];
+
 /** The rules artboard 66 puts in trial, which fail in three tools. */
 const TRIAL = [
   "/rules/imposed/trial/docs-depth-cap",
@@ -277,11 +280,13 @@ function column(template: RepositoryColumn, name: string): RepositoryColumn {
  * Returns the grouped sample over `shortNames`, every one of them a crumbkit
  * repository. With `reviews`, the build of artboard 76: the group record
  * Tests and reviews also names the review suites, and the config draws it as
- * one row.
+ * one row. With `panel`, the members of artboard 77: its group panel names
+ * two of Tests and reviews' rules by their path in another repository's
+ * set, where artboard 76's ids line names them by their short ids.
  */
 export function groupedDocument(
   shortNames: readonly string[] = [...SHOWN, ...OTHERS],
-  { reviews = false }: { readonly reviews?: boolean } = {},
+  { reviews = false, panel = false }: { readonly reviews?: boolean; readonly panel?: boolean } = {},
 ): ComplianceDocument {
   const base = sampleDocument();
   const template = base.repositories[0];
@@ -406,23 +411,24 @@ export function groupedDocument(
       ),
     ),
     ...WRITTEN_GROUPS.flatMap((group) =>
-      group.members.map((member, at) =>
-        rule(
-          names,
-          {
-            id: `/rules/${member.includes("/") ? member : `standards/${member}`}`,
-            requirement: `The ${member.replaceAll("-", " ")} rule holds.`,
-            checker: null,
-            section: "written",
-            groups: [group.group],
-            kind: group.obligation === true ? "obligation" : "standing",
-          },
-          Object.fromEntries(
-            Object.entries(group.reach)
-              .filter(([, count]) => at < count)
-              .map(([tool]) => [tool, WRITTEN]),
+      (panel && group.group === TESTS_AND_REVIEWS ? PANEL_MEMBERS : group.members).map(
+        (member, at) =>
+          rule(
+            names,
+            {
+              id: `/rules/${member.includes("/") ? member : `standards/${member}`}`,
+              requirement: `The ${member.replaceAll("-", " ")} rule holds.`,
+              checker: null,
+              section: "written",
+              groups: [group.group],
+              kind: group.obligation === true ? "obligation" : "standing",
+            },
+            Object.fromEntries(
+              Object.entries(group.reach)
+                .filter(([, count]) => at < count)
+                .map(([tool]) => [tool, WRITTEN]),
+            ),
           ),
-        ),
       ),
     ),
     ...TRIAL.map((id) =>
@@ -495,6 +501,15 @@ export function reviewsSampleJson(): unknown {
     schema: sample.schema,
     failures: sample.failures,
     data: groupedDocument(undefined, { reviews: true }),
+  };
+}
+
+/** The grouped sample of artboard 77: artboard 76's, with the members its group panel names. */
+export function panelSampleJson(): unknown {
+  return {
+    schema: sample.schema,
+    failures: sample.failures,
+    data: groupedDocument(undefined, { reviews: true, panel: true }),
   };
 }
 

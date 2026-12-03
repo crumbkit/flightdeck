@@ -96,8 +96,9 @@
     `board.rules_commit` of the newest readable report, by `generated`,
     that read the config's imposed set (the same `rules_from` and root),
     with `commit_from` `newest_report`; a tie goes to the config's first
-    repository. With neither, both are null. Each report on another commit
-    reads `drift.behind: true`. The pages add ", the rules commit of the
+    repository. With neither, both are null. Each report on a different
+    commit from `imposed.commit` reads `drift.behind: true`; without the
+    flag that commit need not be older than the chosen one. The pages add ", the rules commit of the
     newest report" after a commit that `newest_report` gave.
   - A board source's column has `place: "board"` and its `board_path`.
     A board-fetch record with a code gives it `fetch_failure`, with the

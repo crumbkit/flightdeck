@@ -135,6 +135,11 @@ export function RulesPage({ document, search, navigate }: PageProps) {
             one at the snapshot.
           </span>
         </div>
+        {view.commitNotes.map((note) => (
+          <div className="cs-row" key={note}>
+            <span className="cs-cap">{note}</span>
+          </div>
+        ))}
       </div>
 
       <div className="cs-tiles">

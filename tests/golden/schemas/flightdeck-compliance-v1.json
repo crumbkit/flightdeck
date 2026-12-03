@@ -1048,7 +1048,7 @@
       "type": "object",
       "properties": {
         "behind": {
-          "description": "Whether the report read an older commit of the set: its\n`board.rules_commit` is not the document's `imposed.commit`, which\n`--rules-commit` or the newest report on the set names. Null when the\ndocument names no commit.",
+          "description": "Whether the report read a different commit of the set from the one\nthe build chose: its `board.rules_commit` is not the document's\n`imposed.commit`, which `--rules-commit` or the newest report on the\nset names. Without `--rules-commit` the chosen commit is the newest\nreport's, so a report that reads true need not have read an older\ncommit. Null when the document names no commit.",
           "type": [
             "boolean",
             "null"
