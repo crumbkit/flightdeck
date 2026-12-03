@@ -27,7 +27,7 @@ import type { ComplianceDocument } from "@crumbkit/flightdeck-headless/document"
 import type { MatrixRow } from "@crumbkit/flightdeck-headless/matrix";
 import { type MatrixLayout, matrixLayout } from "@crumbkit/flightdeck-headless/shown";
 import type { TrialRollUp } from "@crumbkit/flightdeck-headless/trial";
-import { shortName } from "@crumbkit/flightdeck-headless/words";
+import { commitSource, shortName } from "@crumbkit/flightdeck-headless/words";
 import { useCompliance } from "@crumbkit/flightdeck-react/useCompliance";
 import { counted } from "@crumbkit/ui/a11y";
 import { Fragment, useMemo, useRef, useState } from "react";
@@ -410,6 +410,7 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
         <div className="cs-side">
           {matrix}
           <GroupPanel
+            document={document}
             row={open.row}
             index={open.panel.index}
             repository={open.column.name}
@@ -524,6 +525,7 @@ export function CompliancePage({ document, search, navigate }: PageProps) {
           <>
             {" "}
             at <span className="cs-mono">{imposed.commit.slice(0, 7)}</span>
+            {commitSource(imposed)}
           </>
         )}
         . The snapshot is one file, <span className="cs-mono">compliance.html</span>, with its

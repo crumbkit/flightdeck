@@ -1,0 +1,121 @@
+<!doctype html>
+<!-- Artboard 75 (mockup version f4a32aaa479c), the imposed commit's source, that the approved plan names, as the board stores it, with the web fonts' stylesheet and its canvas script removed. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>75 Where the imposed commit came from</title>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:oklch(97% .005 240)}
+a{color:oklch(46% .15 230);text-decoration:none}a:hover{color:oklch(40% .15 230)}
+.wrap{font-family:"IBM Plex Sans",system-ui,sans-serif;color:oklch(18% .015 240);font-size:14px;line-height:1.45;display:flex;flex-direction:column;box-sizing:border-box;width:100%}
+.wrap *{box-sizing:border-box}
+.note{background:oklch(93% .006 240);padding:14px 28px;font-size:13px;color:oklch(32% .015 240);display:flex;flex-direction:column;gap:4px}
+.note p{margin:0;max-width:72rem}
+.note b{font-weight:600;color:oklch(18% .015 240)}
+.fd{padding:24px 28px;display:flex;flex-direction:column;gap:14px;max-width:1280px;width:100%;min-width:0}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none}
+h1{margin:0;font-size:22px;font-weight:600;text-wrap:balance}
+.sub{color:oklch(42% .015 240)}
+.cap{font-size:12px;color:oklch(42% .015 240)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.lab{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:oklch(42% .015 240)}
+.card{background:oklch(99.5% .002 240);border:1px solid oklch(86% .01 240);border-radius:3px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.chip{display:inline-flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:3px;padding:1px 8px;font-size:12px;white-space:nowrap;min-width:58px}
+.green{background:oklch(95% .035 150);color:oklch(32% .1 150)}
+.amber{background:oklch(95.5% .05 85);color:oklch(36% .1 75)}
+.red{background:oklch(95.5% .03 27);color:oklch(42% .18 27)}
+.quiet{background:oklch(94.5% .005 240);color:oklch(36% .015 240)}
+.trial{background:oklch(99.5% .002 240);border-style:dashed}
+.trial.red{border-color:oklch(62% .16 27)}.trial.green{border-color:oklch(55% .1 150)}.trial.amber{border-color:oklch(62% .12 75)}
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.tile{background:oklch(99.5% .002 240);border:1px solid oklch(86% .01 240);border-radius:3px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;color:oklch(18% .015 240)}
+.tile.muted{background:oklch(97% .005 240);border-style:dashed}
+.big{font:500 22px "JetBrains Mono",monospace;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{text-align:left;font-weight:500;color:oklch(42% .015 240);font-size:12px;padding:4px 8px 6px 0;vertical-align:bottom}
+thead tr.names th{border-bottom:1px solid oklch(86% .01 240)}
+th.org{padding:0 0 2px;text-align:center}
+th.org span{display:block;margin:0 10px;padding-bottom:3px;border-bottom:1px solid oklch(86% .008 240);color:oklch(42% .015 240);font-weight:500}
+td{padding:6px 8px 6px 0;border-bottom:1px solid oklch(92% .006 240);vertical-align:middle}
+th.r,td.r{width:96px;text-align:center;padding-right:4px}
+td.r .v{display:block;margin-top:2px;font-size:12px;color:oklch(36% .015 240);white-space:nowrap;font-variant-numeric:tabular-nums}
+td.r .v.bad{color:oklch(42% .18 27)}
+td.name{padding-left:8px}
+.ids{display:block;font:12px "JetBrains Mono",monospace;color:oklch(46% .012 240);margin-top:1px}
+tr.grp td{background:oklch(95.5% .005 240);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:oklch(42% .015 240);padding:6px 8px}
+tr.grp.tr td{background:oklch(97.5% .004 240);border-top:1px dashed oklch(72% .012 240)}
+.kind{font-size:12px;color:oklch(42% .015 240)}
+.dash{color:oklch(64% .012 240)}
+.seg{display:inline-flex;gap:4px;align-items:center}
+.btn,.seg button{height:32px;padding:0 11px;border:1px solid oklch(86% .01 240);background:oklch(99.5% .002 240);border-radius:3px;font:13px "IBM Plex Sans",sans-serif;color:oklch(18% .015 240);white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.seg button.on{background:oklch(93% .035 230);border-color:oklch(93% .035 230);color:oklch(30% .1 230);font-weight:500}
+.btn.strong{border-color:oklch(58% .012 240)}
+.inline{height:26px;padding:0 8px;font-size:12px;letter-spacing:0;text-transform:none}
+.item{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:7px 0;border-bottom:1px solid oklch(92% .006 240)}
+.item:last-child{border-bottom:0}
+.item>div{min-width:0}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:900px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:minmax(0,1fr)}}
+
+h2{margin:0;font-size:16px;font-weight:600}
+td.sel{box-shadow:inset 0 0 0 2px oklch(55% .12 230);background:oklch(97.5% .012 230)}
+.x{width:32px;justify-content:center;padding:0}
+.side{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;align-items:start}
+.mem{display:flex;flex-direction:column;gap:4px;padding:10px 0;border-bottom:1px solid oklch(92% .006 240)}
+.mem:last-of-type{border-bottom:0}
+.mem p{margin:0;font-size:13px}
+.val{font:12px "JetBrains Mono",monospace;color:oklch(36% .015 240)}
+.val.bad{color:oklch(42% .18 27)}
+.foot{font-size:12px;color:oklch(42% .015 240)}
+.dl{display:grid;grid-template-columns:120px minmax(0,1fr);gap:6px 14px;font-size:13px}
+.dl dt{color:oklch(42% .015 240)}
+.dl dd{margin:0}
+.new{background:oklch(95% .04 230);border-radius:2px;padding:0 2px}
+@media (max-width:900px){.side{grid-template-columns:minmax(0,1fr)}}
+</style>
+</helmet>
+<div class="wrap">
+<div class="note">
+<p><b>75 · Where the imposed commit came from.</b> Task: see which commit of the imposed rules the page compares against when the build was not told one. Data: the crumbverse build of artboard 66, built without <span class="mono">--rules-commit</span>. The newest readable report that read the imposed set names rules commit <span class="mono">4be19a0</span>, so the page uses it and says where it came from. crumbkit/starmap's report read the older <span class="mono">9a41c07</span>.</p>
+<p>The words "the rules commit of the newest report" are the only new words. A build told <span class="mono">--rules-commit</span> prints the line as today. A build with no report naming a commit prints no commit, as today.</p>
+</div>
+<div class="fd">
+<div class="card">
+<div class="lab">Compliance page · the line under the lists</div>
+<div class="foot">Built against crumbverse in <span class="mono">owner/crumbverse-controls</span> at <span class="mono">4be19a0</span>, the rules commit of the newest report. The snapshot is one file, <span class="mono">compliance.html</span>, with its document inside it; whoever hosts it decides who can open it.</div>
+<div class="cap">The same build told <span class="mono">--rules-commit 4be19a0</span>:</div>
+<div class="foot">Built against crumbverse in <span class="mono">owner/crumbverse-controls</span> at <span class="mono">4be19a0</span>. The snapshot is one file, <span class="mono">compliance.html</span>, with its document inside it; whoever hosts it decides who can open it.</div>
+</div>
+<div class="card">
+<div class="lab">Rules page · under the headline</div>
+<div><div class="sub">Rules</div><h1>92 rules reach 16 repositories, and 10 of them fail</h1></div>
+<div class="cap">Against crumbverse in <span class="mono">owner/crumbverse-controls</span> at <span class="mono">4be19a0</span>, the rules commit of the newest report. Each repository's own main run publishes its report, and this page shows the newest one at the snapshot.</div>
+</div>
+<div class="card">
+<div class="lab">A rule's page · /rules/toolchains/rust</div>
+<div><h1>rust is current in every one of 16 repositories</h1></div>
+<dl class="dl">
+<dt>Requirement</dt><dd>Every app pins the latest stable Rust release in rust-toolchain.toml, mise.toml, Dockerfiles and CI.</dd>
+<dt>Checker</dt><dd>version · at least 1.100.0</dd>
+<dt>Source</dt><dd>Imposed. Named by crumbverse in owner/crumbverse-controls at 4be19a0, the rules commit of the newest report.</dd>
+</dl>
+<div class="cap">crumbkit/starmap drifts in another rule: it reads an older commit of the imposed set. It keeps this one as the set says.</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

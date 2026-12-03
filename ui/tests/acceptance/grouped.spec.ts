@@ -1,15 +1,17 @@
 // The Compliance page's grouped matrix and live controls in a real browser,
-// against signed artboards 66 to 71, 73 and 74: the page the build writes,
+// against signed artboards 66 to 71 and 73 to 77: the page the build writes,
 // opened from disk with the grouped crumbkit sample inside it.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import {
   degradedSampleJson,
   GROUPED_SET,
   groupedSampleJson,
+  newestCommitSampleJson,
   OTHERS,
+  reviewsSampleJson,
 } from "../fixtures/compliance/grouped";
 import { expectNoAccessibilityViolations, test } from "./checks";
 import { artboards, differingShare, MOST_DIFFERING, pageWith } from "./pages";
@@ -17,6 +19,10 @@ import { artboards, differingShare, MOST_DIFFERING, pageWith } from "./pages";
 const grouped = pageWith(groupedSampleJson());
 
 const degraded = pageWith(degradedSampleJson());
+
+const reviews = pageWith(reviewsSampleJson());
+
+const newestCommit = pageWith(newestCommitSampleJson());
 
 /** The stored view's key for the grouped sample's imposed set. */
 const VIEW_KEY = `flightdeck.compliance.view.${GROUPED_SET}`;
@@ -623,3 +629,103 @@ for (const width of [1440, 390]) {
     expect(await columnNames(page)).toHaveLength(15);
   });
 }
+
+/**
+ * The words and type of a line of artboard 75 or of the page: its text with
+ * its spaces folded, its size and colour, and the text it sets in the mono
+ * face. A line of text is too full of glyphs for a pixel share to tell its
+ * words from a font's hinting, as for artboard 60's chips, so the lines are
+ * compared by these.
+ */
+async function lineOf(element: Locator) {
+  return element.first().evaluate((node) => {
+    const style = getComputedStyle(node);
+    return {
+      text: (node.textContent ?? "").replace(/\s+/g, " ").trim(),
+      fontSize: style.fontSize,
+      color: style.color,
+      mono: [...node.querySelectorAll("*")]
+        .filter((each) => /mono/i.test(getComputedStyle(each).fontFamily))
+        .map((each) => each.textContent),
+    };
+  });
+}
+
+test("the last line and the Rules page's headline say the newest report named the commit, as artboard 75 does", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setContent(readFileSync(join(artboards, "imposed-commit.html.txt"), "utf8"));
+  const foot = await lineOf(page.locator(".fd > .card:first-child > .foot"));
+  const told = await lineOf(page.locator(".fd > .card:first-child > .foot").nth(1));
+  const against = await lineOf(page.locator(".fd > .card:nth-child(2) > .cap"));
+  await openGrouped(page, { path: newestCommit });
+  expect(await lineOf(page.locator('div.cs-cap:has-text("Built against")'))).toEqual(foot);
+  await page.goto(`${pathToFileURL(newestCommit).href}#/rules`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  expect(await lineOf(page.locator('span.cs-cap:has-text("Against crumbverse")'))).toEqual(against);
+  await page.goto(`${pathToFileURL(grouped).href}#/`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  expect(await lineOf(page.locator('div.cs-cap:has-text("Built against")'))).toEqual(told);
+});
+
+test("a group with suites draws as one row among the suites, each cell with its suite's age, as artboard 76 does", async ({
+  page,
+}) => {
+  await matchesArtboard(
+    page,
+    "group-with-suites",
+    1360,
+    [
+      ["table thead", `${MATRIX_CARD} thead`],
+      ['tr:has-text("Tests and reviews")', `${MATRIX_CARD} tr:has-text("Tests and reviews")`],
+    ],
+    () => openGrouped(page, { path: reviews }),
+    ARTBOARD_PAGE,
+  );
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const tests = matrix(page)
+    .locator("tr")
+    .filter({ hasText: /^Tests and reviews/ });
+  await expect(tests.locator(".cs-ids")).toHaveText(/^3 rules, 6 suites · /);
+  await expect(tests).toContainText("18 d");
+  await expect(
+    matrix(page)
+      .locator("tr")
+      .filter({ hasText: /^Review audit/ }),
+  ).toHaveCount(0);
+});
+
+test("a group cell's panel lists a failing review suite with its sentence, as artboard 77 does", async ({
+  page,
+}) => {
+  const open = async () => {
+    await openGrouped(page, { path: reviews });
+    const tests = matrix(page)
+      .locator("tr")
+      .filter({ hasText: /^Tests and reviews/ });
+    await tests.getByRole("button").nth(3).click();
+  };
+  await matchesArtboard(
+    page,
+    "suite-in-panel",
+    1360,
+    [
+      [".side > .card:last-child > .head", ".cs-panel > .cs-head"],
+      [".side > .card:last-child > .row", ".cs-panel > .cs-row"],
+      [".side > .card:last-child .mem", ".cs-panel .cs-mem"],
+    ],
+    open,
+  );
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await open();
+  const panel = page.getByRole("region", { name: "Tests and reviews for crumbkit/deadband" });
+  await expect(panel).toContainText("1 of 2 members that reach deadband fails");
+  await expect(panel.locator(".cs-mem").first()).toContainText("/suites/deadband-review");
+  await expect(panel.locator(".cs-mem").first()).toContainText("Review audit");
+  await expect(panel).toContainText("failed 1 case: boundary-typing.");
+  await expect(panel).toContainText("2 members do not reach crumbkit/deadband");
+  await expectNoAccessibilityViolations(page);
+});

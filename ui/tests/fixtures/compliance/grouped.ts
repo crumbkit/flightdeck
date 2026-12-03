@@ -44,6 +44,9 @@ export const GROUPED_SET = "crumbverse";
 const TOOLCHAINS = "/rules/groups/toolchains";
 const BUDGETS = "/rules/groups/documentation-budgets";
 
+/** The written group that artboard 76's config also draws as one row, with the review suites in it. */
+const TESTS_AND_REVIEWS = "/rules/groups/tests-and-reviews";
+
 /** The facts of a cell that found nothing. */
 const NO_FACTS: RuleFacts = {
   used: null,
@@ -270,9 +273,15 @@ function column(template: RepositoryColumn, name: string): RepositoryColumn {
   };
 }
 
-/** Returns the grouped sample over `shortNames`, every one of them a crumbkit repository. */
+/**
+ * Returns the grouped sample over `shortNames`, every one of them a crumbkit
+ * repository. With `reviews`, the build of artboard 76: the group record
+ * Tests and reviews also names the review suites, and the config draws it as
+ * one row.
+ */
 export function groupedDocument(
   shortNames: readonly string[] = [...SHOWN, ...OTHERS],
+  { reviews = false }: { readonly reviews?: boolean } = {},
 ): ComplianceDocument {
   const base = sampleDocument();
   const template = base.repositories[0];
@@ -386,7 +395,7 @@ export function groupedDocument(
           kind: null,
           show: null,
           checker: null,
-          groups: [],
+          groups: reviews && kind === "review" ? [TESTS_AND_REVIEWS] : [],
           cases: 12,
           cells: names.map((name) =>
             name === `crumbkit/${tool}`
@@ -460,11 +469,16 @@ export function groupedDocument(
     [
       { group: TOOLCHAINS, title: "Toolchains", by: "one_row" },
       { group: BUDGETS, title: "Documentation budgets", by: "one_row" },
-      ...WRITTEN_GROUPS.map((each) => ({
-        group: each.group,
-        title: each.title,
-        by: "written" as const,
-      })),
+      ...(reviews
+        ? [{ group: TESTS_AND_REVIEWS, title: "Tests and reviews", by: "one_row" as const }]
+        : []),
+      ...WRITTEN_GROUPS.filter((each) => !reviews || each.group !== TESTS_AND_REVIEWS).map(
+        (each) => ({
+          group: each.group,
+          title: each.title,
+          by: "written" as const,
+        }),
+      ),
     ],
     withTrial(TRIAL, document),
   );
@@ -473,6 +487,41 @@ export function groupedDocument(
 /** The grouped sample as compliance.json holds it, over `shortNames`. */
 export function groupedSampleJson(shortNames?: readonly string[]): unknown {
   return { schema: sample.schema, failures: sample.failures, data: groupedDocument(shortNames) };
+}
+
+/** The grouped sample of artboards 76 and 77, with the review suites in Tests and reviews, drawn as one row. */
+export function reviewsSampleJson(): unknown {
+  return {
+    schema: sample.schema,
+    failures: sample.failures,
+    data: groupedDocument(undefined, { reviews: true }),
+  };
+}
+
+/**
+ * The grouped sample of artboard 75, built without `--rules-commit`: the
+ * newest report named the imposed commit, and crumbkit/starmap's report
+ * read an older one.
+ */
+export function newestCommitSampleJson(): unknown {
+  const document = groupedDocument();
+  return {
+    schema: sample.schema,
+    failures: sample.failures,
+    data: {
+      ...document,
+      imposed: { ...document.imposed, commit_from: "newest_report" },
+      repositories: document.repositories.map((column) =>
+        column.name === "crumbkit/starmap" && column.drift !== null
+          ? {
+              ...column,
+              rules_commit: "9a41c07d3e5b6f7a8b9c0d1e2f3a4b5c6d7e8f90",
+              drift: { ...column.drift, behind: true },
+            }
+          : column,
+      ),
+    },
+  };
 }
 
 /**

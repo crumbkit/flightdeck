@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { complianceAddress, complianceView } from "./compliance.ts";
-import { memberDetail, membersLine } from "./joined.ts";
+import type { ComplianceDocument } from "./document.ts";
+import { memberDetail, membersLine, notReaching } from "./joined.ts";
 import { matrixRows } from "./matrix.ts";
-import { fixtureDocument, withJoined, withStaleReport } from "./testDocuments.ts";
+import {
+  fixtureDocument,
+  withJoined,
+  withStaleReport,
+  withSuiteWithoutRun,
+} from "./testDocuments.ts";
 
 const RUST = { group: "/rules/groups/rust", title: "Rust", by: "one_row" } as const;
 const SERVER = { group: "/rules/groups/server", title: "Server", by: "written" } as const;
@@ -177,5 +183,117 @@ describe("the line under a joined row's title (artboard 66)", () => {
     expect(lineOf(ids.map((id) => `/rules/standards/${id}`))).toBe(
       "5 rules · module-lines, rust-7, rust-10, …",
     );
+  });
+});
+
+const TESTS = { group: "/rules/groups/tests", title: "Tests and reviews", by: "one_row" } as const;
+
+/** The members the tests group holds: a written rule that reaches every repository, one that reaches owner/app alone, and both suites. */
+const TESTS_MEMBERS = [
+  "/rules/privacy/customer-names",
+  "/rules/payments/v1-signer-owed",
+  "/suites/api-rust-standard",
+  "/suites/app-rust-standard",
+];
+
+/** Returns `document` with the tests group's members in it, as a report's suites[].groups and rules[].groups name them. */
+function withTestsGroup(document: ComplianceDocument = fixtureDocument()): ComplianceDocument {
+  return {
+    ...document,
+    rows: document.rows.map((row) =>
+      TESTS_MEMBERS.includes(row.id) && row.source !== "repository"
+        ? { ...row, groups: [...row.groups, TESTS.group] }
+        : row,
+    ),
+  };
+}
+
+describe("a group with suites drawn as one row (artboard 76)", () => {
+  const document = withJoined([TESTS], withTestsGroup());
+  const rows = matrixRows(document);
+  const tests = rows.find((row) => row.key === "joined /rules/groups/tests");
+
+  it("draws in the suites section, its first member's", () => {
+    expect(tests?.section).toBe("suite");
+  });
+
+  it("draws each member suite only in its row", () => {
+    expect(rows.map((row) => row.key)).not.toContain("/suites/<repo>-rust-standard");
+    expect(rows.filter((row) => row.section === "suite").map((row) => row.key)).toEqual([
+      "joined /rules/groups/tests",
+    ]);
+  });
+
+  it("counts its rules and its suites, naming the suites by their pattern", () => {
+    expect(tests?.ids).toBe(
+      "2 rules, 2 suites · v1-signer-owed, customer-names, <repo>-rust-standard",
+    );
+  });
+
+  it("names the kinds its members check, in the order of the sections", () => {
+    expect(tests?.checker).toBe("suite, written");
+  });
+
+  it("shows the age of the suite that decides a cell under its chip", () => {
+    expect([tests?.cells[0]?.word, tests?.cells[0]?.values]).toEqual([
+      "current",
+      [{ text: "3 d · +1", bad: false }],
+    ]);
+    expect([tests?.cells[1]?.word, tests?.cells[1]?.values]).toEqual([
+      "failing",
+      [{ text: "1 d · +1", bad: false }],
+    ]);
+  });
+
+  it("shows no run under a cell that a suite with no run decides", () => {
+    const stale = withJoined(
+      [TESTS],
+      withTestsGroup(withSuiteWithoutRun("/suites/app-rust-standard", "owner/app")),
+    );
+    const row = matrixRows(stale).find((each) => each.key === "joined /rules/groups/tests");
+    expect([row?.cells[0]?.word, row?.cells[0]?.values]).toEqual([
+      "stale",
+      [{ text: "no run", bad: false }],
+    ]);
+  });
+
+  it("counts the written rules alone in a cell no suite reaches", () => {
+    expect(tests?.cells[2]?.word).toBe("1 written");
+  });
+});
+
+describe("the group panel's suite members (artboard 77)", () => {
+  const document = withJoined([TESTS], withTestsGroup());
+  const joined = document.joined?.[0];
+  const suite = (id: string) => document.rows.find((row) => row.id === id);
+
+  it("gives a failing suite the sentence the Failing list gives it", () => {
+    const api = suite("/suites/api-rust-standard");
+    const cell = api?.cells[1];
+    expect(api === undefined || cell === undefined ? null : memberDetail(api, cell)).toBe(
+      "The run at 0b96f10, 1 day ago, failed 1 case: RUST-7.",
+    );
+  });
+
+  it("gives a suite with no run the sentence the Stale list gives it", () => {
+    const stale = withSuiteWithoutRun("/suites/app-rust-standard", "owner/app");
+    const app = stale.rows.find((row) => row.id === "/suites/app-rust-standard");
+    const cell = app?.cells[0];
+    expect(app === undefined || cell === undefined ? null : memberDetail(app, cell)).toBe(
+      "The suite /suites/app-rust-standard has no clean full run yet.",
+    );
+  });
+
+  it("leaves another repository's suite out of the members that do not reach a repository", () => {
+    expect(joined === undefined ? null : notReaching(document, joined, 0)).toEqual([]);
+  });
+
+  it("still names a rule member that does not reach a repository", () => {
+    expect(joined === undefined ? null : notReaching(document, joined, 1)).toEqual([
+      "/rules/payments/v1-signer-owed",
+    ]);
+    expect(joined === undefined ? null : notReaching(document, joined, 2)).toEqual([
+      "/rules/payments/v1-signer-owed",
+    ]);
   });
 });

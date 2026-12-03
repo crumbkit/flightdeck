@@ -68,8 +68,20 @@ describe("controlView of one rule (artboard 57)", () => {
       ["Capture", 'channel = "([0-9.]+)"'],
       ["Kind", "standing"],
       ["Shown", "failing: an agent sees it only while it fails"],
-      ["Source", "Imposed. Named by controls in owner/controls."],
+      [
+        "Source",
+        "Imposed. Named by controls in owner/controls at 76a6aec, the rules commit of the newest report.",
+      ],
     ]);
+  });
+
+  it("names the commit without its source when the build was told it", () => {
+    const told = fixtureDocument();
+    const flagged = { ...told, imposed: { ...told.imposed, commit_from: "flag" as const } };
+    const source = controlView(flagged, "/rules/toolchains/rust")?.checks.find(
+      (field) => field.term === "Source",
+    );
+    expect(source?.value).toBe("Imposed. Named by controls in owner/controls at 76a6aec.");
   });
 
   it("rolls up each group it belongs to", () => {

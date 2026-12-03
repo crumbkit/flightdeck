@@ -15,6 +15,7 @@ import {
   cellWord,
   checkerField,
   checkerWord,
+  commitSource,
   rowName,
   shortCommit,
   shortName,
@@ -162,7 +163,7 @@ export function controlView(document: ComplianceDocument, rule: string): Control
     checks,
     "Source",
     row.source === "imposed"
-      ? `Imposed. Named by ${document.imposed.name} in ${document.imposed.from}${document.imposed.commit === null ? "" : ` at ${shortCommit(document.imposed.commit)}`}.`
+      ? `Imposed. Named by ${document.imposed.name} in ${document.imposed.from}${document.imposed.commit === null ? "" : ` at ${shortCommit(document.imposed.commit)}`}${commitSource(document.imposed)}.`
       : "The repository's own rule.",
   );
   const sourceWords =

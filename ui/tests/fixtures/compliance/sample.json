@@ -14,6 +14,7 @@
       "from": "platform/platform-controls",
       "root": "/rules",
       "commit": "4be19a0c8b17a1cbce7be29a98881ff4af866c27",
+      "commit_from": "flag",
       "branch": "main"
     },
     "counts": {

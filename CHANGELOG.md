@@ -9,6 +9,22 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A compliance build not given `--rules-commit` takes the imposed set's
+  commit from the newest readable report on that set, and the document's
+  `imposed.commit_from` says whether the flag or that report named it. A
+  report on another commit then reads behind, and the Compliance page's last
+  line and the Rules page's headline add "the rules commit of the newest
+  report" after the commit.
+- A v3 report's suites join the groups they name. A group's roll-up takes
+  their states, so a failing review audit makes its group fail, and each
+  group cell gains `suites`, the report's pass, fail and no-run counts. A
+  suite in a `[matrix] one_row` group draws only in that group's row, with
+  its run's age or "no run" under the cell, and the group panel lists it
+  with its title and the sentence the Failing or Stale list gives it. A
+  suite in two `one_row` groups fails the build with
+  `flightdeck::compliance::group_overlap`. A v2 report's suites join no
+  group.
+
 - Every place that reads a commit id accepts the same ids: 40 or 64
   lowercase hexadecimal digits, so a SHA-256 commit works everywhere. A
   workflow graph read at a 64-digit commit now has its freshness checked,
