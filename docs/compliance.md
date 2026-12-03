@@ -379,5 +379,5 @@
   with `flightdeck::output::over_budget` after both files are written, and
   no warning is printed.
   Publish that page as a workflow artifact only.
-- The empty page is held under 114 kB brotli by the `compliance page`
+- The empty page is held under 115 kB brotli by the `compliance page`
   budget in `ui/package.json`.
