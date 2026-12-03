@@ -512,3 +512,47 @@ test("the grouped Compliance page passes axe with a panel open", async ({ page }
   await budgets.getByRole("button").last().click();
   await expectNoAccessibilityViolations(page);
 });
+
+/** The width of the whole document, which grows when anything spills past the page. */
+async function documentWidth(page: Page): Promise<number> {
+  return page.evaluate(() => document.documentElement.scrollWidth);
+}
+
+for (const width of [1440, 390]) {
+  test(`with all 16 repositories shown the page is no wider than a ${width} px window, as artboard 73 scrolls only the matrix`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openGrouped(page, { removed: [] });
+    expect(await columnNames(page)).toHaveLength(16);
+    expect(await documentWidth(page)).toBeLessThanOrEqual(width);
+  });
+
+  test(`with all 16 repositories shown the matrix scrolls sideways inside its card in a ${width} px window`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openGrouped(page, { removed: [] });
+    expect(await columnNames(page)).toHaveLength(16);
+    const scroller = matrix(page).locator(".cs-scroll");
+    const sizes = await scroller.evaluate((element) => ({
+      scroll: element.scrollWidth,
+      client: element.clientWidth,
+      overflow: getComputedStyle(element).overflowX,
+    }));
+    expect(sizes.overflow).toBe("auto");
+    expect(sizes.scroll).toBeGreaterThan(sizes.client);
+    await scroller.evaluate((element) => {
+      element.scrollLeft = 200;
+    });
+    expect(await scroller.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  });
+}
+
+test("after Reset the page is no wider than its window", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openGrouped(page);
+  await page.getByRole("button", { name: "Reset" }).click();
+  expect(await columnNames(page)).toHaveLength(16);
+  expect(await documentWidth(page)).toBeLessThanOrEqual(1440);
+});

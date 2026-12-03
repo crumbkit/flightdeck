@@ -392,7 +392,11 @@ tr:last-child td {
   border-bottom: 0;
 }
 
+/* The scroller is positioned so that the absolutely placed screen-reader
+   labels in its cells take it as their containing block and stay inside its
+   overflow; otherwise they take the body and widen the whole page. */
 .cs-scroll {
+  position: relative;
   overflow-x: auto;
 }
 
