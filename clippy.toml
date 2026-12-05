@@ -1,6 +1,10 @@
 # The union of the clippy.toml fragments of the profiles that flightdeck
-# adopts: base, cli, child-process and service. Each reason names the module
-# that owns the effect (BASE-5).
+# adopts: base, cli, child-process and service of the Rust standards, and
+# crumbkit-process of crumbkit's standard, which crumbkit-standards.toml
+# adopts. PROC-1's entries hold every entry of crumbkit-process's fragment
+# (KIT-PROC-1) and also refuse std::process::Command::new outside
+# src/spawn.rs, as crumbkit's adoption guide asks. Each reason names the
+# module that owns the effect (BASE-5).
 
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
