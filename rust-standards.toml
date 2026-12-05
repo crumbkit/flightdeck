@@ -9,6 +9,15 @@ standards = { version = "0.1.0", commit = "7c9a7577fed4fe5ba0682960c0380af0a75da
 profiles = ["base", "cli", "child-process", "service"]
 
 [[binding]]
+rule = "BASE-58"
+owners = ["rust-toolchain.toml"]
+checks = [
+  "`trew report`'s judgement of the pin that standards/rust-standards.toml declares, in the `compliance` job in .github/workflows/ci.yml, which runs on every run of ci.yml on main except pull requests",
+  "review of the `rustup toolchain install` steps in the workflows under .github/workflows, and the `rustup target add` step of release.yml's build job",
+]
+note = "rust-toolchain.toml's `channel` names an exact Rust release. Every job that builds or runs cargo runs `rustup toolchain install`, which installs the release it names, or calls the shared lane, which does the same, except release.yml's build job, whose `rustup target add` installs that release as it adds the target."
+
+[[binding]]
 rule = "PROC-1"
 owners = ["src/spawn.rs", "src/spawn/browser.rs", "src/spawn/stream.rs", "src/spawn/mxv.rs"]
 checks = [
@@ -91,16 +100,18 @@ note = "The functions of src/lock.rs take and wait on every lock of flightdeck. 
 [[decision]]
 id = "lanes"
 requirement = """
-- Lane: `lane` in .github/workflows/ci.yml, on each pull request and each push to main. It calls the shared rust-lane.yml at the commit that the `lane-commit` decision names, with `library: false`, so it runs every step of the pull-request lane except `rustdoc` and `features`. Its check is `lane / lane`. Its tests leave out the binaries that need shelf and reading, which `default-filter` in .config/nextest.toml names. Its budget is twenty minutes.
+- Lane: `lane` in .github/workflows/ci.yml, on each pull request, each push to main and both schedules, so a scheduled run judges the crumbkit rules that scripts/compliance-results.sh maps onto its result. It calls the shared rust-lane.yml at the commit that the `lane-commit` decision names, with `library: false`, so it runs every step of the pull-request lane except `rustdoc` and `features`. Its check is `lane / lane`. Its tests leave out the binaries that need shelf and reading, which `default-filter` in .config/nextest.toml names. Its budget is twenty minutes.
+- Lane: `skill` in .github/workflows/ci.yml, on each pull request, each push to main and both schedules. It installs cargo-crumbkit 0.6.5, the release that crumbkit-standards.toml adopts, and runs `cargo crumbkit tool-skill check --bin flightdeck`, crumbkit's KIT-SKILL-1 check. The shared lane is a reusable workflow, so the check runs in a job of its own, whose result judges KIT-SKILL-1 alone. Its budget is twenty minutes. Nothing waits for it.
 - Lane: `app` in .github/workflows/ci.yml, on each pull request and each push to main, on ubuntu-24.04. It runs `starmap check`, installs shelf and reading from crumbkit with scripts/install-test-tools.sh unless the cache holds them, and runs every test with `--ignore-default-filter`. Its budget is twenty minutes.
 - Lane: `gate` in .github/workflows/ci.yml, on each pull request and each push to main. It passes when `lane`, `app` and `page` (ui/typescript-standards.toml) all succeeded, and fails when any of them failed, was cancelled or was skipped. It is the one check that the ruleset requires, so a merge waits for all three.
 - Lane: `windows` in .github/workflows/ci.yml, on each pull request and each push to main. It runs Clippy and every test on windows-2025. Nothing waits for it.
 - Lane: `macos` in .github/workflows/ci.yml, weekly on Monday at 05:17 UTC. It runs the tests on macos-latest. Nothing waits for it.
 - Lane: `advisories` in .github/workflows/ci.yml, daily at 06:43 UTC and on each push to main. Nothing waits for it.
+- Lane: `compliance` in .github/workflows/ci.yml, on each push to main and both schedules, so the newest finished run of ci.yml on main holds a report. It calls crumbkit/trew's reusable compliance.yml at the v0.2.0 commit, 0a812e558920213f93bbbf21a1cfdac56d73bdbe, which runs `trew validate` and `trew report` over standards.toml and uploads the report as the artifact `compliance`. `trew report` judges the language-version pin that standards/rust-standards.toml declares, and the crumbkit rules of the artifact `compliance-results`, which the `results` job writes from the results of the `lane` and `skill` jobs with scripts/compliance-results.sh. Nothing waits for it.
 - Lane: release in .github/workflows/release.yml, on each push of a `v*` tag. It runs the tests on ubuntu-24.04, macos-15 and windows-2025 and `advisories` (BASE-29), builds `flightdeck` with `cargo auditable` (BASE-30) for aarch64-apple-darwin, aarch64-unknown-linux-gnu, x86_64-unknown-linux-gnu and x86_64-pc-windows-msvc, and attaches the archives and SHA256SUMS to the tag's GitHub release, which waits for the tests, the advisories and the builds. A pull request that changes the file runs the same jobs and releases nothing.
 """
-reason = "The shared lane keeps flightdeck's pull-request lane the same as every other crumbkit project's, and the jobs beside it run what the shared lane cannot: the environment check, the tests that need shelf and reading, and the page. The thin `gate` job keeps the check that the ruleset requires until the ruleset requires `lane / lane`, `app` and `page` instead. The weekly macOS run catches a difference in process handling between Linux and macOS; finding it after merge is safe because the release lane runs the tests on all three systems before it releases. The daily advisory run catches an advisory published against a dependency already on main, and finding it after merge is safe because nothing is released before it passes."
-realizations = [".github/workflows/ci.yml", ".config/nextest.toml", "scripts/install-test-tools.sh"]
+reason = "The shared lane keeps flightdeck's pull-request lane the same as every other crumbkit project's, and the jobs beside it run what the shared lane cannot: the environment check, the tests that need shelf and reading, and the page. The thin `gate` job keeps the check that the ruleset requires until the ruleset requires `lane / lane`, `app` and `page` instead. The weekly macOS run catches a difference in process handling between Linux and macOS; finding it after merge is safe because the release lane runs the tests on all three systems before it releases. The daily advisory run catches an advisory published against a dependency already on main, and finding it after merge is safe because nothing is released before it passes. The compliance run publishes main's report for the compliance page and checks nothing a pull request needs; when it fails after merge, the page marks flightdeck's column no_report until a later run on main uploads a valid report."
+realizations = [".github/workflows/ci.yml", ".config/nextest.toml", "scripts/install-test-tools.sh", "scripts/compliance-results.sh", "standards.toml"]
 
 [[decision]]
 id = "lane-commit"

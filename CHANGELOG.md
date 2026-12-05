@@ -7,8 +7,20 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- flightdeck publishes a compliance report. `standards.toml` adopts the
+  Rust standards and, in `crumbkit-standards.toml`, the rules of
+  crumbkit's standard for the crumbkit crates flightdeck uses. CI's `lane`
+  job judges KIT-2, KIT-4, KIT-5, KIT-6, KIT-7 and KIT-PROC-1 and a new
+  `skill` job, which checks the embedded skill's command lines, judges
+  KIT-SKILL-1, through `scripts/compliance-results.sh`, and a review in
+  `standards.toml` judges KIT-1 and KIT-3. Both jobs also run on the
+  schedules.
+
 ### Changed
 
+- flightdeck takes crumbkit 0.6.5.
 - Every place that reads a commit id accepts the same ids: 40 or 64
   lowercase hexadecimal digits, so a SHA-256 commit works everywhere. A
   workflow graph read at a 64-digit commit now has its freshness checked,

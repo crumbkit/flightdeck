@@ -1,0 +1,95 @@
+# flightdeck's adoption map of crumbkit's standard (docs/standards/adoption.md
+# of https://github.com/crumbkit/crumbkit). `standards` names the crumbkit
+# version that flightdeck's package names and that version's release tag
+# commit, which is also the commit of the committed index,
+# standards/crumbkit.toml. Taking a new crumbkit release moves Cargo.toml,
+# Cargo.lock, this table and the index together, as tests/standards.rs
+# checks.
+
+schema = "crumbkit/adoption/v1"
+standards = { version = "0.6.5", commit = "345875840f1149c9655afd554b6c69e1a499e551" }
+
+# Cargo.toml names crumbkit, crumbkit-process and crumbkit-skills as
+# dependencies, and crumbkit-test as a dev-dependency, which the crumbkit
+# profile covers. crumbkit-durable comes in only through crumbkit, so it
+# needs no profile, and crumbkit-starmap is starmap's crate (KIT-7).
+profiles = ["crumbkit", "crumbkit-process", "crumbkit-skills"]
+
+# One binding for each rule of the adopted profiles, so `trew report` lists
+# each rule with where flightdeck meets it. CI's `lane` job judges every
+# rule but KIT-1, KIT-3 and KIT-SKILL-1, and its `skill` job judges
+# KIT-SKILL-1, through scripts/compliance-results.sh. A review in
+# standards.toml judges KIT-1 and KIT-3. flightdeck's convention suite
+# skips no crumbkit-test check; its opt-outs are Allow and Unprovoked
+# entries with reasons.
+
+[[binding]]
+rule = "KIT-1"
+owners = ["src/cli.rs", "src/lib.rs"]
+checks = [
+  "check_mounts, through crumbkit_test::conventions! in tests/conventions.rs",
+  "`flightdeck commands list --json --full --all --no-input`, `flightdeck schemas list --json --full --all --no-input` and `flightdeck schemas show --json --no-input -- <id>...` exit with 0, and `flightdeck open flightdeck` loads flightdeck",
+]
+note = "cli.rs mounts crumbkit's commands list, schemas list and schemas show with crumbkit's argument types, and lib.rs runs each through crumbkit::commands::list, crumbkit::schemas::list and crumbkit::schemas::show and prints its document with crumbkit::finish. `flightdeck --version`, which a reader of tools runs first, prints the version."
+
+[[binding]]
+rule = "KIT-2"
+owners = ["src/lib.rs", "src/main.rs"]
+checks = ["check_help, check_document_ids and check_listings, through crumbkit_test::conventions! in tests/conventions.rs"]
+note = "`crumbkit_flightdeck::run_from` parses with crumbkit::parse_from and prints every command's result through crumbkit::finish, or crumbkit_skills::run, which calls finish. `flightdeck open`, `flightdeck plugin call` and the three listings that print a whole page's document print otherwise, as the exception below says. flightdeck hands the terminal to no other program."
+
+[[binding]]
+rule = "KIT-3"
+owners = ["src/model/error.rs", "src/open.rs", "src/workspaces.rs", "src/workflows.rs", "src/projects.rs", "src/plugin.rs", "src/compliance.rs", "src/compliance/fetch.rs", "src/runner/failure.rs", "src/runner/end_failure.rs"]
+checks = ["check_recoveries and check_twins, through crumbkit_test::conventions! in tests/conventions.rs, and review of each new code's area"]
+note = "Each failure of a command derives crumbkit's Failure, and each code's area is a noun from flightdeck's domain: tool, server, environment, workspaces, workflows, board, projects, plugin, compliance, output, run and choices. The flightdeck::graph:: codes name problems that the plugin's check finds in a workflow graph and are data, not failures. The plugin call's refusals to Board and the page server's refusals of a request are not crumbkit failures, as the exception below says."
+
+[[binding]]
+rule = "KIT-4"
+owners = ["tests/golden/schemas"]
+checks = ["check_schema_goldens, through crumbkit_test::conventions! in tests/conventions.rs"]
+note = "Each document's schema is pinned in a golden file under tests/golden/schemas."
+
+[[binding]]
+rule = "KIT-5"
+owners = ["src/cli.rs"]
+checks = ["check_help, check_effects and check_examples, through crumbkit_test::conventions! in tests/conventions.rs"]
+note = "flightdeck's Help gives every visible leaf an example, its effects and its document. The two examples of `self environment list`, whose output holds the run's temporary data directory, are opt-outs with a reason in tests/conventions.rs, and tests/environment.rs reads their rows."
+
+[[binding]]
+rule = "KIT-6"
+owners = ["tests/conventions.rs"]
+checks = ["crumbkit_test::conventions! runs every crumbkit-test check, and check_opt_outs pins the opt-outs in tests/golden/opt-outs.txt"]
+note = "One Suite holds every check's inputs, and each opt-out is an Allow or an Unprovoked entry with a reason. The suite skips no check."
+
+[[binding]]
+rule = "KIT-7"
+owners = ["crumbkit-standards.toml", "Cargo.toml"]
+checks = ["tests/standards.rs compares `profiles` with the crumbkit crates with a profile that `cargo metadata --format-version 1 --no-deps` lists as normal or build dependencies, and requires a binding for each rule of the adopted profiles"]
+note = "profiles names crumbkit, crumbkit-process and crumbkit-skills, the crumbkit crates with a profile that flightdeck's package names."
+
+[[binding]]
+rule = "KIT-PROC-1"
+owners = ["src/spawn.rs", "src/spawn/board.rs", "src/spawn/board/report.rs", "src/spawn/board/write.rs", "src/spawn/browser.rs", "src/spawn/gh.rs", "src/spawn/help.rs", "src/spawn/mxv.rs", "src/spawn/stream.rs"]
+checks = ["the PROC-1 entries of clippy.toml, which cover the KIT-PROC-1 entries and also refuse std::process::Command::new outside src/spawn.rs"]
+note = "spawn::Program builds each Command in src/spawn.rs, and every operation of src/spawn/ runs it through crumbkit_process::run with a deadline and bounded output: the tool's description queries, its streamed runs, the help measurement, the opener, and the board, gh and mxv queries. The tests that run the built binary or a fake tool carry #[expect] with a reason."
+
+[[binding]]
+rule = "KIT-SKILL-1"
+owners = ["skill/SKILL.md"]
+checks = ["`cargo crumbkit tool-skill check --bin flightdeck`, the `skill check` step of the `skill` job in .github/workflows/ci.yml"]
+note = "Every command line in flightdeck's embedded skill parses against flightdeck's command tree."
+
+[[exception]]
+rule = "KIT-2"
+paths = ["src/open.rs", "src/lib.rs", "src/plugin.rs", "src/workspaces.rs", "src/workflows.rs", "src/projects.rs"]
+owner = "the owner"
+reason = "`flightdeck open` serves the page until it is stopped and writes its two status lines straight to standard error, then ends through crumbkit::events::ended, because crumbkit's Run prints only documents and failures (rust-standards.toml's CLI-1 exception). `flightdeck plugin call` reads Board's board/call/v1 on standard input and answers with a board/call-result/v1 or board/error/v1 on standard output, which are Board's documents, not crumbkit's. `workspaces list`, `workflows list` and `projects list` print the document of a page of the web page, which holds every row and its counts, so they return no Listing paged by Page; each is an Allow opt-out with a reason in tests/conventions.rs, as is crumbkit-starmap's `self environment list`."
+correction = "a later flightdeck change writes open's lines through crumbkit once crumbkit offers a writer for messages about a run, and pages the three listings in a breaking release of their documents, or crumbkit's standard comes to cover a server command and a plugin protocol"
+
+[[exception]]
+rule = "KIT-3"
+paths = ["src/plugin.rs", "src/server/reply.rs"]
+owner = "the owner"
+reason = "`flightdeck plugin call` refuses Board's call with board/error/v1 documents whose codes, flightdeck::call::no_capability, flightdeck::check::bad_input, flightdeck::check::degraded and flightdeck::check::not_found, are not crumbkit failures, and `check` is a verb. The page's server refuses a request with an RFC 9457 problem document whose code, such as flightdeck::request::host or flightdeck::session::unauthorized, is a crumbkit Code but no Failure, because the reply is an HTTP response to the page. Board and the page match on these codes, so renaming them is a breaking change."
+correction = "a later flightdeck change renames the check area to a noun, such as graph, in a release that Board's plugin manifest takes, or crumbkit's standard comes to cover a plugin protocol's and a server's refusals"
