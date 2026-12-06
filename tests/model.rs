@@ -599,6 +599,14 @@ fn a_tool_not_named_cargo_and_a_word_whose_version_exits_2_names_version_alone()
     );
 }
 
+/// The tool of a program not named `cargo-<word>` loads with the words it
+/// was given. This is the non-cargo twin of
+/// `a_cargo_subcommand_tool_loads_through_its_subcommand_word`: the script
+/// from [`fake_crumbkit_answers`] exits with 2 on any query that starts with
+/// `fake`, so the tool, named `fake`, loads only because flightdeck runs it
+/// without a subcommand word.
+/// `a_cargo_subcommand_tool_that_refuses_its_word_before_version_is_tool_load`
+/// runs the same script under the name `cargo-fake`, and its load fails.
 #[cfg(unix)]
 #[test]
 fn a_fake_tool_that_shows_every_schema_it_lists_loads() {
