@@ -320,3 +320,68 @@ const SUITE: Suite<'_> = Suite::new(|| (Cli::command(), TOOL))
     .twins(TWINS);
 
 crumbkit_test::conventions!(SUITE);
+
+/// Runs the built flightdeck with `args` and returns its exit code and the
+/// failure document or result document it printed with `--json`.
+fn flightdeck_json(args: &[&str]) -> (Option<i32>, serde_json::Value) {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test runs the built binary to read what a removed command line prints"
+    )]
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_flightdeck"))
+        .args(args)
+        .arg("--json")
+        .output()
+        .unwrap();
+    let printed = if output.stdout.is_empty() {
+        &output.stderr
+    } else {
+        &output.stdout
+    };
+    let document = serde_json::from_slice(printed).unwrap_or_else(|error| {
+        panic!(
+            "{args:?} printed no JSON ({error}): {}",
+            String::from_utf8_lossy(printed)
+        )
+    });
+    (output.status.code(), document)
+}
+
+#[test]
+fn compliance_is_an_unknown_word_whose_refusal_lists_the_groups_that_remain() {
+    let (code, document) = flightdeck_json(&["compliance", "build"]);
+
+    assert_eq!(code, Some(2), "{document:#}");
+    assert_eq!(document["code"], "crumbkit::cli::usage", "{document:#}");
+    let text = document.to_string();
+    assert!(text.contains("workflows"), "{document:#}");
+}
+
+#[test]
+fn commands_list_names_workflows_list_and_no_compliance_command() {
+    let (code, document) = flightdeck_json(&["commands", "list"]);
+
+    assert_eq!(code, Some(0), "{document:#}");
+    let text = document.to_string();
+    assert!(text.contains("workflows list"), "{document:#}");
+    assert!(!text.contains("compliance"), "{document:#}");
+}
+
+#[test]
+fn schemas_show_refuses_the_compliance_document_as_unknown() {
+    let (code, document) = flightdeck_json(&["schemas", "show", "flightdeck/compliance/v1"]);
+
+    assert_ne!(code, Some(0), "{document:#}");
+    assert_eq!(document["code"], "crumbkit::schemas::not_found", "{document:#}");
+}
+
+#[test]
+fn schemas_show_prints_the_workflows_list_document() {
+    let (code, document) = flightdeck_json(&["schemas", "show", "flightdeck/workflows-list/v1"]);
+
+    assert_eq!(code, Some(0), "{document:#}");
+    assert!(
+        document.to_string().contains("flightdeck/workflows-list/v1"),
+        "{document:#}"
+    );
+}

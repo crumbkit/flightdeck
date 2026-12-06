@@ -436,6 +436,16 @@ fn the_root_path_serves_the_built_page_as_html() {
     });
 }
 
+#[test]
+fn the_compliance_site_is_not_served() {
+    serving(Setup::shelf(), |page| {
+        let reply = Call::get(page.port, "/compliance.html").send(page.port);
+
+        assert_refused(&reply, 404, "flightdeck::request::not_found");
+        Then::Stop
+    });
+}
+
 /// The directory of the page's built files.
 fn ui_dist() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/dist")
@@ -517,12 +527,7 @@ fn the_first_load_size_counts_every_file_that_the_page_loads_before_it_runs() {
 #[test]
 fn every_built_file_of_the_page_is_served_with_its_bytes_and_its_media_type() {
     let root = ui_dist();
-    // compliance.html is the Compliance site, which `compliance build --out`
-    // writes to disk and the server does not serve.
-    let files: Vec<_> = files_under(&root, &root)
-        .into_iter()
-        .filter(|file| file.as_os_str() != "compliance.html")
-        .collect();
+    let files = files_under(&root, &root);
     assert!(files.len() >= 3, "ui/dist holds {files:?}");
     serving(Setup::shelf(), |page| {
         for file in &files {
