@@ -135,7 +135,9 @@ What works today:
   [crumbkit/compliance-site](https://github.com/crumbkit/compliance-site):
   `compliance-site fetch` and `compliance-site build` replace
   `flightdeck compliance fetch` and `flightdeck compliance build`, and read
-  the same config and reports.
+  the same config and reports. compliance-site names its Board with
+  `COMPLIANCE_SITE_BOARD_PROGRAM` and `COMPLIANCE_SITE_BOARD` in place of
+  `FLIGHTDECK_BOARD_PROGRAM` and `FLIGHTDECK_BOARD`.
 - The library's `model` module loads a crumbkit tool by name or path. It
   runs the tool's `--version`, `commands list`, `schemas list` and
   `schemas show` and joins them into a model of the tool's runnable

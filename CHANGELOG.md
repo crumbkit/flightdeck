@@ -37,6 +37,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `brew install crumbkit/tap/compliance-site`, and run
   `compliance-site fetch` and `compliance-site build` where you ran
   `flightdeck compliance fetch` and `flightdeck compliance build`.
+  compliance-site reads the Board program and board directory from
+  `COMPLIANCE_SITE_BOARD_PROGRAM` and `COMPLIANCE_SITE_BOARD`, so a script
+  that sets `FLIGHTDECK_BOARD_PROGRAM` or `FLIGHTDECK_BOARD` must rename
+  them, or a config read with `--config board:<path>` comes from the
+  personal board.
   flightdeck no longer has the `compliance` command group, the
   `flightdeck/compliance/v1`, `compliance-fetched/v1`,
   `compliance-config/v1`, `compliance-fetch/v1` and
