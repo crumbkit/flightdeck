@@ -147,6 +147,7 @@ describe("the Compliance page", () => {
   it("keeps only the rows with a failing cell once the Failing tile is pressed, in the address", async () => {
     const user = userEvent.setup();
     await drawAt("#/");
+    await waitFor(() => expect(matrixRowNames()).toContain("Python is at least 3.12"));
     const all = matrixRowNames().length;
     await user.click(screen.getByRole("button", { name: /^Failing/ }));
     expect(window.location.hash).toBe("#/?tile=failing");
@@ -154,10 +155,12 @@ describe("the Compliance page", () => {
       "aria-pressed",
       "true",
     );
+    await waitFor(() => expect(matrixRowNames()).not.toContain("Python is at least 3.12"));
     const failing = matrixRowNames();
     expect(failing.length).toBeLessThan(all);
     expect(failing).toContain("A Python file stays under 40 KB");
     expect(failing).not.toContain("Terraform is at least 1.9");
+    expect(failing).not.toContain("Python is at least 3.12");
   });
 
   it("draws the same filtered view when the page opens on a filtered address", async () => {
