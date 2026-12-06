@@ -11,7 +11,9 @@ use std::path::{Path, PathBuf};
 #[cfg(unix)]
 use std::time::Duration;
 
-use crumbkit::{Failure as _, FieldValue, Recovery};
+#[cfg(unix)]
+use crumbkit::Recovery;
+use crumbkit::{Failure as _, FieldValue};
 #[cfg(unix)]
 use crumbkit_flightdeck::model::ValueState;
 use crumbkit_flightdeck::model::weight;
