@@ -546,8 +546,32 @@ fn a_cargo_subcommand_tool_loads_through_its_subcommand_word() {
 fn a_cargo_subcommand_tool_that_refuses_its_word_before_version_is_tool_load() {
     // The script answers only queries without `fake` before them, as the
     // tool of `a_fake_tool_that_shows_every_schema_it_lists_loads` does,
-    // so `fake --version` exits with 2.
+    // so `fake --version` exits with 2, and the failure names the words
+    // that flightdeck ran.
     let (_directory, path) = fake_tool_named("cargo-fake", &fake_crumbkit_answers(SHOWN, "0"));
+    let (_dirs, program) = isolated(path);
+
+    let error = model::load(&program, TIME_LIMIT).unwrap_err();
+
+    assert_eq!(code(&error), TOOL_LOAD);
+    assert_eq!(
+        field(&error, "command"),
+        Some(FieldValue::from("fake --version"))
+    );
+    assert_eq!(field(&error, "exit"), Some(FieldValue::from(2)));
+    assert!(
+        error.to_string().starts_with(&format!(
+            "{} fake --version ",
+            program.name().to_string_lossy()
+        )),
+        "{error}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_tool_not_named_cargo_and_a_word_whose_version_exits_2_names_version_alone() {
+    let (_directory, path) = fake_tool("exit 2");
     let (_dirs, program) = isolated(path);
 
     let error = model::load(&program, TIME_LIMIT).unwrap_err();
@@ -558,6 +582,12 @@ fn a_cargo_subcommand_tool_that_refuses_its_word_before_version_is_tool_load() {
         Some(FieldValue::from("--version"))
     );
     assert_eq!(field(&error, "exit"), Some(FieldValue::from(2)));
+    assert!(
+        error
+            .to_string()
+            .starts_with(&format!("{} --version ", program.name().to_string_lossy())),
+        "{error}"
+    );
 }
 
 #[cfg(unix)]

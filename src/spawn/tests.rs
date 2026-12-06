@@ -269,3 +269,15 @@ fn every_query_of_a_program_not_named_cargo_and_a_word_keeps_its_words() {
         }
     }
 }
+
+#[test]
+fn a_programs_query_words_put_the_subcommand_word_first_only_for_cargo_and_a_word() {
+    let query = Query::Version;
+
+    assert_eq!(
+        Program::new("cargo-fake").query_words(&query),
+        ["fake", "--version"]
+    );
+    assert_eq!(Program::new("fake").query_words(&query), ["--version"]);
+    assert_eq!(Program::new("cargo-").query_words(&query), ["--version"]);
+}

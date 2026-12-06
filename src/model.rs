@@ -524,7 +524,7 @@ impl<'a> Answer<'a> {
         query: &Query<'_>,
         time_limit: Duration,
     ) -> Result<Self, LoadError> {
-        let command = query.words().join(" ");
+        let command = program.query_words(query).join(" ");
         let finished = match spawn::describe(program, query, time_limit) {
             Ok(finished) => finished,
             Err(SpawnError::Start(source))

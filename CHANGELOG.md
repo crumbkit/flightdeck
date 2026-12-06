@@ -35,6 +35,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   query that reads the tool's description starts with `<word>`, as cargo
   passes it, so `flightdeck open cargo-crumbkit` no longer fails with
   `flightdeck::tool::load` at `--version`.
+- A `flightdeck::tool::load` failure of a cargo subcommand tool names the
+  words flightdeck ran, with the subcommand word first, so its message,
+  its `command` field and its hint read `cargo-crumbkit crumbkit --version`
+  where they read `cargo-crumbkit --version`, and running the hint's
+  command reproduces the failure.
 
 ## [0.6.0] - 2026-12-02
 
