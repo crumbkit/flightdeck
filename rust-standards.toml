@@ -15,7 +15,7 @@ checks = [
   "`trew report`'s judgement of the pin that standards/rust-standards.toml declares, in the `compliance` job in .github/workflows/ci.yml, which runs on every run of ci.yml on main except pull requests",
   "review of the `rustup toolchain install` steps in the workflows under .github/workflows, and the `rustup target add` step of release.yml's build job",
 ]
-note = "rust-toolchain.toml's `channel` names an exact Rust release. Every job that builds or runs cargo runs `rustup toolchain install`, which installs the release it names, or calls the shared lane, which does the same, except release.yml's build job, whose `rustup target add` installs that release as it adds the target."
+note = "rust-toolchain.toml's `channel` names an exact Rust release. Every job that builds, tests or checks the code runs `rustup toolchain install`, which installs the release it names, or calls the shared lane, which does the same, except release.yml's build job, whose `rustup target add` installs that release as it adds the target. release.yml's version job runs no install step: it runs only `cargo pkgid` to read the package's version from Cargo.toml and builds nothing."
 
 [[binding]]
 rule = "PROC-1"
