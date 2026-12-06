@@ -28,6 +28,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   commit. A fetched compliance report whose commit has uppercase digits now
   counts as naming no commit and carries `flightdeck::compliance::no_commit`.
 
+### Fixed
+
+- flightdeck opens a tool that cargo runs as a subcommand, such as
+  cargo-crumbkit. When the program's file name is `cargo-<word>`, each
+  query that reads the tool's description starts with `<word>`, as cargo
+  passes it, so `flightdeck open cargo-crumbkit` no longer fails with
+  `flightdeck::tool::load` at `--version`.
+
 ## [0.6.0] - 2026-12-02
 
 ### Added

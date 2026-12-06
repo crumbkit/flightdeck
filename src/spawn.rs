@@ -23,7 +23,8 @@
 //!   chose the tool is trusted to supply its bytes.
 //! - Arguments: the fixed argument vector of the [`Query`], with no shell.
 //!   The ids that `schemas show` takes follow `--`, so an id that starts with
-//!   `-` stays an id.
+//!   `-` stays an id. When the program's file name is `cargo-<word>`, the
+//!   vector starts with `<word>`, as `cargo` would pass it.
 //! - Environment: the child inherits flightdeck's environment, plus the
 //!   variables that [`Program::env`] adds. The loader asks `--version`,
 //!   `commands list`, `schemas list` and `schemas show` with
@@ -64,6 +65,7 @@ use crumbkit_process::{Capture, Outcome, OverLimit, RunError, RunOptions, Status
 
 mod board;
 mod browser;
+mod cargo;
 mod gh;
 mod help;
 mod mxv;
@@ -519,7 +521,8 @@ pub(crate) fn describe(
         .stdout(Capture::whole(STDOUT_LIMIT).over(OverLimit::Sink))
         .stderr(Capture::tail(STDERR_LIMIT))
         .deadline(Instant::now() + time_limit);
-    let finished = crumbkit_process::run(program.command(&query.words()), &settings)?;
+    let words = cargo::words(program.name(), query.words());
+    let finished = crumbkit_process::run(program.command(&words), &settings)?;
     let exit = match finished.outcome() {
         Outcome::TimedOut => Exit::TimedOut,
         _ => Exit::of(finished.status()),

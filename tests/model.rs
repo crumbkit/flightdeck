@@ -72,10 +72,17 @@ fn load(name: &str) -> Tool {
 /// flightdeck still starts it without a shell of its own.
 #[cfg(unix)]
 fn fake_tool(body: &str) -> (TempDir, PathBuf) {
+    fake_tool_named("fake", body)
+}
+
+/// Writes a shell script named `name` that runs `body`, as [`fake_tool`]
+/// does, and returns its directory and path.
+#[cfg(unix)]
+fn fake_tool_named(name: &str, body: &str) -> (TempDir, PathBuf) {
     use std::os::unix::fs::PermissionsExt as _;
 
     let directory = tempfile::tempdir().unwrap();
-    let path = directory.path().join("fake");
+    let path = directory.path().join(name);
     std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
     (directory, path)
@@ -492,7 +499,13 @@ fn running(pid: &str) -> bool {
 /// and each answer comes after `pause` seconds.
 #[cfg(unix)]
 fn fake_crumbkit_tool(shown: &str, pause: &str) -> (TempDir, PathBuf) {
-    fake_tool(&format!(
+    fake_tool(&fake_crumbkit_answers(shown, pause))
+}
+
+/// Returns the body of the script of [`fake_crumbkit_tool`].
+#[cfg(unix)]
+fn fake_crumbkit_answers(shown: &str, pause: &str) -> String {
+    format!(
         r#"sleep {pause}
 case "$1 $2" in
 "--version ") echo 'fake 0.1.0' ;;
@@ -501,16 +514,56 @@ case "$1 $2" in
 "schemas show") echo '{shown}' ;;
 *) exit 2 ;;
 esac"#
-    ))
+    )
+}
+
+/// The `schemas show` answer of a fake tool that shows its one schema.
+#[cfg(unix)]
+const SHOWN: &str = r#"{"schema":"fake/schemas-show/v1","data":[{"id":"fake/things-list/v1","schema":{"type":"object"}}],"failures":[]}"#;
+
+#[cfg(unix)]
+#[test]
+fn a_cargo_subcommand_tool_loads_through_its_subcommand_word() {
+    // As cargo runs `cargo-fake` as `cargo-fake fake ...`, the script exits
+    // with 2 unless its first word is `fake`, and answers the rest as the
+    // fake crumbkit tool does.
+    let answers = fake_crumbkit_answers(SHOWN, "0");
+    let (_directory, path) = fake_tool_named(
+        "cargo-fake",
+        &format!("[ \"$1\" = fake ] || exit 2\nshift\n{answers}"),
+    );
+    let (_dirs, program) = isolated(path);
+
+    let tool = model::load(&program, TIME_LIMIT).unwrap();
+
+    assert_eq!(tool.version(), "0.1.0");
+    let command = tool.command(&["things", "list"]).unwrap();
+    assert_eq!(command.result().document(), Some("fake/things-list/v1"));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_cargo_subcommand_tool_that_refuses_its_word_before_version_is_tool_load() {
+    // The script answers only queries without `fake` before them, as the
+    // tool of `a_fake_tool_that_shows_every_schema_it_lists_loads` does,
+    // so `fake --version` exits with 2.
+    let (_directory, path) = fake_tool_named("cargo-fake", &fake_crumbkit_answers(SHOWN, "0"));
+    let (_dirs, program) = isolated(path);
+
+    let error = model::load(&program, TIME_LIMIT).unwrap_err();
+
+    assert_eq!(code(&error), TOOL_LOAD);
+    assert_eq!(
+        field(&error, "command"),
+        Some(FieldValue::from("--version"))
+    );
+    assert_eq!(field(&error, "exit"), Some(FieldValue::from(2)));
 }
 
 #[cfg(unix)]
 #[test]
 fn a_fake_tool_that_shows_every_schema_it_lists_loads() {
-    let (_directory, path) = fake_crumbkit_tool(
-        r#"{"schema":"fake/schemas-show/v1","data":[{"id":"fake/things-list/v1","schema":{"type":"object"}}],"failures":[]}"#,
-        "0",
-    );
+    let (_directory, path) = fake_crumbkit_tool(SHOWN, "0");
     let (_dirs, program) = isolated(path);
 
     let tool = model::load(&program, TIME_LIMIT).unwrap();

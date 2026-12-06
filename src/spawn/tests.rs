@@ -3,7 +3,7 @@ use std::ffi::OsStr;
 use std::ffi::OsString;
 use std::path::Path;
 
-use super::{FreshState, OwnRuns, Program, Query};
+use super::{FreshState, OwnRuns, Program, Query, cargo};
 
 #[test]
 fn a_bare_tool_name_stays_a_name_for_the_path_search() {
@@ -215,4 +215,57 @@ fn a_marked_program_names_flightdeck_in_the_variable_that_the_tools_name_gives()
         variable_of(&my_tool, "MY_TOOL_PROGRAM"),
         Some("flightdeck".into())
     );
+}
+
+/// Returns every query, with `ids` for `schemas show`.
+fn every_query(ids: &[String]) -> [Query<'_>; 8] {
+    [
+        Query::Version,
+        Query::CommandsList,
+        Query::SchemasList,
+        Query::SchemasShow(ids),
+        Query::FiguresList(OwnRuns::Excluded),
+        Query::Usage(OwnRuns::Kept),
+        Query::RunsList(OwnRuns::Kept),
+        Query::EnvironmentList,
+    ]
+}
+
+#[test]
+fn every_query_of_a_cargo_subcommand_tool_starts_with_its_subcommand_word() {
+    let ids = ["crumbkit/failure/v1".to_owned()];
+
+    for program in ["cargo-crumbkit", "/some/dir/cargo-crumbkit"] {
+        for query in every_query(&ids) {
+            let mut expected = vec!["crumbkit"];
+            expected.extend(query.words());
+
+            assert_eq!(
+                cargo::words(OsStr::new(program), query.words()),
+                expected,
+                "{program} {query:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn every_query_of_a_program_not_named_cargo_and_a_word_keeps_its_words() {
+    let ids = ["shelf/failure/v1".to_owned()];
+
+    for program in [
+        "shelf",
+        "/some/dir/shelf",
+        "cargo",
+        "cargo-",
+        "/some/dir/cargo-",
+    ] {
+        for query in every_query(&ids) {
+            assert_eq!(
+                cargo::words(OsStr::new(program), query.words()),
+                query.words(),
+                "{program} {query:?}"
+            );
+        }
+    }
 }
