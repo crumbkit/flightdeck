@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 #[cfg(unix)]
 use std::time::Duration;
 
-use crumbkit::{Failure as _, FieldValue};
+use crumbkit::{Failure as _, FieldValue, Recovery};
 #[cfg(unix)]
 use crumbkit_flightdeck::model::ValueState;
 use crumbkit_flightdeck::model::weight;
@@ -565,6 +565,13 @@ fn a_cargo_subcommand_tool_that_refuses_its_word_before_version_is_tool_load() {
             program.name().to_string_lossy()
         )),
         "{error}"
+    );
+    assert_eq!(
+        error.recovery(),
+        Recovery::hint(format!(
+            "run {} fake --version to see what it prints",
+            program.name().to_string_lossy()
+        ))
     );
 }
 
