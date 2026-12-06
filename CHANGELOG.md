@@ -17,6 +17,12 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   KIT-SKILL-1, through `scripts/compliance-results.sh`, and a review in
   `standards.toml` judges KIT-1 and KIT-3. Both jobs also run on the
   schedules.
+- A released document keeps its shape under its id. A document that
+  `flightdeck schemas show` describes may gain an optional field, and any
+  other change to its shape takes a new version id. The Board plugin's type
+  `flightdeck/workflow-graph/v1` does not change at all. A test compares
+  each released shape with a frozen copy. crumbkit versions the documents
+  that it writes for every tool, such as `flightdeck/failure/v1`.
 
 ### Changed
 

@@ -25,6 +25,21 @@ that tests and tools generate.
   embeds. `SNAPSHOTS=overwrite cargo test` rewrites the schema from the
   structs in `src/workflow_graph.rs`.
 
+## Released shapes
+
+- `tests/released/` holds a frozen copy of the JSON Schema of each released
+  document and of the plugin's type. `tests/released.rs` fails when a
+  published schema breaks its copy, and no command writes the copies.
+- A released document may gain an optional field, and its descriptions may
+  change. Any other change to its shape needs a new version id, such as
+  `flightdeck/projects-list/v2`. `flightdeck/workflow-graph/v1` may not
+  change at all, descriptions included, because a board refuses a type that
+  differs from the one it holds.
+- List a new id in `UNFROZEN` in `tests/released.rs` until it is released.
+  When it is released, copy its golden file from `tests/golden/schemas/`
+  into `tests/released/` and remove the entry. Add each copy once and never
+  edit it.
+
 ## The page in ui/
 
 - Before you push a change to `ui/`, run `pnpm run lint`, `typecheck`,

@@ -1,0 +1,310 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "flightdeck/projects-list/v1",
+  "description": "Each project of the board and its nested boards, grouped by realm with each child after its parent, and the counts of what waits on the owner.",
+  "type": "object",
+  "properties": {
+    "cut": {
+      "description": "Present when the output budget cut the result short, so data holds only its first rows.",
+      "type": "object",
+      "properties": {
+        "budget": {
+          "description": "The most bytes that the run printed on standard output.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "code": {
+          "description": "The over-budget code.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "budget"
+      ]
+    },
+    "data": {
+      "description": "The rows of the page, up to the limit.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ProjectRow"
+      }
+    },
+    "dry_run": {
+      "description": "Present, and true, when the run was a dry run that changed nothing.",
+      "const": true
+    },
+    "next": {
+      "description": "The next steps, in the order the text prints them. It is absent when there are none.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "commands": {
+            "description": "The commands that carry out the step, in order.",
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "call": {
+                      "description": "A command line of this tool.",
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "call"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "run": {
+                      "description": "A command line of another program.",
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "run"
+                  ]
+                }
+              ]
+            }
+          },
+          "text": {
+            "description": "The sentence or phrase that the text prints for the step.",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "commands"
+        ]
+      }
+    },
+    "schema": {
+      "description": "The id of this document.",
+      "const": "flightdeck/projects-list/v1"
+    },
+    "summary": {
+      "$ref": "#/$defs/ListSummary"
+    },
+    "total": {
+      "description": "The number of rows that matched, of which data holds one page. It is absent when the tool did not count the rows.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "truncated": {
+      "description": "True when the document leaves out rows that matched, because of the limit or the output budget, and false when data holds every row.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema",
+    "data",
+    "truncated",
+    "summary"
+  ],
+  "$defs": {
+    "ListSummary": {
+      "description": "The counts of the Projects page's headline and filters.",
+      "type": "object",
+      "properties": {
+        "boards": {
+          "description": "The mount of each board that holds a project, `/` first.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "headline": {
+          "description": "The sentence that says what waits on the owner, such as `3 projects wait\non you: 5 questions to answer and 1 change ready to land`.",
+          "type": "string"
+        },
+        "landing": {
+          "description": "The changes ready to land across every project, or null when Board\nlists no project's changes.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "projects": {
+          "description": "The number of projects.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "questions": {
+          "description": "The questions waiting on the owner across every project.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "statuses": {
+          "description": "The number of projects of each status.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0
+          }
+        },
+        "waiting": {
+          "description": "The projects with a question for the owner or a change ready to land.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "projects",
+        "waiting",
+        "questions",
+        "landing",
+        "statuses",
+        "boards",
+        "headline"
+      ]
+    },
+    "ProjectRow": {
+      "description": "One project, as a row of the Projects page's realm cards.",
+      "type": "object",
+      "properties": {
+        "board": {
+          "description": "The mount of the board that holds it, `/` for the board itself.",
+          "type": "string"
+        },
+        "changes": {
+          "description": "The open changes, or null until changes name their project.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "depth": {
+          "description": "How far below the realm the row sits: 0 for the realm itself.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "done_tasks": {
+          "description": "The done tasks.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "landing": {
+          "description": "The open changes ready to land, or null.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "last_activity": {
+          "description": "When something in the project last changed, or null.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "The project's name.",
+          "type": "string"
+        },
+        "open_tasks": {
+          "description": "The open tasks.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "parent": {
+          "description": "The enclosing project's path, or null.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "The project record's path.",
+          "type": "string"
+        },
+        "paused_reason": {
+          "description": "Why the project is paused or dropped, or null.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "questions": {
+          "description": "The questions waiting on the owner.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "realm": {
+          "description": "The realm's path, which heads the project's card.",
+          "type": "string"
+        },
+        "repositories": {
+          "description": "The remotes of the repositories the project changes, such as\n`crumbkit/board`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "status": {
+          "description": "the owner's intent.",
+          "$ref": "#/$defs/Status"
+        },
+        "title": {
+          "description": "What the project is for.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "title",
+        "status",
+        "open_tasks",
+        "questions",
+        "changes"
+      ]
+    },
+    "Status": {
+      "description": "A project's status: the owner's intent, which Board never computes.",
+      "oneOf": [
+        {
+          "description": "Work goes on.",
+          "type": "string",
+          "const": "active"
+        },
+        {
+          "description": "Work waits, for the reason the record gives.",
+          "type": "string",
+          "const": "paused"
+        },
+        {
+          "description": "The project reached its outcome.",
+          "type": "string",
+          "const": "done"
+        },
+        {
+          "description": "The project stopped, for the reason the record gives.",
+          "type": "string",
+          "const": "dropped"
+        }
+      ]
+    }
+  }
+}
