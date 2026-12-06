@@ -35,9 +35,8 @@
 //!   a stopped child leaves no partial work.
 //!
 //! The [`write`] module holds the second operation, which runs one of the
-//! Board commands that the project pages' buttons name, and the [`report`]
-//! module the third, which runs `board rules report` for a compliance
-//! fetch's `board` source. Each states its own five items.
+//! Board commands that the project pages' buttons name, and states its own
+//! five items.
 
 use std::ffi::OsString;
 use std::fmt;
@@ -50,7 +49,6 @@ pub use crate::commit::Commit;
 
 use super::{Exit, Finished, Program, STDERR_LIMIT, SpawnError, Stdout, at_most};
 
-pub(super) mod report;
 pub(super) mod write;
 
 #[cfg(unix)]

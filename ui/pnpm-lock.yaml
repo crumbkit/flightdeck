@@ -166,15 +166,6 @@ importers:
 
   .:
     dependencies:
-      '@crumbkit/flightdeck-headless':
-        specifier: workspace:*
-        version: link:headless
-      '@crumbkit/flightdeck-react':
-        specifier: workspace:*
-        version: link:react
-      '@crumbkit/ui':
-        specifier: git+https://github.com/crumbkit/crumbkit-ui.git#v0.1.0
-        version: https://codeload.github.com/crumbkit/crumbkit-ui/tar.gz/b14fc90600bb4bbe96abf75295005dbc92eec779(react@19.3.1)
       '@tanstack/react-query':
         specifier: 5.108.2
         version: 5.108.2(@types/react@19.3.0)(react@19.3.1)
@@ -260,65 +251,6 @@ importers:
       vite:
         specifier: 8.3.8
         version: 8.3.8(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1)
-      vitest:
-        specifier: 5.1.1
-        version: 5.1.1(@types/node@26.6.6)(jsdom@31.0.1)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-
-  headless:
-    dependencies:
-      '@crumbkit/ui':
-        specifier: git+https://github.com/crumbkit/crumbkit-ui.git#v0.1.0
-        version: https://codeload.github.com/crumbkit/crumbkit-ui/tar.gz/b14fc90600bb4bbe96abf75295005dbc92eec779(react@19.3.1)
-      zod:
-        specifier: 4.6.7
-        version: 4.6.7
-    devDependencies:
-      typescript:
-        specifier: 7.0.2
-        version: 7.0.2
-      vitest:
-        specifier: 5.1.1
-        version: 5.1.1(@types/node@26.6.6)(jsdom@31.0.1)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-
-  react:
-    dependencies:
-      '@crumbkit/flightdeck-headless':
-        specifier: workspace:*
-        version: link:../headless
-      '@crumbkit/ui':
-        specifier: git+https://github.com/crumbkit/crumbkit-ui.git#v0.1.0
-        version: https://codeload.github.com/crumbkit/crumbkit-ui/tar.gz/b14fc90600bb4bbe96abf75295005dbc92eec779(react@19.3.1)
-    devDependencies:
-      '@testing-library/dom':
-        specifier: 10.4.2
-        version: 10.4.2
-      '@testing-library/jest-dom':
-        specifier: 8.0.0
-        version: 8.0.0(@testing-library/dom@10.4.2)(vitest@5.1.1(@types/node@26.6.6)(jsdom@31.0.1)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1)))
-      '@testing-library/react':
-        specifier: 16.3.3
-        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@testing-library/user-event':
-        specifier: 14.6.13
-        version: 14.6.13(@testing-library/dom@10.4.2)
-      '@types/react':
-        specifier: 19.3.0
-        version: 19.3.0
-      '@types/react-dom':
-        specifier: 19.3.0
-        version: 19.3.0(@types/react@19.3.0)
-      jsdom:
-        specifier: 31.0.1
-        version: 31.0.1
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-      react-dom:
-        specifier: 19.3.1
-        version: 19.3.1(react@19.3.1)
-      typescript:
-        specifier: 7.0.2
-        version: 7.0.2
       vitest:
         specifier: 5.1.1
         version: 5.1.1(@types/node@26.6.6)(jsdom@31.0.1)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
@@ -414,15 +346,6 @@ packages:
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [win32]
-
-  '@crumbkit/ui@https://codeload.github.com/crumbkit/crumbkit-ui/tar.gz/b14fc90600bb4bbe96abf75295005dbc92eec779':
-    resolution: {gitHosted: true, integrity: sha512-oJ48q0iQgLuSELehvcIi9X9wg6rGUC6OVkzZQW7T+FDwkDKB+KiZSHQxnP89wdt7sgt4rNDy3nsQWksYVYuLOQ==, tarball: https://codeload.github.com/crumbkit/crumbkit-ui/tar.gz/b14fc90600bb4bbe96abf75295005dbc92eec779}
-    version: 0.1.0
-    peerDependencies:
-      react: '>=19.3.1 <20'
-    peerDependenciesMeta:
-      react:
-        optional: true
 
   '@emnapi/core@1.11.2':
     resolution: {integrity: sha512-TC8MkTuZUtcTSiFeuC0ksCh9QIJ5+F21MvZ4Wn4ORfYaFJ/0dsiudv5tVkejgwZlwQ39jL9WWDe2lz8x0WglOA==}
@@ -2529,10 +2452,6 @@ snapshots:
 
   '@biomejs/cli-win32-x64@2.6.8':
     optional: true
-
-  '@crumbkit/ui@https://codeload.github.com/crumbkit/crumbkit-ui/tar.gz/b14fc90600bb4bbe96abf75295005dbc92eec779(react@19.3.1)':
-    optionalDependencies:
-      react: 19.3.1
 
   '@emnapi/core@1.11.2':
     dependencies:

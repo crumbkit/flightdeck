@@ -11,7 +11,6 @@
 mod cli;
 pub mod clock;
 pub mod commit;
-pub mod compliance;
 mod environment;
 mod lock;
 pub mod model;
@@ -34,9 +33,8 @@ use starmap::Env as _;
 
 pub use crate::cli::{Cli, TOOL};
 use crate::cli::{
-    CommandsCommand, CompletionCommand, ComplianceBuildArgs, ComplianceCommand,
-    ComplianceFetchArgs, EnvironmentVerb, PluginCommand, ProjectsCommand, Resource, SKILL,
-    SchemasCommand, SelfCommand, WorkflowsCommand, WorkspacesCommand,
+    CommandsCommand, CompletionCommand, EnvironmentVerb, PluginCommand, ProjectsCommand, Resource,
+    SKILL, SchemasCommand, SelfCommand, WorkflowsCommand, WorkspacesCommand,
 };
 use crate::environment::Environment;
 pub use crate::open::{ENVIRONMENT_INVALID, OpenError, SERVER_FAILED, TOOL_SEARCH_PATH};
@@ -44,7 +42,6 @@ pub use crate::open::{ENVIRONMENT_INVALID, OpenError, SERVER_FAILED, TOOL_SEARCH
 /// Every failure code that flightdeck declares, in one list for each error
 /// type, which its convention tests pass to crumbkit-test's checks.
 pub const CODES: &[&[crumbkit::Code<'static>]] = &[
-    compliance::ComplianceError::CODES,
     model::LoadError::CODES,
     OpenError::CODES,
     plugin::InstallError::CODES,
@@ -81,30 +78,6 @@ where
         Resource::Workflows { command } => workflows_command(run, &command, vars),
         Resource::Projects { command } => projects_command(run, &command, vars),
         Resource::Plugin { command } => plugin_command(run, &command, vars),
-        Resource::Compliance {
-            command: ComplianceCommand::Build(args),
-        } => {
-            // A config file needs no Board, so only a config record reads
-            // the environment that finds one.
-            let board = match &args.config {
-                compliance::ConfigSource::File(_) => Ok(compliance::BoardAccess::none()),
-                compliance::ConfigSource::Board(_) => Environment::from_vars(vars.iter().cloned())
-                    .map(|environment| board_access(&environment)),
-            };
-            match board {
-                Ok(board) => {
-                    let result = compliance_build(&args, board);
-                    crumbkit::finish(run, compliance::COMPLIANCE_BUILD, result)
-                }
-                Err(error) => run.fail(
-                    &mut crumbkit::Sink::standard(),
-                    &OpenError::Environment(error),
-                ),
-            }
-        }
-        Resource::Compliance {
-            command: ComplianceCommand::Fetch(args),
-        } => compliance_fetch(run, &args, vars),
         Resource::Commands {
             command: CommandsCommand::List(args),
         } => {
@@ -146,95 +119,6 @@ where
                 crumbkit_starmap::environment(&mut run, <Environment as starmap::Env>::SPEC, vars);
             crumbkit::finish(run, crumbkit_starmap::SELF_ENVIRONMENT_LIST, result)
         }
-    }
-}
-
-/// Runs `flightdeck compliance build`: builds the document, and with
-/// `--out` writes it and the page that draws it, naming both files and the
-/// page's size, with any warning about the page, in the text output's
-/// note and in the printed document's `site`. Each warning that two reports
-/// disagree about a rule prints in the note too, on its own line.
-fn compliance_build(
-    args: &ComplianceBuildArgs,
-    board: compliance::BoardAccess,
-) -> Result<crumbkit::Prose<compliance::ComplianceDocument>, compliance::ComplianceError> {
-    let request = compliance::BuildRequest {
-        config: args.config.clone(),
-        board,
-        reports: args.reports.clone(),
-        built_at: args.built_at.unwrap_or_else(jiff::Timestamp::now),
-        build_run: args.build_run.clone(),
-        build_url: args.build_url.clone(),
-        rules_commit: args.rules_commit.clone().map(commit::Commit::into_string),
-        rules_branch: args.rules_branch.clone(),
-        host_digest: compliance::host_digest(),
-    };
-    let mut document = compliance::build(&request)?;
-    let mut notes: Vec<String> = document.warning_lines();
-    if let Some(out) = &args.out {
-        let written = compliance::write_out(out, &document)?;
-        document.site = Some(written.files());
-        notes.insert(0, written.note());
-    }
-    let prose = crumbkit::Prose::new(document);
-    Ok(if notes.is_empty() {
-        prose
-    } else {
-        prose.note(notes.join("\n"))
-    })
-}
-
-/// Runs `flightdeck compliance fetch` with the gh found on the `PATH` of
-/// `vars`, and prints a line per repository.
-fn compliance_fetch(
-    mut run: crumbkit::Run,
-    args: &ComplianceFetchArgs,
-    vars: &[(OsString, OsString)],
-) -> ExitCode {
-    let environment = match Environment::from_vars(vars.iter().cloned()) {
-        Ok(environment) => environment,
-        Err(error) => {
-            return run.fail(
-                &mut crumbkit::Sink::standard(),
-                &OpenError::Environment(error),
-            );
-        }
-    };
-    let launch = open::launch_directory();
-    let request = compliance::FetchRequest {
-        config: args.config.clone(),
-        board: board_access(&environment),
-        reports: args.reports.clone(),
-        gh: spawn::Program::at_launch("gh", launch.as_deref(), environment.path()),
-        fetched_at: jiff::Timestamp::now(),
-        host_digest: compliance::host_digest(),
-    };
-    let result = compliance::fetch(&request);
-    crumbkit::finish(run, compliance::fetch::COMPLIANCE_FETCH, result)
-}
-
-/// Returns the Board that a compliance build or fetch runs: the one that
-/// `FLIGHTDECK_BOARD_PROGRAM` names, or `board` on `PATH`, on the board that
-/// `FLIGHTDECK_BOARD` names, or the personal board, as the workflows pages
-/// find it.
-fn board_access(environment: &Environment) -> compliance::BoardAccess {
-    let launch = open::launch_directory();
-    let name = environment
-        .board_program()
-        .unwrap_or_else(|| std::ffi::OsStr::new("board"));
-    let at = environment
-        .board()
-        .map_or(spawn::BoardAt::Personal, |directory| {
-            let directory = std::path::PathBuf::from(directory);
-            spawn::BoardAt::Directory(match launch.as_deref() {
-                Some(launch) if directory.is_relative() => launch.join(directory),
-                _ => directory,
-            })
-        });
-    compliance::BoardAccess {
-        program: spawn::Program::at_launch(name, launch.as_deref(), environment.path()),
-        at,
-        launch,
     }
 }
 

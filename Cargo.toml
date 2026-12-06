@@ -85,21 +85,7 @@ signal-hook = { version = "0.4.6", default-features = false }
 # jiff reads a run's `at` and writes `started_at`, as RFC 3339 text in UTC,
 # on the first line of a run's stream. crumbkit already depends on it with
 # these features.
-# Its `serde` feature reads the `generated` time of each rules report that
-# `flightdeck compliance build` reads, and the build writes `built_at` with it.
-jiff = { version = "1.0.0", default-features = false, features = ["std", "serde"] }
-# toml reads the flightdeck/compliance-config/v1 file of `flightdeck
-# compliance build`, with the span of each value so a refusal names its line.
-# It shares toml_parser and toml_datetime with the toml_edit that starmap
-# already locks.
-toml = { version = "1.2.1", default-features = false, features = ["std", "parse", "serde"] }
-# serde_path_to_error names the field, such as `rules[0].result`, that makes
-# a rules report invalid, so only that repository's column reads
-# `invalid_report` with the field's path.
-serde_path_to_error = { version = "0.1.20", default-features = false }
-# sha2 hashes the machine's name, so a board fetch record names the machine
-# by a digest and never by its name. starmap already depends on it.
-sha2 = { version = "0.11.1", default-features = false }
+jiff = { version = "1.0.0", default-features = false, features = ["std"] }
 # subtle compares a presented token or launch code with the real one in
 # constant time.
 subtle = { version = "2.6.1", default-features = false }
@@ -122,9 +108,8 @@ unicode-general-category = { version = "1.1.0", default-features = false }
 [target.'cfg(unix)'.dependencies]
 # rustix names the errors after which the server keeps accepting connections.
 # Its `std` feature converts an `io::Error`, and the tests signal processes
-# through `process`. Its `system` feature reads the machine's name with
-# `uname`, which a board fetch records and the compliance build compares.
-rustix = { version = "1.1.6", default-features = false, features = ["std", "process", "system"] }
+# through `process`.
+rustix = { version = "1.1.6", default-features = false, features = ["std", "process"] }
 
 [dev-dependencies]
 # The tests of `flightdeck open` wait with a time limit for the flightdeck
@@ -139,6 +124,10 @@ starmap-test = { version = "0.4.2", default-features = false }
 # The schema tests validate real documents against crumbkit's checked-in
 # JSON Schemas, which use draft 2020-12.
 jsonschema = { version = "0.61.2", default-features = false }
+# toml reads the standards maps that tests/standards.rs checks. It shares
+# toml_parser and toml_datetime with the toml_edit that starmap already
+# locks.
+toml = { version = "1.2.1", default-features = false, features = ["std", "parse", "serde"] }
 
 [workspace]
 resolver = "3"

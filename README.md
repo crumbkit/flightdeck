@@ -131,16 +131,11 @@ What works today:
 - `flightdeck commands list`, `flightdeck schemas list` and
   `flightdeck schemas show`, crumbkit's own commands, describe flightdeck
   itself. [docs/commands.md](docs/commands.md) is the reference.
-- `flightdeck compliance fetch --config FILE --reports DIR` downloads each
-  repository's newest rules report from its GitHub runs through `gh`, and
-  writes beside it a record of the newest run, the run the report came
-  from and the commits since.
-- `flightdeck compliance build --out DIR` writes `compliance.json`, the
-  document that joins each repository's rules report, and
-  `compliance.html`, one file that draws it with no server: the Compliance
-  page, the Rules page and each repository's page. The file loads nothing
-  outside itself, so it opens from disk or as a Flare share.
-  [docs/compliance.md](docs/compliance.md) describes it.
+- The Compliance site builder moved to
+  [crumbkit/compliance-site](https://github.com/crumbkit/compliance-site):
+  `compliance-site fetch` and `compliance-site build` replace
+  `flightdeck compliance fetch` and `flightdeck compliance build`, and read
+  the same config and reports.
 - The library's `model` module loads a crumbkit tool by name or path. It
   runs the tool's `--version`, `commands list`, `schemas list` and
   `schemas show` and joins them into a model of the tool's runnable

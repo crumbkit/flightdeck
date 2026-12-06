@@ -1,7 +1,6 @@
 //! flightdeck's command-line grammar and tool record.
 
 use std::ffi::OsString;
-use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
 use crumbkit::commands::{COMMANDS_LIST, CommandsList};
@@ -15,11 +14,6 @@ use crumbkit::tool::Failures;
 use crumbkit::{NoInput, Tool, ViewFlags};
 use crumbkit_skills::{Skill, skills_command};
 
-use crate::commit::Commit;
-use crate::compliance::fetch::{
-    COMPLIANCE_BOARD_FETCH_RECORD, COMPLIANCE_FETCH, COMPLIANCE_FETCH_RECORD,
-};
-use crate::compliance::{COMPLIANCE_BUILD, COMPLIANCE_CONFIG, ConfigSource};
 use crate::plugin::PLUGIN_INSTALL;
 use crate::projects::{BoardMount, PROJECTS_LIST, PROJECTS_SHOW, ProjectName};
 use crate::workflows::{Slug, WORKFLOWS_LIST, WORKFLOWS_SHOW};
@@ -48,11 +42,6 @@ pub const TOOL: Tool = Tool::new()
     .failures(Failures::new().exits(&crate::open::FORCED_EXITS))
     .help(
     Help::new()
-        .file_formats(&[
-            COMPLIANCE_CONFIG,
-            COMPLIANCE_FETCH_RECORD,
-            COMPLIANCE_BOARD_FETCH_RECORD,
-        ])
         .root_verbs(
             &["open"],
             "flightdeck opens a page for a tool, and a tool is no resource of flightdeck's own.",
@@ -154,51 +143,6 @@ pub const TOOL: Tool = Tool::new()
                 .needs(&["board"])])
                 .effects(Effects::read_only())
                 .prints_no_result(),
-            Leaf::new(&["compliance", "build"])
-                .examples(&[
-                    Example::new(
-                        &["--config", "compliance.toml", "--reports", "reports"],
-                        "Print one line per repository with its report's time and its failing, stale and drift counts",
-                    )
-                    .needs(&["reports"]),
-                    Example::new(
-                        &[
-                            "--config",
-                            "compliance.toml",
-                            "--reports",
-                            "reports",
-                            "--out",
-                            "site",
-                            "--build-run",
-                            "Build run #412",
-                            "--json",
-                        ],
-                        "Write site/compliance.json and site/compliance.html, the page that draws it, and print the document",
-                    )
-                    .needs(&["reports"]),
-                ])
-                .effects(Effects::additive().idempotent())
-                .document(COMPLIANCE_BUILD),
-            Leaf::new(&["compliance", "fetch"])
-                .examples(&[
-                    Example::new(
-                        &["--config", "compliance.toml", "--reports", "reports"],
-                        "Write each repository's newest report from GitHub and the record of its runs, and print one line per repository, failed ones first",
-                    )
-                    .needs(&["gh"]),
-                    Example::new(
-                        &[
-                            "--config",
-                            "board:/projects/compliance/compliance.toml",
-                            "--reports",
-                            "reports",
-                        ],
-                        "Read the config from the board's record, and write each report, a board source's from board rules report",
-                    )
-                    .needs(&["board"]),
-                ])
-                .effects(Effects::additive().idempotent().open_world())
-                .document(COMPLIANCE_FETCH),
             Leaf::new(&["commands", "list"])
                 .examples(&[
                     Example::new(&[], "List every command"),
@@ -296,12 +240,6 @@ pub(crate) enum Resource {
         /// What to do with the plugin.
         #[command(subcommand)]
         command: PluginCommand,
-    },
-    /// Fetch the repositories' rules reports and build the compliance document.
-    Compliance {
-        /// What to do with the reports.
-        #[command(subcommand)]
-        command: ComplianceCommand,
     },
     /// Explore flightdeck's commands.
     Commands {
@@ -415,76 +353,6 @@ pub(crate) enum PluginCommand {
     Install,
     /// Answer one board/call/v1 request from Board on standard input.
     Call,
-}
-
-/// The commands that read the repositories' rules reports.
-#[derive(Debug, Subcommand)]
-pub(crate) enum ComplianceCommand {
-    /// Join each repository's rules report into one compliance document.
-    Build(ComplianceBuildArgs),
-    /// Download each repository's newest rules report from its GitHub runs.
-    Fetch(ComplianceFetchArgs),
-}
-
-/// The arguments of `flightdeck compliance fetch`.
-#[derive(Debug, Args)]
-pub(crate) struct ComplianceFetchArgs {
-    /// The flightdeck/compliance-config/v1 file, whose sources say where
-    /// each report comes from, or board:<path> for a record in the board
-    /// that FLIGHTDECK_BOARD names, or the personal board.
-    #[arg(long, value_name = "FILE")]
-    pub(crate) config: ConfigSource,
-
-    /// The directory to write each report into, at <owner>/<repo>.json,
-    /// with its record at <owner>/<repo>.fetch.json.
-    #[arg(long, value_name = "DIR")]
-    pub(crate) reports: PathBuf,
-}
-
-/// The arguments of `flightdeck compliance build`.
-#[derive(Debug, Args)]
-pub(crate) struct ComplianceBuildArgs {
-    /// The config: a file, or board:<path>.
-    ///
-    /// The flightdeck/compliance-config/v1 file, or board:<path> for a
-    /// record in the board that FLIGHTDECK_BOARD names, or the personal
-    /// board.
-    #[arg(long, value_name = "FILE")]
-    pub(crate) config: ConfigSource,
-
-    /// The directory of the reports, one at <owner>/<repo>.json each.
-    #[arg(long, value_name = "DIR")]
-    pub(crate) reports: PathBuf,
-
-    /// Also write <DIR>/compliance.json and <DIR>/compliance.html, the page
-    /// that draws it with no server.
-    #[arg(long, value_name = "DIR")]
-    pub(crate) out: Option<PathBuf>,
-
-    /// The label of the run that builds the pages.
-    #[arg(long, value_name = "LABEL")]
-    pub(crate) build_run: Option<String>,
-
-    /// The address of that run.
-    #[arg(long, value_name = "URL")]
-    pub(crate) build_url: Option<String>,
-
-    /// The imposed set's current commit.
-    #[arg(long, value_name = "SHA", value_parser = commit_id)]
-    pub(crate) rules_commit: Option<Commit>,
-
-    /// The imposed set's branch, such as main.
-    #[arg(long, value_name = "NAME")]
-    pub(crate) rules_branch: Option<String>,
-
-    /// The build's time, such as 2026-11-25T06:00:00Z; now when left out.
-    #[arg(long, value_name = "TIME")]
-    pub(crate) built_at: Option<jiff::Timestamp>,
-}
-
-/// Reads a full commit id: 40 or 64 lowercase hexadecimal digits.
-fn commit_id(text: &str) -> Result<Commit, String> {
-    Commit::new(text).ok_or_else(|| "a commit is 40 or 64 lowercase hexadecimal digits".to_owned())
 }
 
 /// The commands for flightdeck's own commands.

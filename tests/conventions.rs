@@ -45,21 +45,6 @@ const NEEDS_MXV: &str = "Only an mxv that fails, is missing or lacks the workspa
 /// The reason that no command line provokes the workspace name code.
 const NAME_FROM_PAGE: &str = "Only the page's route returns it; the command line refuses such a name as a usage error before flightdeck runs.";
 
-/// The reason that no command line provokes a compliance code in the
-/// convention tests: each needs a config file or an `--out` directory that
-/// the test sets up.
-const NEEDS_FILES: &str = "Only a config file that breaks its rules, or an --out directory that cannot be written, provokes it; tests/compliance.rs provokes it.";
-
-/// The reason that no command line provokes the code of a missing page.
-const NEEDS_TEMPLATE: &str = "Only a flightdeck whose embedded page lacks the document's marker provokes it; tests/compliance_site.rs provokes it with such a page.";
-
-/// The reason that no command line provokes the code of a missing gh.
-const NEEDS_NO_GH: &str = "Only a PATH without gh provokes it, and a command line sets no variable; tests/compliance_fetch.rs provokes it.";
-
-/// The reason that no command line provokes the codes of a config record
-/// the board lacks and of a missing Board.
-const NEEDS_CONFIG_BOARD: &str = "Only a board that lacks the config record, or a PATH without Board, provokes it, and a command line sets no variable; tests/compliance_fetch.rs provokes it with a fake board.";
-
 /// The reason that no command line provokes a workflows code in the
 /// convention tests: each needs a board that the test sets up.
 const NEEDS_BOARD: &str = "Only a Board that is missing, fails or lacks the graph provokes it, and a command line sets no variable; tests/workflows.rs provokes it with a fake board.";
@@ -98,24 +83,6 @@ const UNPROVOKED_RECOVERIES: &[Unprovoked<'_>] = &[
     Unprovoked::new(
         crumbkit_flightdeck::ENVIRONMENT_INVALID,
         "Only a FLIGHTDECK_PORT that is not a port provokes it, and a command line sets no variable; tests/open.rs provokes the code.",
-    ),
-    Unprovoked::new(crumbkit_flightdeck::compliance::CONFIG_INVALID, NEEDS_FILES),
-    Unprovoked::new(
-        crumbkit_flightdeck::compliance::TRIAL_OUTSIDE_ROOT,
-        NEEDS_FILES,
-    ),
-    Unprovoked::new(crumbkit_flightdeck::compliance::GROUP_UNKNOWN, NEEDS_FILES),
-    Unprovoked::new(crumbkit_flightdeck::compliance::GROUP_OVERLAP, NEEDS_FILES),
-    Unprovoked::new(crumbkit_flightdeck::compliance::OUT_FAILED, NEEDS_FILES),
-    Unprovoked::new(crumbkit_flightdeck::compliance::NO_PAGE, NEEDS_TEMPLATE),
-    Unprovoked::new(crumbkit_flightdeck::compliance::fetch::NO_GH, NEEDS_NO_GH),
-    Unprovoked::new(
-        crumbkit_flightdeck::compliance::NO_CONFIG,
-        NEEDS_CONFIG_BOARD,
-    ),
-    Unprovoked::new(
-        crumbkit_flightdeck::compliance::NO_BOARD,
-        NEEDS_CONFIG_BOARD,
     ),
     Unprovoked::new(crumbkit_flightdeck::workspaces::MXV_MISSING, NEEDS_MXV),
     Unprovoked::new(crumbkit_flightdeck::workspaces::MXV_FAILED, NEEDS_MXV),
@@ -185,24 +152,6 @@ const UNTWINNED: &[Unprovoked<'_>] = &[
     Unprovoked::new(
         crumbkit_flightdeck::ENVIRONMENT_INVALID,
         "Only a FLIGHTDECK_PORT that is not a port provokes it, and a command line sets no variable; tests/open.rs provokes the code.",
-    ),
-    Unprovoked::new(crumbkit_flightdeck::compliance::CONFIG_INVALID, NEEDS_FILES),
-    Unprovoked::new(
-        crumbkit_flightdeck::compliance::TRIAL_OUTSIDE_ROOT,
-        NEEDS_FILES,
-    ),
-    Unprovoked::new(crumbkit_flightdeck::compliance::GROUP_UNKNOWN, NEEDS_FILES),
-    Unprovoked::new(crumbkit_flightdeck::compliance::GROUP_OVERLAP, NEEDS_FILES),
-    Unprovoked::new(crumbkit_flightdeck::compliance::OUT_FAILED, NEEDS_FILES),
-    Unprovoked::new(crumbkit_flightdeck::compliance::NO_PAGE, NEEDS_TEMPLATE),
-    Unprovoked::new(crumbkit_flightdeck::compliance::fetch::NO_GH, NEEDS_NO_GH),
-    Unprovoked::new(
-        crumbkit_flightdeck::compliance::NO_CONFIG,
-        NEEDS_CONFIG_BOARD,
-    ),
-    Unprovoked::new(
-        crumbkit_flightdeck::compliance::NO_BOARD,
-        NEEDS_CONFIG_BOARD,
     ),
     Unprovoked::new(crumbkit_flightdeck::workspaces::MXV_MISSING, NEEDS_MXV),
     Unprovoked::new(crumbkit_flightdeck::workspaces::MXV_FAILED, NEEDS_MXV),
@@ -309,11 +258,11 @@ const TWINS: Twins<'_> = Twins::lists(EXAMPLES, CODES).unprovoked(UNTWINNED);
 /// Everything the checks read, which `conventions!` expands to one test for
 /// each check. The grammar check needs no verb besides crumbkit's own,
 /// because `open` is a root verb of the tool record, and it accepts the
-/// verbs of the `completion` commands `compliance build` and `fetch`, and `plugin call`, which answers
+/// verbs of the `completion` commands and `plugin call`, which answers
 /// Board's call of the plugin.
 const SUITE: Suite<'_> = Suite::new(|| (Cli::command(), TOOL))
     .allow(ALLOW)
-    .verbs(&["install", "check", "print", "build", "fetch", "call"])
+    .verbs(&["install", "check", "print", "call"])
     .path_budgets(PATH_BUDGETS)
     .examples(EXAMPLES)
     .recoveries(RECOVERIES)
@@ -352,9 +301,16 @@ fn compliance_is_an_unknown_word_whose_refusal_lists_the_groups_that_remain() {
     let (code, document) = flightdeck_json(&["compliance", "build"]);
 
     assert_eq!(code, Some(2), "{document:#}");
-    assert_eq!(document["code"], "crumbkit::cli::usage", "{document:#}");
-    let text = document.to_string();
-    assert!(text.contains("workflows"), "{document:#}");
+    assert_eq!(document["code"], "flightdeck::cli::usage", "{document:#}");
+    assert_eq!(
+        document["fields"]["subcommand"], "compliance",
+        "{document:#}"
+    );
+    // The root's short help lists the command groups that remain.
+    assert_eq!(
+        document["recovery"]["call"], "flightdeck -h",
+        "{document:#}"
+    );
 }
 
 #[test]
@@ -372,7 +328,10 @@ fn schemas_show_refuses_the_compliance_document_as_unknown() {
     let (code, document) = flightdeck_json(&["schemas", "show", "flightdeck/compliance/v1"]);
 
     assert_ne!(code, Some(0), "{document:#}");
-    assert_eq!(document["code"], "crumbkit::schemas::not_found", "{document:#}");
+    assert_eq!(
+        document["failures"][0]["code"], "flightdeck::schemas::not_found",
+        "{document:#}"
+    );
 }
 
 #[test]
@@ -381,7 +340,9 @@ fn schemas_show_prints_the_workflows_list_document() {
 
     assert_eq!(code, Some(0), "{document:#}");
     assert!(
-        document.to_string().contains("flightdeck/workflows-list/v1"),
+        document
+            .to_string()
+            .contains("flightdeck/workflows-list/v1"),
         "{document:#}"
     );
 }

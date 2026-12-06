@@ -1,24 +1,19 @@
-ID                                    KIND    FORM      DESCRIPTION
-flightdeck/failure/v1                 output  document  The document that a command prints on standard output when it fails with --json.
-flightdeck/workspaces-list/v1         output  document  Each local mxv workspace with its checkouts, ports, routes and units, and how many have a unit running.
-flightdeck/workspaces-show/v1         output  document  One local mxv workspace with each checkout's branch, commit and changes, and each unit's state, ports and routes.
-flightdeck/workflows-list/v1          output  document  Each workflow graph record under /workflow-graphs/ in the board, with its title, subject, node count and whether Flightdeck draws it.
-flightdeck/workflows-show/v1          output  document  One workflow graph with its problems, the live records each binding places on it, its earlier readings and whether its subject changed since.
-flightdeck/projects-list/v1           output  document  Each project of the board and its nested boards, grouped by realm with each child after its parent, and the counts of what waits on the owner.
-flightdeck/projects-show/v1           output  document  One project with its repositories, task tree, questions, decisions, answers, changes and child projects as Board sends them, and the headline that says what waits on the owner.
-flightdeck/plugin-install/v1          output  document  Where the flightdeck Board plugin was written, and whether it replaced an earlier one.
-flightdeck/compliance/v1              output  document  Each repository's report as a column and each rule and suite as a row, with each cell's state, each group's roll-up and where each repository differs from the imposed rule set.
-flightdeck/compliance-fetched/v1      output  document  Each repository the config names, failed ones first, with what the fetch wrote for it: its newest run, the run its report came from and the commits since, or why it failed.
-flightdeck/commands-list/v1           output  document  One branch of the tool's commands with their arguments, examples and columns.
-flightdeck/schemas-list/v1            output  document  The JSON documents that the tool prints, with a description of each.
-flightdeck/skills-install/v1          output  document  What install did with each skill in each skills directory: written, unchanged, skipped or failed.
-flightdeck/skills-check/v1            output  document  Whether each skills directory holds each skill that the binary embeds: current, linked, missing, differs or unreadable.
-flightdeck/skills-print/v1            output  document  One agent skill of the tool: the tool's name and version, the skill's name, the text of its SKILL.md and the names of its other files.
-flightdeck/completion-install/v1      output  document  What install did with the shell's completion file: written, unchanged, skipped or failed.
-flightdeck/completion-check/v1        output  document  Whether the shell's completion file holds the script that install writes: current, linked, missing, differs or unreadable.
-flightdeck/completion-print/v1        output  document  The shell's registration script for the tool's completion.
-flightdeck/self-environment-list/v1   output  document  The environment variables that the tool declares and the library reads, each with its rules and the value it has in this process.
-flightdeck/schemas-show/v1            output  document  The JSON Schema of each document id given.
-flightdeck/compliance-config/v1       file    document  The TOML file that names the repositories a compliance build reads, the imposed rule set and how old a report or run may be before it reads stale.
-flightdeck/compliance-fetch/v1        file    document  The record beside a report that compliance fetch wrote: the newest run of the repository's workflow on its branch, the run the report came from and the commits on the branch since the report's commit.
-flightdeck/compliance-board-fetch/v1  file    document  The record beside a board source's last report that compliance fetch wrote when Board refused its newest report: Board's code and when the fetch ran.
+ID                                   KIND    FORM      DESCRIPTION
+flightdeck/failure/v1                output  document  The document that a command prints on standard output when it fails with --json.
+flightdeck/workspaces-list/v1        output  document  Each local mxv workspace with its checkouts, ports, routes and units, and how many have a unit running.
+flightdeck/workspaces-show/v1        output  document  One local mxv workspace with each checkout's branch, commit and changes, and each unit's state, ports and routes.
+flightdeck/workflows-list/v1         output  document  Each workflow graph record under /workflow-graphs/ in the board, with its title, subject, node count and whether Flightdeck draws it.
+flightdeck/workflows-show/v1         output  document  One workflow graph with its problems, the live records each binding places on it, its earlier readings and whether its subject changed since.
+flightdeck/projects-list/v1          output  document  Each project of the board and its nested boards, grouped by realm with each child after its parent, and the counts of what waits on the owner.
+flightdeck/projects-show/v1          output  document  One project with its repositories, task tree, questions, decisions, answers, changes and child projects as Board sends them, and the headline that says what waits on the owner.
+flightdeck/plugin-install/v1         output  document  Where the flightdeck Board plugin was written, and whether it replaced an earlier one.
+flightdeck/commands-list/v1          output  document  One branch of the tool's commands with their arguments, examples and columns.
+flightdeck/schemas-list/v1           output  document  The JSON documents that the tool prints, with a description of each.
+flightdeck/skills-install/v1         output  document  What install did with each skill in each skills directory: written, unchanged, skipped or failed.
+flightdeck/skills-check/v1           output  document  Whether each skills directory holds each skill that the binary embeds: current, linked, missing, differs or unreadable.
+flightdeck/skills-print/v1           output  document  One agent skill of the tool: the tool's name and version, the skill's name, the text of its SKILL.md and the names of its other files.
+flightdeck/completion-install/v1     output  document  What install did with the shell's completion file: written, unchanged, skipped or failed.
+flightdeck/completion-check/v1       output  document  Whether the shell's completion file holds the script that install writes: current, linked, missing, differs or unreadable.
+flightdeck/completion-print/v1       output  document  The shell's registration script for the tool's completion.
+flightdeck/self-environment-list/v1  output  document  The environment variables that the tool declares and the library reads, each with its rules and the value it has in this process.
+flightdeck/schemas-show/v1           output  document  The JSON Schema of each document id given.

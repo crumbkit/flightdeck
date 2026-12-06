@@ -3,15 +3,13 @@
 //! This module and its children are the only places that start a process
 //! (PROC-1). Every thread of flightdeck starts here, where the owner of each
 //! run joins it, or in a `std::thread::scope` that joins it, as the
-//! server's do (SVC-1). The module has ten operations. [`open_browser`]
+//! server's do (SVC-1). The module has eight operations. [`open_browser`]
 //! opens the opener page in the default browser, and [`open_checkout`]
 //! opens a repository's checkout in the system's file browser; their
 //! module states their five items of PROC-2. `stream` runs one command that the runner checked
 //! against the tool's model, `mxv` runs the read-only queries of mxv that
-//! the workspaces pages read, `gh` runs the queries of GitHub that
-//! `compliance fetch` makes, `board` runs the read-only queries of Board
-//! that the workflows and projects pages and the plugin's check read,
-//! `board::report` runs `board rules report` for a compliance fetch, and
+//! the workspaces pages read, `board` runs the read-only queries of Board
+//! that the workflows and projects pages and the plugin's check read, and
 //! `board::write` runs the one Board command that a project page's button
 //! names; each module states its own five items of PROC-2. `measure_help` measures a tool's help pages, as its module says.
 //! `describe` runs one of the fixed queries that read a tool's
@@ -66,7 +64,6 @@ use crumbkit_process::{Capture, Outcome, OverLimit, RunError, RunOptions, Status
 mod board;
 mod browser;
 mod cargo;
-mod gh;
 mod help;
 mod mxv;
 mod state;
@@ -75,8 +72,6 @@ mod stream;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use self::board::report::run_report as run_board_report;
-pub use self::board::report::{REPORT_STDOUT_LIMIT, REPORT_TIME_LIMIT, ReportLimits};
 pub(crate) use self::board::run_all as run_board;
 pub(crate) use self::board::write::run_write as run_board_write;
 pub use self::board::write::{
@@ -87,8 +82,6 @@ pub use self::board::{
     BoardPath, BoardQuery, Commit, GRAPHS_UNDER, RecordType,
 };
 pub use self::browser::{BROWSER_TIME_LIMIT, checkout_path, open_browser, open_checkout};
-pub use self::gh::{GH_DOWNLOAD_LIMIT, GH_TIME_LIMIT, RUNS_LISTED};
-pub(crate) use self::gh::{GhQuery, branch_name, gh, plain_name, run_gh};
 pub(crate) use self::help::measure_help;
 pub use self::help::{AT_ONCE, HELP_LIMIT, HELP_TIME_LIMIT, HelpLimits, HelpPage, MEASURE_LIMIT};
 pub(crate) use self::mxv::run_all as run_mxv;
