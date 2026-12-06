@@ -27,12 +27,9 @@ that tests and tools generate.
 
 ## The page in ui/
 
-- Before you push a change to `ui/`, run `pnpm run schemas`, `lint`,
-  `typecheck`, `knip`, `test`, `build`, `size` and `acceptance` in `ui/`,
-  and commit the rebuilt `ui/dist`.
-- `ui/headless/src/api/generated/` is written by `pnpm run schemas` from
-  the JSON Schemas under `tests/golden/schemas/`. After a change to those
-  golden files, run it and commit the result; never edit the files by hand.
+- Before you push a change to `ui/`, run `pnpm run lint`, `typecheck`,
+  `knip`, `test`, `build`, `size` and `acceptance` in `ui/`, and commit the
+  rebuilt `ui/dist`.
 - The Workflows page's layout lives in `ui/src/lib/workflowLayout.ts`, a
   port of the signed mockup's script. A new built file under `ui/dist`
   needs its entry in `src/server/assets.rs`.

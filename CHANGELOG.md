@@ -28,6 +28,28 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   commit. A fetched compliance report whose commit has uppercase digits now
   counts as naming no commit and carries `flightdeck::compliance::no_commit`.
 
+### Removed
+
+- The Compliance site builder moved to
+  [crumbkit/compliance-site](https://github.com/crumbkit/compliance-site),
+  which builds the same `compliance.json` and `compliance.html` from the
+  same config and reports. Install it with
+  `brew install crumbkit/tap/compliance-site`, and run
+  `compliance-site fetch` and `compliance-site build` where you ran
+  `flightdeck compliance fetch` and `flightdeck compliance build`.
+  compliance-site reads the Board program and board directory from
+  `COMPLIANCE_SITE_BOARD_PROGRAM` and `COMPLIANCE_SITE_BOARD`, so a script
+  that sets `FLIGHTDECK_BOARD_PROGRAM` or `FLIGHTDECK_BOARD` must rename
+  them, or a config read with `--config board:<path>` comes from the
+  personal board.
+  flightdeck no longer has the `compliance` command group, the
+  `flightdeck/compliance/v1`, `compliance-fetched/v1`,
+  `compliance-config/v1`, `compliance-fetch/v1` and
+  `compliance-board-fetch/v1` schemas, or the `flightdeck::compliance::`
+  and `flightdeck::output::` failure codes. The unpublished
+  `@crumbkit/flightdeck-headless` and `@crumbkit/flightdeck-react` packages
+  and the release's jobs that packed and published them moved too.
+
 ### Fixed
 
 - flightdeck opens a tool that cargo runs as a subcommand, such as

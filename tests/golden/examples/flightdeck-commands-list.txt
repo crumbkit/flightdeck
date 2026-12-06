@@ -13,9 +13,6 @@ flightdeck projects show       Show one project with its repositories, task tree
 flightdeck plugin              Install the flightdeck Board plugin, or answer Board's call of it
 flightdeck plugin install      Write the plugin's manifest and schema where Board finds its plugins
 flightdeck plugin call         Answer one board/call/v1 request from Board on standard input
-flightdeck compliance          Fetch the repositories' rules reports and build the compliance document
-flightdeck compliance build    Join each repository's rules report into one compliance document
-flightdeck compliance fetch    Download each repository's newest rules report from its GitHub runs
 flightdeck commands            Explore flightdeck's commands
 flightdeck commands list       List a branch of flightdeck's commands with their arguments, examples and columns
 flightdeck skills              Give coding agents flightdeck's skill
@@ -24,3 +21,6 @@ flightdeck skills check        Check that each installed copy of flightdeck's sk
 flightdeck skills print        Print flightdeck's skill
 flightdeck completion          Set up flightdeck's completion in a shell
 flightdeck completion install  Install flightdeck's completion where the shell loads it
+flightdeck completion check    Check that flightdeck's installed completion file matches this flightdeck
+flightdeck completion print    Print flightdeck's completion registration script for a shell
+flightdeck schemas             Explore the JSON documents that flightdeck prints

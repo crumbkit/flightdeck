@@ -1,7 +1,6 @@
 //! A full Git commit id, which every part of flightdeck that reads one
-//! checks through [`Commit::new`]: the `--rules-commit` flag, the commit a
-//! fetched compliance report names, and the commit a workflow graph was read
-//! at.
+//! checks through [`Commit::new`], such as the commit a workflow graph was
+//! read at.
 
 use std::fmt;
 

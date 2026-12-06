@@ -180,11 +180,6 @@ jobs:
       - name: install
         run: pnpm install --frozen-lockfile
         working-directory: ui
-      # The generated zod schemas match the JSON Schema flightdeck publishes
-      # (BASE-21): it writes them again and fails when git shows a change.
-      - name: schemas
-        run: pnpm run schemas
-        working-directory: ui
       - name: lint
         run: pnpm run lint
         working-directory: ui
@@ -219,10 +214,9 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-webkit
-      # WebKit opens the Compliance site from disk, as Safari does.
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
       - name: browsers
-        run: pnpm exec playwright install --with-deps chromium webkit
+        run: pnpm exec playwright install --with-deps chromium
         working-directory: ui
       - name: acceptance
         run: pnpm run acceptance

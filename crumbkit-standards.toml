@@ -40,9 +40,9 @@ note = "`crumbkit_flightdeck::run_from` parses with crumbkit::parse_from and pri
 
 [[binding]]
 rule = "KIT-3"
-owners = ["src/model/error.rs", "src/open.rs", "src/workspaces.rs", "src/workflows.rs", "src/projects.rs", "src/plugin.rs", "src/compliance.rs", "src/compliance/fetch.rs", "src/runner/failure.rs", "src/runner/end_failure.rs"]
+owners = ["src/model/error.rs", "src/open.rs", "src/workspaces.rs", "src/workflows.rs", "src/projects.rs", "src/plugin.rs", "src/runner/failure.rs", "src/runner/end_failure.rs"]
 checks = ["check_recoveries and check_twins, through crumbkit_test::conventions! in tests/conventions.rs, and review of each new code's area"]
-note = "Each failure of a command derives crumbkit's Failure, and each code's area is a noun from flightdeck's domain: tool, server, environment, workspaces, workflows, board, projects, plugin, compliance, output, run and choices. Some areas share a module's name, such as workspaces, workflows, projects, plugin and compliance, because each names a command group or a thing in flightdeck's domain, and the code keeps its area when the module moves. The flightdeck::graph:: codes name problems that the plugin's check finds in a workflow graph and are data, not failures. The plugin call's refusals to Board and the page server's refusals of a request are not crumbkit failures, as the exception below says."
+note = "Each failure of a command derives crumbkit's Failure, and each code's area is a noun from flightdeck's domain: tool, server, environment, workspaces, workflows, board, projects, plugin, run and choices. Some areas share a module's name, such as workspaces, workflows, projects and plugin, because each names a command group or a thing in flightdeck's domain, and the code keeps its area when the module moves. The flightdeck::graph:: codes name problems that the plugin's check finds in a workflow graph and are data, not failures. The plugin call's refusals to Board and the page server's refusals of a request are not crumbkit failures, as the exception below says."
 
 [[binding]]
 rule = "KIT-4"
@@ -70,9 +70,9 @@ note = "profiles names crumbkit, crumbkit-process and crumbkit-skills, the crumb
 
 [[binding]]
 rule = "KIT-PROC-1"
-owners = ["src/spawn.rs", "src/spawn/board.rs", "src/spawn/board/report.rs", "src/spawn/board/write.rs", "src/spawn/browser.rs", "src/spawn/gh.rs", "src/spawn/help.rs", "src/spawn/mxv.rs", "src/spawn/stream.rs"]
+owners = ["src/spawn.rs", "src/spawn/board.rs", "src/spawn/board/write.rs", "src/spawn/browser.rs", "src/spawn/help.rs", "src/spawn/mxv.rs", "src/spawn/stream.rs"]
 checks = ["the PROC-1 entries of clippy.toml, which cover the KIT-PROC-1 entries and also refuse std::process::Command::new outside src/spawn.rs"]
-note = "spawn::Program builds each Command in src/spawn.rs, and every operation of src/spawn/ runs it through crumbkit_process::run with a deadline and bounded output: the tool's description queries, its streamed runs, the help measurement, the opener, and the board, gh and mxv queries. The tests that run the built binary or a fake tool carry #[expect] with a reason."
+note = "spawn::Program builds each Command in src/spawn.rs, and every operation of src/spawn/ runs it through crumbkit_process::run with a deadline and bounded output: the tool's description queries, its streamed runs, the help measurement, the opener, and the board and mxv queries. The tests that run the built binary or a fake tool carry #[expect] with a reason."
 
 [[binding]]
 rule = "KIT-SKILL-1"
