@@ -1,8 +1,9 @@
 //! The checks that flightdeck's standards.toml adopts the Rust standards and
 //! the rules of crumbkit's standard for each crumbkit crate flightdeck uses,
 //! that scripts/compliance-results.sh gives each rule that the `lane` and
-//! `skill` jobs check that job's result, and that the `skill` job runs the
-//! skill check that KIT-SKILL-1 names.
+//! `skill` jobs check that job's result, that its suite `gates` holds each
+//! job that the required check needs with that job's result, and that the
+//! `skill` job runs the skill check that KIT-SKILL-1 names.
 
 #![cfg(test)]
 #![expect(
@@ -17,18 +18,25 @@ use std::process::{Command, Output};
 use serde_json::Value;
 use toml::{Table, Value as Toml};
 
-/// The rules of crumbkit's standard that each CI job judges, in the order
-/// the script prints them. The shared lane's clippy and tests in `lane`
-/// judge every adopted rule but KIT-1, KIT-3 and KIT-SKILL-1, the `skill`
-/// job judges KIT-SKILL-1, and a review in standards.toml judges KIT-1 and
-/// KIT-3.
-const JOBS: [(&str, &[&str]); 2] = [
+/// Each CI job whose result the script takes, with the rules of crumbkit's
+/// standard that it judges, in the order the script prints them. The shared
+/// lane's clippy and tests in `lane` judge every adopted rule but KIT-1,
+/// KIT-3 and KIT-SKILL-1, the `skill` job judges KIT-SKILL-1, and a review
+/// in standards.toml judges KIT-1 and KIT-3. `app` and `page` judge no rule
+/// and are cases of the suite `gates`.
+const JOBS: [(&str, &[&str]); 4] = [
     (
         "lane",
         &["KIT-2", "KIT-4", "KIT-5", "KIT-6", "KIT-7", "KIT-PROC-1"],
     ),
     ("skill", &["KIT-SKILL-1"]),
+    ("app", &[]),
+    ("page", &[]),
 ];
+
+/// The cases of the suite `gates`, in the order the script prints them: the
+/// jobs that `gate`, the check the ruleset requires, needs.
+const GATES: [&str; 3] = ["lane", "app", "page"];
 
 /// Each profile of crumbkit 0.6.5 with the prefix of its rule ids. The
 /// `crumbkit` profile's ids are `KIT-<number>`, so it comes last.
@@ -257,6 +265,42 @@ fn cargo_lock_holds_every_crumbkit_crate_at_the_version_crumbkit_standards_toml_
     }
 }
 
+#[test]
+fn every_index_names_the_same_crumbkit_standards_commit() {
+    let standards = document("standards.toml");
+    assert_eq!(string(&standards, "set"), "crumbkit/standards");
+    let commits: BTreeSet<String> = tables(&standards, "adopt")
+        .into_iter()
+        .map(|adopt| string(&document(string(adopt, "index")), "groups_commit").to_owned())
+        .collect();
+    assert_eq!(
+        commits.len(),
+        1,
+        "trew names the standards commit only when every index names the same one: {commits:?}"
+    );
+}
+
+#[test]
+fn the_suite_gates_holds_each_job_that_the_required_check_needs() {
+    let standards = document("standards.toml");
+    let suites = tables(&standards, "suite");
+    let [suite] = suites.as_slice() else {
+        panic!("standards.toml declares one suite: {suites:?}");
+    };
+    assert_eq!(string(suite, "name"), "gates");
+    assert_eq!(
+        strings(suite, "groups"),
+        BTreeSet::from(["testing".to_owned()])
+    );
+    assert_eq!(strings(suite, "cases"), GATES.map(str::to_owned).into());
+    let ci = text(".github/workflows/ci.yml");
+    let gate = job(&ci, "gate");
+    assert!(
+        gate.contains(&format!("\n    needs: [{}]\n", GATES.join(", "))),
+        "the `gate` job needs each case of the suite `gates` and no other job: {gate}"
+    );
+}
+
 /// Returns the full names of the rules that a CI job judges.
 fn job_rules() -> BTreeSet<String> {
     JOBS.iter()
@@ -308,7 +352,7 @@ fn the_skill_job_runs_the_skill_check_that_kit_skill_1_names() {
 }
 
 #[test]
-fn the_jobs_that_judge_crumbkit_rules_run_on_the_schedule_too() {
+fn the_jobs_that_the_report_takes_results_from_run_on_the_schedule_too() {
     let ci = text(".github/workflows/ci.yml");
     let triggers = ci
         .split_once("\non:\n")
@@ -320,14 +364,20 @@ fn the_jobs_that_judge_crumbkit_rules_run_on_the_schedule_too() {
     );
     for (name, _) in JOBS {
         assert!(
-            !job(&ci, name).contains("\n    if:"),
+            !job(&ci, name)
+                .lines()
+                .any(|line| line.starts_with("    if:")),
             "the `{name}` job runs on every event of ci.yml, the schedule included"
+        );
+        assert!(
+            !job(&ci, name).contains("continue-on-error"),
+            "the `{name}` job fails when one of its steps fails"
         );
     }
 }
 
 #[test]
-fn the_results_job_passes_each_judging_jobs_result_to_the_script() {
+fn the_results_job_passes_each_jobs_result_to_the_script() {
     let ci = text(".github/workflows/ci.yml");
     let results = job(&ci, "results");
     let needs: Vec<&str> = JOBS.iter().map(|(name, _)| *name).collect();
@@ -336,17 +386,20 @@ fn the_results_job_passes_each_judging_jobs_result_to_the_script() {
         "the `results` job waits for {needs:?}: {results}"
     );
     for (name, _) in JOBS {
+        let variable = name.to_uppercase();
         assert!(
-            results.contains(&format!("\"{name}=$")),
-            "the `results` job passes the `{name}` job's result to the script: {results}"
+            results.contains(&format!(
+                "\n          {variable}: ${{{{ needs.{name}.result }}}}\n"
+            )) && results.contains(&format!("\"{name}=${variable}\"")),
+            "the `results` job passes the `{name}` job's own result to the script: {results}"
         );
     }
     let compliance = job(&ci, "compliance");
     assert!(
         compliance.contains(
-            "uses: crumbkit/trew/.github/workflows/compliance.yml@0a812e558920213f93bbbf21a1cfdac56d73bdbe"
+            "uses: crumbkit/trew/.github/workflows/compliance.yml@b33d2ceefe34ea88872a181fe50e2747bf5b5223"
         ),
-        "the `compliance` job calls trew's compliance.yml at v0.2.0: {compliance}"
+        "the `compliance` job calls trew's compliance.yml at v0.3.0: {compliance}"
     );
     assert!(
         compliance.contains("results-artifact: compliance-results"),
@@ -372,7 +425,8 @@ fn results(args: &[String]) -> Value {
     serde_json::from_slice(&output.stdout).expect("the script prints JSON")
 }
 
-/// Returns the entries of `document`, one for each rule.
+/// Returns the entries of `document`, one for each rule and then one for
+/// each case of the suite `gates`.
 fn entries(document: &Value) -> Vec<Value> {
     assert_eq!(document["schema"], "trew/results/v1");
     document["rules"].as_array().expect("a rules array").clone()
@@ -389,12 +443,24 @@ fn arguments(job: &str, result: &str) -> Vec<String> {
         .collect()
 }
 
+/// Returns whether the job `name`, which judges `rules`, gives `entry` its
+/// result.
+fn takes_result_of(entry: &Value, name: &str, rules: &[&str]) -> bool {
+    let id = entry["id"].as_str().expect("an id");
+    match id.split_once('/') {
+        Some(("crumbkit", rule)) => rules.contains(&rule),
+        Some(("gates", case)) => case == name,
+        _ => panic!("the script prints only crumbkit rules and gates cases: {entry}"),
+    }
+}
+
 #[test]
-fn the_script_gives_each_rule_its_jobs_pass_or_fail() {
+fn the_script_gives_each_rule_and_case_its_jobs_pass_or_fail() {
     let all_ids: Vec<String> = JOBS
         .iter()
         .flat_map(|(_, rules)| rules.iter())
         .map(|rule| format!("crumbkit/{rule}"))
+        .chain(GATES.iter().map(|case| format!("gates/{case}")))
         .collect();
     for (name, rules) in JOBS {
         for (result, expected) in [("success", "pass"), ("failure", "fail")] {
@@ -405,10 +471,7 @@ fn the_script_gives_each_rule_its_jobs_pass_or_fail() {
                 .collect();
             assert_eq!(ids, all_ids);
             for entry in &entries {
-                let rule = entry["id"]
-                    .as_str()
-                    .and_then(|id| id.strip_prefix("crumbkit/"));
-                let wanted = if rule.is_some_and(|rule| rules.contains(&rule)) {
+                let wanted = if takes_result_of(entry, name, rules) {
                     expected
                 } else {
                     "pass"
@@ -420,15 +483,12 @@ fn the_script_gives_each_rule_its_jobs_pass_or_fail() {
 }
 
 #[test]
-fn the_script_marks_only_the_rules_of_a_job_that_did_not_finish_not_run() {
+fn the_script_marks_only_the_rules_and_case_of_a_job_that_did_not_finish_not_run() {
     for (name, rules) in JOBS {
         for result in ["skipped", "cancelled"] {
             let entries = entries(&results(&arguments(name, result)));
             for entry in &entries {
-                let rule = entry["id"]
-                    .as_str()
-                    .and_then(|id| id.strip_prefix("crumbkit/"));
-                if rule.is_some_and(|rule| rules.contains(&rule)) {
+                if takes_result_of(entry, name, rules) {
                     assert_eq!(entry["result"], "not_run", "{name}={result}: {entry}");
                     assert_eq!(
                         entry["code"],
@@ -447,13 +507,34 @@ fn the_script_marks_only_the_rules_of_a_job_that_did_not_finish_not_run() {
 fn the_script_refuses_a_missing_repeated_or_unknown_job_or_result_and_admits_each_job_once() {
     for args in [
         &[][..],
-        &["lane=success"][..],
-        &["skill=success"][..],
-        &["lane=success", "lane=success", "skill=success"][..],
-        &["lane=success", "skill=success", "skill=failure"][..],
+        &["skill=success", "app=success", "page=success"][..],
+        &["lane=success", "app=success", "page=success"][..],
+        &["lane=success", "skill=success", "page=success"][..],
         &["lane=success", "skill=success", "app=success"][..],
-        &["lane=done", "skill=success"][..],
-        &["lane", "skill=success"][..],
+        &[
+            "lane=success",
+            "lane=success",
+            "skill=success",
+            "app=success",
+            "page=success",
+        ][..],
+        &[
+            "lane=success",
+            "skill=success",
+            "app=success",
+            "page=success",
+            "page=failure",
+        ][..],
+        &[
+            "lane=success",
+            "skill=success",
+            "app=success",
+            "page=success",
+            "windows=success",
+        ][..],
+        &["lane=done", "skill=success", "app=success", "page=success"][..],
+        &["lane", "skill=success", "app=success", "page=success"][..],
+        &["lane=success", "skill=success", "app=", "page=success"][..],
     ] {
         let output = script(args);
         assert_eq!(output.status.code(), Some(2), "{args:?}: {output:?}");
@@ -461,8 +542,18 @@ fn the_script_refuses_a_missing_repeated_or_unknown_job_or_result_and_admits_eac
         assert!(!output.stderr.is_empty(), "{args:?}: {output:?}");
     }
     for args in [
-        &["lane=success", "skill=success"][..],
-        &["skill=skipped", "lane=failure"][..],
+        &[
+            "lane=success",
+            "skill=success",
+            "app=success",
+            "page=success",
+        ][..],
+        &[
+            "page=cancelled",
+            "skill=skipped",
+            "lane=failure",
+            "app=success",
+        ][..],
     ] {
         let output = script(args);
         assert_eq!(output.status.code(), Some(0), "{args:?}: {output:?}");

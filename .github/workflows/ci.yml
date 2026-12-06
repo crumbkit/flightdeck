@@ -7,7 +7,8 @@
 # `advisories` runs daily for both, and `macos` runs the tests on macOS once
 # a week. `skill` checks the embedded skill's command lines, and
 # `compliance` uploads trew's report of standards.toml from every run on
-# main that is not a pull request, with the results of `lane` and `skill`.
+# main that is not a pull request, with the results of `lane`, `skill`,
+# `app` and `page`, so those four jobs also run on both schedules.
 name: CI
 
 on:
@@ -80,9 +81,9 @@ jobs:
         run: cargo crumbkit tool-skill check --bin flightdeck
 
   # The steps that the shared lane cannot run: the environment check, and
-  # every test with shelf and reading installed.
+  # every test with shelf and reading installed. It runs on the schedules
+  # too, because it is a case of the compliance report's suite `gates`.
   app:
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -139,9 +140,10 @@ jobs:
   # The page's lane in ui/ (BASE-16 of the TypeScript standards). The
   # `workflows` step is the shared lane's, which checks the same files. The
   # acceptance tests start target/debug/flightdeck with shelf and reading, so
-  # the job builds flightdeck and installs the test tools first.
+  # the job builds flightdeck and installs the test tools first. It runs on
+  # the schedules too, because it is a case of the compliance report's suite
+  # `gates`.
   page:
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -230,7 +232,8 @@ jobs:
 
   # The check that the ruleset requires, until it requires `lane / lane`,
   # `app` and `page` instead. It fails unless all three succeeded, so a
-  # skipped or cancelled job fails it too.
+  # skipped or cancelled job fails it too. standards.toml's suite `gates`
+  # holds the same three jobs.
   gate:
     if: always() && github.event_name != 'schedule'
     needs: [lane, app, page]
@@ -343,12 +346,14 @@ jobs:
         run: pnpm audit
 
   # The results file of the crumbkit rules that the `lane` and `skill` jobs
-  # check, which scripts/compliance-results.sh writes from the jobs' results
-  # and `compliance` reports with. It runs when a job fails too, so a
-  # failing job fails its rules on the page. The results reach the script
-  # through env, so no expression is interpolated into a shell command.
+  # check and of the suite `gates`, whose cases are `lane`, `app` and
+  # `page`. scripts/compliance-results.sh writes it from the jobs' results,
+  # and `compliance` reports with it. It runs when a job fails too, so a
+  # failing job fails its rules and the suite on the page. The results reach
+  # the script through env, so no expression is interpolated into a shell
+  # command.
   results:
-    needs: [lane, skill]
+    needs: [lane, skill, app, page]
     if: >-
       !cancelled()
       && github.event_name != 'pull_request'
@@ -366,9 +371,12 @@ jobs:
         env:
           LANE: ${{ needs.lane.result }}
           SKILL: ${{ needs.skill.result }}
+          APP: ${{ needs.app.result }}
+          PAGE: ${{ needs.page.result }}
         run: |
           mkdir -p "$RUNNER_TEMP/results"
-          sh scripts/compliance-results.sh "lane=$LANE" "skill=$SKILL" > "$RUNNER_TEMP/results/lanes.json"
+          sh scripts/compliance-results.sh \
+            "lane=$LANE" "skill=$SKILL" "app=$APP" "page=$PAGE" > "$RUNNER_TEMP/results/lanes.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: compliance-results
@@ -379,20 +387,21 @@ jobs:
   # `github-artifact` source reads as the artifact `compliance`. The
   # reusable workflow runs `trew validate` and `trew report` with the
   # results file of the `results` job. `trew report` judges the
-  # language-version pin that standards/rust-standards.toml declares and
-  # the crumbkit rules that the results file names, and uploads the
-  # report. It runs after `results` in every run on main that is not a pull
-  # request or the merge queue: a push and both schedules. When `results`
-  # fails, it does not run. compliance-site's fetch reads the newest
-  # finished run of ci.yml on main, so a scheduled run that uploaded
-  # nothing would make the column read no_report. Nothing waits for it.
-  # `trew report` exits with 0 whatever state the rules are in, so the job
-  # fails only when standards.toml or an index is invalid.
+  # language-version pin that standards/rust-standards.toml declares, and
+  # the crumbkit rules and the suite `gates` from the results file, and
+  # uploads the report. It runs after `results` in every run on main that
+  # is not a pull request or the merge queue: a push and both schedules.
+  # When `results` fails, it does not run. compliance-site's fetch reads
+  # the newest finished run of ci.yml on main, so a scheduled run that
+  # uploaded nothing would make the column read no_report. Nothing waits
+  # for it. `trew report` exits with 0 whatever state the rules are in, so
+  # the job fails only when standards.toml, an index or the results file
+  # is invalid.
   compliance:
     needs: [results]
     if: ${{ !cancelled() && needs.results.result == 'success' }}
     permissions:
       contents: read # The reusable workflow's actions/checkout reads the repository.
-    uses: crumbkit/trew/.github/workflows/compliance.yml@0a812e558920213f93bbbf21a1cfdac56d73bdbe # v0.2.0
+    uses: crumbkit/trew/.github/workflows/compliance.yml@b33d2ceefe34ea88872a181fe50e2747bf5b5223 # v0.3.0
     with:
       results-artifact: compliance-results

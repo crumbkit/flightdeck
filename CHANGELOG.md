@@ -15,8 +15,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   job judges KIT-2, KIT-4, KIT-5, KIT-6, KIT-7 and KIT-PROC-1 and a new
   `skill` job, which checks the embedded skill's command lines, judges
   KIT-SKILL-1, through `scripts/compliance-results.sh`, and a review in
-  `standards.toml` judges KIT-1 and KIT-3. Both jobs also run on the
-  schedules.
+  `standards.toml` judges KIT-1 and KIT-3. The report also holds the suite
+  `gates`, whose cases are `lane`, `app` and `page`, the jobs that the
+  required check needs, and the commit of crumbkit/standards that its
+  indexes name. All four jobs also run on the schedules.
 - A released document keeps its shape under its id. A document that
   `flightdeck schemas show` describes may gain an optional field, and any
   other change to its shape takes a new version id. The Board plugin's type
