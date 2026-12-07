@@ -40,6 +40,19 @@ that tests and tools generate.
   into `tests/released/` and remove the entry. Add each copy once and never
   edit it.
 
+## The Board that flightdeck reads
+
+- `scripts/install-test-tools.sh` builds the Board commit that it pins.
+  `tests/board_contract.rs` runs it on a scratch board with its own home,
+  reads that board with `flightdeck projects list` and `show`, answers a
+  question, and compares the fake board's documents with what the pinned
+  Board prints. CI's `app` and `macos` jobs and the release's `tests` job
+  run it. The shared lane leaves it out, because it builds no Board.
+- To run it against another Board, name the program in `BOARD_BIN`:
+  `BOARD_BIN=/path/to/board cargo nextest run --ignore-default-filter --test board_contract`.
+- `KNOWN_GAPS` in that test names each field the fake board prints that
+  Board does not. The test fails when Board starts to print one.
+
 ## The page in ui/
 
 - Before you push a change to `ui/`, run `pnpm run lint`, `typecheck`,
@@ -56,6 +69,9 @@ that tests and tools generate.
   tools first. It reads workflow graphs from the fake board in
   `tests/fixtures/board/fake`, and `tests/fixtures/board/fake/make.py`
   rewrites the fake board's documents from the graphs beside it.
+  `projects.py` beside it rewrites the projects documents.
+- `ui/tests/fixtures/projects-*.json` are copies of `list.json`,
+  `show-board.json` and `show-flightdeck.json` in `tests/golden/projects/`.
 - `ui/tests/fixtures/shelf-model.json` is the server's `/api/model` reply
   for shelf, and an acceptance test fails when they differ. Rewrite it with
   `FIXTURES=overwrite pnpm run acceptance`, then `pnpm run fix`.

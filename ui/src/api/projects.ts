@@ -6,7 +6,8 @@ import { getJson, postJson } from "./client";
 // `flightdeck projects show <name> --json`, which `GET /api/projects` and
 // `GET /api/projects/<name>` send, and the reply of
 // `POST /api/projects/actions`. No object is strict, so a field that Board
-// adds later does not break the page.
+// adds later does not break the page, and the fields that only version 1 of
+// the documents keeps, such as `changes`, are left out.
 
 const Count = z.number().int().nonnegative();
 
@@ -28,8 +29,6 @@ const ProjectRow = z.object({
   open_tasks: Count,
   done_tasks: Count,
   questions: Count,
-  changes: Count.nullable(),
-  landing: Count.nullable(),
   last_activity: z.string().nullable(),
 });
 export type ProjectRow = z.infer<typeof ProjectRow>;
@@ -40,7 +39,6 @@ const ProjectsList = z.object({
     projects: Count,
     waiting: Count,
     questions: Count,
-    landing: Count.nullable(),
     statuses: z.record(z.string(), Count),
     boards: z.array(z.string()),
     headline: z.string(),
@@ -84,19 +82,7 @@ const Project = z.object({
 });
 export type Project = z.infer<typeof Project>;
 
-const Mount = z.object({
-  path: z.string(),
-  checkout: z.string().nullable(),
-  follow: z.string().nullable(),
-});
-
-const Repository = z.object({
-  path: z.string(),
-  remote: z.string(),
-  mounts: z.array(Mount),
-  open_changes: Count.nullable(),
-});
-export type Repository = z.infer<typeof Repository>;
+const Repository = z.object({ path: z.string(), remote: z.string() });
 
 const Child = z.object({
   path: z.string(),
@@ -117,19 +103,16 @@ const Task = z.object({
   missing: z.boolean(),
   claimed_by: z.string().nullable(),
   due: z.string().nullable(),
-  summary: z.string().nullable(),
 });
 export type Task = z.infer<typeof Task>;
 
-const Choice = z.object({ id: z.string(), text: z.string(), approves: z.string().nullable() });
-export type Choice = z.infer<typeof Choice>;
+const Choice = z.object({ id: z.string(), text: z.string() });
 
 const Question = z.object({
   path: z.string(),
   question: z.string(),
   asked: z.string(),
   blocks: z.string().nullable(),
-  blocked_work: z.string().nullable(),
   session: z.string().nullable(),
   options: z.array(Choice),
   recommendation: z.string().nullable(),
@@ -154,22 +137,6 @@ const Answered = z.object({
 });
 export type Answered = z.infer<typeof Answered>;
 
-const Change = z.object({
-  path: z.string(),
-  title: z.string(),
-  phase: z.string(),
-  repository: z.string(),
-  pull_request: z.number().int().nullable(),
-  waits_on: z.string().nullable(),
-  owner: z.boolean(),
-  workspace: z.string().nullable(),
-  touched: z.string().nullable(),
-  task: z.string().nullable(),
-});
-export type Change = z.infer<typeof Change>;
-
-const ChangeCounts = z.object({ open: Count, landing: Count });
-
 const ProjectShow = z.object({
   data: z.object({
     project: Project,
@@ -181,15 +148,11 @@ const ProjectShow = z.object({
     decisions: section(Decision),
     answers: section(Answered),
     records: section(z.object({ path: z.string(), type: z.string() })),
-    changes: section(Change),
-    evals: section(z.unknown()),
-    workspaces: section(z.unknown()),
     counts: z.object({
       tasks_open: Count,
       tasks_done: Count,
       questions: Count,
       decisions: Count,
-      changes: ChangeCounts.nullable(),
     }),
     last_activity: z.string().nullable(),
   }),
@@ -233,20 +196,9 @@ export function projectQuery(name: string, board: string | null) {
 
 /** One Board command that a button runs, as the server's action route takes it. */
 export type Action =
-  | {
-      action: "answer";
-      question: string;
-      option: string;
-      words: string | null;
-      approves: string | null;
-    }
+  | { action: "answer"; question: string; option: string; words: string | null }
   | { action: "remove_task"; project: string; task: string }
-  | { action: "merge"; change: string }
-  | { action: "claim"; task: string }
-  | { action: "start_change"; mount: string; task: string; title: string }
-  | { action: "mount"; repository: string }
-  | { action: "next"; change: string }
-  | { action: "open_checkout"; checkout: string };
+  | { action: "claim"; task: string };
 
 const Step = z.object({
   argv: z.array(z.string()),
@@ -261,15 +213,14 @@ const ActionReply = z.object({ steps: z.array(Step) });
 export type ActionReply = z.infer<typeof ActionReply>;
 
 /**
- * How long the page waits for a button: Board may ask for Touch ID or wait
- * on GitHub for up to 120 seconds.
+ * How long the page waits for a button: the server gives Board's command up
+ * to 120 seconds.
  */
 const actionDeadlineMs = 130_000;
 
 /**
- * Runs `action`, with the `confirmation` id that a preview issued for Merge
- * and Remove from project ("" for none), and returns what each of its Board
- * commands did.
+ * Runs `action`, with the `confirmation` id that a preview issued for
+ * Remove from project ("" for none), and returns what its Board command did.
  */
 export function runAction(
   action: Action,
@@ -284,13 +235,13 @@ export function runAction(
 const Preview = z.object({ confirmation: z.string() });
 
 /**
- * Returns the confirmation id that `action` needs before it runs. Merge and
- * Remove from project ask the server for a preview, which runs nothing and
- * binds the id to their command; every other action needs none, so its id
+ * Returns the confirmation id that `action` needs before it runs. Remove
+ * from project asks the server for a preview, which runs nothing and binds
+ * the id to its command; every other action needs none, so its id
  * is "" and no request is sent.
  */
 export async function confirmationOf(action: Action, signal: AbortSignal) {
-  if (action.action !== "merge" && action.action !== "remove_task") {
+  if (action.action !== "remove_task") {
     return "";
   }
   return (await postJson("/api/projects/previews", action, Preview, signal)).confirmation;

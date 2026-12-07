@@ -1584,50 +1584,63 @@ fn a_project_with_no_record_gets_404_and_a_board_without_the_plugin_gets_502() {
 
 #[cfg(unix)]
 #[test]
-fn a_button_runs_its_board_command_and_an_approving_answer_asks_changes_approve() {
+fn an_answer_button_runs_plans_answer_alone_even_when_its_option_approves_a_plan() {
     let directory = tempfile::tempdir().unwrap();
     let log = directory.path().join("runs");
     let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
     serving(setup, |running| {
         let token = running.token();
-        let answer = json!({
-            "action": "answer",
-            "question": "/projects/board/questions/typed-refs-plan",
-            "option": "a",
-            "approves": "/changes/a-task-names-its-records-in-a-typed-refs-list",
-        });
 
-        let reply = Call::post(running.port, "/api/projects/actions", &answer.to_string())
-            .bearer(&token)
-            .send(running.port);
+        let reply = act(
+            running,
+            &token,
+            &json!({"action": "answer", "question": "/projects/board/questions/typed-refs-plan", "option": "a"}),
+        );
 
         assert_eq!(reply.status, 200, "{}", reply.json());
-        let argv: Vec<String> = reply.json()["steps"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|step| {
-                step["argv"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .map(|word| word.as_str().unwrap())
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            })
-            .collect();
-        assert_eq!(
-            argv,
-            [
-                "board plans answer --path /projects/board/questions/typed-refs-plan --option a",
-                "board changes approve --path /changes/a-task-names-its-records-in-a-typed-refs-list",
-            ]
-        );
+        let document = reply.json();
+        assert_eq!(document["steps"].as_array().unwrap().len(), 1);
+        assert_eq!(document["steps"][0]["ok"], true);
         Then::Stop
     });
-    // `board get` of the question, then the answer and the approval.
-    let runs = std::fs::read_to_string(&log).unwrap();
-    assert_eq!(runs.lines().count(), 3, "{runs}");
+    assert_eq!(
+        std::fs::read_to_string(&log).unwrap(),
+        "--personal plans answer --path /projects/board/questions/typed-refs-plan --option a --json --no-input\n"
+    );
+}
+
+/// Each button body of an earlier flightdeck's page whose command Board no
+/// longer has, or whose button the pages no longer draw.
+#[cfg(unix)]
+fn removed_actions() -> Vec<Value> {
+    vec![
+        json!({"action": "merge", "change": "/changes/changes-open-within-budget"}),
+        json!({"action": "start_change", "mount": "/repos/board", "task": "/tasks/board-010-plan.md", "title": "Plan the release"}),
+        json!({"action": "next", "change": "/changes/changes-open-within-budget"}),
+        json!({"action": "mount", "repository": "/repositories/crumbkit/homebrew-tap"}),
+        json!({"action": "open_checkout", "checkout": "/srv/checkouts/board"}),
+        json!({"action": "answer", "question": "/projects/board/questions/typed-refs-plan", "option": "a", "approves": "/changes/a-task-names-its-records-in-a-typed-refs-list"}),
+    ]
+}
+
+#[cfg(unix)]
+#[test]
+fn a_button_that_an_earlier_page_drew_is_refused_with_422_and_starts_no_board() {
+    let directory = tempfile::tempdir().unwrap();
+    let log = directory.path().join("runs");
+    let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
+    serving(setup, |running| {
+        let token = running.token();
+
+        for body in removed_actions() {
+            for reply in [act(running, &token, &body), preview(running, &token, &body)] {
+                assert_eq!(reply.status, 422, "{body}: {}", reply.json());
+                assert_eq!(reply.code(), "flightdeck::projects::action", "{body}");
+            }
+        }
+        assert!(!log.exists(), "a removed action started Board");
+        Then::Stop
+    });
 }
 
 #[cfg(unix)]
@@ -1670,51 +1683,30 @@ fn act(running: &Running<'_>, token: &str, body: &Value) -> Reply {
 fn write_actions() -> Vec<(&'static str, Value)> {
     vec![
         (
-            "merge",
-            json!({"action": "merge", "change": "/changes/changes-open-within-budget"}),
-        ),
-        (
             "remove_task",
             json!({"action": "remove_task", "project": "/projects/board.md", "task": "/repos/notes-shared/tasks/tidy-the-plugin-index.md"}),
-        ),
-        (
-            "start_change",
-            json!({"action": "start_change", "mount": "/repos/board", "task": "/tasks/board-010-plan.md", "title": "Plan the release"}),
         ),
         (
             "answer",
             json!({"action": "answer", "question": "/projects/board/questions/ios-in-010", "option": "a"}),
         ),
         (
-            "approve",
-            json!({"action": "answer", "question": "/projects/board/questions/typed-refs-plan", "option": "a", "approves": "/changes/a-task-names-its-records-in-a-typed-refs-list"}),
-        ),
-        (
             "claim",
             json!({"action": "claim", "task": "/tasks/board-010-plan.md"}),
-        ),
-        (
-            "mount",
-            json!({"action": "mount", "repository": "/repositories/crumbkit/homebrew-tap"}),
         ),
     ]
 }
 
-/// The two buttons that run only with a confirmation id, each with the
-/// argv its preview binds the id to.
+/// The Remove from project button, which runs only with a confirmation id,
+/// for the task `task`.
 #[cfg(unix)]
-fn guarded_actions() -> Vec<(Value, &'static str)> {
-    vec![
-        (
-            json!({"action": "merge", "change": "/changes/changes-open-within-budget"}),
-            "board github merge --change /changes/changes-open-within-budget",
-        ),
-        (
-            json!({"action": "remove_task", "project": "/projects/board.md", "task": "/repos/notes-shared/tasks/tidy-the-plugin-index.md"}),
-            "board projects edit --path /projects/board.md --remove-task /repos/notes-shared/tasks/tidy-the-plugin-index.md",
-        ),
-    ]
+fn remove_task(task: &str) -> Value {
+    json!({"action": "remove_task", "project": "/projects/board.md", "task": task})
 }
+
+/// The task that the board project lists and no mount reaches.
+#[cfg(unix)]
+const GONE: &str = "/repos/notes-shared/tasks/tidy-the-plugin-index.md";
 
 /// Sends `body` to `POST /api/projects/previews` with `token`.
 #[cfg(unix)]
@@ -1742,68 +1734,62 @@ fn confirmed(body: &Value, id: &str) -> Value {
 
 #[cfg(unix)]
 #[test]
-fn a_merge_or_remove_without_a_confirmation_id_is_refused_and_starts_no_board() {
-    for (body, line) in guarded_actions() {
-        let directory = tempfile::tempdir().unwrap();
-        let log = directory.path().join("runs");
-        let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
-        serving(setup, |running| {
-            let token = running.token();
+fn a_remove_without_a_confirmation_id_is_refused_and_starts_no_board() {
+    let directory = tempfile::tempdir().unwrap();
+    let log = directory.path().join("runs");
+    let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
+    serving(setup, |running| {
+        let token = running.token();
 
-            let reply = act(running, &token, &body);
+        let reply = act(running, &token, &remove_task(GONE));
 
-            assert_eq!(reply.status, 422, "{line}: {}", reply.json());
-            assert_eq!(
-                reply.code(),
-                "flightdeck::projects::needs_confirmation",
-                "{line}"
-            );
-            Then::Stop
-        });
-        assert!(!log.exists(), "{line} started Board");
-    }
+        assert_eq!(reply.status, 422, "{}", reply.json());
+        assert_eq!(reply.code(), "flightdeck::projects::needs_confirmation");
+        assert_eq!(reply.json()["fields"]["action"], "remove_task");
+        Then::Stop
+    });
+    assert!(!log.exists());
 }
 
 #[cfg(unix)]
 #[test]
-fn a_merge_or_remove_runs_once_with_the_id_that_its_preview_issued() {
-    for (body, line) in guarded_actions() {
-        let directory = tempfile::tempdir().unwrap();
-        let log = directory.path().join("runs");
-        let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
-        serving(setup, |running| {
-            let token = running.token();
+fn a_remove_runs_once_with_the_id_that_its_preview_issued() {
+    let directory = tempfile::tempdir().unwrap();
+    let log = directory.path().join("runs");
+    let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
+    let body = remove_task(GONE);
+    serving(setup, |running| {
+        let token = running.token();
 
-            let previewed = preview(running, &token, &body);
-            assert_eq!(previewed.status, 200, "{line}: {}", previewed.json());
-            let document = previewed.json();
-            let argv: Vec<&str> = document["argv"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|word| word.as_str().unwrap())
-                .collect();
-            assert_eq!(argv.join(" "), line);
-            assert!(!log.exists(), "the preview of {line} started Board");
-            let id = previewed.json()["confirmation"]
-                .as_str()
-                .unwrap()
-                .to_owned();
-            assert_eq!(id.len(), 32, "{id}");
+        let previewed = preview(running, &token, &body);
+        assert_eq!(previewed.status, 200, "{}", previewed.json());
+        let document = previewed.json();
+        let argv: Vec<&str> = document["argv"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|word| word.as_str().unwrap())
+            .collect();
+        assert_eq!(
+            argv.join(" "),
+            format!("board projects edit --path /projects/board.md --remove-task {GONE}")
+        );
+        assert!(!log.exists(), "the preview started Board");
+        let id = document["confirmation"].as_str().unwrap();
+        assert_eq!(id.len(), 32, "{id}");
 
-            let ran = act(running, &token, &confirmed(&body, &id));
-            assert_eq!(ran.status, 200, "{line}: {}", ran.json());
-            assert!(ran.json()["steps"][0]["ok"].as_bool().unwrap(), "{line}");
+        let ran = act(running, &token, &confirmed(&body, id));
+        assert_eq!(ran.status, 200, "{}", ran.json());
+        assert!(ran.json()["steps"][0]["ok"].as_bool().unwrap());
 
-            let again = act(running, &token, &confirmed(&body, &id));
-            assert_eq!(again.status, 422, "{line}: {}", again.json());
-            assert_eq!(again.code(), "flightdeck::projects::confirmation");
-            assert_eq!(again.json()["fields"]["reason"], "unknown");
-            Then::Stop
-        });
-        let runs = std::fs::read_to_string(&log).unwrap();
-        assert_eq!(runs.lines().count(), 1, "{line}: {runs}");
-    }
+        let again = act(running, &token, &confirmed(&body, id));
+        assert_eq!(again.status, 422, "{}", again.json());
+        assert_eq!(again.code(), "flightdeck::projects::confirmation");
+        assert_eq!(again.json()["fields"]["reason"], "unknown");
+        Then::Stop
+    });
+    let runs = std::fs::read_to_string(&log).unwrap();
+    assert_eq!(runs.lines().count(), 1, "{runs}");
 }
 
 #[cfg(unix)]
@@ -1812,24 +1798,15 @@ fn a_confirmation_id_issued_for_another_argv_is_refused_and_starts_no_board() {
     let directory = tempfile::tempdir().unwrap();
     let log = directory.path().join("runs");
     let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
-    let other = json!({"action": "merge", "change": "/changes/typed-refs-rework"});
-    let remove = &guarded_actions()[1].0;
+    let other = remove_task("/tasks/another.md");
     serving(setup, |running| {
         let token = running.token();
 
-        for body in [&other, remove] {
-            let id = issued(
-                running,
-                &token,
-                &json!({"action": "merge", "change": "/changes/changes-open-within-budget"}),
-            );
-
-            let reply = act(running, &token, &confirmed(body, &id));
-
-            assert_eq!(reply.status, 422, "{body}: {}", reply.json());
-            assert_eq!(reply.code(), "flightdeck::projects::confirmation");
-            assert_eq!(reply.json()["fields"]["reason"], "mismatch");
-        }
+        let id = issued(running, &token, &remove_task(GONE));
+        let reply = act(running, &token, &confirmed(&other, &id));
+        assert_eq!(reply.status, 422, "{}", reply.json());
+        assert_eq!(reply.code(), "flightdeck::projects::confirmation");
+        assert_eq!(reply.json()["fields"]["reason"], "mismatch");
         let not_an_id = act(running, &token, &confirmed(&other, "not-an-id"));
         assert_eq!(not_an_id.status, 422, "{}", not_an_id.json());
         assert_eq!(not_an_id.json()["fields"]["reason"], "unknown");
@@ -1842,35 +1819,27 @@ fn a_confirmation_id_issued_for_another_argv_is_refused_and_starts_no_board() {
         Then::Stop
     });
     let runs = std::fs::read_to_string(&log).unwrap();
-    assert!(
-        runs.contains("github merge --change /changes/typed-refs-rework"),
-        "{runs}"
-    );
+    assert!(runs.contains("--remove-task /tasks/another.md"), "{runs}");
 }
 
 #[cfg(unix)]
 #[test]
-fn a_projects_preview_takes_only_merge_and_remove_and_issues_no_id_on_a_read_only_page() {
+fn a_projects_preview_takes_only_remove_and_issues_no_id_on_a_read_only_page() {
     let directory = tempfile::tempdir().unwrap();
     let log = directory.path().join("runs");
     let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
     serving(setup, |running| {
         let token = running.token();
 
-        let claim = preview(
-            running,
-            &token,
-            &json!({"action": "claim", "task": "/tasks/board-010-plan.md"}),
-        );
-        assert_eq!(claim.status, 422, "{}", claim.json());
-        assert_eq!(claim.code(), "flightdeck::projects::action");
-        let bad = preview(
-            running,
-            &token,
-            &json!({"action": "merge", "change": "changes/x"}),
-        );
-        assert_eq!(bad.status, 422, "{}", bad.json());
-        assert_eq!(bad.code(), "flightdeck::projects::action");
+        for body in [
+            json!({"action": "claim", "task": "/tasks/board-010-plan.md"}),
+            remove_task("tasks/x.md"),
+        ] {
+            let reply = preview(running, &token, &body);
+
+            assert_eq!(reply.status, 422, "{body}: {}", reply.json());
+            assert_eq!(reply.code(), "flightdeck::projects::action", "{body}");
+        }
         Then::Stop
     });
     assert!(!log.exists());
@@ -1881,12 +1850,10 @@ fn a_projects_preview_takes_only_merge_and_remove_and_issues_no_id_on_a_read_onl
     serving(setup, |running| {
         let token = running.token();
 
-        for (body, line) in guarded_actions() {
-            let reply = preview(running, &token, &body);
+        let reply = preview(running, &token, &remove_task(GONE));
 
-            assert_eq!(reply.status, 403, "{line}: {}", reply.json());
-            assert_eq!(reply.code(), "flightdeck::projects::read_only");
-        }
+        assert_eq!(reply.status, 403, "{}", reply.json());
+        assert_eq!(reply.code(), "flightdeck::projects::read_only");
         Then::Stop
     });
     assert!(!log.exists());
@@ -1923,7 +1890,7 @@ fn a_full_server_runs_each_board_write_that_a_read_only_one_refuses() {
         let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
         serving(setup, |running| {
             let token = running.token();
-            let body = if matches!(name, "merge" | "remove_task") {
+            let body = if name == "remove_task" {
                 confirmed(&body, &issued(running, &token, &body))
             } else {
                 body.clone()
@@ -1936,143 +1903,7 @@ fn a_full_server_runs_each_board_write_that_a_read_only_one_refuses() {
             Then::Stop
         });
         let runs = std::fs::read_to_string(&log).unwrap();
-        assert!(
-            runs.lines().any(|line| !line.contains(" get ")),
-            "{name} ran no Board write: {runs}"
-        );
-    }
-}
-
-#[cfg(unix)]
-#[test]
-fn a_read_only_server_still_shows_a_changes_next_step() {
-    let directory = tempfile::tempdir().unwrap();
-    let log = directory.path().join("runs");
-    let setup = Setup::without_tool()
-        .read_only()
-        .board_env("FAKE_BOARD_LOG", log.as_os_str());
-    serving(setup, |running| {
-        let token = running.token();
-
-        let reply = act(
-            running,
-            &token,
-            &json!({"action": "next", "change": "/changes/changes-open-within-budget"}),
-        );
-
-        assert_eq!(reply.status, 200, "{}", reply.json());
-        Then::Stop
-    });
-    let runs = std::fs::read_to_string(&log).unwrap();
-    assert!(runs.contains("changes next"), "{runs}");
-}
-
-#[cfg(unix)]
-#[test]
-fn an_approve_of_a_change_that_only_an_options_text_mentions_is_refused_before_any_write() {
-    let directory = tempfile::tempdir().unwrap();
-    let log = directory.path().join("runs");
-    let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
-    serving(setup, |running| {
-        let token = running.token();
-
-        // Option b of this question reads "No, rework
-        // /changes/typed-refs-rework first" and approves nothing; option a
-        // approves the plan of a-task-names-its-records-in-a-typed-refs-list.
-        for (option, approves) in [
-            ("b", "/changes/typed-refs-rework"),
-            ("a", "/changes/typed-refs-rework"),
-        ] {
-            let reply = act(
-                running,
-                &token,
-                &json!({"action": "answer", "question": "/projects/board/questions/typed-refs-rework", "option": option, "approves": approves}),
-            );
-
-            assert_eq!(reply.status, 422, "{option}: {}", reply.json());
-            assert_eq!(reply.code(), "flightdeck::projects::action", "{option}");
-        }
-        Then::Stop
-    });
-    let runs = std::fs::read_to_string(&log).unwrap_or_default();
-    assert!(
-        runs.lines().all(|line| line.contains(" get ")),
-        "a write ran: {runs}"
-    );
-}
-
-#[cfg(unix)]
-#[test]
-fn an_approve_of_the_change_the_chosen_options_approves_field_names_runs() {
-    let directory = tempfile::tempdir().unwrap();
-    let log = directory.path().join("runs");
-    let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
-    serving(setup, |running| {
-        let token = running.token();
-
-        let reply = act(
-            running,
-            &token,
-            &json!({"action": "answer", "question": "/projects/board/questions/typed-refs-rework", "option": "a", "approves": "/changes/a-task-names-its-records-in-a-typed-refs-list"}),
-        );
-
-        assert_eq!(reply.status, 200, "{}", reply.json());
-        assert_eq!(reply.json()["steps"].as_array().unwrap().len(), 2);
-        Then::Stop
-    });
-    let runs = std::fs::read_to_string(&log).unwrap();
-    assert!(
-        runs.contains(
-            "changes approve --path /changes/a-task-names-its-records-in-a-typed-refs-list"
-        ),
-        "{runs}"
-    );
-}
-
-#[cfg(unix)]
-#[test]
-fn an_approval_passes_boards_state_through_to_the_page() {
-    for state in ["asked", "refused", "approved", "expired", "none"] {
-        let setup = Setup::without_tool().board_env("FAKE_BOARD_APPROVE", state);
-        serving(setup, |running| {
-            let token = running.token();
-
-            let reply = act(
-                running,
-                &token,
-                &json!({"action": "answer", "question": "/projects/board/questions/typed-refs-plan", "option": "a", "approves": "/changes/a-task-names-its-records-in-a-typed-refs-list"}),
-            );
-
-            assert_eq!(reply.status, 200, "{state}: {}", reply.json());
-            let approve = &reply.json()["steps"][1];
-            if state == "none" {
-                assert_eq!(approve["output"].get("state"), None, "{approve}");
-            } else {
-                assert_eq!(approve["output"]["state"], state, "{approve}");
-            }
-            assert_eq!(
-                approve["output"]["path"],
-                "/changes/a-task-names-its-records-in-a-typed-refs-list"
-            );
-            assert_eq!(approve["output"]["effect"], "20261202T0105Z-7c3e");
-            assert_eq!(
-                approve["output"]["answer"],
-                "/projects/board/answers/typed-refs-plan"
-            );
-            // Only an asked or approved approval is a success, for any
-            // caller of the route; a refusal, a state flightdeck does not
-            // know and no state are not.
-            let ok = state == "asked" || state == "approved";
-            assert_eq!(approve["ok"], ok, "{approve}");
-            match state {
-                "refused" => assert_eq!(approve["code"], "board::settings::refused"),
-                "expired" | "none" => {
-                    assert_eq!(approve["code"], "flightdeck::projects::approve_state");
-                }
-                _ => assert_eq!(approve["code"], Value::Null),
-            }
-            Then::Stop
-        });
+        assert_eq!(runs.lines().count(), 1, "{name}: {runs}");
     }
 }
 

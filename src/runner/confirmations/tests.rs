@@ -71,30 +71,38 @@ fn the_oldest_id_is_dropped_when_the_store_holds_its_most() {
     }
 }
 
-/// Returns the argv of `board github merge --change <change>`.
-fn merge(change: &str) -> Vec<String> {
-    ["board", "github", "merge", "--change", change]
-        .map(str::to_owned)
-        .to_vec()
+/// Returns the argv of `board projects edit` that removes `task`.
+fn remove(task: &str) -> Vec<String> {
+    [
+        "board",
+        "projects",
+        "edit",
+        "--path",
+        "/projects/board.md",
+        "--remove-task",
+        task,
+    ]
+    .map(str::to_owned)
+    .to_vec()
 }
 
 #[test]
 fn an_id_bound_to_an_argv_confirms_that_argv_once_and_never_another() {
     let confirmations = Confirmations::new(Duration::from_secs(600));
     let now = SystemClock.now().instant();
-    let for_a = confirmations.issue(merge("/changes/a"), now).unwrap();
-    let for_b = confirmations.issue(merge("/changes/b"), now).unwrap();
+    let for_a = confirmations.issue(remove("/tasks/a.md"), now).unwrap();
+    let for_b = confirmations.issue(remove("/tasks/b.md"), now).unwrap();
 
     assert_eq!(
-        confirmations.take(&for_a, &merge("/changes/b"), now),
+        confirmations.take(&for_a, &remove("/tasks/b.md"), now),
         Err(Problem::Mismatch)
     );
     assert_eq!(
-        confirmations.take(&for_b, &merge("/changes/b"), now),
+        confirmations.take(&for_b, &remove("/tasks/b.md"), now),
         Ok(())
     );
     assert_eq!(
-        confirmations.take(&for_b, &merge("/changes/b"), now),
+        confirmations.take(&for_b, &remove("/tasks/b.md"), now),
         Err(Problem::Unknown)
     );
 }
@@ -103,13 +111,13 @@ fn an_id_bound_to_an_argv_confirms_that_argv_once_and_never_another() {
 fn an_id_bound_to_an_argv_expires_at_its_life() {
     let confirmations = Confirmations::new(Duration::from_secs(600));
     let start = SystemClock.now().instant();
-    let late = confirmations.issue(merge("/changes/a"), start).unwrap();
-    let in_time = confirmations.issue(merge("/changes/a"), start).unwrap();
+    let late = confirmations.issue(remove("/tasks/a.md"), start).unwrap();
+    let in_time = confirmations.issue(remove("/tasks/a.md"), start).unwrap();
 
     assert_eq!(
         confirmations.take(
             &late,
-            &merge("/changes/a"),
+            &remove("/tasks/a.md"),
             start + Duration::from_secs(600)
         ),
         Err(Problem::Expired)
@@ -117,7 +125,7 @@ fn an_id_bound_to_an_argv_expires_at_its_life() {
     assert_eq!(
         confirmations.take(
             &in_time,
-            &merge("/changes/a"),
+            &remove("/tasks/a.md"),
             start + Duration::from_secs(599)
         ),
         Ok(())

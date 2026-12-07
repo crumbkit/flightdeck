@@ -294,9 +294,6 @@
   width: 110px;
 }
 .pj-rt th:nth-child(6) {
-  width: 120px;
-}
-.pj-rt th:nth-child(7) {
   width: 190px;
 }
 
@@ -408,27 +405,6 @@
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.pj-phases {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.pj-ph {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--card);
-}
-
-.pj-ph b {
-  font-size: 20px;
-  font-weight: 600;
 }
 
 .pj-gap {

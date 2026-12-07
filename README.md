@@ -109,14 +109,14 @@ What works today:
   nested boards, one card per realm, each child project indented under its
   parent, with filters for board and status that the page's address keeps.
   The One project page reads `board projects show` once and shows the
-  project's repositories, questions, changes, task tree, child projects
-  and decisions under a headline that says what waits on you. Task tree,
-  Changes and Questions give each section a page of its own. A section
-  that Board returns as `{"unavailable": "<code>"}` stays on the page as a
-  line that names the code and the work that fills it. Each button runs
-  one Board command, such as `board plans answer` or `board projects edit
-  --remove-task`, and its title shows the command; Remove from project and
-  Merge ask first. Flightdeck stores nothing about a project.
+  project's repositories, questions, decisions, task tree and child
+  projects under a headline that says what waits on you. The task tree and
+  the questions each have a page of their own. A section that Board returns
+  as `{"unavailable": "<code>"}` stays on the page as a card that names the
+  code. Each button runs one Board command, `board plans answer`,
+  `board tasks claim` or `board projects edit --remove-task`, and its title
+  shows the command; Remove from project asks first. Flightdeck stores
+  nothing about a project.
   `flightdeck projects list` and `flightdeck projects show NAME [--mount
   MOUNT]` print the same documents, and `GET /api/projects`,
   `GET /api/projects/<name>` and `POST /api/projects/actions` serve the

@@ -12,17 +12,16 @@
 //!   --no-input`. Every path in a write is a [`BoardPath`], which starts
 //!   with `/`, so Board never reads it as a flag. An option id is an
 //!   [`OptionId`] of letters, digits, `-` and `_` that starts with a letter
-//!   or digit. Free text, the words of
-//!   an answer and a change's title, is a [`Words`] and is joined to its
-//!   flag with `=`, such as `--words=...`, so text that starts with `-` is
-//!   still the flag's value.
+//!   or digit. An answer's words are free text, a [`Words`], and are joined
+//!   to their flag with `=`, such as `--words=...`, so text that starts with
+//!   `-` is still the flag's value.
 //! - Environment: the child inherits flightdeck's environment, plus the
 //!   variables that [`Program::env`] adds.
 //! - Streams and deadline: standard input is closed. Standard output keeps
 //!   [`WRITE_STDOUT_LIMIT`] bytes and standard error its last
 //!   [`STDERR_LIMIT`] bytes. One write has [`WRITE_TIME_LIMIT`], which
-//!   covers a Touch ID prompt that `changes approve` shows and a merge that
-//!   waits on GitHub. The caller's stop cancels it.
+//!   covers the wait for another writer of the board. The caller's stop
+//!   cancels it.
 //! - End: as for the read operation, crumbkit-process starts the child in
 //!   a process group of its own on Unix, or in a job object on Windows, and
 //!   stops the group when the child exits, the deadline passes or the stop
@@ -100,12 +99,6 @@ pub enum BoardWrite {
         /// The person's words, kept with the answer.
         words: Option<Words>,
     },
-    /// `board changes approve --path <change>`, which asks the owner for
-    /// Touch ID.
-    Approve {
-        /// The change's path.
-        change: BoardPath,
-    },
     /// `board projects edit --path <project> --remove-task <task>`.
     RemoveTask {
         /// The project record's path.
@@ -113,34 +106,10 @@ pub enum BoardWrite {
         /// The task the project lists and no mount reaches.
         task: BoardPath,
     },
-    /// `board github merge --change <change>`.
-    Merge {
-        /// The change's path.
-        change: BoardPath,
-    },
     /// `board tasks claim --path <task>`.
     Claim {
         /// The task's path.
         task: BoardPath,
-    },
-    /// `board changes start --mount <mount> --task <task> --title=<title>`.
-    StartChange {
-        /// The mount of the repository the change edits.
-        mount: BoardPath,
-        /// The task the change carries out.
-        task: BoardPath,
-        /// The change's title.
-        title: Words,
-    },
-    /// `board mount add --repository <repository>`.
-    Mount {
-        /// The repository record's path.
-        repository: BoardPath,
-    },
-    /// `board changes next --path <change>`, which only reads.
-    Next {
-        /// The change's path.
-        change: BoardPath,
     },
 }
 
@@ -169,44 +138,14 @@ impl BoardWrite {
                 }
                 all
             }
-            Self::Approve { change } => {
-                let mut all = fixed(&["changes", "approve", "--path"]);
-                all.push(path(change));
-                all
-            }
             Self::RemoveTask { project, task } => {
                 let mut all = fixed(&["projects", "edit", "--path"]);
                 all.extend([path(project), "--remove-task".to_owned(), path(task)]);
                 all
             }
-            Self::Merge { change } => {
-                let mut all = fixed(&["github", "merge", "--change"]);
-                all.push(path(change));
-                all
-            }
             Self::Claim { task } => {
                 let mut all = fixed(&["tasks", "claim", "--path"]);
                 all.push(path(task));
-                all
-            }
-            Self::StartChange { mount, task, title } => {
-                let mut all = fixed(&["changes", "start", "--mount"]);
-                all.extend([
-                    path(mount),
-                    "--task".to_owned(),
-                    path(task),
-                    format!("--title={}", title.0),
-                ]);
-                all
-            }
-            Self::Mount { repository } => {
-                let mut all = fixed(&["mount", "add", "--repository"]);
-                all.push(path(repository));
-                all
-            }
-            Self::Next { change } => {
-                let mut all = fixed(&["changes", "next", "--path"]);
-                all.push(path(change));
                 all
             }
         }

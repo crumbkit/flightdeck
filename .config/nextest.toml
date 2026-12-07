@@ -9,4 +9,4 @@ retries = 0
 # Board, so a plain run leaves out the test binaries that start them. CI's `app`, `windows` and
 # `macos` jobs and the release's `tests` job install them and pass
 # `--ignore-default-filter`, which runs every test.
-default-filter = "not (binary(model) | binary(open) | binary(routes) | binary(runner) | binary(schemas) | binary(server))"
+default-filter = "not (binary(board_contract) | binary(model) | binary(open) | binary(routes) | binary(runner) | binary(schemas) | binary(server))"

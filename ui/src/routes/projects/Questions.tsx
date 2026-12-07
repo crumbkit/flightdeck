@@ -1,24 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { codeOf, itemsOf, type ProjectShow, type Question } from "@/api/projects";
 import { useNow } from "@/clock";
-import { hrefOf } from "@/lib/place";
 import { Crumbs } from "./Frame";
 import { Act, Card, Chip, GapCard, Lab } from "./parts";
-import { ago, approvesOf, dayOf, questionsHeadline, waited } from "./words";
+import { ago, dayOf, questionsHeadline, waited } from "./words";
 
 const weekMs = 7 * 24 * 3_600_000;
 
 /** One question's card: who asked and what it blocks, its options, the words field and Answer. */
 function QuestionCard({
   question,
-  board,
-  name,
   selected,
   now,
 }: {
   question: Question;
-  board: string | null;
-  name: string;
   selected: boolean;
   now: number;
 }) {
@@ -32,7 +27,6 @@ function QuestionCard({
   }, [selected]);
   const wait = waited(question.asked, now);
   const choice = question.options.find((each) => each.id === option) ?? null;
-  const approves = choice === null ? null : approvesOf(choice);
   const session = question.session === null ? "" : ` by ${question.session}`;
   const field = `answer-${question.path}`;
   return (
@@ -47,12 +41,7 @@ function QuestionCard({
             {question.blocks !== null && (
               <>
                 <span className="pj-cap">blocks</span>
-                <a
-                  className="pj-mono pj-small"
-                  href={hrefOf({ view: "project", name, board, page: "changes", selected: null })}
-                >
-                  {question.blocks}
-                </a>
+                <span className="pj-mono pj-small">{question.blocks}</span>
               </>
             )}
           </div>
@@ -112,19 +101,12 @@ function QuestionCard({
                 question: question.path,
                 option: choice.id,
                 words: words.trim() === "" ? null : words.trim(),
-                approves,
               }}
             >
               Answer with {choice.id}
             </Act>
           )}
         </div>
-        {approves !== null && (
-          <div className="pj-cap">
-            This option approves a change, so Board then asks you for Touch ID through{" "}
-            <span className="pj-mono">changes.approve</span>. Flightdeck never approves for you.
-          </div>
-        )}
       </Card>
     </div>
   );
@@ -140,9 +122,8 @@ type Props = {
 /**
  * The Questions page (artboard 44): each question that waits on you, the
  * oldest first, with its options, the recommended one marked, a field for
- * your words and Answer; an option that approves a change then runs
- * `changes approve`, which asks for Touch ID. Below, the answers given
- * this week.
+ * your words and Answer, which records the answer and runs nothing else.
+ * Below, the answers given this week.
  */
 export function Questions({ shown, board, selected, refetch }: Props) {
   const now = useNow(10_000, true);
@@ -173,14 +154,12 @@ export function Questions({ shown, board, selected, refetch }: Props) {
     <>
       <div className="pj-head">
         <Crumbs shown={shown} board={board} section="Questions" />
-        <h1>{questionsHeadline(name, questions, itemsOf(shown.changes))}</h1>
+        <h1>{questionsHeadline(name, questions)}</h1>
       </div>
       {oldest.map((question) => (
         <QuestionCard
           key={question.path}
           question={question}
-          board={board}
-          name={name}
           selected={question.path === selected}
           now={now}
         />

@@ -25,20 +25,12 @@
     {
      "path": "/repositories/crumbkit/flightdeck",
      "remote": "crumbkit/flightdeck",
-     "code": null,
-     "mounts": [
-      {
-       "path": "/repos/flightdeck",
-       "checkout": "/srv/checkouts/flightdeck",
-       "follow": null
-      }
-     ]
+     "code": null
     },
     {
      "path": "/repositories/crumbkit/jumpgate",
      "remote": "crumbkit/jumpgate",
-     "code": null,
-     "mounts": []
+     "code": null
     }
    ],
    "children": [],
@@ -49,8 +41,9 @@
      "status": "open",
      "depth": 0,
      "parent": null,
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/tasks/flightdeck-projects-list.md",
@@ -58,8 +51,9 @@
      "status": "open",
      "depth": 1,
      "parent": "/tasks/flightdeck-projects.md",
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/tasks/flightdeck-projects-show.md",
@@ -67,8 +61,9 @@
      "status": "open",
      "depth": 1,
      "parent": "/tasks/flightdeck-projects.md",
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/tasks/flightdeck-phone.md",
@@ -76,8 +71,9 @@
      "status": "open",
      "depth": 1,
      "parent": "/tasks/flightdeck-projects.md",
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/tasks/flightdeck-workflows.md",
@@ -85,8 +81,9 @@
      "status": "open",
      "depth": 0,
      "parent": null,
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/tasks/flightdeck-workflow-dots.md",
@@ -94,8 +91,9 @@
      "status": "open",
      "depth": 1,
      "parent": "/tasks/flightdeck-workflows.md",
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/tasks/flightdeck-workflow-phone.md",
@@ -103,8 +101,9 @@
      "status": "open",
      "depth": 1,
      "parent": "/tasks/flightdeck-workflows.md",
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/tasks/flightdeck-compliance.md",
@@ -112,8 +111,9 @@
      "status": "open",
      "depth": 0,
      "parent": null,
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/tasks/flightdeck-compliance-runs.md",
@@ -121,8 +121,9 @@
      "status": "open",
      "depth": 1,
      "parent": "/tasks/flightdeck-compliance.md",
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/repos/notes-shared/tasks/flightdeck-cost-card.md",
@@ -130,8 +131,9 @@
      "status": null,
      "depth": 0,
      "parent": null,
-     "through": null,
-     "code": "board::ref::dangling"
+     "code": "board::ref::dangling",
+     "claimed_by": null,
+     "due": null
     }
    ],
    "questions": {
@@ -140,21 +142,11 @@
    "decisions": [],
    "answers": [],
    "records": [],
-   "changes": {
-    "unavailable": "projects::changes::unlinked"
-   },
-   "evals": {
-    "unavailable": "projects::evals::unlinked"
-   },
-   "workspaces": {
-    "unavailable": "projects::workspaces::unlinked"
-   },
    "counts": {
     "tasks_open": 9,
     "tasks_done": 0,
     "questions": 2,
-    "decisions": 0,
-    "changes": null
+    "decisions": 0
    },
    "last_activity": "2026-11-23T00:30:00Z"
   }

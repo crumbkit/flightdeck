@@ -110,24 +110,14 @@ function claimedWords(task: Task): string {
   return task.claimed_by === null ? "nobody" : task.claimed_by;
 }
 
-/** The selected task's panel: where it lives, what is open below it, and its buttons. */
+/** The selected task's panel: where it lives, what is open below it, and Claim it. */
 function Selected({ task, tasks, shown }: { task: Task; tasks: Task[]; shown: ProjectShow }) {
-  const [title, setTitle] = useState<string | null>(null);
   const at = tasks.indexOf(task);
   const below = belowOf(tasks, at).filter(isOpen);
   const blocked = below.filter((each) => each.status === "blocked").length;
   const questions = (itemsOf(shown.questions) ?? []).filter(
-    (question) => question.blocks === task.path || question.blocked_work === task.path,
+    (question) => question.blocks === task.path,
   );
-  const changes = itemsOf(shown.changes);
-  const started = changes?.find((change) => change.task === task.path) ?? null;
-  let changeWords = "not linked yet";
-  if (started !== null) {
-    changeWords = started.title;
-  } else if (changes !== null) {
-    changeWords = "none started";
-  }
-  const mount = (itemsOf(shown.repos) ?? []).flatMap((repo) => repo.mounts)[0]?.path ?? null;
   const name = shown.project.name;
   const roots = tasks.filter((each) => each.depth === 0 && !each.missing);
   const tree = roots.indexOf(task);
@@ -153,20 +143,6 @@ function Selected({ task, tasks, shown }: { task: Task; tasks: Task[]; shown: Pr
               .filter((part) => part !== "")
               .join(", ")}
         </dd>
-        <dt>Change</dt>
-        <dd>
-          <a
-            href={hrefOf({
-              view: "project",
-              name,
-              board: boardOf(shown),
-              page: "changes",
-              selected: null,
-            })}
-          >
-            {changeWords}
-          </a>
-        </dd>
         <dt>Questions</dt>
         <dd>
           <a
@@ -186,48 +162,8 @@ function Selected({ task, tasks, shown }: { task: Task; tasks: Task[]; shown: Pr
         <dt>Due</dt>
         <dd>{task.due === null ? "none" : dayOf(task.due)}</dd>
       </dl>
-      {task.summary !== null && <div className="pj-lede">{task.summary}</div>}
       <div className="pj-row mt-1">
-        {mount !== null && title === null && (
-          <button
-            type="button"
-            className="pj-btn"
-            title={`argv: board changes start --mount ${mount} --task ${task.path} --title ...`}
-            onClick={() => setTitle(task.title ?? "")}
-          >
-            Start a change for it
-          </button>
-        )}
         <Act action={{ action: "claim", task: task.path }}>Claim it</Act>
-      </div>
-      {mount !== null && title !== null && (
-        <div className="pj-confirm">
-          <label className="flex flex-col gap-1">
-            <span>The change's title</span>
-            <input
-              className="pj-field"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-            />
-          </label>
-          {title.trim() !== "" && (
-            <Act
-              action={{ action: "start_change", mount, task: task.path, title: title.trim() }}
-              confirm
-              primary
-            >
-              Start the change
-            </Act>
-          )}
-          <button type="button" className="pj-ghost self-start" onClick={() => setTitle(null)}>
-            Cancel
-          </button>
-        </div>
-      )}
-      <div className="pj-cap">
-        {mount === null
-          ? "No repository of this project has a mount on this Mac, so no change can start here."
-          : "Start a change asks for a title and shows the command before it runs."}
       </div>
     </Card>
   );
@@ -277,7 +213,7 @@ type Props = {
  * The Task tree page (artboard 42): the project's tasks in tree order,
  * filtered to open, done or all and by name, each root folding its tree,
  * a task that cannot be read with Remove from project, and the selected
- * task with Start a change for it and Claim it.
+ * task with Claim it.
  */
 export function Tasks({ shown, board, selected, refetch }: Props) {
   const [which, setWhich] = useState<Which>("open");

@@ -5,7 +5,7 @@
 //! that the commands call, and `POST /api/projects/actions` runs the one
 //! Board command that a page's button names.
 //!
-//! Merge and Remove from project run only with a confirmation id: `POST
+//! Remove from project runs only with a confirmation id: `POST
 //! /api/projects/previews` of the action runs nothing and answers with its
 //! argv and an id bound to that argv, and the action route runs the action
 //! only when its `confirmation` is that id, unused and less than 10 minutes
@@ -16,12 +16,7 @@
 //! once and hold Board's index only lightly while agents write. One button
 //! runs at a time too, on its own turn, so a write never waits for a poll.
 //! The server's stop cancels the call in progress.
-//!
-//! The routes remember the checkouts that each show reported, by their real
-//! paths, and open only one of those.
 
-use std::collections::BTreeSet;
-use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -31,11 +26,8 @@ use crumbkit_process::Cancel;
 use super::document;
 use super::reply::Reply;
 use crate::lock::lock;
-use crate::projects::{
-    self, Action, BoardMount, NameError, Preview, ProjectName, ProjectShow, ProjectsError,
-};
+use crate::projects::{self, Action, BoardMount, NameError, Preview, ProjectName, ProjectsError};
 use crate::runner::{CONFIRMATION_LIFE, ConfirmationId, ConfirmationProblem, Confirmations};
-use crate::spawn;
 use crate::workflows::Board;
 
 /// The projects routes' Board, whether the page is read-only, their stop,
@@ -47,35 +39,12 @@ pub(super) struct Projects {
     stop: Cancel,
     read_turn: Mutex<()>,
     write_turn: Mutex<()>,
-    checkouts: Mutex<BTreeSet<PathBuf>>,
     confirmations: Confirmations<Vec<String>>,
 }
 
-#[cfg(unix)]
-#[cfg(test)]
-mod tests;
-
-/// Returns the real path of the checkout `asked`, when it is one of the
-/// real paths in `shown`, or `None`.
-fn reported(shown: &BTreeSet<PathBuf>, asked: &str) -> Option<PathBuf> {
-    spawn::checkout_path(std::path::Path::new(asked)).filter(|real| shown.contains(real))
-}
-
-/// Returns the real path of each checkout that `shown` reports.
-fn checkouts_of(shown: &ProjectShow) -> impl Iterator<Item = PathBuf> + '_ {
-    shown
-        .repos
-        .items()
-        .into_iter()
-        .flatten()
-        .flat_map(|repo| &repo.repository.mounts)
-        .filter_map(|mount| mount.checkout.as_deref())
-        .filter_map(|checkout| spawn::checkout_path(std::path::Path::new(checkout)))
-}
-
 impl Projects {
-    /// Returns the routes of `board`, which refuse every button that writes
-    /// to the board when `read_only` is set.
+    /// Returns the routes of `board`, which refuse every button when
+    /// `read_only` is set.
     pub(super) fn new(board: Board, read_only: bool) -> Self {
         Self {
             board,
@@ -83,7 +52,6 @@ impl Projects {
             stop: Cancel::new(),
             read_turn: Mutex::new(()),
             write_turn: Mutex::new(()),
-            checkouts: Mutex::new(BTreeSet::new()),
             confirmations: Confirmations::new(CONFIRMATION_LIFE),
         }
     }
@@ -104,17 +72,11 @@ impl Projects {
             Err(reason) => return reply(Err(ProjectsError::Name { reason })),
         };
         let _turn = lock(&self.read_turn);
-        reply(
-            projects::show(&self.board, &mount, &name, &self.stop).map(|shown| {
-                lock(&self.checkouts).extend(checkouts_of(&shown));
-                shown.to_json()
-            }),
-        )
+        reply(projects::show(&self.board, &mount, &name, &self.stop).map(|shown| shown.to_json()))
     }
 
     /// Answers `POST /api/projects/previews` with the button's `body` at
-    /// `now`: the argv of a Merge or Remove from project and a new id bound
-    /// to it. It runs nothing. Any other action, or a body that is no
+    /// `now`: the argv of a Remove from project and a new id bound to it. It runs nothing. Any other action, or a body that is no
     /// action, gets 422; on a read-only page the action gets 403 and no id.
     pub(super) fn preview(&self, body: &[u8], now: Instant) -> Reply {
         let action = match self.parsed(body) {
@@ -125,7 +87,7 @@ impl Projects {
             Ok(Some(guarded)) => guarded,
             Ok(None) => {
                 return reply(Err(ProjectsError::Action {
-                    reason: "only merge and remove_task take a preview",
+                    reason: "only remove_task takes a preview",
                 }));
             }
             Err(refused) => return reply(Err(refused)),
@@ -151,21 +113,21 @@ impl Projects {
     }
 
     /// Returns the action of `body`, or the refusal of a body that is no
-    /// action, or of an action that writes to the board on a read-only
-    /// page.
+    /// action, or of any action on a read-only page, because every action
+    /// writes to the board.
     fn parsed(&self, body: &[u8]) -> Result<Action, ProjectsError> {
         let action = serde_json::from_slice::<Action>(body).map_err(|_| ProjectsError::Action {
             reason: "the body is no action the project pages send",
         })?;
-        if self.read_only
-            && let Some(name) = action.write_name()
-        {
-            return Err(ProjectsError::ReadOnly { action: name });
+        if self.read_only {
+            return Err(ProjectsError::ReadOnly {
+                action: action.name(),
+            });
         }
         Ok(action)
     }
 
-    /// Uses up the confirmation id of a Merge or Remove from project at
+    /// Uses up the confirmation id of a Remove from project at
     /// `now`, and refuses the action when it carries none, or one that a
     /// preview of its argv did not issue, or one used or expired. Every
     /// other action passes.
@@ -175,7 +137,7 @@ impl Projects {
         };
         let Some(text) = guarded.confirmation else {
             return Err(ProjectsError::NeedsConfirmation {
-                action: action.write_name().unwrap_or("merge"),
+                action: action.name(),
             });
         };
         let unknown = ProjectsError::Confirmation {
@@ -190,8 +152,8 @@ impl Projects {
     /// Answers `POST /api/projects/actions` with the button's `body` at
     /// `now`. A body that is no action gets 422, as does an action whose
     /// path, option or text no Board command takes, and neither starts
-    /// Board. On a read-only page, an action that writes to the board gets
-    /// 403 and starts no Board. A Merge or Remove from project without the
+    /// Board. On a read-only page, every action gets 403 and starts no
+    /// Board. A Remove from project without the
     /// confirmation id that a preview of its argv issued gets 422 and
     /// starts no Board.
     pub(super) fn act(&self, body: &[u8], now: Instant) -> Reply {
@@ -202,19 +164,6 @@ impl Projects {
         if let Err(refused) = self.confirmed(&action, now) {
             return reply(Err(refused));
         }
-        let action = match action {
-            Action::OpenCheckout { checkout } => {
-                let Some(real) = reported(&lock(&self.checkouts), &checkout) else {
-                    return reply(Err(ProjectsError::Action {
-                        reason: "the checkout is not one that a project's page showed",
-                    }));
-                };
-                Action::OpenCheckout {
-                    checkout: real.to_string_lossy().into_owned(),
-                }
-            }
-            action => action,
-        };
         let _turn = lock(&self.write_turn);
         reply(projects::act(&self.board, &action, &self.stop).map(|done| done.to_json()))
     }

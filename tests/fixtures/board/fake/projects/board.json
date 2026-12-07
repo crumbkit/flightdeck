@@ -25,32 +25,17 @@
     {
      "path": "/repositories/crumbkit/board",
      "remote": "crumbkit/board",
-     "code": null,
-     "mounts": [
-      {
-       "path": "/repos/board",
-       "checkout": "/srv/checkouts/board",
-       "follow": "origin/main"
-      }
-     ]
+     "code": null
     },
     {
      "path": "/repositories/crumbkit/board-app",
      "remote": "crumbkit/board-app",
-     "code": null,
-     "mounts": [
-      {
-       "path": "/repos/board-app",
-       "checkout": "/srv/checkouts/board-app",
-       "follow": "origin/main"
-      }
-     ]
+     "code": null
     },
     {
      "path": "/repositories/crumbkit/homebrew-tap",
      "remote": "crumbkit/homebrew-tap",
-     "code": null,
-     "mounts": []
+     "code": null
     }
    ],
    "children": [
@@ -70,10 +55,9 @@
      "status": "open",
      "depth": 0,
      "parent": null,
-     "through": null,
      "code": null,
-     "due": "2026-11-30",
-     "summary": "Finish the installer and Board.app frame check, then plan the release change for your approval and build it."
+     "claimed_by": null,
+     "due": "2026-11-30"
     },
     {
      "path": "/tasks/board-010-installer.md",
@@ -81,9 +65,10 @@
      "status": "claimed",
      "depth": 1,
      "parent": "/tasks/board-010-release.md",
-     "through": null,
      "code": null,
-     "claimed_by": "session 4f1a",
+     "claimed_by": {
+      "session": "4f1a"
+     },
      "due": "2026-11-26"
     },
     {
@@ -92,8 +77,9 @@
      "status": "blocked",
      "depth": 1,
      "parent": "/tasks/board-010-release.md",
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/tasks/board-010-plan.md",
@@ -101,8 +87,9 @@
      "status": "open",
      "depth": 1,
      "parent": "/tasks/board-010-release.md",
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/repos/notes-personal/tasks/getting-started.md",
@@ -110,8 +97,9 @@
      "status": "open",
      "depth": 1,
      "parent": "/tasks/board-010-release.md",
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/repos/notes-personal/tasks/clean-account.md",
@@ -119,8 +107,9 @@
      "status": "open",
      "depth": 2,
      "parent": "/repos/notes-personal/tasks/getting-started.md",
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/tasks/board-010-notes.md",
@@ -128,8 +117,9 @@
      "status": "done",
      "depth": 1,
      "parent": "/tasks/board-010-release.md",
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/tasks/session-budget.md",
@@ -137,8 +127,9 @@
      "status": "open",
      "depth": 0,
      "parent": null,
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/tasks/changes-open-fast.md",
@@ -146,9 +137,11 @@
      "status": "claimed",
      "depth": 1,
      "parent": "/tasks/session-budget.md",
-     "through": null,
      "code": null,
-     "claimed_by": "session 9c02"
+     "claimed_by": {
+      "person": "ana"
+     },
+     "due": null
     },
     {
      "path": "/tasks/rules-check-paths.md",
@@ -156,8 +149,9 @@
      "status": "open",
      "depth": 1,
      "parent": "/tasks/session-budget.md",
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/tasks/budget-benchmark.md",
@@ -165,8 +159,9 @@
      "status": "open",
      "depth": 1,
      "parent": "/tasks/session-budget.md",
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/tasks/budget-profile.md",
@@ -174,8 +169,9 @@
      "status": "done",
      "depth": 1,
      "parent": "/tasks/session-budget.md",
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/tasks/autosync.md",
@@ -183,8 +179,9 @@
      "status": "open",
      "depth": 0,
      "parent": null,
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/tasks/autosync-scan.md",
@@ -192,8 +189,9 @@
      "status": "open",
      "depth": 1,
      "parent": "/tasks/autosync.md",
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/tasks/autosync-interval.md",
@@ -201,8 +199,9 @@
      "status": "done",
      "depth": 1,
      "parent": "/tasks/autosync.md",
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/repos/notes-shared/tasks/tidy-the-plugin-index.md",
@@ -210,8 +209,9 @@
      "status": null,
      "depth": 0,
      "parent": null,
-     "through": null,
-     "code": "board::ref::dangling"
+     "code": "board::ref::dangling",
+     "claimed_by": null,
+     "due": null
     }
    ],
    "questions": [
@@ -220,7 +220,6 @@
      "question": "Approve the plan for typed refs on tasks?",
      "asked": "2026-11-21T23:10:00Z",
      "blocks": "/changes/a-task-names-its-records-in-a-typed-refs-list",
-     "blocked_work": null,
      "session": "session 7d3e",
      "options": [
       {
@@ -240,8 +239,7 @@
      "path": "/projects/board/questions/ios-in-010",
      "question": "Does the 0.1.0 release ship Board.app for iPhone as well as the Mac?",
      "asked": "2026-11-22T23:20:00Z",
-     "blocks": "/changes/release-board-0-1-0",
-     "blocked_work": "/tasks/board-010-release.md",
+     "blocks": "/tasks/board-010-release.md",
      "session": "session 4f1a",
      "options": [
       {
@@ -266,19 +264,26 @@
      "path": "/projects/board/decisions/repos-are-repository-records",
      "decision": "A project's repositories are repository records, never mounts",
      "decided": "2026-11-22T05:20:00Z",
-     "by": "owner"
+     "by": {
+      "person": "ana"
+     }
     },
     {
      "path": "/projects/board/decisions/tasks-v3-refs",
      "decision": "Tasks move to tasks/task/v3 with a typed refs list",
      "decided": "2026-11-22T04:10:00Z",
-     "by": "owner"
+     "by": {
+      "agent": "release-agent",
+      "session": "9c02"
+     }
     },
     {
      "path": "/projects/board/decisions/lead-merges-green-prs",
      "decision": "The lead merges reviewed pull requests once CI is green",
      "decided": "2026-11-21T02:00:00Z",
-     "by": "owner"
+     "by": {
+      "session": "7d3e"
+     }
     }
    ],
    "answers": [
@@ -295,6 +300,13 @@
      "option": "b",
      "text": "repository records",
      "answered": "2026-11-22T02:50:00Z"
+    },
+    {
+     "path": "/projects/board/answers/lost",
+     "question": null,
+     "option": null,
+     "text": "Keep the old names",
+     "answered": "2026-11-22T02:40:00Z"
     }
    ],
    "records": [
@@ -303,167 +315,11 @@
      "type": null
     }
    ],
-   "changes": [
-    {
-     "path": "/changes/changes-open-within-budget",
-     "title": "Board answers changes open within the session budget",
-     "phase": "land",
-     "repository": "/repositories/crumbkit/board",
-     "pull_request": 276,
-     "waits_on": null,
-     "owner": false,
-     "workspace": null,
-     "touched": "2026-11-23T01:18:00Z",
-     "task": null
-    },
-    {
-     "path": "/changes/a-task-names-its-records-in-a-typed-refs-list",
-     "title": "A task names its records in a typed refs list",
-     "phase": "plan",
-     "repository": "/repositories/crumbkit/board",
-     "pull_request": null,
-     "waits_on": "your approval",
-     "owner": true,
-     "workspace": null,
-     "touched": "2026-11-22T03:00:00Z",
-     "task": null
-    },
-    {
-     "path": "/changes/autosync-after-a-secret-scan",
-     "title": "Board syncs each board after a secret scan",
-     "phase": "build",
-     "repository": "/repositories/crumbkit/board",
-     "pull_request": null,
-     "waits_on": null,
-     "owner": false,
-     "workspace": "board-autosync",
-     "touched": "2026-11-23T01:22:00Z",
-     "task": null
-    },
-    {
-     "path": "/changes/a-rules-checker-passes-at-zero",
-     "title": "A rules checker passes when a suite reports zero",
-     "phase": "build",
-     "repository": "/repositories/crumbkit/board",
-     "pull_request": null,
-     "waits_on": null,
-     "owner": false,
-     "workspace": null,
-     "touched": "2026-11-22T23:30:00Z",
-     "task": null
-    },
-    {
-     "path": "/changes/a-project-is-a-typed-record",
-     "title": "A project is a typed record",
-     "phase": "plan",
-     "repository": "/repositories/crumbkit/board",
-     "pull_request": null,
-     "waits_on": "PR 0 to land first",
-     "owner": false,
-     "workspace": null,
-     "touched": "2026-11-22T02:00:00Z",
-     "task": null
-    },
-    {
-     "path": "/changes/launcher-in-system-colours",
-     "title": "Board.app shows the launcher in system colours",
-     "phase": "review",
-     "repository": "/repositories/crumbkit/board-app",
-     "pull_request": 41,
-     "waits_on": "a reviewer",
-     "owner": false,
-     "workspace": null,
-     "touched": "2026-11-22T22:30:00Z",
-     "task": null
-    },
-    {
-     "path": "/changes/put-writes-markdown",
-     "title": "board put writes a Markdown path as a file",
-     "phase": "done",
-     "repository": "/repositories/crumbkit/board",
-     "pull_request": 268,
-     "waits_on": null,
-     "owner": false,
-     "workspace": null,
-     "touched": "2026-11-20T17:55:00Z",
-     "task": null
-    },
-    {
-     "path": "/changes/brief-hook",
-     "title": "The brief hook leaves prompts alone",
-     "phase": "done",
-     "repository": "/repositories/crumbkit/board",
-     "pull_request": 248,
-     "waits_on": null,
-     "owner": false,
-     "workspace": null,
-     "touched": "2026-11-20T23:00:00Z",
-     "task": null
-    },
-    {
-     "path": "/changes/check-names-each-degraded-entry",
-     "title": "board check names each degraded entry",
-     "phase": "done",
-     "repository": "/repositories/crumbkit/board",
-     "pull_request": 262,
-     "waits_on": null,
-     "owner": false,
-     "workspace": null,
-     "touched": "2026-11-21T10:00:00Z",
-     "task": null
-    },
-    {
-     "path": "/changes/get-reads-a-markdown-record",
-     "title": "board get reads a Markdown record's frontmatter",
-     "phase": "done",
-     "repository": "/repositories/crumbkit/board",
-     "pull_request": 265,
-     "waits_on": null,
-     "owner": false,
-     "workspace": null,
-     "touched": "2026-11-21T16:30:00Z",
-     "task": null
-    },
-    {
-     "path": "/changes/mount-update-follows-a-branch",
-     "title": "board mount update follows a branch",
-     "phase": "done",
-     "repository": "/repositories/crumbkit/board",
-     "pull_request": 270,
-     "waits_on": null,
-     "owner": false,
-     "workspace": null,
-     "touched": "2026-11-22T09:15:00Z",
-     "task": null
-    },
-    {
-     "path": "/changes/search-filters-by-type",
-     "title": "board search filters by record type",
-     "phase": "done",
-     "repository": "/repositories/crumbkit/board",
-     "pull_request": 272,
-     "waits_on": null,
-     "owner": false,
-     "workspace": null,
-     "touched": "2026-11-22T14:40:00Z",
-     "task": null
-    }
-   ],
-   "evals": {
-    "unavailable": "projects::evals::unlinked"
-   },
-   "workspaces": {
-    "unavailable": "projects::workspaces::unlinked"
-   },
    "counts": {
     "tasks_open": 12,
     "tasks_done": 3,
     "questions": 2,
-    "decisions": 3,
-    "changes": {
-     "open": 6,
-     "landing": 1
-    }
+    "decisions": 3
    },
    "last_activity": "2026-11-23T01:18:00Z"
   }

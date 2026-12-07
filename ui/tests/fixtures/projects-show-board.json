@@ -11,45 +11,29 @@
       "board": "/",
       "realm": "/projects/crumbverse.md",
       "ancestors": [
-        {
-          "path": "/projects/crumbverse.md",
-          "name": "crumbverse",
-          "title": "Crumbverse tools"
-        }
+        { "path": "/projects/crumbverse.md", "name": "crumbverse", "title": "Crumbverse tools" }
       ],
       "body": "Board keeps typed records in git and answers within an agent's session budget.\n\n## Steps\n\n- Release 0.1.0 to colleagues.\n- Keep every call within the session budget.\n"
     },
-    "headline": "board has 2 questions for you, 1 change ready to land and 12 open tasks",
+    "headline": "board has 2 questions for you and 12 open tasks",
     "repos": [
       {
         "path": "/repositories/crumbkit/board",
         "remote": "crumbkit/board",
-        "mounts": [
-          {
-            "path": "/repos/board",
-            "checkout": "/srv/checkouts/board",
-            "follow": "origin/main"
-          }
-        ],
-        "open_changes": 5
+        "mounts": [],
+        "open_changes": null
       },
       {
         "path": "/repositories/crumbkit/board-app",
         "remote": "crumbkit/board-app",
-        "mounts": [
-          {
-            "path": "/repos/board-app",
-            "checkout": "/srv/checkouts/board-app",
-            "follow": "origin/main"
-          }
-        ],
-        "open_changes": 1
+        "mounts": [],
+        "open_changes": null
       },
       {
         "path": "/repositories/crumbkit/homebrew-tap",
         "remote": "crumbkit/homebrew-tap",
         "mounts": [],
-        "open_changes": 0
+        "open_changes": null
       }
     ],
     "children": [
@@ -72,7 +56,7 @@
         "missing": false,
         "claimed_by": null,
         "due": "2026-11-30",
-        "summary": "Finish the installer and Board.app frame check, then plan the release change for your approval and build it."
+        "summary": null
       },
       {
         "path": "/tasks/board-010-installer.md",
@@ -81,7 +65,7 @@
         "parent": "/tasks/board-010-release.md",
         "depth": 1,
         "missing": false,
-        "claimed_by": "session 4f1a",
+        "claimed_by": "4f1a",
         "due": "2026-11-26",
         "summary": null
       },
@@ -158,7 +142,7 @@
         "parent": "/tasks/session-budget.md",
         "depth": 1,
         "missing": false,
-        "claimed_by": "session 9c02",
+        "claimed_by": "ana",
         "due": null,
         "summary": null
       },
@@ -254,11 +238,7 @@
             "text": "Approve the plan for /changes/a-task-names-its-records-in-a-typed-refs-list",
             "approves": "/changes/a-task-names-its-records-in-a-typed-refs-list/plans/20261121T2310Z.md"
           },
-          {
-            "id": "b",
-            "text": "Send it back with a note",
-            "approves": null
-          }
+          { "id": "b", "text": "Send it back with a note", "approves": null }
         ],
         "recommendation": "a",
         "why": "the plan follows your 22 Nov answer and its data is signed."
@@ -267,25 +247,13 @@
         "path": "/projects/board/questions/ios-in-010",
         "question": "Does the 0.1.0 release ship Board.app for iPhone as well as the Mac?",
         "asked": "2026-11-22T23:20:00Z",
-        "blocks": "/changes/release-board-0-1-0",
-        "blocked_work": "/tasks/board-010-release.md",
+        "blocks": "/tasks/board-010-release.md",
+        "blocked_work": null,
         "session": "session 4f1a",
         "options": [
-          {
-            "id": "a",
-            "text": "Mac only; iPhone follows in 0.2.0",
-            "approves": null
-          },
-          {
-            "id": "b",
-            "text": "Mac and iPhone together",
-            "approves": null
-          },
-          {
-            "id": "c",
-            "text": "Wait and decide after the frame check passes",
-            "approves": null
-          }
+          { "id": "a", "text": "Mac only; iPhone follows in 0.2.0", "approves": null },
+          { "id": "b", "text": "Mac and iPhone together", "approves": null },
+          { "id": "c", "text": "Wait and decide after the frame check passes", "approves": null }
         ],
         "recommendation": "a",
         "why": "the iPhone build still fails its frame check, and colleagues use the Mac first."
@@ -296,19 +264,19 @@
         "path": "/projects/board/decisions/repos-are-repository-records",
         "decision": "A project's repositories are repository records, never mounts",
         "decided": "2026-11-22T05:20:00Z",
-        "by": "owner"
+        "by": "ana"
       },
       {
         "path": "/projects/board/decisions/tasks-v3-refs",
         "decision": "Tasks move to tasks/task/v3 with a typed refs list",
         "decided": "2026-11-22T04:10:00Z",
-        "by": "owner"
+        "by": "release-agent"
       },
       {
         "path": "/projects/board/decisions/lead-merges-green-prs",
         "decision": "The lead merges reviewed pull requests once CI is green",
         "decided": "2026-11-21T02:00:00Z",
-        "by": "owner"
+        "by": "7d3e"
       }
     ],
     "answers": [
@@ -325,175 +293,25 @@
         "option": "b",
         "text": "repository records",
         "answered": "2026-11-22T02:50:00Z"
+      },
+      {
+        "path": "/projects/board/answers/lost",
+        "question": "question not found",
+        "option": null,
+        "text": "Keep the old names",
+        "answered": "2026-11-22T02:40:00Z"
       }
     ],
-    "records": [
-      {
-        "path": "/projects/board/notes.md",
-        "type": "file"
-      }
-    ],
-    "changes": [
-      {
-        "path": "/changes/changes-open-within-budget",
-        "title": "Board answers changes open within the session budget",
-        "phase": "land",
-        "repository": "/repositories/crumbkit/board",
-        "pull_request": 276,
-        "waits_on": null,
-        "owner": false,
-        "workspace": null,
-        "touched": "2026-11-23T01:18:00Z",
-        "task": null
-      },
-      {
-        "path": "/changes/a-task-names-its-records-in-a-typed-refs-list",
-        "title": "A task names its records in a typed refs list",
-        "phase": "plan",
-        "repository": "/repositories/crumbkit/board",
-        "pull_request": null,
-        "waits_on": "your approval",
-        "owner": true,
-        "workspace": null,
-        "touched": "2026-11-22T03:00:00Z",
-        "task": null
-      },
-      {
-        "path": "/changes/autosync-after-a-secret-scan",
-        "title": "Board syncs each board after a secret scan",
-        "phase": "build",
-        "repository": "/repositories/crumbkit/board",
-        "pull_request": null,
-        "waits_on": null,
-        "owner": false,
-        "workspace": "board-autosync",
-        "touched": "2026-11-23T01:22:00Z",
-        "task": null
-      },
-      {
-        "path": "/changes/a-rules-checker-passes-at-zero",
-        "title": "A rules checker passes when a suite reports zero",
-        "phase": "build",
-        "repository": "/repositories/crumbkit/board",
-        "pull_request": null,
-        "waits_on": null,
-        "owner": false,
-        "workspace": null,
-        "touched": "2026-11-22T23:30:00Z",
-        "task": null
-      },
-      {
-        "path": "/changes/a-project-is-a-typed-record",
-        "title": "A project is a typed record",
-        "phase": "plan",
-        "repository": "/repositories/crumbkit/board",
-        "pull_request": null,
-        "waits_on": "PR 0 to land first",
-        "owner": false,
-        "workspace": null,
-        "touched": "2026-11-22T02:00:00Z",
-        "task": null
-      },
-      {
-        "path": "/changes/launcher-in-system-colours",
-        "title": "Board.app shows the launcher in system colours",
-        "phase": "review",
-        "repository": "/repositories/crumbkit/board-app",
-        "pull_request": 41,
-        "waits_on": "a reviewer",
-        "owner": false,
-        "workspace": null,
-        "touched": "2026-11-22T22:30:00Z",
-        "task": null
-      },
-      {
-        "path": "/changes/put-writes-markdown",
-        "title": "board put writes a Markdown path as a file",
-        "phase": "done",
-        "repository": "/repositories/crumbkit/board",
-        "pull_request": 268,
-        "waits_on": null,
-        "owner": false,
-        "workspace": null,
-        "touched": "2026-11-20T17:55:00Z",
-        "task": null
-      },
-      {
-        "path": "/changes/brief-hook",
-        "title": "The brief hook leaves prompts alone",
-        "phase": "done",
-        "repository": "/repositories/crumbkit/board",
-        "pull_request": 248,
-        "waits_on": null,
-        "owner": false,
-        "workspace": null,
-        "touched": "2026-11-20T23:00:00Z",
-        "task": null
-      },
-      {
-        "path": "/changes/check-names-each-degraded-entry",
-        "title": "board check names each degraded entry",
-        "phase": "done",
-        "repository": "/repositories/crumbkit/board",
-        "pull_request": 262,
-        "waits_on": null,
-        "owner": false,
-        "workspace": null,
-        "touched": "2026-11-21T10:00:00Z",
-        "task": null
-      },
-      {
-        "path": "/changes/get-reads-a-markdown-record",
-        "title": "board get reads a Markdown record's frontmatter",
-        "phase": "done",
-        "repository": "/repositories/crumbkit/board",
-        "pull_request": 265,
-        "waits_on": null,
-        "owner": false,
-        "workspace": null,
-        "touched": "2026-11-21T16:30:00Z",
-        "task": null
-      },
-      {
-        "path": "/changes/mount-update-follows-a-branch",
-        "title": "board mount update follows a branch",
-        "phase": "done",
-        "repository": "/repositories/crumbkit/board",
-        "pull_request": 270,
-        "waits_on": null,
-        "owner": false,
-        "workspace": null,
-        "touched": "2026-11-22T09:15:00Z",
-        "task": null
-      },
-      {
-        "path": "/changes/search-filters-by-type",
-        "title": "board search filters by record type",
-        "phase": "done",
-        "repository": "/repositories/crumbkit/board",
-        "pull_request": 272,
-        "waits_on": null,
-        "owner": false,
-        "workspace": null,
-        "touched": "2026-11-22T14:40:00Z",
-        "task": null
-      }
-    ],
-    "evals": {
-      "unavailable": "projects::evals::unlinked"
-    },
-    "workspaces": {
-      "unavailable": "projects::workspaces::unlinked"
-    },
+    "records": [{ "path": "/projects/board/notes.md", "type": "file" }],
+    "changes": { "unavailable": "flightdeck::projects::section_missing" },
+    "evals": { "unavailable": "flightdeck::projects::section_missing" },
+    "workspaces": { "unavailable": "flightdeck::projects::section_missing" },
     "counts": {
       "tasks_open": 12,
       "tasks_done": 3,
       "questions": 2,
       "decisions": 3,
-      "changes": {
-        "open": 6,
-        "landing": 1
-      }
+      "changes": null
     },
     "last_activity": "2026-11-23T01:18:00Z"
   },

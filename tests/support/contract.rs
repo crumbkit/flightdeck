@@ -5,11 +5,12 @@
 //! The scratch board lives in a temporary directory with its own `HOME`
 //! and XDG folders, so the build never reads or writes the person's own
 //! configuration, data or cache. It holds a realm `home`, its child `tool`
-//! and `tool`'s paused child `old`. `tool` names a repository record, two
-//! root tasks, one of which no file holds, a task below the first, a
-//! waiting question with two options, a typed question whose option
-//! approves a plan, a decision and a Markdown file in its
-//! folder.
+//! and `tool`'s paused child `old`. `tool` names a repository record and
+//! two root tasks: one that a person owns and is due, with a done task below
+//! it, and one that no file holds. Its folder holds a waiting question with
+//! two options, a typed question whose option approves a plan, a decision
+//! by a person and one by an agent, an answer whose question no file
+//! holds, a withdrawn question, and a Markdown file that is no record.
 
 #![expect(
     clippy::disallowed_methods,
@@ -22,15 +23,26 @@ use std::process::{Command, Stdio};
 
 use serde_json::Value;
 
-/// The variable that names the Board build the contract tests read.
+/// The variable that names another Board build for the contract tests, such
+/// as a release to compare with the pinned one.
 pub(crate) const BOARD_BIN: &str = "BOARD_BIN";
 
-/// Returns the Board build that `BOARD_BIN` names, or `None` when it is
-/// unset, so the contract tests pass without a Board build in CI.
-pub(crate) fn board_bin() -> Option<PathBuf> {
-    std::env::var_os(BOARD_BIN)
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from)
+/// Returns the Board build that `BOARD_BIN` names, or else the one that
+/// `scripts/install-test-tools.sh` installs, and fails the test when the
+/// script has not run.
+pub(crate) fn board_bin() -> PathBuf {
+    if let Some(named) = std::env::var_os(BOARD_BIN).filter(|value| !value.is_empty()) {
+        return PathBuf::from(named);
+    }
+    let pinned = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target/test-tools/bin")
+        .join(format!("board{}", std::env::consts::EXE_SUFFIX));
+    assert!(
+        pinned.is_file(),
+        "{} is missing; run scripts/install-test-tools.sh to install the pinned Board",
+        pinned.display()
+    );
+    pinned
 }
 
 /// A scratch board in a temporary directory, with its own home and XDG
@@ -60,15 +72,23 @@ const RECORDS: &[(&str, &str)] = &[
     ),
     (
         "tasks/release.md",
-        "---\n$type: tasks/task/v3\ntitle: Release the tool\nstatus: open\n---\n",
+        "---\n$type: tasks/task/v3\ntitle: Release the tool\nstatus: open\nowner: {\"person\": \"ana\"}\ndue: 2026-12-24\n---\nShip it.\n",
     ),
     (
         "tasks/installer.md",
-        "---\n$type: tasks/task/v3\ntitle: Finish the installer\nstatus: done\nparent: /tasks/release.md\n---\n",
+        "---\n$type: tasks/task/v3\ntitle: Finish the installer\nstatus: done\nowner: {\"session\": \"local_0a1b\"}\nparent: /tasks/release.md\n---\n",
     ),
     (
         "projects/tool/decisions/plugin.json",
-        r#"{"$type": "plans/decision/v1", "decision": "Ship a plugin", "why": "One record", "by": {"session": "local_0a1b"}, "decided": "2026-11-30T09:00:00Z"}"#,
+        r#"{"$type": "plans/decision/v1", "decision": "Ship a plugin", "why": "One record", "by": {"person": "ana"}, "decided": "2026-11-30T09:00:00Z"}"#,
+    ),
+    (
+        "projects/tool/decisions/names.json",
+        r#"{"$type": "plans/decision/v1", "decision": "Keep the names", "why": "People know them", "by": {"agent": "release-agent", "session": "local_0a1b"}, "decided": "2026-11-29T09:00:00Z"}"#,
+    ),
+    (
+        "projects/tool/answers/lost.json",
+        r#"{"$type": "plans/answer/v1", "question": "/projects/tool/questions/lost", "words": "Keep the old names", "answered": "2026-11-30T12:00:00Z"}"#,
     ),
     (
         "projects/tool/questions/way.json",
@@ -77,6 +97,10 @@ const RECORDS: &[(&str, &str)] = &[
     (
         "projects/tool/questions/plan.json",
         r#"{"$type": "plans/question/v2", "question": "Approve the plan?", "by": {"session": "local_0a1b"}, "asked": "2026-11-30T11:00:00Z", "status": "open", "options": [{"id": "yes", "text": "Approve it", "approves": "/changes/tool-ships/plans/r1.md"}, {"id": "no", "text": "No, rework /changes/other first"}], "recommendation": "yes"}"#,
+    ),
+    (
+        "projects/tool/questions/settled.json",
+        r#"{"$type": "plans/question/v1", "question": "Whose names?", "by": {"session": "local_0a1b"}, "asked": "2026-11-28T10:00:00Z", "status": "withdrawn"}"#,
     ),
     ("projects/tool/notes.md", "# Notes\n"),
 ];

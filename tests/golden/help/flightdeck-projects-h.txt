@@ -4,7 +4,7 @@ Usage: flightdeck projects [OPTIONS] <COMMAND>
 
 Commands:
   list  List the projects by realm with what waits on you in each
-  show  Show one project with its repositories, task tree, questions and changes
+  show  Show one project with its repositories, task tree, questions and decisions
 
 Options:
   -h, --help  Print help (see more with '--help')

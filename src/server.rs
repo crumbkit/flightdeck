@@ -28,7 +28,7 @@
 //!   documents of `flightdeck projects list` and `show`, `POST
 //!   /api/projects/actions` runs the one Board command that a project
 //!   page's button names, and `POST /api/projects/previews` issues the
-//!   confirmation id that Merge and Remove from project need, as the
+//!   confirmation id that Remove from project needs, as the
 //!   `projects` module describes. They answer 404 when the server reads no
 //!   board.
 //! - `GET /api/model` returns the tool's model, whether the page is

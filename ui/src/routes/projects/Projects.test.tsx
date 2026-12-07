@@ -2,29 +2,15 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Place } from "@/lib/place";
+import { type Place, placeOf } from "@/lib/place";
 import { makeQueryClient } from "@/queryClient";
 import { boardProject, flightdeckProject, projectsList } from "../../../tests/fixtures/projects";
 import Projects from "./Projects";
-import { Result } from "./parts";
 
-/** What the action route answers: the command that ran, and `changes approve` after an answer that approves. */
-function ranAll(body: unknown) {
-  const step = (argv: string[]) => ({ argv, ok: true, code: null, message: null, output: null });
-  const approves =
-    typeof body === "object" && body !== null && "approves" in body && body.approves !== null;
-  return {
-    steps: approves
-      ? [
-          step(["board", "plans", "answer"]),
-          {
-            ...step(["board", "changes", "approve", "--path", "/changes/typed-refs"]),
-            output: { path: "/changes/typed-refs", state: "asked", effect: "20261202T0105Z-7c3e" },
-          },
-        ]
-      : [step(["board", "ran"])],
-  };
-}
+/** What the action route answers: the one command that ran. */
+const ran = {
+  steps: [{ argv: ["board", "ran"], ok: true, code: null, message: null, output: null }],
+};
 
 /** The confirmation id that the stub's preview route issues. */
 const issuedId = "0123456789abcdef0123456789abcdef";
@@ -38,9 +24,8 @@ function stubServer() {
       return Response.json({ argv: ["board", "previewed"], confirmation: issuedId });
     }
     if (path === "/api/projects/actions") {
-      const body: unknown = JSON.parse(String(init?.body));
-      acted(body);
-      return Response.json(ranAll(body));
+      acted(JSON.parse(String(init?.body)));
+      return Response.json(ran);
     }
     if (path === "/api/projects") {
       return Response.json(projectsList);
@@ -63,7 +48,7 @@ function renderPage(place: ProjectsPlace, client = makeQueryClient()) {
   );
 }
 
-const project = (name: string, page: "show" | "tasks" | "changes" | "questions") =>
+const project = (name: string, page: "show" | "tasks" | "questions") =>
   ({ view: "project", name, board: null, page, selected: null }) as const;
 
 afterEach(() => {
@@ -78,7 +63,7 @@ describe("Projects list", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "4 projects wait on you: 6 questions to answer and 1 change ready to land",
+        name: "4 projects wait on you: 6 questions to answer",
       }),
     ).toBeVisible();
     const realm = screen.getByRole("region", { name: "crumbverse" });
@@ -87,6 +72,14 @@ describe("Projects list", () => {
     expect(
       within(screen.getByRole("group", { name: "Status" })).getByRole("button", { name: "Active" }),
     ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      within(realm)
+        .getAllByRole("columnheader")
+        .map((each) => each.textContent),
+    ).toEqual(["Project", "Status", "Repositories", "Open tasks", "For you", "Last activity"]);
+    expect(
+      screen.getByText(/^Each row is one row of/, { selector: ".pj-foot" }).textContent,
+    ).toMatch(/a project with no parent is a realm and heads its own card\.$/);
   });
 
   it("filters the rows by name", async () => {
@@ -117,45 +110,60 @@ describe("Projects list", () => {
 });
 
 describe("One project", () => {
-  it("heads the page with Board's headline and offers each repository's checkout or mount", async () => {
+  it("heads the page with Board's headline and lists each repository by its remote alone", async () => {
     stubServer();
     renderPage(project("board", "show"));
 
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "board has 2 questions for you, 1 change ready to land and 12 open tasks",
+        name: "board has 2 questions for you and 12 open tasks",
       }),
     ).toBeVisible();
     const repos = screen.getByRole("region", { name: "Repositories" });
-    expect(within(repos).getAllByRole("button", { name: "Open the checkout" })).toHaveLength(2);
-    expect(within(repos).getByRole("button", { name: "Mount it" })).toHaveAttribute(
-      "title",
-      "argv: board mount add --repository /repositories/crumbkit/homebrew-tap",
-    );
+    expect(repos).toHaveTextContent("Repositories · 3");
+    expect(
+      within(repos)
+        .getAllByRole("row")
+        .map((row) => row.textContent),
+    ).toEqual(["crumbkit/board", "crumbkit/board-app", "crumbkit/homebrew-tap"]);
+    expect(within(repos).queryByRole("button")).toBeNull();
   });
 
-  it("asks before Merge runs, showing the command, and runs it with the id its preview issued", async () => {
-    const acted = stubServer();
+  it("shows its repositories, questions, decisions, task tree and child projects, and no other card", async () => {
+    stubServer();
     renderPage(project("board", "show"));
 
-    const changes = await screen.findByRole("region", { name: "Changes" });
-    await userEvent.click(within(changes).getByRole("button", { name: "Merge" }));
-    const confirm = await within(changes).findByRole("group", { name: "Confirm the command" });
-    expect(confirm).toHaveTextContent(
-      "board github merge --change /changes/changes-open-within-budget",
-    );
-    expect(acted.mock.calls).toEqual([
-      [{ preview: { action: "merge", change: "/changes/changes-open-within-budget" } }],
+    await screen.findByRole("region", { name: "Repositories" });
+    expect(
+      screen.getAllByRole("region").map((region) => region.getAttribute("aria-label")),
+    ).toEqual([
+      "Repositories",
+      "Questions waiting on you",
+      "Decisions",
+      "Task tree",
+      "Child projects",
     ]);
-    await userEvent.click(within(confirm).getByRole("button", { name: "Run it" }));
-    await vi.waitFor(() =>
-      expect(acted).toHaveBeenCalledWith({
-        action: "merge",
-        change: "/changes/changes-open-within-budget",
-        confirmation: issuedId,
+    const decisions = screen.getByRole("region", { name: "Decisions" });
+    expect(decisions).toHaveTextContent("22 Nov · ana");
+    expect(decisions).toHaveTextContent("22 Nov · release-agent");
+  });
+
+  it("opens the project's page at the address of the Changes page it once had", async () => {
+    stubServer();
+    const place = placeOf("#/projects/board/changes");
+    if (place.view !== "project") {
+      throw new Error("the address names no project");
+    }
+    renderPage(place);
+
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "board has 2 questions for you and 12 open tasks",
       }),
-    );
+    ).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Changes" })).toBeNull();
   });
 
   it("removes a task that cannot be read with --remove-task, after asking", async () => {
@@ -177,24 +185,46 @@ describe("One project", () => {
     );
   });
 
-  it("heads the page with each section Board cannot fill and offers no checkout", async () => {
+  it("keeps a failure card in the place of a section Board reports as unavailable, and draws the rest", async () => {
     stubServer();
     renderPage(project("flightdeck", "show"));
 
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "flightdeck has 2 questions for you and 9 open tasks; Board cannot list its changes yet",
+        name: "flightdeck has 2 questions for you and 9 open tasks",
       }),
     ).toBeVisible();
-    const changes = screen.getByRole("region", { name: "Changes" });
-    expect(changes).toHaveTextContent("Changes · not available yet");
-    expect(changes).toHaveTextContent("projects::changes::unlinked");
     const questions = screen.getByRole("region", { name: "Questions" });
     expect(questions).toHaveTextContent("could not be read on this poll");
+    expect(questions).toHaveTextContent("plans::open::timeout");
     expect(within(questions).getByRole("button", { name: "Try again" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Open the checkout" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Mount it" })).toBeVisible();
+    expect(
+      screen.getAllByRole("region").map((region) => region.getAttribute("aria-label")),
+    ).toEqual(["Repositories", "Questions", "Decisions", "Task tree", "Child projects"]);
+  });
+
+  it("gives every section its failure card when Board can fill none", async () => {
+    const unavailable = { unavailable: "projects::show::failed" };
+    const none = {
+      ...boardProject,
+      data: {
+        ...boardProject.data,
+        repos: unavailable,
+        questions: unavailable,
+        decisions: unavailable,
+        tasks: unavailable,
+        children: unavailable,
+      },
+    };
+    vi.stubGlobal("fetch", async () => Response.json(none));
+    renderPage(project("board", "show"));
+
+    for (const name of ["Repositories", "Questions", "Decisions", "Task tree", "Child projects"]) {
+      const card = await screen.findByRole("region", { name });
+      expect(card).toHaveTextContent("could not be read on this poll");
+      expect(card).toHaveTextContent("projects::show::failed");
+    }
   });
 });
 
@@ -223,48 +253,25 @@ describe("Project section pages", () => {
     expect(within(tree).queryByText("Plan the release change")).toBeNull();
   });
 
-  it("starts a change for a task only after a title and a confirmation", async () => {
-    const acted = stubServer();
+  it("offers Claim it as the selected task's only button, and no change", async () => {
+    stubServer();
     renderPage(project("board", "tasks"));
 
     const selected = await screen.findByRole("region", { name: "Selected task" });
-    await userEvent.click(within(selected).getByRole("button", { name: "Start a change for it" }));
-    const title = within(selected).getByRole("textbox", { name: "The change's title" });
-    await userEvent.clear(title);
-    await userEvent.type(title, "Release Board");
-    await userEvent.click(within(selected).getByRole("button", { name: "Start the change" }));
-    await userEvent.click(within(selected).getByRole("button", { name: "Run it" }));
-    await vi.waitFor(() =>
-      expect(acted).toHaveBeenCalledWith({
-        action: "start_change",
-        mount: "/repos/board",
-        task: "/tasks/board-010-release.md",
-        title: "Release Board",
-      }),
-    );
-  });
-
-  it("counts the changes in each phase and lists them by repository", async () => {
-    stubServer();
-    renderPage(project("board", "changes"));
-
     expect(
-      await screen.findByRole("heading", {
-        level: 1,
-        name: "1 change is ready to land and 1 waits on your approval",
-      }),
-    ).toBeVisible();
-    const board = screen.getByRole("region", { name: "crumbkit/board" });
-    expect(within(board).getByRole("button", { name: "Show the next step" })).toHaveAttribute(
-      "title",
-      "argv: board changes next --path /changes/a-task-names-its-records-in-a-typed-refs-list",
-    );
-    expect(screen.getByRole("region", { name: "crumbkit/homebrew-tap" })).toHaveTextContent(
-      "No open change names this project and this repository.",
-    );
+      within(selected)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Claim it"]);
+    expect(
+      within(selected)
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual(["Path", "Root of", "Open below it", "Questions", "Due"]);
+    expect(within(selected).getByText("30 Nov")).toBeVisible();
   });
 
-  it("answers with the chosen option, and approves the change the option names", async () => {
+  it("answers with the chosen option and the words, and runs nothing else when the option approves a plan", async () => {
     const acted = stubServer();
     renderPage(project("board", "questions"));
 
@@ -273,111 +280,31 @@ describe("Project section pages", () => {
     });
     expect(within(card).getByRole("button", { name: "Choose an option first" })).toBeDisabled();
     await userEvent.click(within(card).getByRole("radio", { name: /^a\. Approve the plan/ }));
-    expect(card).toHaveTextContent("Board then asks you for Touch ID");
+    expect(card).not.toHaveTextContent("Touch ID");
     await userEvent.type(within(card).getByRole("textbox"), "Go ahead");
     await userEvent.click(within(card).getByRole("button", { name: "Answer with a" }));
-    await vi.waitFor(() =>
-      expect(acted).toHaveBeenCalledWith({
-        action: "answer",
-        question: "/projects/board/questions/typed-refs-plan",
-        option: "a",
-        words: "Go ahead",
-        approves: "/changes/a-task-names-its-records-in-a-typed-refs-list",
-      }),
-    );
-    expect(
-      await within(card).findByText(
-        "Board has asked for your approval of /changes/typed-refs; answer it with board answer 20261202T0105Z-7c3e approve, which asks for Touch ID.",
-      ),
-    ).toBeVisible();
+    expect(await within(card).findByText("Ran board ran.")).toBeVisible();
+    expect(acted.mock.calls).toEqual([
+      [
+        {
+          action: "answer",
+          question: "/projects/board/questions/typed-refs-plan",
+          option: "a",
+          words: "Go ahead",
+        },
+      ],
+    ]);
   });
 
-  it("answers an option that approves nothing without approving", async () => {
-    const acted = stubServer();
+  it("names what a question blocks as plain text", async () => {
+    stubServer();
     renderPage(project("board", "questions"));
 
     const card = await screen.findByRole("region", {
       name: "Does the 0.1.0 release ship Board.app for iPhone as well as the Mac?",
     });
-    await userEvent.click(within(card).getByRole("radio", { name: /^b\./ }));
-    expect(card).not.toHaveTextContent("Touch ID");
-    await userEvent.click(within(card).getByRole("button", { name: "Answer with b" }));
-    await vi.waitFor(() =>
-      expect(acted).toHaveBeenCalledWith(expect.objectContaining({ option: "b", approves: null })),
-    );
-  });
-});
-
-describe("the result line of changes approve", () => {
-  /** The reply of an answer whose approval ended in `state`. */
-  function approved(state: string | null) {
-    const refused = state === "refused";
-    return {
-      steps: [
-        { argv: ["board", "plans", "answer"], ok: true, code: null, message: null, output: null },
-        {
-          argv: ["board", "changes", "approve", "--path", "/changes/typed-refs"],
-          ok: !refused,
-          code: refused ? "board::settings::refused" : null,
-          message: refused ? "the owner refused the approval" : null,
-          output:
-            state === null
-              ? { path: "/changes/typed-refs" }
-              : { path: "/changes/typed-refs", state, effect: "20261202T0105Z-7c3e" },
-        },
-      ],
-    };
-  }
-
-  it("names the pending effect to answer when the approval is asked", () => {
-    render(<Result reply={approved("asked")} />);
-
-    expect(
-      screen.getByText(
-        "Board has asked for your approval of /changes/typed-refs; answer it with board answer 20261202T0105Z-7c3e approve, which asks for Touch ID.",
-      ),
-    ).toBeVisible();
-    expect(screen.queryByText(/Ran board changes approve/)).toBeNull();
-  });
-
-  it("says a state it does not know may leave the change unapproved, and marks it bad", () => {
-    render(<Result reply={approved("expired")} />);
-
-    const line = screen.getByText(
-      "Board answered changes approve with state expired, which flightdeck does not know; the change may not be approved.",
-    );
-    expect(line).toHaveAttribute("data-ok", "false");
-  });
-
-  it("says an approval with no state may leave the change unapproved, and marks it bad", () => {
-    render(<Result reply={approved(null)} />);
-
-    const line = screen.getByText(
-      "Board answered changes approve with no state; the change may not be approved.",
-    );
-    expect(line).toHaveAttribute("data-ok", "false");
-  });
-
-  it("says the approval was refused, with Board's code, when it is refused", () => {
-    render(<Result reply={approved("refused")} />);
-
-    const line = screen.getByText(
-      "The approval of /changes/typed-refs was refused (board::settings::refused). The change is not approved.",
-    );
-    expect(line).toHaveAttribute("data-ok", "false");
-    expect(screen.queryByText(/Ran board changes approve/)).toBeNull();
-  });
-
-  it("says the change is approved when it is approved", () => {
-    render(<Result reply={approved("approved")} />);
-
-    expect(screen.getByText("Approved /changes/typed-refs.")).toBeVisible();
-  });
-
-  it("keeps the plain line for a command that is no approval", () => {
-    render(<Result reply={approved("approved")} />);
-
-    expect(screen.getByText("Ran board plans answer.")).toBeVisible();
+    expect(within(card).getByText("/tasks/board-010-release.md").tagName).toBe("SPAN");
+    expect(within(card).queryByRole("link")).toBeNull();
   });
 });
 
@@ -432,39 +359,18 @@ describe("the pages as the signed mockup draws them", () => {
     const asked = within(questions)
       .getAllByText(/^Asked /)
       .map((line) => line.textContent);
-    expect(asked[0]).toMatch(/^Asked 2 h ago · blocks \/changes\/release-board-0-1-0/);
+    expect(asked[0]).toMatch(/^Asked 2 h ago · blocks \/tasks\/board-010-release\.md/);
     expect(asked[1]).toMatch(/^Asked yesterday · blocks \/changes\/a-task-names/);
   });
 
-  it("says in the selected task's panel what is open below it, its change and its question", async () => {
+  it("says in the selected task's panel what is open below it and its question", async () => {
     stubServer();
     renderPage(project("board", "tasks"));
 
     const selected = await screen.findByRole("region", { name: "Selected task" });
     const value = (term: string) => within(selected).getByText(term).nextElementSibling;
     expect(value("Open below it")).toHaveTextContent(/^5 tasks, 1 blocked$/);
-    expect(value("Change")).toHaveTextContent(/^none started$/);
-    expect(within(selected).getByRole("link", { name: "none started" })).toHaveAttribute(
-      "href",
-      "#/projects/board/changes",
-    );
     expect(value("Questions")).toHaveTextContent(/^1 waits on you$/);
-  });
-
-  it("names the change started for the selected task when Board links one", async () => {
-    const linked: unknown = JSON.parse(
-      JSON.stringify(boardProject).replace(
-        '"touched":"2026-11-22T03:00:00Z","task":null',
-        '"touched":"2026-11-22T03:00:00Z","task":"/tasks/board-010-release.md"',
-      ),
-    );
-    vi.stubGlobal("fetch", async () => Response.json(linked));
-    renderPage(project("board", "tasks"));
-
-    const selected = await screen.findByRole("region", { name: "Selected task" });
-    expect(within(selected).getByText("Change").nextElementSibling).toHaveTextContent(
-      /^A task names its records in a typed refs list$/,
-    );
   });
 
   it("folds a root with nothing claimed or blocked below it", async () => {
@@ -481,29 +387,14 @@ describe("the pages as the signed mockup draws them", () => {
     ).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("offers the changes done this week beside the open ones, and says when each moved", async () => {
-    stubServer();
-    renderPage(project("board", "changes"));
-
-    const board = await screen.findByRole("region", { name: "crumbkit/board" });
-    const which = within(board).getByRole("group", { name: "crumbkit/board changes" });
-    expect(within(which).getByRole("button", { name: "Open" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    expect(within(which).getByRole("button", { name: "Done this week · 6" })).toBeVisible();
-    const merge = within(board).getByRole("button", { name: "Merge" }).closest("tr");
-    expect(merge).toHaveTextContent("12 min ago");
-  });
-
-  it("heads the questions with the title of the change the oldest blocks, and keeps each option on its row", async () => {
+  it("heads the questions with the path the oldest blocks, and keeps each option on its row", async () => {
     stubServer();
     renderPage(project("board", "questions"));
 
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "2 questions in board wait on you; the oldest blocks a task names its records in a typed refs list",
+        name: "2 questions in board wait on you; the oldest blocks /changes/a-task-names-its-records-in-a-typed-refs-list",
       }),
     ).toBeVisible();
     const card = screen.getByRole("region", {
@@ -598,6 +489,8 @@ describe("the pages as the signed mockup draws them", () => {
     renderPage(project("board", "questions"));
 
     const answered = await screen.findByRole("region", { name: "Answered this week" });
-    expect(within(answered).getByRole("button", { name: "All answers" })).toBeVisible();
+    await userEvent.click(within(answered).getByRole("button", { name: "All answers" }));
+    expect(within(answered).getByText("Where does a project record live?")).toBeVisible();
+    expect(within(answered).getByText("question not found")).toBeVisible();
   });
 });

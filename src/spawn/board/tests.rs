@@ -5,7 +5,7 @@ use crumbkit_process::Cancel;
 use tempfile::TempDir;
 
 use super::{BoardAt, BoardLimits, BoardPath, BoardQuery, Commit, RecordType, run_all};
-use crate::spawn::{Exit, Program, Stdout};
+use crate::spawn::{BoardWrite, Exit, OptionId, Program, Stdout, Words};
 
 /// Writes a shell script named `board` that runs `body`, and returns its
 /// directory and path.
@@ -100,4 +100,96 @@ fn the_board_operation_cancels_a_query_that_passes_its_deadline() {
 
     assert_eq!(finished[0].as_ref().unwrap().exit(), Exit::TimedOut);
     assert!(started.elapsed() < Duration::from_secs(10));
+}
+
+/// Returns one query of each kind. The match fails to compile when a kind is
+/// added, so the list below gains it too.
+fn every_query() -> Vec<BoardQuery> {
+    let path = BoardPath::new("/projects/board.md").unwrap();
+    let all = vec![
+        BoardQuery::Graphs,
+        BoardQuery::OfType(RecordType::new("changes/change/v2").unwrap()),
+        BoardQuery::Log {
+            path: path.clone(),
+            at: None,
+            every: true,
+        },
+        BoardQuery::Projects,
+        BoardQuery::Project(path),
+    ];
+    for query in &all {
+        match query {
+            BoardQuery::Graphs
+            | BoardQuery::OfType(_)
+            | BoardQuery::Log { .. }
+            | BoardQuery::Projects
+            | BoardQuery::Project(_) => {}
+        }
+    }
+    all
+}
+
+/// Returns one write of each kind, as [`every_query`] does for the queries.
+fn every_write() -> Vec<BoardWrite> {
+    let path = |text| BoardPath::new(text).unwrap();
+    let all = vec![
+        BoardWrite::Answer {
+            question: path("/projects/board/questions/ios-in-010"),
+            option: OptionId::new("a").unwrap(),
+            words: Words::new("Mac only"),
+        },
+        BoardWrite::RemoveTask {
+            project: path("/projects/board.md"),
+            task: path("/tasks/gone.md"),
+        },
+        BoardWrite::Claim {
+            task: path("/tasks/release.md"),
+        },
+    ];
+    for write in &all {
+        match write {
+            BoardWrite::Answer { .. }
+            | BoardWrite::RemoveTask { .. }
+            | BoardWrite::Claim { .. } => {}
+        }
+    }
+    all
+}
+
+#[test]
+fn flightdeck_sends_board_these_commands_and_none_that_starts_approves_moves_or_merges_a_change() {
+    let command = |words: Vec<String>| match words.first().map(String::as_str) {
+        // The words after these two are a statement or a path.
+        Some("query" | "log") => words[0].clone(),
+        _ => words[..2].join(" "),
+    };
+    let mut commands: Vec<String> = every_query()
+        .iter()
+        .map(BoardQuery::words)
+        .chain(every_write().iter().map(BoardWrite::words))
+        .map(command)
+        .collect();
+    commands.sort();
+    commands.dedup();
+
+    assert_eq!(
+        commands,
+        [
+            "log",
+            "plans answer",
+            "projects edit",
+            "projects list",
+            "projects show",
+            "query",
+            "tasks claim",
+        ]
+    );
+    for removed in [
+        "changes start",
+        "changes approve",
+        "changes next",
+        "github merge",
+    ] {
+        assert!(!commands.iter().any(|sent| sent == removed), "{removed}");
+    }
 }

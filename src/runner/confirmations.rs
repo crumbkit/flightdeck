@@ -1,6 +1,6 @@
 //! The confirmation ids that a preview issues, each bound to one command
-//! line: a run's vector, or the argv of a project page's Merge or Remove
-//! from project.
+//! line: a run's vector, or the argv of a project page's Remove from
+//! project.
 
 use std::collections::HashMap;
 use std::fmt;

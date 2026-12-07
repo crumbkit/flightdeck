@@ -65,7 +65,7 @@ pub const ACTION_REFUSED: Code = Code::from_spelling("flightdeck::projects::acti
 /// `--read-only` refuses before Board starts.
 pub const READ_ONLY: Code = Code::from_spelling("flightdeck::projects::read_only");
 
-/// The code of a Merge or Remove from project sent without the
+/// The code of a Remove from project sent without the
 /// confirmation id that a preview of its command line issues.
 pub const NEEDS_CONFIRMATION: Code =
     Code::from_spelling("flightdeck::projects::needs_confirmation");
@@ -95,7 +95,7 @@ pub(crate) const PROJECTS_SHOW: Document<Prose<ProjectShow>> = Document::new(
     "flightdeck",
     "projects-show",
     1,
-    "One project with its repositories, task tree, questions, decisions, answers, changes and child projects as Board sends them, and the headline that says what waits on the owner.",
+    "One project with its repositories, task tree, questions, decisions, answers and child projects as Board sends them, and the headline that says what waits on the owner.",
 );
 
 /// A project's name: lowercase letters and digits in words joined by `-`,
@@ -313,17 +313,17 @@ pub enum ProjectsError {
         field(action = *action),
     )]
     ReadOnly {
-        /// The action the button named, such as `merge`.
+        /// The action the button named, such as `remove_task`.
         action: &'static str,
     },
-    /// A Merge or Remove from project sent without a confirmation id.
+    /// A Remove from project sent without a confirmation id.
     #[failure(
         code = NEEDS_CONFIRMATION,
         hint = "preview the action at POST /api/projects/previews, then send it with the confirmation id that the preview returns",
         field(action = *action),
     )]
     NeedsConfirmation {
-        /// The action the button named, such as `merge`.
+        /// The action the button named, such as `remove_task`.
         action: &'static str,
     },
     /// The confirmation id does not confirm this action's command line.
@@ -434,15 +434,6 @@ fn counted(count: usize, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
 }
 
-/// Joins `parts` as English does: `a`, `a and b`, `a, b and c`.
-fn joined(parts: &[String]) -> String {
-    match parts {
-        [] => String::new(),
-        [only] => only.clone(),
-        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
-    }
-}
-
 /// One project, as a row of the Projects page's realm cards.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ProjectRow {
@@ -473,15 +464,17 @@ pub struct ProjectRow {
     pub done_tasks: usize,
     /// The questions waiting on the owner.
     pub questions: usize,
-    /// The open changes, or null until changes name their project.
+    /// Always null: flightdeck reads no change counts.
     pub changes: Option<usize>,
-    /// The open changes ready to land, or null.
+    /// Always null, as `changes` is.
     pub landing: Option<usize>,
     /// When something in the project last changed, or null.
     pub last_activity: Option<String>,
 }
 
 impl Row for ProjectRow {
+    // `changes` is always null, and a reader of `projects-list/v1` without
+    // `--full` still finds it, because its released shape requires it.
     const COLUMNS: &'static [&'static str] = &[
         "name",
         "status",
@@ -500,19 +493,18 @@ impl Row for ProjectRow {
 pub struct ListSummary {
     /// The number of projects.
     pub projects: usize,
-    /// The projects with a question for the owner or a change ready to land.
+    /// The projects with a question for the owner.
     pub waiting: usize,
     /// The questions waiting on the owner across every project.
     pub questions: usize,
-    /// The changes ready to land across every project, or null when Board
-    /// lists no project's changes.
+    /// Always null: flightdeck reads no change counts.
     pub landing: Option<usize>,
     /// The number of projects of each status.
     pub statuses: BTreeMap<String, usize>,
     /// The mount of each board that holds a project, `/` first.
     pub boards: Vec<String>,
     /// The sentence that says what waits on the owner, such as `3 projects wait
-    /// on you: 5 questions to answer and 1 change ready to land`.
+    /// on you: 5 questions to answer`.
     pub headline: String,
 }
 
@@ -578,26 +570,12 @@ fn remote_of(path: &str) -> String {
 }
 
 /// Returns the list's headline from its counts.
-fn list_headline(waiting: usize, questions: usize, landing: Option<usize>) -> String {
-    let mut parts = Vec::new();
-    if questions > 0 {
-        parts.push(counted(
-            questions,
-            "question to answer",
-            "questions to answer",
-        ));
-    }
-    if let Some(landing) = landing.filter(|&landing| landing > 0) {
-        parts.push(counted(
-            landing,
-            "change ready to land",
-            "changes ready to land",
-        ));
-    }
+fn list_headline(waiting: usize, questions: usize) -> String {
+    let questions = counted(questions, "question to answer", "questions to answer");
     match waiting {
         0 => "No project waits on you".to_owned(),
-        1 => format!("1 project waits on you: {}", joined(&parts)),
-        _ => format!("{waiting} projects wait on you: {}", joined(&parts)),
+        1 => format!("1 project waits on you: {questions}"),
+        _ => format!("{waiting} projects wait on you: {questions}"),
     }
 }
 
@@ -647,8 +625,8 @@ fn ordered(listed: Vec<wire::Listed>) -> Vec<ProjectRow> {
             open_tasks: project.counts.tasks_open,
             done_tasks: project.counts.tasks_done,
             questions: project.counts.questions.unwrap_or_default(),
-            changes: project.counts.changes.map(|changes| changes.open),
-            landing: project.counts.changes.map(|changes| changes.landing),
+            changes: None,
+            landing: None,
             last_activity: project.last_activity,
         });
     }
@@ -665,15 +643,8 @@ fn ordered(listed: Vec<wire::Listed>) -> Vec<ProjectRow> {
 pub fn list(board: &Board, stop: &Cancel) -> Result<ProjectsList, ProjectsError> {
     let output: wire::List = call(board, BoardQuery::Projects, "projects list", None, stop)?;
     let rows = ordered(output.projects);
-    let waiting = rows
-        .iter()
-        .filter(|row| row.questions > 0 || row.landing.is_some_and(|landing| landing > 0))
-        .count();
+    let waiting = rows.iter().filter(|row| row.questions > 0).count();
     let questions = rows.iter().map(|row| row.questions).sum();
-    let landing = rows
-        .iter()
-        .filter_map(|row| row.landing)
-        .reduce(|total, landing| total + landing);
     let mut statuses = BTreeMap::new();
     for row in &rows {
         *statuses.entry(row.status.word().to_owned()).or_insert(0) += 1;
@@ -686,24 +657,22 @@ pub fn list(board: &Board, stop: &Cancel) -> Result<ProjectsList, ProjectsError>
             projects: rows.len(),
             waiting,
             questions,
-            landing,
+            landing: None,
             statuses,
             boards,
-            headline: list_headline(waiting, questions, landing),
+            headline: list_headline(waiting, questions),
         },
         rows,
     })
 }
 
-/// One repository of the shown project, with the count of its open
-/// changes.
+/// One repository of the shown project.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct RepositoryState {
     /// The repository as Board sent it.
     #[serde(flatten)]
     pub repository: Repository,
-    /// The open changes that name the project and this repository, or null
-    /// until changes name their project.
+    /// Always null: flightdeck reads no change.
     pub open_changes: Option<usize>,
 }
 
@@ -713,7 +682,7 @@ pub struct ProjectShow {
     /// The project.
     pub project: Project,
     /// The sentence that says what waits on the owner, such as `board has 2
-    /// questions for you, 1 change ready to land and 14 open tasks`.
+    /// questions for you and 14 open tasks`.
     pub headline: String,
     /// The repositories the project changes.
     pub repos: Section<RepositoryState>,
@@ -729,11 +698,11 @@ pub struct ProjectShow {
     pub answers: Section<Answered>,
     /// The folder's other records.
     pub records: Section<Member>,
-    /// The changes that name the project.
+    /// Always unavailable: flightdeck reads no change.
     pub changes: Section<Change>,
-    /// The evals that name the project.
+    /// Always unavailable: flightdeck reads no eval.
     pub evals: Section<Value>,
-    /// The workspaces that build the project.
+    /// Always unavailable: flightdeck reads no project's workspaces.
     pub workspaces: Section<Value>,
     /// Board's counts.
     pub counts: ShowCounts,
@@ -764,36 +733,16 @@ impl ProjectShow {
     }
 }
 
-/// Returns the shown project's headline: its questions for the owner, its
-/// changes ready to land and its open tasks, and whether Board can list its
-/// changes, all from Board's counts.
+/// Returns the shown project's headline: its questions for the owner and its
+/// open tasks, from Board's counts.
 #[must_use]
 pub fn show_headline(name: &str, counts: &ShowCounts) -> String {
-    let mut parts = Vec::new();
-    if counts.questions > 0 {
-        parts.push(counted(
-            counts.questions,
-            "question for you",
-            "questions for you",
-        ));
+    let tasks = counted(counts.tasks_open, "open task", "open tasks");
+    if counts.questions == 0 {
+        return format!("{name} has {tasks}");
     }
-    if let Some(landing) = counts
-        .changes
-        .map(|changes| changes.landing)
-        .filter(|&n| n > 0)
-    {
-        parts.push(counted(
-            landing,
-            "change ready to land",
-            "changes ready to land",
-        ));
-    }
-    parts.push(counted(counts.tasks_open, "open task", "open tasks"));
-    let mut headline = format!("{name} has {}", joined(&parts));
-    if counts.changes.is_none() {
-        headline.push_str("; Board cannot list its changes yet");
-    }
-    headline
+    let questions = counted(counts.questions, "question for you", "questions for you");
+    format!("{name} has {questions} and {tasks}")
 }
 
 /// Writes one line per item of `section` with `line`, or the line that
@@ -825,17 +774,10 @@ impl fmt::Display for ProjectShow {
         writeln!(f, "{}", self.headline)?;
         writeln!(f, "status: {}", self.project.status.word())?;
         section_lines(f, "repositories", &self.repos, |repo| {
-            let place = repo.repository.mounts.first().map_or_else(
-                || "no checkout on this Mac".to_owned(),
-                |mount| format!("mounted at {}", mount.path),
-            );
-            format!("{}: {place}", repo.repository.remote)
+            repo.repository.remote.clone()
         })?;
         section_lines(f, "questions", &self.questions, |question| {
             format!("{} ({})", question.question, question.path)
-        })?;
-        section_lines(f, "changes", &self.changes, |change| {
-            format!("{} [{}] ({})", change.title, change.phase, change.path)
         })?;
         section_lines(f, "tasks", &self.tasks, |task| {
             let indent = "  ".repeat(task.depth);
@@ -854,10 +796,6 @@ impl fmt::Display for ProjectShow {
         })?;
         section_lines(f, "decisions", &self.decisions, |decision| {
             decision.decision.clone()
-        })?;
-        section_lines(f, "evals", &self.evals, |_| "an eval".to_owned())?;
-        section_lines(f, "workspaces", &self.workspaces, |_| {
-            "a workspace".to_owned()
         })
     }
 }
@@ -882,20 +820,9 @@ pub fn show(
     })?);
     let output: wire::Show = call(board, query, "projects show", Some(&path), stop)?;
     let counts = ShowCounts::from(output.counts);
-    let open_changes = |repository: &str| {
-        output.changes.items().map(|changes| {
-            changes
-                .iter()
-                .filter(|change| change.repository == repository && change.phase != "done")
-                .count()
-        })
-    };
-    let repos = output.repos.map(|repository| {
-        let repository = Repository::from(repository);
-        RepositoryState {
-            open_changes: open_changes(&repository.path),
-            repository,
-        }
+    let repos = output.repos.map(|repository| RepositoryState {
+        repository: Repository::from(repository),
+        open_changes: None,
     });
     Ok(ProjectShow {
         headline: show_headline(&output.project.name, &counts),
@@ -903,13 +830,16 @@ pub fn show(
         repos,
         children: output.children,
         tasks: output.tasks.map(Task::from),
-        questions: output.questions,
+        questions: output.questions.map(|question| Question {
+            blocked_work: None,
+            ..question
+        }),
         decisions: output.decisions.map(Decision::from),
-        answers: output.answers,
+        answers: output.answers.map(Answered::from),
         records: output.records.map(Member::from),
-        changes: output.changes,
-        evals: output.evals,
-        workspaces: output.workspaces,
+        changes: Section::default(),
+        evals: Section::default(),
+        workspaces: Section::default(),
         counts,
         last_activity: output.last_activity,
     })

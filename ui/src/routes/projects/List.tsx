@@ -38,16 +38,6 @@ function activity(row: ProjectRow, now: number): string {
   return row.last_activity === null ? "none" : ago(row.last_activity, now);
 }
 
-/** The Changes cell: open changes and those ready to land, or that Board cannot list them yet. */
-function changesWords(row: ProjectRow): string {
-  if (row.changes === null) {
-    return "not yet";
-  }
-  return row.landing !== null && row.landing > 0
-    ? `${row.changes}, ${row.landing} to land`
-    : String(row.changes);
-}
-
 /** A project's row: its name and title, status, repositories and counts. */
 function Row({ row, now }: { row: ProjectRow; now: number }) {
   const href = hrefOf({
@@ -78,7 +68,6 @@ function Row({ row, now }: { row: ProjectRow; now: number }) {
           <span className="pj-cap">none</span>
         )}
       </td>
-      <td className="pj-num">{changesWords(row)}</td>
       <td className="pj-cap">{activity(row, now)}</td>
     </tr>
   );
@@ -234,7 +223,6 @@ export function List({ board, status, onSignedOut }: Props) {
                       <th>Repositories</th>
                       <th className="pj-num">Open tasks</th>
                       <th className="pj-num">For you</th>
-                      <th className="pj-num">Changes</th>
                       <th>Last activity</th>
                     </tr>
                   </thead>
@@ -252,8 +240,7 @@ export function List({ board, status, onSignedOut }: Props) {
           )}
           <div className="pj-cap pj-foot">
             Each row is one row of <span className="pj-mono">projects.list</span>. A child project
-            sits under its parent; a project with no parent is a realm and heads its own card. The
-            Changes column fills once changes name their project (projects plugin PR 3).
+            sits under its parent; a project with no parent is a realm and heads its own card.
           </div>
         </>
       )}

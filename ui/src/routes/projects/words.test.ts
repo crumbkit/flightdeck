@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { Change, Question, Task } from "@/api/projects";
+import type { Question, Task } from "@/api/projects";
 import {
   ago,
-  approvesOf,
   boardLabel,
-  changesHeadline,
   commandOf,
   counted,
   gapOf,
-  isLater,
   joined,
   livesIn,
   mountNameOf,
@@ -26,21 +23,6 @@ const task = (over: Partial<Task>): Task => ({
   missing: false,
   claimed_by: null,
   due: null,
-  summary: null,
-  ...over,
-});
-
-const change = (over: Partial<Change>): Change => ({
-  path: "/changes/x",
-  title: "X",
-  phase: "build",
-  repository: "/repositories/crumbkit/board",
-  pull_request: null,
-  waits_on: null,
-  owner: false,
-  workspace: null,
-  touched: null,
-  task: null,
   ...over,
 });
 
@@ -97,7 +79,6 @@ describe("words", () => {
         question: "/projects/board/questions/q",
         option: "a",
         words: "  ",
-        approves: null,
       }),
     ).toEqual([
       "board",
@@ -108,23 +89,13 @@ describe("words", () => {
       "--option",
       "a",
     ]);
-    expect(commandOf({ action: "open_checkout", checkout: "/srv/board" })).toEqual([
-      "open",
-      "/srv/board",
+    expect(commandOf({ action: "claim", task: "/tasks/a.md" })).toEqual([
+      "board",
+      "tasks",
+      "claim",
+      "--path",
+      "/tasks/a.md",
     ]);
-  });
-
-  it("finds the change whose plan an option's approves field names", () => {
-    expect(
-      approvesOf({ id: "a", text: "Approve it", approves: "/changes/typed-refs/plans/r1.md" }),
-    ).toBe("/changes/typed-refs");
-    expect(approvesOf({ id: "b", text: "Send it back with a note", approves: null })).toBeNull();
-  });
-
-  it("approves no change that only an option's words mention", () => {
-    expect(
-      approvesOf({ id: "b", text: "No, rework /changes/typed-refs first", approves: null }),
-    ).toBeNull();
   });
 
   it("heads the task tree with its open, claimed and blocked counts", () => {
@@ -140,68 +111,41 @@ describe("words", () => {
     );
   });
 
-  it("heads the changes page with what is ready and what waits on you", () => {
-    expect(
-      changesHeadline([
-        change({ phase: "land" }),
-        change({ phase: "plan", owner: true, waits_on: "your approval" }),
-        change({ phase: "done" }),
-      ]),
-    ).toBe("1 change is ready to land and 1 waits on your approval");
-    expect(changesHeadline([change({ phase: "done" })])).toBe("No change is open");
-  });
-
-  it("heads the questions page with the change the oldest blocks", () => {
+  it("heads the questions page with the path the oldest blocks", () => {
     const question = (path: string, asked: string, blocks: string | null): Question => ({
       path,
       question: path,
       asked,
       blocks,
-      blocked_work: null,
       session: null,
       options: [],
       recommendation: null,
       why: null,
     });
     expect(
-      questionsHeadline(
-        "board",
-        [
-          question("/q/new", "2026-11-23T00:00:00Z", null),
-          question("/q/old", "2026-11-21T00:00:00Z", "/changes/x"),
-        ],
-        [change({ path: "/changes/x", title: "the typed refs change" })],
-      ),
-    ).toBe("2 questions in board wait on you; the oldest blocks the typed refs change");
-    const typed = { ...question("/q/old", "2026-11-21T00:00:00Z", "/changes/x") };
-    typed.question = "Approve the plan for typed refs on tasks?";
+      questionsHeadline("board", [
+        question("/q/new", "2026-11-23T00:00:00Z", null),
+        question("/q/old", "2026-11-21T00:00:00Z", "/tasks/x.md"),
+      ]),
+    ).toBe("2 questions in board wait on you; the oldest blocks /tasks/x.md");
     expect(
-      questionsHeadline(
-        "board",
-        [typed],
-        [change({ path: "/changes/x", title: "A task names its records in a typed refs list" })],
-      ),
-    ).toBe(
-      "1 question in board waits on you; it blocks a task names its records in a typed refs list",
-    );
+      questionsHeadline("board", [question("/q/old", "2026-11-21T00:00:00Z", "/tasks/x.md")]),
+    ).toBe("1 question in board waits on you; it blocks /tasks/x.md");
     expect(
-      questionsHeadline(
-        "board",
-        [typed],
-        [change({ path: "/changes/x", title: "Board.app shows the launcher" })],
-      ),
-    ).toBe("1 question in board waits on you; it blocks Board.app shows the launcher");
-    expect(questionsHeadline("board", [], null)).toBe("No question in board waits on you");
+      questionsHeadline("board", [
+        question("/q/new", "2026-11-23T00:00:00Z", "/tasks/x.md"),
+        question("/q/old", "2026-11-21T00:00:00Z", null),
+      ]),
+    ).toBe("2 questions in board wait on you");
+    expect(questionsHeadline("board", [])).toBe("No question in board waits on you");
   });
 
-  it("says what fills a section that Board cannot fill yet, and that a failure is no link", () => {
-    expect(gapOf("projects::changes::unlinked", "changes").state).toBe("not available yet");
-    expect(isLater("projects::changes::unlinked")).toBe(true);
+  it("says that a section the reply leaves out is not available, and names the plugin of a failure", () => {
+    expect(gapOf("flightdeck::projects::section_missing", "decisions").state).toBe("not available");
     expect(gapOf("plans::open::timeout", "questions")).toEqual({
       state: "could not be read on this poll",
       fills: "Board's plans plugin failed, so this poll has no questions.",
     });
     expect(gapOf("", "questions").fills).toBe("Board could not read the questions on this poll.");
-    expect(isLater("plans::open::timeout")).toBe(false);
   });
 });

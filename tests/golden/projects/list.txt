@@ -1,15 +1,15 @@
-4 projects wait on you: 6 questions to answer and 1 change ready to land
-NAME             STATUS   OPEN_TASKS  QUESTIONS  CHANGES  TITLE
-crumbverse       active   0           0          0        Crumbverse tools
-board            active   12          2          6        Board keeps typed records in git
-projects-plugin  active   6           1          2        Projects are typed records
-flightdeck       active   9           2          -        Flightdeck runs and inspects everything from one place
-multiverse       active   5           0          1        Multiverse runs each task in its own workspace
-deadband         active   2           0          0        Deadband keeps a busy Mac usable
-shelf            done     0           0          0        Shelf keeps a reading list
-home             active   0           0          0        Home
-dotfiles         active   3           0          0        Dotfiles set up a new Mac in one run
-notes-sync       paused   2           0          0        Notes sync between both Macs
-old-blog         dropped  0           0          0        The old blog moves to static pages
-reading-group    active   0           0          0        The reading group
-weekly-list      active   4           1          1        The shared reading list publishes weekly
+4 projects wait on you: 6 questions to answer
+NAME             STATUS   OPEN_TASKS  QUESTIONS  TITLE
+crumbverse       active   0           0          Crumbverse tools
+board            active   12          2          Board keeps typed records in git
+projects-plugin  active   6           1          Projects are typed records
+flightdeck       active   9           2          Flightdeck runs and inspects everything from one place
+multiverse       active   5           0          Multiverse runs each task in its own workspace
+deadband         active   2           0          Deadband keeps a busy Mac usable
+shelf            done     0           0          Shelf keeps a reading list
+home             active   0           0          Home
+dotfiles         active   3           0          Dotfiles set up a new Mac in one run
+notes-sync       paused   2           0          Notes sync between both Macs
+old-blog         dropped  0           0          The old blog moves to static pages
+reading-group    active   0           0          The reading group
+weekly-list      active   4           1          The shared reading list publishes weekly

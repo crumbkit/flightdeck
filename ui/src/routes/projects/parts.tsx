@@ -11,7 +11,7 @@ import {
 } from "@/api/projects";
 import { type Gap, gapOf, lineOf } from "./words";
 
-/** A chip: a status, a phase or a count, in one of the mockup's tones. */
+/** A chip: a status or a count, in one of the mockup's tones. */
 export function Chip({
   tone,
   children,
@@ -74,86 +74,8 @@ export function Seg<T extends string>({
   );
 }
 
-/** Board's code of an approval the owner refused at the Touch ID prompt. */
-const APPROVE_REFUSED = "board::settings::refused";
-
-/** Flightdeck's code of an approval whose state it does not know, or that has none. */
-const APPROVE_STATE = "flightdeck::projects::approve_state";
-
-/** What a `changes approve` step's output says. */
-type Approval = {
-  /** Board's `state`: `asked`, `refused`, `approved`, another word, or null when it printed none. */
-  state: string | null;
-  /** The change, from the output's `path` or the step's last word. */
-  change: string;
-  /** The pending effect that the owner answers, from the output's `effect`, or null. */
-  effect: string | null;
-  /** The step's code, or Board's code of a refusal. */
-  code: string;
-};
-
-/** Returns the string field `key` of `output`, or null. */
-function field(output: object, key: string): string | null {
-  const value: unknown = Reflect.get(output, key);
-  return typeof value === "string" ? value : null;
-}
-
-/** Returns what a `changes approve` step's output says, or null for any other step. */
-function approval(step: Step): Approval | null {
-  if (step.argv[1] !== "changes" || step.argv[2] !== "approve") {
-    return null;
-  }
-  if (typeof step.output !== "object" || step.output === null) {
-    return step.ok ? { state: null, change: step.argv.at(-1) ?? "", effect: null, code: "" } : null;
-  }
-  const output = step.output;
-  if (!step.ok && step.code !== APPROVE_REFUSED && step.code !== APPROVE_STATE) {
-    return null;
-  }
-  return {
-    state: field(output, "state"),
-    change: field(output, "path") ?? step.argv.at(-1) ?? "",
-    effect: field(output, "effect"),
-    code: step.code ?? field(output, "code") ?? APPROVE_REFUSED,
-  };
-}
-
-/**
- * Returns whether a step's line reads as a failure: a failed step, a
- * refused approval, or an approval in a state flightdeck does not know.
- */
-function failed(step: Step): boolean {
-  const approved = approval(step);
-  if (approved !== null) {
-    return approved.state !== "asked" && approved.state !== "approved";
-  }
-  return !step.ok;
-}
-
-/** Returns the line of an approval: what Board did with it and what the owner does next. */
-function approvalWords(approved: Approval): string {
-  switch (approved.state) {
-    case "asked":
-      return approved.effect === null
-        ? `Board has asked for your approval of ${approved.change}; answer its pending effect with board answer, which asks for Touch ID.`
-        : `Board has asked for your approval of ${approved.change}; answer it with board answer ${approved.effect} approve, which asks for Touch ID.`;
-    case "refused":
-      return `The approval of ${approved.change} was refused (${approved.code}). The change is not approved.`;
-    case "approved":
-      return `Approved ${approved.change}.`;
-    case null:
-      return "Board answered changes approve with no state; the change may not be approved.";
-    default:
-      return `Board answered changes approve with state ${approved.state}, which flightdeck does not know; the change may not be approved.`;
-  }
-}
-
-/** Returns what a step's result says: done, an approval's outcome, or Board's code and words. */
+/** Returns what a step's result says: the command that ran, or Board's code and words. */
 function stepWords(step: Step): string {
-  const approved = approval(step);
-  if (approved !== null) {
-    return approvalWords(approved);
-  }
   if (step.ok) {
     return `Ran ${step.argv.join(" ")}.`;
   }
@@ -162,15 +84,15 @@ function stepWords(step: Step): string {
   return `${step.argv.join(" ")} failed${code}${message}. Nothing more ran.`;
 }
 
-/** The result of a button: a line per command that ran. */
-export function Result({ reply }: { reply: ActionReply }) {
+/** The result of a button: the line of the command that ran. */
+function Result({ reply }: { reply: ActionReply }) {
   return (
     <div role="status" className="flex flex-col gap-0.5">
       {reply.steps.map((step) => (
         <p
           key={step.argv.join(" ")}
-          className={cn("pj-result", failed(step) && "pj-result-bad")}
-          data-ok={!failed(step)}
+          className={cn("pj-result", !step.ok && "pj-result-bad")}
+          data-ok={step.ok}
         >
           {stepWords(step)}
         </p>
@@ -202,7 +124,7 @@ type ActProps = {
   action: Action;
   /** The button's words. */
   children: ReactNode;
-  /** Whether the button asks first, showing the command, as Remove and Merge do. */
+  /** Whether the button asks first, showing the command, as Remove from project does. */
   confirm?: boolean;
   /** The primary fill in place of the outlined button. */
   primary?: boolean;
@@ -210,9 +132,9 @@ type ActProps = {
 
 /**
  * A button that runs one Board command. Its title shows the command, and a
- * button that asks first shows it again with Run and Cancel. Merge and
- * Remove from project ask the server for a preview first, and Run sends
- * the confirmation id it issued, without which the server runs neither.
+ * button that asks first shows it again with Run and Cancel. Remove from
+ * project asks the server for a preview first, and Run sends the
+ * confirmation id it issued, without which the server does not run it.
  * The result says what ran, or Board's code when Board refused.
  */
 export function Act({ action, children, confirm = false, primary = false }: ActProps) {

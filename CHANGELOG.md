@@ -28,6 +28,20 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The project pages no longer use the four Board commands that start,
+  approve, move and merge a change, `board changes start`, `changes
+  approve`, `changes next` and `github merge`, so the pages read the same
+  with Board 0.1.12 and with the next Board release, which removes them.
+  Answer records the answer and runs nothing else.
+- The One project page always shows the project's decisions and task tree,
+  and lists each repository by its remote.
+- `flightdeck projects list` prints no `changes` column, and `flightdeck
+  projects show` prints no changes, evals or workspaces and no repository's
+  mount. Their documents, `flightdeck/projects-list/v1` and
+  `flightdeck/projects-show/v1`, keep their shapes: `changes`, `landing`,
+  `open_changes`, a task's `summary` and a question's `blocked_work` are
+  always null, `mounts` is always empty, and the sections `changes`, `evals` and `workspaces` are always
+  unavailable with `flightdeck::projects::section_missing`.
 - flightdeck takes crumbkit 0.6.5.
 - Every place that reads a commit id accepts the same ids: 40 or 64
   lowercase hexadecimal digits, so a SHA-256 commit works everywhere. A
@@ -38,6 +52,16 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Removed
 
+- The project pages' Changes page, with Merge and Show the next step. Its
+  address opens the project's page.
+- The Changes column of the Projects list, the Changes, Workspaces and
+  Evals cards, each repository's place on this Mac with Mount it and Open
+  the checkout, and on the Task tree Start a change for it, the Change row
+  and the task's summary.
+- The actions `merge`, `start_change`, `next`, `mount` and `open_checkout`
+  of `POST /api/projects/actions`, and the field `approves` of `answer`.
+  The route refuses each with `flightdeck::projects::action` before Board
+  starts. The code `flightdeck::projects::approve_state` goes with them.
 - The Compliance site builder moved to
   [crumbkit/compliance-site](https://github.com/crumbkit/compliance-site),
   which builds the same `compliance.json` and `compliance.html` from the
@@ -60,6 +84,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `flightdeck projects show` and the project pages read a project that
+  holds a decision, an owned task or an answer whose question record is
+  gone. Each made the whole read fail with `flightdeck::board::failed`. A
+  decision and a task name the person, or else the agent, program or
+  session, and such an answer reads "question not found".
 - flightdeck opens a tool that cargo runs as a subcommand, such as
   cargo-crumbkit. When the program's file name is `cargo-<word>`, each
   query that reads the tool's description starts with `<word>`, as cargo
