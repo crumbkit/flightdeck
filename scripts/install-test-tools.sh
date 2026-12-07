@@ -33,7 +33,10 @@ cargo install --locked \
 case "$(uname -s)" in
   MINGW* | MSYS* | CYGWIN*) ;;
   *)
-    cargo install --locked \
+    # Board's commit holds a copy of the starlark crate whose warnings cargo
+    # shows as Board's own. CI denies warnings, so this build alone allows
+    # them.
+    CARGO_BUILD_WARNINGS=warn cargo install --locked \
       --git https://github.com/crumbkit/board \
       --rev "$BOARD_REV" \
       --root target/test-tools \
