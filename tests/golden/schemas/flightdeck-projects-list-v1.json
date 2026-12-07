@@ -123,11 +123,11 @@
           }
         },
         "headline": {
-          "description": "The sentence that says what waits on the owner, such as `3 projects wait\non you: 5 questions to answer and 1 change ready to land`.",
+          "description": "The sentence that says what waits on the owner, such as `3 projects wait\non you: 5 questions to answer`.",
           "type": "string"
         },
         "landing": {
-          "description": "The changes ready to land across every project, or null when Board\nlists no project's changes.",
+          "description": "Always null: flightdeck reads no change counts.",
           "type": [
             "integer",
             "null"
@@ -157,7 +157,7 @@
           }
         },
         "waiting": {
-          "description": "The projects with a question for the owner or a change ready to land.",
+          "description": "The projects with a question for the owner.",
           "type": "integer",
           "format": "uint",
           "minimum": 0
@@ -182,7 +182,7 @@
           "type": "string"
         },
         "changes": {
-          "description": "The open changes, or null until changes name their project.",
+          "description": "Always null: flightdeck reads no change counts.",
           "type": [
             "integer",
             "null"
@@ -203,7 +203,7 @@
           "minimum": 0
         },
         "landing": {
-          "description": "The open changes ready to land, or null.",
+          "description": "Always null, as `changes` is.",
           "type": [
             "integer",
             "null"

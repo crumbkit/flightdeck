@@ -1,11 +1,14 @@
 #!/bin/sh
 # Installs the pinned gitleaks at Homebrew's fixed prefix, the only gitleaks
 # that the pinned Board runs before it writes a record; Board never looks on
-# PATH. The plugin test in tests/schemas.rs writes records with that Board,
-# so each CI job that runs it on Linux or macOS runs this script first. It installs outside
+# PATH. The plugin test in tests/schemas.rs and the tests in
+# tests/board_contract.rs write records with that Board, so each CI job that
+# runs them on Linux or macOS runs this script first. It installs outside
 # target/test-tools, so a cached test-tools folder does not skip it. The
-# version and each archive's sha256 match crumbkit/board's bin/install-gitleaks
-# at the commit scripts/install-test-tools.sh pins.
+# version is the one that crumbkit/board's bin/install-gitleaks names at the
+# commit scripts/install-test-tools.sh pins. That script builds gitleaks from
+# source, and this one takes gitleaks's release archive, whose sha256 it
+# checks.
 set -eu
 
 version=8.30.1

@@ -3,10 +3,9 @@
 //! This module and its children are the only places that start a process
 //! (PROC-1). Every thread of flightdeck starts here, where the owner of each
 //! run joins it, or in a `std::thread::scope` that joins it, as the
-//! server's do (SVC-1). The module has eight operations. [`open_browser`]
-//! opens the opener page in the default browser, and [`open_checkout`]
-//! opens a repository's checkout in the system's file browser; their
-//! module states their five items of PROC-2. `stream` runs one command that the runner checked
+//! server's do (SVC-1). The module has seven operations. [`open_browser`]
+//! opens the opener page in the default browser; its module states its five
+//! items of PROC-2. `stream` runs one command that the runner checked
 //! against the tool's model, `mxv` runs the read-only queries of mxv that
 //! the workspaces pages read, `board` runs the read-only queries of Board
 //! that the workflows and projects pages and the plugin's check read, and
@@ -81,7 +80,7 @@ pub use self::board::{
     BOARD_AT_ONCE, BOARD_STDOUT_LIMIT, BOARD_TIME_LIMIT, BoardAt, BoardBudget, BoardLimits,
     BoardPath, BoardQuery, Commit, GRAPHS_UNDER, RecordType,
 };
-pub use self::browser::{BROWSER_TIME_LIMIT, checkout_path, open_browser, open_checkout};
+pub use self::browser::{BROWSER_TIME_LIMIT, open_browser};
 pub(crate) use self::help::measure_help;
 pub use self::help::{AT_ONCE, HELP_LIMIT, HELP_TIME_LIMIT, HelpLimits, HelpPage, MEASURE_LIMIT};
 pub(crate) use self::mxv::run_all as run_mxv;

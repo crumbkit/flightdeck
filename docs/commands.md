@@ -192,7 +192,7 @@ Read the projects of a board
 ### Commands
 
 - [`flightdeck projects list`](#flightdeck-projects-list): List the projects by realm with what waits on you in each
-- [`flightdeck projects show`](#flightdeck-projects-show): Show one project with its repositories, task tree, questions and changes
+- [`flightdeck projects show`](#flightdeck-projects-show): Show one project with its repositories, task tree, questions and decisions
 
 ## `flightdeck projects list`
 
@@ -218,7 +218,7 @@ flightdeck projects list --json --full
 - `status`: the owner's intent.
 - `open_tasks`: The open tasks.
 - `questions`: The questions waiting on the owner.
-- `changes`: The open changes, or null until changes name their project.
+- `changes`: Always null: flightdeck reads no change counts.
 - `title`: What the project is for.
 
 ### Columns that `--long` adds
@@ -232,7 +232,7 @@ Effects: read-only, closed-world.
 
 ## `flightdeck projects show`
 
-Show one project with its repositories, task tree, questions and changes
+Show one project with its repositories, task tree, questions and decisions
 
 ### Arguments
 

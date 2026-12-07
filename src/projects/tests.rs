@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use crumbkit_process::Cancel;
 
 use super::{
-    Action, BoardMount, ChangeCounts, NameError, ProjectName, ProjectShow, ProjectsError, Section,
-    ShowCounts, act, list, show, show_headline,
+    Action, BoardMount, NameError, ProjectName, ProjectShow, ProjectsError, SECTION_MISSING,
+    Section, ShowCounts, act, list, show, show_headline,
 };
 use crate::spawn::{BoardAt, Program};
 use crate::workflows::Board;
@@ -78,14 +78,14 @@ fn projects_list_groups_projects_by_realm_and_puts_each_child_under_its_parent()
 fn the_list_headline_counts_what_waits_on_the_owner_from_the_reply() {
     let listed = list(&board(&[]), &Cancel::new()).unwrap();
 
-    // board 2, projects-plugin 1, flightdeck 2 and weekly-list 1 questions;
-    // board has the one change ready to land.
+    // board 2, projects-plugin 1, flightdeck 2 and weekly-list 1 questions.
     assert_eq!(listed.summary.questions, 6);
-    assert_eq!(listed.summary.landing, Some(1));
+    assert_eq!(listed.summary.landing, None);
+    assert!(listed.rows.iter().all(|row| row.changes.is_none()));
     assert_eq!(listed.summary.waiting, 4);
     assert_eq!(
         listed.summary.headline,
-        "4 projects wait on you: 6 questions to answer and 1 change ready to land"
+        "4 projects wait on you: 6 questions to answer"
     );
     assert_eq!(listed.summary.statuses["paused"], 1);
     assert_eq!(listed.summary.statuses["dropped"], 1);
@@ -96,27 +96,15 @@ fn projects_show_keeps_every_section_and_an_unavailable_one_keeps_its_code() {
     let flightdeck = shown("flightdeck");
 
     assert_eq!(
-        flightdeck.changes.unavailable(),
-        Some("projects::changes::unlinked")
-    );
-    assert_eq!(
         flightdeck.questions.unavailable(),
         Some("plans::open::timeout")
-    );
-    assert_eq!(
-        flightdeck.workspaces.unavailable(),
-        Some("projects::workspaces::unlinked")
     );
     assert_eq!(flightdeck.tasks.items().map(<[_]>::len), Some(10));
     assert_eq!(
         flightdeck.headline,
-        "flightdeck has 2 questions for you and 9 open tasks; Board cannot list its changes yet"
+        "flightdeck has 2 questions for you and 9 open tasks"
     );
     let text = flightdeck.to_string();
-    assert!(
-        text.contains("changes: not available (projects::changes::unlinked)"),
-        "{text}"
-    );
     assert!(
         text.contains("questions: not available (plans::open::timeout)"),
         "{text}"
@@ -124,40 +112,123 @@ fn projects_show_keeps_every_section_and_an_unavailable_one_keeps_its_code() {
 }
 
 #[test]
-fn a_repository_that_no_mount_names_has_no_checkout_and_open_changes_count_by_repository() {
+fn the_document_keeps_its_released_fields_for_what_flightdeck_no_longer_reads() {
     let board = shown("board");
+
+    // Version 1 of the document has these fields, so they stay until a
+    // version 2 drops them, with what stands for nothing in each.
+    assert_eq!(board.changes.unavailable(), Some(SECTION_MISSING));
+    assert_eq!(board.evals.unavailable(), Some(SECTION_MISSING));
+    assert_eq!(board.workspaces.unavailable(), Some(SECTION_MISSING));
+    assert_eq!(board.counts.changes, None);
     let Section::Items(repos) = &board.repos else {
         panic!("no repositories");
     };
-
-    let counts: Vec<(&str, usize, Option<usize>)> = repos
-        .iter()
-        .map(|repo| {
-            (
-                repo.repository.remote.as_str(),
-                repo.repository.mounts.len(),
-                repo.open_changes,
-            )
-        })
-        .collect();
-    assert_eq!(
-        counts,
-        [
-            ("crumbkit/board", 1, Some(5)),
-            ("crumbkit/board-app", 1, Some(1)),
-            ("crumbkit/homebrew-tap", 0, Some(0)),
-        ]
+    assert!(
+        repos
+            .iter()
+            .all(|repo| repo.repository.mounts.is_empty() && repo.open_changes.is_none())
     );
     assert!(
         board
-            .to_string()
-            .contains("crumbkit/homebrew-tap: no checkout on this Mac")
+            .tasks
+            .items()
+            .unwrap()
+            .iter()
+            .all(|task| task.summary.is_none())
     );
-    let flightdeck = shown("flightdeck");
-    let Section::Items(repos) = &flightdeck.repos else {
-        panic!("no repositories");
-    };
-    assert_eq!(repos[1].open_changes, None);
+}
+
+#[test]
+fn the_text_of_a_project_names_each_repository_and_no_change_eval_or_workspace() {
+    let text = shown("board").to_string();
+
+    assert!(
+        text.contains(
+            "repositories: 3\n  crumbkit/board\n  crumbkit/board-app\n  crumbkit/homebrew-tap\n"
+        ),
+        "{text}"
+    );
+    for gone in ["\nchanges:", "\nevals:", "\nworkspaces:", "on this Mac"] {
+        assert!(!text.contains(gone), "{gone}: {text}");
+    }
+}
+
+#[test]
+fn an_actor_reads_as_its_person_or_else_its_agent_program_or_session() {
+    let board = shown("board");
+
+    let by: Vec<Option<&str>> = board
+        .decisions
+        .items()
+        .unwrap()
+        .iter()
+        .map(|decision| decision.by.as_deref())
+        .collect();
+    assert_eq!(by, [Some("ana"), Some("release-agent"), Some("7d3e")]);
+    let claimed: Vec<&str> = board
+        .tasks
+        .items()
+        .unwrap()
+        .iter()
+        .filter_map(|task| task.claimed_by.as_deref())
+        .collect();
+    assert_eq!(claimed, ["4f1a", "ana"]);
+}
+
+#[test]
+fn an_answer_whose_question_board_cannot_find_says_so_and_the_others_keep_theirs() {
+    let board = shown("board");
+
+    let questions: Vec<&str> = board
+        .answers
+        .items()
+        .unwrap()
+        .iter()
+        .map(|answer| answer.question.as_str())
+        .collect();
+    assert_eq!(
+        questions,
+        [
+            "Where does a project record live?",
+            "Do repositories in a project name mounts or repository records?",
+            "question not found",
+        ]
+    );
+}
+
+#[test]
+fn a_field_of_a_shape_flightdeck_does_not_know_fails_with_the_command_that_printed_it() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let directory = tempfile::tempdir().unwrap();
+    let odd = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/board/fake/projects/board.json"),
+    )
+    .unwrap()
+    .replace(r#""person": "ana""#, r#""person": ["ana"]"#);
+    std::fs::write(directory.path().join("odd.json"), odd).unwrap();
+    let program = directory.path().join("board");
+    std::fs::write(&program, "#!/bin/sh\ncat \"$(dirname \"$0\")/odd.json\"\n").unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let failed = show(
+        &Board::new(Program::new(program), BoardAt::Personal),
+        &BoardMount::root(),
+        &ProjectName::new("board").unwrap(),
+        &Cancel::new(),
+    );
+
+    assert!(
+        matches!(
+            &failed,
+            Err(ProjectsError::BoardFailed {
+                command: "projects show",
+                ..
+            })
+        ),
+        "{failed:?}"
+    );
 }
 
 #[test]
@@ -183,29 +254,25 @@ fn a_missing_task_stays_in_the_tree_as_a_row_that_cannot_be_read() {
 
 #[test]
 fn the_show_headline_takes_each_count_from_the_reply() {
-    let counts = |questions, landing: Option<usize>, tasks_open| ShowCounts {
+    let counts = |questions, tasks_open| ShowCounts {
         tasks_open,
         tasks_done: 0,
         questions,
         decisions: 0,
-        changes: landing.map(|landing| ChangeCounts { open: 4, landing }),
+        changes: None,
     };
 
     assert_eq!(
-        show_headline("board", &counts(2, Some(1), 14)),
-        "board has 2 questions for you, 1 change ready to land and 14 open tasks"
+        show_headline("board", &counts(2, 6)),
+        "board has 2 questions for you and 6 open tasks"
     );
     assert_eq!(
-        show_headline("deadband", &counts(0, Some(0), 1)),
+        show_headline("deadband", &counts(0, 1)),
         "deadband has 1 open task"
     );
     assert_eq!(
-        show_headline("flightdeck", &counts(1, None, 9)),
-        "flightdeck has 1 question for you and 9 open tasks; Board cannot list its changes yet"
-    );
-    assert_eq!(
         shown("board").headline,
-        "board has 2 questions for you, 1 change ready to land and 12 open tasks"
+        "board has 2 questions for you and 12 open tasks"
     );
 }
 
@@ -280,35 +347,30 @@ fn acted(action: &str, vars: &[(&str, &str)]) -> (super::ActionReply, Vec<String
 }
 
 #[test]
-fn an_answer_whose_option_approves_a_change_is_followed_by_changes_approve_and_writes_no_decision()
-{
+fn an_answer_whose_option_approves_a_plan_runs_plans_answer_and_nothing_else() {
     let (reply, lines) = acted(
-        r#"{"action":"answer","question":"/projects/board/questions/typed-refs-plan","option":"a","words":"Approved","approves":"/changes/a-task-names-its-records-in-a-typed-refs-list"}"#,
+        r#"{"action":"answer","question":"/projects/board/questions/typed-refs-plan","option":"a","words":"Approved"}"#,
         &[],
     );
 
     assert_eq!(
         lines,
         [
-            "--personal get /projects/board/questions/typed-refs-plan --json --no-input",
             "--personal plans answer --path /projects/board/questions/typed-refs-plan --option a --words=Approved --json --no-input",
-            "--personal changes approve --path /changes/a-task-names-its-records-in-a-typed-refs-list --json --no-input",
         ]
     );
-    // The read of the question and the two writes are every command that
-    // ran: no decision is written.
-    assert!(reply.steps.iter().all(|step| step.ok));
+    assert_eq!(reply.steps.len(), 1);
+    assert!(reply.steps[0].ok);
 }
 
 #[test]
-fn a_refused_answer_runs_no_approval_and_names_boards_code() {
+fn a_refused_answer_names_boards_code() {
     let (reply, lines) = acted(
-        r#"{"action":"answer","question":"/projects/board/questions/typed-refs-plan","option":"a","approves":"/changes/a-task-names-its-records-in-a-typed-refs-list"}"#,
+        r#"{"action":"answer","question":"/projects/board/questions/typed-refs-plan","option":"a"}"#,
         &[("FAKE_BOARD_REFUSE", "board::put::stale")],
     );
 
-    // The read of the question, then the refused answer, and no approval.
-    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert_eq!(lines.len(), 1, "{lines:?}");
     assert_eq!(reply.steps.len(), 1);
     assert!(!reply.steps[0].ok);
     assert_eq!(reply.steps[0].code.as_deref(), Some("board::put::stale"));
@@ -337,8 +399,6 @@ fn an_action_with_a_path_that_could_read_as_a_flag_is_refused_before_board_runs(
     for body in [
         r#"{"action":"claim","task":"--all"}"#,
         r#"{"action":"answer","question":"/q","option":"--yes"}"#,
-        r#"{"action":"start_change","mount":"/repos/board","task":"/tasks/x.md","title":" "}"#,
-        r#"{"action":"open_checkout","checkout":"/no/such/checkout"}"#,
     ] {
         let action: Action = serde_json::from_str(body).unwrap();
 

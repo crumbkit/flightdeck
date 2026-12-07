@@ -10,16 +10,19 @@
 # commit. It moves forward when flightdeck starts to read a document that a
 # later crumbkit prints, and tests/fixtures/crumbkit/ moves with it.
 # Board is pinned for the plugin test in tests/schemas.rs, which enables the
-# flightdeck plugin in it. When the pin moves, check
+# flightdeck plugin in it, and for tests/board_contract.rs, which reads and
+# answers a scratch board with it. When the pin moves, check
 # scripts/install-gitleaks.sh against that commit's bin/install-gitleaks.
-# Board builds for macOS and Linux, so Windows skips it, and the plugin test
-# runs on Unix alone.
+# Board builds for macOS and Linux, so Windows skips it, and both tests run
+# on Unix alone.
 set -eu
 
 # The commit that the tag v0.6.0 names.
 CRUMBKIT_REV=de1bc6b8aa94fddf3aca6a30783f1ff002e5cfdc
-# The commit of crumbkit/board that the plugin test runs.
-BOARD_REV=d6464fd67d593b2d0efb38b675e849fb9483a6b6
+# The commit of crumbkit/board that both tests run. It is the one that
+# replaces Board's changes and github plugins, whose commands flightdeck does
+# not send.
+BOARD_REV=36dadca4a25bd4d203568fceca8290c27658610b
 
 cd "$(dirname "$0")/.."
 cargo install --locked \

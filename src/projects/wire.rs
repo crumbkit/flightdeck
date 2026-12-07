@@ -7,12 +7,17 @@
 //! The structs named `Board...` read a part of Board's reply that differs
 //! from the part of flightdeck's own document that carries it, and each
 //! turns into that part: a field Board prints as null where the document
-//! holds a value, or a field Board names differently. The contract tests
-//! in `tests/projects.rs` check these against a real Board build.
+//! holds a value, a field Board names differently, or an actor, which the
+//! document holds as a name. The contract tests in
+//! `tests/board_contract.rs` check these against a real Board build.
+//!
+//! Version 1 of flightdeck's documents has fields for a project's changes,
+//! evals, workspaces and mounts, for a task's summary and for the work that
+//! a question blocks in words, which flightdeck reads from no Board. Each stays in the document as null, empty or
+//! unavailable, until a version 2 drops it.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 /// The schema id of the report of a plugin's call.
 pub(super) const CALL: &str = "board/call-report/v2";
@@ -64,7 +69,7 @@ impl Status {
     }
 }
 
-/// The counts of changes that name a project.
+/// The counts of changes that name a project, which flightdeck never reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ChangeCounts {
     /// The changes not yet merged.
@@ -84,9 +89,6 @@ pub(super) struct Counts {
     /// plans plugin cannot answer.
     #[serde(default)]
     pub(super) questions: Option<usize>,
-    /// The change counts, or `None` until changes name their project.
-    #[serde(default)]
-    pub(super) changes: Option<ChangeCounts>,
 }
 
 /// One row of `projects.list`.
@@ -165,13 +167,14 @@ pub enum Section<T> {
     Items(Vec<T>),
     /// Board could not fill the section, for the reason the code names.
     Unavailable {
-        /// Board's code, such as `projects::changes::unlinked`.
+        /// Board's code, such as `plans::open::timeout`.
         unavailable: String,
     },
 }
 
 /// The code of a section that Board's reply left out, which flightdeck
-/// reads as unavailable so the page still shows it.
+/// reads as unavailable so the page still shows it, and of the sections of
+/// changes, evals and workspaces, which flightdeck reads from no reply.
 pub const SECTION_MISSING: &str = "flightdeck::projects::section_missing";
 
 impl<T> Default for Section<T> {
@@ -231,8 +234,7 @@ pub struct Repository {
     pub path: String,
     /// The repository's remote, such as `crumbkit/board`.
     pub remote: String,
-    /// The mounts in this board that name it, none when this machine has no
-    /// checkout.
+    /// Always empty: flightdeck reads no mount.
     #[serde(default)]
     pub mounts: Vec<Mount>,
 }
@@ -279,13 +281,14 @@ pub struct Task {
     /// Whether the project lists the task and no mount reaches it.
     #[serde(default)]
     pub missing: bool,
-    /// Who holds the task, or null.
+    /// The name of the person, or else the agent, program or session, that
+    /// holds the task, or null.
     #[serde(default)]
     pub claimed_by: Option<String>,
     /// When the task is due, or null.
     #[serde(default)]
     pub due: Option<String>,
-    /// The first line of the task's body, or null.
+    /// Always null: flightdeck reads no summary.
     #[serde(default)]
     pub summary: Option<String>,
 }
@@ -315,8 +318,7 @@ pub struct Question {
     /// The record it blocks, or null.
     #[serde(default)]
     pub blocks: Option<String>,
-    /// The work that waits on the answer, such as the task a blocked
-    /// change carries out, or null.
+    /// Always null: flightdeck reads only what the question `blocks`.
     #[serde(default)]
     pub blocked_work: Option<String>,
     /// The session that asked it, or null.
@@ -342,7 +344,8 @@ pub struct Decision {
     pub decision: String,
     /// When.
     pub decided: String,
-    /// Who decided, such as `owner`, or null.
+    /// The name of the person, or else the agent, program or session, that
+    /// decided, or null.
     #[serde(default)]
     pub by: Option<String>,
 }
@@ -352,7 +355,8 @@ pub struct Decision {
 pub struct Answered {
     /// The answer's path.
     pub path: String,
-    /// The question it answers.
+    /// The question it answers, or `question not found` when Board finds no
+    /// record for it.
     pub question: String,
     /// The chosen option's id, or null.
     #[serde(default)]
@@ -414,8 +418,6 @@ pub(super) struct BoardRepository {
     path: String,
     #[serde(default)]
     remote: Option<String>,
-    #[serde(default)]
-    mounts: Vec<Mount>,
 }
 
 impl From<BoardRepository> for Repository {
@@ -426,8 +428,42 @@ impl From<BoardRepository> for Repository {
         Self {
             path: repository.path,
             remote,
-            mounts: repository.mounts,
+            mounts: Vec::new(),
         }
+    }
+}
+
+/// Who did something, as Board prints it: an object that names at least one
+/// of a person, an agent, a program and a session. Flightdeck shows the
+/// first of them in that order.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(try_from = "ActorFields")]
+pub(super) struct Actor(String);
+
+/// The fields of an [`Actor`].
+#[derive(Deserialize)]
+struct ActorFields {
+    #[serde(default)]
+    person: Option<String>,
+    #[serde(default)]
+    agent: Option<String>,
+    #[serde(default)]
+    program: Option<String>,
+    #[serde(default)]
+    session: Option<String>,
+}
+
+impl TryFrom<ActorFields> for Actor {
+    type Error = &'static str;
+
+    fn try_from(fields: ActorFields) -> Result<Self, Self::Error> {
+        fields
+            .person
+            .or(fields.agent)
+            .or(fields.program)
+            .or(fields.session)
+            .map(Self)
+            .ok_or("an actor names no person, agent, program or session")
     }
 }
 
@@ -447,11 +483,9 @@ pub(super) struct BoardTask {
     #[serde(default)]
     code: Option<String>,
     #[serde(default)]
-    claimed_by: Option<String>,
+    claimed_by: Option<Actor>,
     #[serde(default)]
     due: Option<String>,
-    #[serde(default)]
-    summary: Option<String>,
 }
 
 impl From<BoardTask> for Task {
@@ -463,9 +497,9 @@ impl From<BoardTask> for Task {
             status: task.status,
             parent: task.parent,
             depth: task.depth,
-            claimed_by: task.claimed_by,
+            claimed_by: task.claimed_by.map(|Actor(name)| name),
             due: task.due,
-            summary: task.summary,
+            summary: None,
         }
     }
 }
@@ -480,7 +514,7 @@ pub(super) struct BoardDecision {
     #[serde(default)]
     decided: Option<String>,
     #[serde(default)]
-    by: Option<String>,
+    by: Option<Actor>,
 }
 
 impl From<BoardDecision> for Decision {
@@ -489,7 +523,39 @@ impl From<BoardDecision> for Decision {
             path: decision.path,
             decision: decision.decision.unwrap_or_default(),
             decided: decision.decided.unwrap_or_default(),
-            by: decision.by,
+            by: decision.by.map(|Actor(name)| name),
+        }
+    }
+}
+
+/// What flightdeck says in place of a question that Board finds no record
+/// for.
+const QUESTION_NOT_FOUND: &str = "question not found";
+
+/// An answer as Board prints it, whose question is null when Board finds no
+/// record for it.
+#[derive(Clone, Debug, Deserialize)]
+pub(super) struct BoardAnswer {
+    path: String,
+    #[serde(default)]
+    question: Option<String>,
+    #[serde(default)]
+    option: Option<String>,
+    #[serde(default)]
+    text: Option<String>,
+    answered: String,
+}
+
+impl From<BoardAnswer> for Answered {
+    fn from(answer: BoardAnswer) -> Self {
+        Self {
+            path: answer.path,
+            question: answer
+                .question
+                .unwrap_or_else(|| QUESTION_NOT_FOUND.to_owned()),
+            option: answer.option,
+            text: answer.text,
+            answered: answer.answered,
         }
     }
 }
@@ -529,8 +595,6 @@ pub(super) struct BoardShowCounts {
     questions: Option<usize>,
     #[serde(default)]
     decisions: usize,
-    #[serde(default)]
-    changes: Option<ChangeCounts>,
 }
 
 impl From<BoardShowCounts> for ShowCounts {
@@ -540,7 +604,7 @@ impl From<BoardShowCounts> for ShowCounts {
             tasks_done: counts.tasks_done.unwrap_or_default(),
             questions: counts.questions.unwrap_or_default(),
             decisions: counts.decisions,
-            changes: counts.changes,
+            changes: None,
         }
     }
 }
@@ -560,7 +624,7 @@ pub struct ShowCounts {
     /// The decisions.
     #[serde(default)]
     pub decisions: usize,
-    /// The change counts, or null until changes name their project.
+    /// Always null: flightdeck reads no change counts.
     #[serde(default)]
     pub changes: Option<ChangeCounts>,
 }
@@ -580,15 +644,9 @@ pub(super) struct Show {
     #[serde(default)]
     pub(super) decisions: Section<BoardDecision>,
     #[serde(default)]
-    pub(super) answers: Section<Answered>,
+    pub(super) answers: Section<BoardAnswer>,
     #[serde(default)]
     pub(super) records: Section<BoardMember>,
-    #[serde(default)]
-    pub(super) changes: Section<Change>,
-    #[serde(default)]
-    pub(super) evals: Section<Value>,
-    #[serde(default)]
-    pub(super) workspaces: Section<Value>,
     #[serde(default)]
     pub(super) counts: BoardShowCounts,
     #[serde(default)]

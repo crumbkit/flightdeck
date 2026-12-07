@@ -73,18 +73,10 @@ fn every_write_names_its_paths_after_the_flags_the_page_shows() {
         "projects edit --path /projects/board.md --remove-task /repos/notes-shared/tasks/tidy.md"
     );
     assert_eq!(
-        words(BoardWrite::StartChange {
-            mount: path("/repos/board"),
+        words(BoardWrite::Claim {
             task: path("/tasks/release.md"),
-            title: Words::new("Release 0.1.0").unwrap(),
         }),
-        "changes start --mount /repos/board --task /tasks/release.md --title=Release 0.1.0"
-    );
-    assert_eq!(
-        words(BoardWrite::Approve {
-            change: path("/changes/typed-refs")
-        }),
-        "changes approve --path /changes/typed-refs"
+        "tasks claim --path /tasks/release.md"
     );
 }
 

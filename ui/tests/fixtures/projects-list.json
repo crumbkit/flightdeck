@@ -15,8 +15,8 @@
       "open_tasks": 0,
       "done_tasks": 0,
       "questions": 0,
-      "changes": 0,
-      "landing": 0,
+      "changes": null,
+      "landing": null,
       "last_activity": "2026-11-23T01:18:00Z"
     },
     {
@@ -33,8 +33,8 @@
       "open_tasks": 12,
       "done_tasks": 3,
       "questions": 2,
-      "changes": 6,
-      "landing": 1,
+      "changes": null,
+      "landing": null,
       "last_activity": "2026-11-23T01:18:00Z"
     },
     {
@@ -51,8 +51,8 @@
       "open_tasks": 6,
       "done_tasks": 1,
       "questions": 1,
-      "changes": 2,
-      "landing": 0,
+      "changes": null,
+      "landing": null,
       "last_activity": "2026-11-23T00:50:00Z"
     },
     {
@@ -87,8 +87,8 @@
       "open_tasks": 5,
       "done_tasks": 8,
       "questions": 0,
-      "changes": 1,
-      "landing": 0,
+      "changes": null,
+      "landing": null,
       "last_activity": "2026-11-22T10:00:00Z"
     },
     {
@@ -105,8 +105,8 @@
       "open_tasks": 2,
       "done_tasks": 6,
       "questions": 0,
-      "changes": 0,
-      "landing": 0,
+      "changes": null,
+      "landing": null,
       "last_activity": "2026-11-20T09:00:00Z"
     },
     {
@@ -123,8 +123,8 @@
       "open_tasks": 0,
       "done_tasks": 12,
       "questions": 0,
-      "changes": 0,
-      "landing": 0,
+      "changes": null,
+      "landing": null,
       "last_activity": "2026-10-02T09:00:00Z"
     },
     {
@@ -141,8 +141,8 @@
       "open_tasks": 0,
       "done_tasks": 0,
       "questions": 0,
-      "changes": 0,
-      "landing": 0,
+      "changes": null,
+      "landing": null,
       "last_activity": null
     },
     {
@@ -159,8 +159,8 @@
       "open_tasks": 3,
       "done_tasks": 4,
       "questions": 0,
-      "changes": 0,
-      "landing": 0,
+      "changes": null,
+      "landing": null,
       "last_activity": "2026-11-18T09:00:00Z"
     },
     {
@@ -177,8 +177,8 @@
       "open_tasks": 2,
       "done_tasks": 0,
       "questions": 0,
-      "changes": 0,
-      "landing": 0,
+      "changes": null,
+      "landing": null,
       "last_activity": "2026-11-09T09:00:00Z"
     },
     {
@@ -195,8 +195,8 @@
       "open_tasks": 0,
       "done_tasks": 2,
       "questions": 0,
-      "changes": 0,
-      "landing": 0,
+      "changes": null,
+      "landing": null,
       "last_activity": "2026-09-01T09:00:00Z"
     },
     {
@@ -213,8 +213,8 @@
       "open_tasks": 0,
       "done_tasks": 0,
       "questions": 0,
-      "changes": 0,
-      "landing": 0,
+      "changes": null,
+      "landing": null,
       "last_activity": "2026-11-22T23:30:00Z"
     },
     {
@@ -231,8 +231,8 @@
       "open_tasks": 4,
       "done_tasks": 0,
       "questions": 1,
-      "changes": 1,
-      "landing": 0,
+      "changes": null,
+      "landing": null,
       "last_activity": "2026-11-22T23:30:00Z"
     }
   ],
@@ -242,9 +242,9 @@
     "projects": 13,
     "waiting": 4,
     "questions": 6,
-    "landing": 1,
+    "landing": null,
     "statuses": { "active": 10, "done": 1, "dropped": 1, "paused": 1 },
     "boards": ["/", "/team"],
-    "headline": "4 projects wait on you: 6 questions to answer and 1 change ready to land"
+    "headline": "4 projects wait on you: 6 questions to answer"
   }
 }

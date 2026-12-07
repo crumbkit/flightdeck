@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 /** The pages of one project: the project itself and a page per section. */
-export const projectPages = ["show", "tasks", "changes", "questions"] as const;
+export const projectPages = ["show", "tasks", "questions"] as const;
 export type ProjectPage = (typeof projectPages)[number];
 
 /**
@@ -41,7 +41,11 @@ function param(query: URLSearchParams, key: string): string | null {
   return value === null || value === "" ? null : value;
 }
 
-/** Returns the place of the fragment's rest after `#/projects`. */
+/**
+ * Returns the place of the fragment's rest after `#/projects`. An address
+ * that names a page the project does not have, such as the Changes page of
+ * an earlier Flightdeck, opens the project's own page.
+ */
 function projectsOf(rest: string): Place {
   const [path = "", text = ""] = rest.split("?", 2);
   const query = new URLSearchParams(text);

@@ -1,4 +1,4 @@
-Show one project with its repositories, task tree, questions and changes
+Show one project with its repositories, task tree, questions and decisions
 
 Usage: flightdeck projects show [OPTIONS] <NAME>
 

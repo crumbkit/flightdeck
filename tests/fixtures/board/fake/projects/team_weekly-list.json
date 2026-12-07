@@ -25,8 +25,7 @@
     {
      "path": "/repositories/crumbkit/reading-list",
      "remote": "crumbkit/reading-list",
-     "code": null,
-     "mounts": []
+     "code": null
     }
    ],
    "children": [],
@@ -37,8 +36,9 @@
      "status": "open",
      "depth": 0,
      "parent": null,
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/team/tasks/weekly-list-feed.md",
@@ -46,8 +46,9 @@
      "status": "open",
      "depth": 1,
      "parent": "/team/tasks/weekly-list.md",
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/team/tasks/weekly-list-archive.md",
@@ -55,8 +56,9 @@
      "status": "open",
      "depth": 1,
      "parent": "/team/tasks/weekly-list.md",
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     },
     {
      "path": "/team/tasks/weekly-list-template.md",
@@ -64,8 +66,9 @@
      "status": "open",
      "depth": 1,
      "parent": "/team/tasks/weekly-list.md",
-     "through": null,
-     "code": null
+     "code": null,
+     "claimed_by": null,
+     "due": null
     }
    ],
    "questions": [
@@ -92,35 +95,11 @@
    "decisions": [],
    "answers": [],
    "records": [],
-   "changes": [
-    {
-     "path": "/team/changes/a-feed-for-the-list",
-     "title": "The reading list has a feed",
-     "phase": "build",
-     "repository": "/repositories/crumbkit/reading-list",
-     "pull_request": null,
-     "waits_on": null,
-     "owner": false,
-     "workspace": null,
-     "touched": "2026-11-23T01:18:00Z",
-     "task": null
-    }
-   ],
-   "evals": {
-    "unavailable": "projects::evals::unlinked"
-   },
-   "workspaces": {
-    "unavailable": "projects::workspaces::unlinked"
-   },
    "counts": {
     "tasks_open": 4,
     "tasks_done": 0,
     "questions": 1,
-    "decisions": 0,
-    "changes": {
-     "open": 1,
-     "landing": 0
-    }
+    "decisions": 0
    },
    "last_activity": "2026-11-22T23:30:00Z"
   }

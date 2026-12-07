@@ -331,7 +331,7 @@ pub(crate) struct WorkflowsShowArgs {
 pub(crate) enum ProjectsCommand {
     /// List the projects by realm with what waits on you in each.
     List,
-    /// Show one project with its repositories, task tree, questions and changes.
+    /// Show one project with its repositories, task tree, questions and decisions.
     Show(ProjectsShowArgs),
 }
 

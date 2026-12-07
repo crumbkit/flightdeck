@@ -33,7 +33,7 @@ Columns:
   status      the owner's intent.
   open_tasks  The open tasks.
   questions   The questions waiting on the owner.
-  changes     The open changes, or null until changes name their project.
+  changes     Always null: flightdeck reads no change counts.
   title       What the project is for.
 
 Columns that --long adds:

@@ -1,5 +1,4 @@
 import type { Place } from "@/lib/place";
-import { Changes } from "./Changes";
 import { Frame } from "./Frame";
 import { List } from "./List";
 import "./projects.css";
@@ -16,8 +15,8 @@ type Props = {
 
 /**
  * The project pages, which load in their own file the first time one
- * shows: the Projects page, and one project's page with its Task tree,
- * Changes and Questions pages. Each page draws Board's reply as Board
+ * shows: the Projects page, and one project's page with its Task tree
+ * and Questions pages. Each page draws Board's reply as Board
  * sent it; Flightdeck stores none of it.
  */
 export default function Projects({ place, onSignedOut }: Props) {
@@ -30,9 +29,6 @@ export default function Projects({ place, onSignedOut }: Props) {
       {(shown, at, refetch) => {
         if (page === "tasks") {
           return <Tasks shown={shown} board={board} selected={selected} refetch={refetch} />;
-        }
-        if (page === "changes") {
-          return <Changes shown={shown} board={board} refetch={refetch} />;
         }
         if (page === "questions") {
           return <Questions shown={shown} board={board} selected={selected} refetch={refetch} />;

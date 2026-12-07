@@ -95,8 +95,18 @@ describe("placeOf for the project pages", () => {
       page: "tasks",
       selected: "/team/tasks/x.md",
     });
-    expect(placeOf("#/projects/board/elsewhere").view).toBe("project");
+    expect(placeOf("#/projects/board/elsewhere")).toEqual(placeOf("#/projects/board"));
     expect(placeOf("#/projects/Board")).toEqual({ view: "projects", board: null, status: null });
+  });
+
+  it("opens the project's page at the address of the Changes page it once had", () => {
+    expect(placeOf("#/projects/weekly-list/changes?board=%2Fteam")).toEqual({
+      view: "project",
+      name: "weekly-list",
+      board: "/team",
+      page: "show",
+      selected: null,
+    });
   });
 
   it("writes each place back to the fragment it reads", () => {
@@ -105,7 +115,7 @@ describe("placeOf for the project pages", () => {
       "#/projects?board=%2Fteam&status=done",
       "#/projects/board",
       "#/projects/board/questions?selected=%2Fprojects%2Fboard%2Fquestions%2Fq",
-      "#/projects/weekly-list/changes?board=%2Fteam",
+      "#/projects/weekly-list/tasks?board=%2Fteam",
     ]) {
       expect(hrefOf(placeOf(hash))).toBe(hash);
     }

@@ -15,14 +15,12 @@
       ],
       "body": null
     },
-    "headline": "flightdeck has 2 questions for you and 9 open tasks; Board cannot list its changes yet",
+    "headline": "flightdeck has 2 questions for you and 9 open tasks",
     "repos": [
       {
         "path": "/repositories/crumbkit/flightdeck",
         "remote": "crumbkit/flightdeck",
-        "mounts": [
-          { "path": "/repos/flightdeck", "checkout": "/srv/checkouts/flightdeck", "follow": null }
-        ],
+        "mounts": [],
         "open_changes": null
       },
       {
@@ -149,9 +147,9 @@
     "decisions": [],
     "answers": [],
     "records": [],
-    "changes": { "unavailable": "projects::changes::unlinked" },
-    "evals": { "unavailable": "projects::evals::unlinked" },
-    "workspaces": { "unavailable": "projects::workspaces::unlinked" },
+    "changes": { "unavailable": "flightdeck::projects::section_missing" },
+    "evals": { "unavailable": "flightdeck::projects::section_missing" },
+    "workspaces": { "unavailable": "flightdeck::projects::section_missing" },
     "counts": { "tasks_open": 9, "tasks_done": 0, "questions": 2, "decisions": 0, "changes": null },
     "last_activity": "2026-11-23T00:30:00Z"
   },

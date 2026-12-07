@@ -1,16 +1,11 @@
-//! The operations that open the opener page in the person's default
-//! browser, and a repository's checkout in the system's file browser, which
-//! a project page's Open the checkout button asks for. They state the five
-//! items of PROC-2:
+//! The operation that opens the opener page in the person's default browser.
+//! It states the five items of PROC-2:
 //!
 //! - Program: `open` on macOS and `xdg-open` on other Unix systems, found on
 //!   the `PATH` that flightdeck inherited. The system that provides them is
 //!   trusted to supply their bytes.
 //! - Arguments: one, with no shell: the page's path, which holds no secret,
-//!   because the launch code is inside the file; or the checkout's
-//!   directory, which [`open_checkout`] first checks is an absolute
-//!   directory that holds `.git` and whose name does not end in `.app`, so
-//!   the opener shows a folder and never starts an application.
+//!   because the launch code is inside the file.
 //! - Environment: the child inherits flightdeck's environment.
 //! - Streams and deadline: all three streams are null, and the run has
 //!   [`BROWSER_TIME_LIMIT`].
@@ -22,7 +17,7 @@
 
 use std::ffi::OsStr;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use crumbkit_process::{Outcome, RunOptions, Scope};
@@ -67,71 +62,6 @@ pub fn open_browser(page: &Path) -> Result<Exit, SpawnError> {
         )));
     };
     open_with(opener.as_ref(), page, BROWSER_TIME_LIMIT)
-}
-
-/// The extensions of the directory packages that the system's opener
-/// hands to an application, such as System Settings for `.prefPane` or
-/// Installer for `.pkg`, rather than showing them in the file browser.
-///
-/// The list covers the packages macOS ships handlers for. It misses a
-/// package type that an installed application declares; asking Launch
-/// Services whether a directory is a package would catch those.
-const PACKAGES: &[&str] = &[
-    "app",
-    "appex",
-    "bundle",
-    "framework",
-    "kext",
-    "mpkg",
-    "pkg",
-    "plugin",
-    "prefpane",
-    "qlgenerator",
-    "saver",
-    "service",
-    "workflow",
-    "xpc",
-];
-
-/// Returns the real path of the checkout `directory`, with every link
-/// resolved, or `None` when it is not absolute, is no directory, holds no
-/// `.git`, or any part of its real path is a package.
-#[must_use]
-pub fn checkout_path(directory: &Path) -> Option<PathBuf> {
-    if !directory.is_absolute() {
-        return None;
-    }
-    let real = directory.canonicalize().ok()?;
-    let package = real.components().any(|part| {
-        Path::new(part.as_os_str())
-            .extension()
-            .and_then(|extension| extension.to_str())
-            .is_some_and(|extension| PACKAGES.contains(&extension.to_ascii_lowercase().as_str()))
-    });
-    (!package && real.is_dir() && real.join(".git").exists()).then_some(real)
-}
-
-/// Opens the checkout `directory` in the system's file browser, at its real
-/// path, and returns how the opener ended.
-///
-/// # Errors
-///
-/// Returns [`SpawnError::Start`] with [`io::ErrorKind::InvalidInput`]
-/// before any process starts when [`checkout_path`] refuses `directory`,
-/// and as [`open_browser`] does otherwise.
-pub fn open_checkout(directory: &Path) -> Result<Exit, SpawnError> {
-    let Some(directory) = checkout_path(directory) else {
-        return Err(SpawnError::Start(io::Error::from(
-            io::ErrorKind::InvalidInput,
-        )));
-    };
-    let directory = directory.as_path();
-    let Some(opener) = OPENER else {
-        return Err(SpawnError::Start(io::Error::from(
-            io::ErrorKind::Unsupported,
-        )));
-    };
-    open_with(opener.as_ref(), directory, BROWSER_TIME_LIMIT)
 }
 
 /// Runs `opener` with `page` as its one argument, waits at most

@@ -1,4 +1,4 @@
-import type { Action, Change, Choice, Question, Status, Task } from "@/api/projects";
+import type { Action, Question, Status, Task } from "@/api/projects";
 
 // The words of the project pages: counts, times, where a record lives, the
 // command each button runs, and the headlines of the section pages. Every
@@ -133,46 +133,14 @@ export function commandOf(action: Action): string[] {
     }
     case "remove_task":
       return ["board", "projects", "edit", "--path", action.project, "--remove-task", action.task];
-    case "merge":
-      return ["board", "github", "merge", "--change", action.change];
     case "claim":
       return ["board", "tasks", "claim", "--path", action.task];
-    case "start_change":
-      return [
-        "board",
-        "changes",
-        "start",
-        "--mount",
-        action.mount,
-        "--task",
-        action.task,
-        `--title=${action.title}`,
-      ];
-    case "mount":
-      return ["board", "mount", "add", "--repository", action.repository];
-    case "next":
-      return ["board", "changes", "next", "--path", action.change];
-    case "open_checkout":
-      return ["open", action.checkout];
   }
 }
 
 /** Returns the command of `action` as one line. */
 export function lineOf(action: Action): string {
   return commandOf(action).join(" ");
-}
-
-/**
- * Returns the change whose plan the option approves, from the option's typed
- * `approves` field, such as `/changes/x` for `/changes/x/plans/r1.md`, or
- * null. A change that only the option's words mention is never approved.
- */
-export function approvesOf(choice: Choice): string | null {
-  if (choice.approves === null) {
-    return null;
-  }
-  const at = choice.approves.indexOf("/plans/");
-  return at === -1 ? choice.approves : choice.approves.slice(0, at);
 }
 
 /** Returns whether a task is open: readable and not done. */
@@ -197,37 +165,11 @@ export function tasksHeadline(name: string, tasks: Task[]): string {
   return parts.length === 0 ? head : `${head}; ${joined(parts)}`;
 }
 
-/** Returns whether a change is ready to land: in land with nothing missing. */
-export function readyToLand(change: Change): boolean {
-  return change.phase === "land" && change.waits_on === null;
-}
-
-/** The Changes page's headline, such as `1 change is ready to land and 1 waits on your approval`. */
-export function changesHeadline(changes: Change[]): string {
-  const open = changes.filter((change) => change.phase !== "done");
-  const landing = open.filter(readyToLand).length;
-  const yours = open.filter((change) => change.owner).length;
-  const parts = [
-    landing > 0 ? `${counted(landing, "change is", "changes are")} ready to land` : null,
-    yours > 0 ? `${yours} ${yours === 1 ? "waits" : "wait"} on your approval` : null,
-  ].filter((part) => part !== null);
-  if (parts.length === 0) {
-    return open.length === 0
-      ? "No change is open"
-      : `${counted(open.length, "change is", "changes are")} open and none waits on you`;
-  }
-  return joined(parts);
-}
-
 /**
  * The Questions page's headline, such as `2 questions in board wait on
- * you; the oldest blocks a task names its records in a typed refs list`.
+ * you; the oldest blocks /tasks/board-010-release.md`.
  */
-export function questionsHeadline(
-  name: string,
-  questions: Question[],
-  changes: Change[] | null,
-): string {
+export function questionsHeadline(name: string, questions: Question[]): string {
   if (questions.length === 0) {
     return `No question in ${name} waits on you`;
   }
@@ -236,54 +178,26 @@ export function questionsHeadline(
   if (oldest === undefined || oldest.blocks === null) {
     return head;
   }
-  const title = changes?.find((change) => change.path === oldest.blocks)?.title;
-  const blocked = title === undefined ? oldest.blocks : titleInSentence(title);
-  return `${head}; ${questions.length === 1 ? "it" : "the oldest"} blocks ${blocked}`;
-}
-
-/**
- * Returns how a sentence names a change: its title, with a leading article
- * in lower case, such as `a task names its records in a typed refs list`.
- */
-function titleInSentence(title: string): string {
-  return /^(A|An|The) /.test(title) ? `${title.charAt(0).toLowerCase()}${title.slice(1)}` : title;
+  return `${head}; ${questions.length === 1 ? "it" : "the oldest"} blocks ${oldest.blocks}`;
 }
 
 /** What a section that Board could not fill reads: its state and what fills it. */
 export type Gap = { state: string; fills: string };
 
-/** The words of each code that the projects plugin names for a section it cannot fill yet. */
-const gaps: Record<string, Gap> = {
-  "projects::changes::unlinked": {
-    state: "not available yet",
-    fills:
-      "Board lists a project's changes once each change names its project. That arrives in projects plugin PR 3.",
-  },
-  "projects::evals::unlinked": {
-    state: "not available yet",
-    fills:
-      "Board lists a project's evals once each eval names its project. That arrives in projects plugin PR 3.",
-  },
-  "projects::workspaces::unlinked": {
-    state: "not available yet",
-    fills:
-      "Board links a workspace to a project from the workspace's mxv project field, in projects plugin PR 6.",
-  },
-  "flightdeck::projects::section_missing": {
-    state: "not available",
-    fills: "This Board's reply leaves the section out. A newer projects plugin sends it.",
-  },
+/** What a section that Board's reply leaves out reads. */
+const missing: Gap = {
+  state: "not available",
+  fills: "This Board's reply leaves the section out. A newer projects plugin sends it.",
 };
 
 /**
  * Returns how a section that Board returned as `{unavailable: code}` reads:
- * a link that a later Board fills, or a failure on this poll, for the
- * section named `what`, such as `questions`.
+ * one that the reply leaves out, or a failure on this poll, for the section
+ * named `what`, such as `questions`.
  */
 export function gapOf(code: string, what: string): Gap {
-  const known = gaps[code];
-  if (known !== undefined) {
-    return known;
+  if (code === "flightdeck::projects::section_missing") {
+    return missing;
   }
   const plugin = code.includes("::") ? code.split("::")[0] : "";
   return {
@@ -293,9 +207,4 @@ export function gapOf(code: string, what: string): Gap {
         ? `Board could not read the ${what} on this poll.`
         : `Board's ${plugin} plugin failed, so this poll has no ${what}.`,
   };
-}
-
-/** Returns whether a code names a section that a later Board fills, not a failure. */
-export function isLater(code: string): boolean {
-  return code in gaps;
 }

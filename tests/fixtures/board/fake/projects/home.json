@@ -31,21 +31,11 @@
    "decisions": [],
    "answers": [],
    "records": [],
-   "changes": {
-    "unavailable": "projects::changes::unlinked"
-   },
-   "evals": {
-    "unavailable": "projects::evals::unlinked"
-   },
-   "workspaces": {
-    "unavailable": "projects::workspaces::unlinked"
-   },
    "counts": {
     "tasks_open": 0,
     "tasks_done": 0,
     "questions": 0,
-    "decisions": 0,
-    "changes": null
+    "decisions": 0
    },
    "last_activity": null
   }

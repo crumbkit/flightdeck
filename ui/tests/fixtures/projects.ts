@@ -9,7 +9,7 @@ import flightdeck from "./projects-show-flightdeck.json" with { type: "json" };
  * show-flightdeck.json, which the server's tests compare with what it
  * sends, and the acceptance journey compares them with the running
  * server's replies. The board project has every section; the flightdeck
- * project has sections that Board cannot fill.
+ * project has questions that Board could not read on this poll.
  */
 export const projectsList = list;
 export const boardProject = board;

@@ -9,7 +9,7 @@ flightdeck workflows list      List the workflow graphs with their node counts a
 flightdeck workflows show      Show one workflow graph with its problems, live records and freshness
 flightdeck projects            Read the projects of a board
 flightdeck projects list       List the projects by realm with what waits on you in each
-flightdeck projects show       Show one project with its repositories, task tree, questions and changes
+flightdeck projects show       Show one project with its repositories, task tree, questions and decisions
 flightdeck plugin              Install the flightdeck Board plugin, or answer Board's call of it
 flightdeck plugin install      Write the plugin's manifest and schema where Board finds its plugins
 flightdeck plugin call         Answer one board/call/v1 request from Board on standard input
