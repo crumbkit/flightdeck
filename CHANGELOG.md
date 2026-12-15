@@ -7,6 +7,12 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- flightdeck takes the 2026-12-15 cargo group (crumbkit crates, starmap,
+  getrandom, jiff and jsonschema updates) with every crumbkit crate at 0.6.10,
+  and its adoption map and index name crumbkit 0.6.10.
+
 ## [0.7.0] - 2026-12-07
 
 ### Added
