@@ -30,7 +30,7 @@ const JOBS: [&str; 4] = ["lane", "skill", "app", "page"];
 /// the Rust standards' rules, and `app` runs the tests that their bindings
 /// name, most of which `lane` leaves out, so a rule with both kinds of check
 /// takes both jobs' results.
-const JOB_RULES: [(&str, &[&str]); 14] = [
+const JOB_RULES: [(&str, &[&str]); 13] = [
     ("crumbkit/KIT-2", &["lane"]),
     ("crumbkit/KIT-4", &["lane"]),
     ("crumbkit/KIT-5", &["lane"]),
@@ -38,7 +38,6 @@ const JOB_RULES: [(&str, &[&str]); 14] = [
     ("crumbkit/KIT-7", &["lane"]),
     ("crumbkit/KIT-PROC-1", &["lane"]),
     ("crumbkit/KIT-SKILL-1", &["skill"]),
-    ("rust-standards/BASE-5", &["lane", "app"]),
     ("rust-standards/PROC-1", &["lane", "app"]),
     ("rust-standards/SVC-1", &["lane", "app"]),
     ("rust-standards/SVC-2", &["app"]),
@@ -51,9 +50,11 @@ const JOB_RULES: [(&str, &[&str]); 14] = [
 /// version pin in its index.
 const PINNED_RULE: &str = "rust-standards/BASE-58";
 
-/// The bound rules that no job or review judges, so the report reads each as
-/// stale. standards.toml says what each one needs.
-const UNJUDGED_RULES: [&str; 3] = [
+/// The bound rules that flightdeck does not meet in full. They take no
+/// result, also where a job runs part of a rule's checks, so the report reads
+/// each as stale. standards.toml says what each one needs.
+const UNJUDGED_RULES: [&str; 4] = [
+    "rust-standards/BASE-5",
     "rust-standards/BASE-24",
     "rust-standards/BASE-50",
     "typescript-standards/BASE-7",
