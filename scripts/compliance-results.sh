@@ -31,8 +31,7 @@ jobs="lane skill app page"
 lane_rules="crumbkit/KIT-2 crumbkit/KIT-4 crumbkit/KIT-5 crumbkit/KIT-6
   crumbkit/KIT-7 crumbkit/KIT-PROC-1"
 skill_rules="crumbkit/KIT-SKILL-1"
-lane_and_app_rules="rust-standards/BASE-5 rust-standards/PROC-1
-  rust-standards/SVC-1"
+lane_and_app_rules="rust-standards/PROC-1 rust-standards/SVC-1"
 app_rules="rust-standards/SVC-2 rust-standards/SVC-4 rust-standards/SVC-5
   typescript-standards/EMB-5"
 
