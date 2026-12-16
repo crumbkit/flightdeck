@@ -443,7 +443,7 @@ fn the_jobs_that_the_report_takes_results_from_run_on_the_schedule_too() {
         triggers.contains("  schedule:\n    - cron: "),
         "ci.yml runs on a schedule, so the compliance report judges main daily: {triggers}"
     );
-    for (name, _) in JOBS {
+    for name in JOBS {
         assert!(
             !job(&ci, name)
                 .lines()
@@ -461,12 +461,12 @@ fn the_jobs_that_the_report_takes_results_from_run_on_the_schedule_too() {
 fn the_results_job_passes_each_jobs_result_to_the_script() {
     let ci = text(".github/workflows/ci.yml");
     let results = job(&ci, "results");
-    let needs: Vec<&str> = JOBS.iter().map(|(name, _)| *name).collect();
+    let needs: Vec<&str> = JOBS.to_vec();
     assert!(
         results.contains(&format!("needs: [{}]", needs.join(", "))),
         "the `results` job waits for {needs:?}: {results}"
     );
-    for (name, _) in JOBS {
+    for name in JOBS {
         let variable = name.to_uppercase();
         assert!(
             results.contains(&format!(
