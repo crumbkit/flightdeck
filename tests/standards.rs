@@ -461,10 +461,10 @@ fn the_jobs_that_the_report_takes_results_from_run_on_the_schedule_too() {
 fn the_results_job_passes_each_jobs_result_to_the_script() {
     let ci = text(".github/workflows/ci.yml");
     let results = job(&ci, "results");
-    let needs: Vec<&str> = JOBS.to_vec();
+    let needs = JOBS.join(", ");
     assert!(
-        results.contains(&format!("needs: [{}]", needs.join(", "))),
-        "the `results` job waits for {needs:?}: {results}"
+        results.contains(&format!("needs: [{needs}]")),
+        "the `results` job waits for {needs}: {results}"
     );
     for name in JOBS {
         let variable = name.to_uppercase();

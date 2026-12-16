@@ -55,7 +55,9 @@ cases = ["lane", "app", "page"]
 
 # The `lane` job's clippy and tests judge KIT-2, KIT-4, KIT-5, KIT-6,
 # KIT-7 and KIT-PROC-1, and the `skill` job's skill check judges
-# KIT-SKILL-1, so CI's `results` job gives each of them its job's result
+# KIT-SKILL-1. The `app` job's tests judge the Rust standards' SVC-2, SVC-4
+# and SVC-5 and the TypeScript standards' EMB-5. The lane's clippy and the
+# `app` job's tests together judge BASE-5, PROC-1 and SVC-1, so CI's `results` job gives each of them its jobs' result
 # through scripts/compliance-results.sh. No lane checks KIT-1 and KIT-3 in
 # full, so each has a review here: the review of the pull request that
 # adopted crumbkit 0.6.5's standard checked each against flightdeck's code.
@@ -72,3 +74,18 @@ on = 2026-12-05
 rule = "crumbkit/KIT-3"
 by = "the review report of the pull request that adopted crumbkit 0.6.5's standard"
 on = 2026-12-05
+
+# Three bound rules have no result, and the report reads each as stale,
+# because no job checks them and flightdeck does not meet them in full:
+#
+# - rust-standards/BASE-24: src/server/request.rs keeps the Authorization
+#   header, which holds the page's token, as plain text in a `Head` whose
+#   `Debug` prints it. Nothing prints a `Head` today.
+# - rust-standards/BASE-50: src/lock.rs takes every lock, but `at_most` in
+#   src/spawn.rs also recovers a lock's poisoned data, with
+#   `Mutex::into_inner` and no comment that says why that is safe.
+# - typescript-standards/BASE-7: ui/src/components/CopyButton.tsx and
+#   ui/src/routes/workflows/Workflows.tsx each write to the clipboard, so
+#   that effect has no one owning module.
+#
+# The change that meets a rule gives it a result or a review here.

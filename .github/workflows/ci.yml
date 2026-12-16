@@ -44,7 +44,7 @@ jobs:
   # shared lane cannot install them. flightdeck is not a library, so the lane
   # leaves out `rustdoc` and `features`. The lane also runs on the
   # schedules, so a scheduled run, whose report the compliance page reads
-  # until the next push to main, judges the crumbkit rules that
+  # until the next push to main, judges the rules that
   # scripts/compliance-results.sh maps onto this job's result.
   lane:
     permissions:
@@ -345,7 +345,7 @@ jobs:
         working-directory: ui
         run: pnpm audit
 
-  # The results file of the crumbkit rules that the `lane` and `skill` jobs
+  # The results file of the rules that the `lane`, `skill` and `app` jobs
   # check and of the suite `gates`, whose cases are `lane`, `app` and
   # `page`. scripts/compliance-results.sh writes it from the jobs' results,
   # and `compliance` reports with it. It runs when a job fails too, so a
@@ -403,7 +403,7 @@ jobs:
   # reusable workflow runs `trew validate` and `trew report` with the
   # results file of the `results` job. `trew report` judges the
   # language-version pin that standards/rust-standards.toml declares, and
-  # the crumbkit rules and the suite `gates` from the results file, and
+  # the rules and the suite `gates` from the results file, and
   # uploads the report. It runs after `results` in every run on main that
   # is not a pull request or the merge queue: a push and both schedules.
   # When `results` fails, it does not run. compliance-site's fetch reads

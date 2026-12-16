@@ -6,9 +6,11 @@
 #
 #   sh scripts/compliance-results.sh lane=success skill=success app=success page=success
 #
-# The shared lane's clippy and tests, in the `lane` job, judge the rules of
-# crumbkit's standard in `lane_rules`, and the `skill` job's skill check
-# judges the rule in `skill_rules`, so each rule takes its job's result.
+# The shared lane's clippy and tests, in the `lane` job, judge the rules in
+# `lane_rules`, the `skill` job's skill check judges the rule in
+# `skill_rules`, and the `app` job's tests judge the rules in `app_rules`,
+# so each rule takes its job's result. Both `lane` and `app` check the rules
+# in `lane_and_app_rules`, so each of those passes only when both jobs did.
 # KIT-1 and KIT-3 have no lane check in full, so a review in standards.toml
 # judges them. Each job in `gates`, which the required check `gate` needs,
 # is the case `gates/<job>` of standards.toml's suite `gates`, printed
@@ -23,10 +25,16 @@ set -eu
 # The jobs whose results the script takes.
 jobs="lane skill app page"
 
-# The rules of crumbkit's standard that each job checks, in the order
-# printed.
-lane_rules="KIT-2 KIT-4 KIT-5 KIT-6 KIT-7 KIT-PROC-1"
-skill_rules="KIT-SKILL-1"
+# The rules that each job checks, in the order printed. `lane` runs clippy,
+# and `app` runs every test, with the ones that `lane` leaves out. A rule
+# whose checks are clippy and those tests takes both jobs' results.
+lane_rules="crumbkit/KIT-2 crumbkit/KIT-4 crumbkit/KIT-5 crumbkit/KIT-6
+  crumbkit/KIT-7 crumbkit/KIT-PROC-1"
+skill_rules="crumbkit/KIT-SKILL-1"
+lane_and_app_rules="rust-standards/BASE-5 rust-standards/PROC-1
+  rust-standards/SVC-1"
+app_rules="rust-standards/SVC-2 rust-standards/SVC-4 rust-standards/SVC-5
+  typescript-standards/EMB-5"
 
 # The cases of the suite `gates`, in the order printed.
 gates="lane app page"
@@ -73,23 +81,42 @@ done
 
 entries=""
 
-# Appends the entry of the rule or case $1 that the job $2 judged.
+# Appends the entry of the rule or case $1 that the jobs in $2 judge. It
+# passes only when every one of them succeeded. A job that failed decides
+# the entry, and then the first one that did not finish.
 add() {
-  eval "result=\$result_$2"
+  judge=""
+  result=success
+  for job in $2; do
+    eval "given=\$result_$job"
+    case "$given:$result" in
+      success:* | *:failure) ;;
+      failure:* | *:success)
+        judge="$job"
+        result="$given"
+        ;;
+    esac
+  done
   case "$result" in
     success) entry="{\"id\": \"$1\", \"result\": \"pass\"}" ;;
-    failure) entry="{\"id\": \"$1\", \"result\": \"fail\", \"output\": \"the $2 job failed; its log in this workflow run says why\"}" ;;
-    *) entry="{\"id\": \"$1\", \"result\": \"not_run\", \"code\": \"flightdeck::lanes::$result\", \"message\": \"The $2 job was $result, so this run did not judge it.\"}" ;;
+    failure) entry="{\"id\": \"$1\", \"result\": \"fail\", \"output\": \"the $judge job failed; its log in this workflow run says why\"}" ;;
+    *) entry="{\"id\": \"$1\", \"result\": \"not_run\", \"code\": \"flightdeck::lanes::$result\", \"message\": \"The $judge job was $result, so this run did not judge it.\"}" ;;
   esac
   entries="$entries${entries:+,
 }    $entry"
 }
 
 for rule in $lane_rules; do
-  add "crumbkit/$rule" lane
+  add "$rule" lane
 done
 for rule in $skill_rules; do
-  add "crumbkit/$rule" skill
+  add "$rule" skill
+done
+for rule in $lane_and_app_rules; do
+  add "$rule" "lane app"
+done
+for rule in $app_rules; do
+  add "$rule" app
 done
 for job in $gates; do
   add "gates/$job" "$job"
