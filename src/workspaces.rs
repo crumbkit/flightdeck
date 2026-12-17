@@ -17,7 +17,7 @@ use std::ffi::OsStr;
 use std::fmt;
 use std::path::Path;
 
-use crumbkit::{Call, Code, Document, Failure, FieldValue, Listing, Prose, Recovery, Row};
+use crumbkit::{Call, Code, Document, Failure, FieldValue, Listing, Prose, Recovery, Row, escaped};
 use crumbkit_process::Cancel;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -461,21 +461,35 @@ impl WorkspaceShow {
 }
 
 impl fmt::Display for WorkspaceShow {
+    /// Writes the workspace as prose. Each text that mxv reports goes
+    /// through `escaped`, because prose keeps its line feeds.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(f, "{} / {}", self.target, self.name)?;
+        writeln!(f, "{} / {}", self.target, escaped(&self.name))?;
         for checkout in &self.checkouts {
             let branch = checkout.branch.as_deref().unwrap_or("unknown branch");
             let commit = checkout.commit.as_deref().map_or("", short_commit);
             let changes = checkout
                 .changes
                 .map_or_else(String::new, |count| format!(", {count} changed"));
-            writeln!(f, "{}: {branch} {commit}{changes}", checkout.folder)?;
+            writeln!(
+                f,
+                "{}: {} {}{changes}",
+                escaped(&checkout.folder),
+                escaped(branch),
+                escaped(commit)
+            )?;
         }
         if let Some(error) = &self.manifest_error {
-            writeln!(f, "manifest: {error}")?;
+            writeln!(f, "manifest: {}", escaped(error))?;
         }
         for unit in &self.units {
-            writeln!(f, "{} ({}): {}", unit.name, unit.kind, unit.state)?;
+            writeln!(
+                f,
+                "{} ({}): {}",
+                escaped(&unit.name),
+                escaped(&unit.kind),
+                escaped(&unit.state)
+            )?;
         }
         Ok(())
     }

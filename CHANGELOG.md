@@ -9,6 +9,9 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- flightdeck takes every crumbkit crate at 0.6.11. The text of `workflows
+  show`, `projects show` and `workspaces show` shows a control or format
+  character in a title or name as its escape, such as `\n`.
 - flightdeck takes the 2026-12-15 cargo group (crumbkit crates, starmap,
   getrandom, jiff and jsonschema updates) with every crumbkit crate at 0.6.10,
   and its adoption map and index name crumbkit 0.6.10.

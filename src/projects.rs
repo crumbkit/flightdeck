@@ -17,7 +17,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crumbkit::{Code, Document, Failure, FieldValue, Listing, Prose, Recovery, Row};
+use crumbkit::{Code, Document, Failure, FieldValue, Listing, Prose, Recovery, Row, escaped};
 use crumbkit_process::Cancel;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -769,33 +769,49 @@ fn section_lines<T>(
 }
 
 impl fmt::Display for ProjectShow {
+    /// Writes the project as prose. Each text that the board holds goes
+    /// through `escaped`, because prose keeps its line feeds.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(f, "{} ({})", self.project.title, self.project.path)?;
-        writeln!(f, "{}", self.headline)?;
+        writeln!(
+            f,
+            "{} ({})",
+            escaped(&self.project.title),
+            escaped(&self.project.path)
+        )?;
+        writeln!(f, "{}", escaped(&self.headline))?;
         writeln!(f, "status: {}", self.project.status.word())?;
         section_lines(f, "repositories", &self.repos, |repo| {
-            repo.repository.remote.clone()
+            escaped(&repo.repository.remote).into_owned()
         })?;
         section_lines(f, "questions", &self.questions, |question| {
-            format!("{} ({})", question.question, question.path)
+            format!(
+                "{} ({})",
+                escaped(&question.question),
+                escaped(&question.path)
+            )
         })?;
         section_lines(f, "tasks", &self.tasks, |task| {
             let indent = "  ".repeat(task.depth);
             if task.missing {
-                format!("{indent}not readable: {} (missing)", task.path)
+                format!("{indent}not readable: {} (missing)", escaped(&task.path))
             } else {
                 format!(
                     "{indent}{} [{}]",
-                    task.title.as_deref().unwrap_or(&task.path),
-                    task.status.as_deref().unwrap_or("unknown")
+                    escaped(task.title.as_deref().unwrap_or(&task.path)),
+                    escaped(task.status.as_deref().unwrap_or("unknown"))
                 )
             }
         })?;
         section_lines(f, "children", &self.children, |child| {
-            format!("{} [{}] ({})", child.title, child.status.word(), child.path)
+            format!(
+                "{} [{}] ({})",
+                escaped(&child.title),
+                child.status.word(),
+                escaped(&child.path)
+            )
         })?;
         section_lines(f, "decisions", &self.decisions, |decision| {
-            decision.decision.clone()
+            escaped(&decision.decision).into_owned()
         })
     }
 }

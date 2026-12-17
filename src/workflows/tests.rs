@@ -233,3 +233,16 @@ fn a_slug_is_lowercase_words_joined_by_hyphens() {
     }
     assert!(Slug::new("development-flow-2").is_ok());
 }
+
+#[test]
+fn a_title_with_a_line_feed_prints_as_its_escape_in_the_text_of_a_graph() {
+    let mut weekly = shown(&board(&[]), "weekly-suite-loop");
+    weekly.graph.as_mut().unwrap().graph.title = "Weekly\nloop".to_owned();
+
+    let text = weekly.to_string();
+
+    assert!(
+        text.starts_with(r"Weekly\nloop (/workflow-graphs/weekly-suite-loop)"),
+        "{text}"
+    );
+}

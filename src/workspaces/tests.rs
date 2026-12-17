@@ -192,3 +192,14 @@ fn neither_document_holds_an_absolute_path_a_log_or_sandbox_text() {
         assert!(!text.contains("mirror"), "{text}");
     }
 }
+
+#[test]
+fn a_unit_name_with_a_line_feed_prints_as_its_escape_in_the_text_of_a_workspace() {
+    let name = WorkspaceName::new("reading-list").unwrap();
+    let mut shown = show(&Mxv::new(Program::new(fake_mxv())), &name, &Cancel::new()).unwrap();
+    shown.units[0].name = "api\nweb".to_owned();
+
+    let text = shown.to_string();
+
+    assert!(text.contains("\napi\\nweb (process): running\n"), "{text}");
+}
