@@ -89,19 +89,24 @@ impl Vector {
         Argv { words }
     }
 
-    /// Returns the command line as a person would type it, POSIX-quoted and
-    /// without the flags that flightdeck adds, such as
-    /// `shelf books remove 2`. With [`Extra::DryRun`] it holds `--dry-run`
-    /// before the positional values, as the dry run ran. With
+    /// Returns the command line as a person would type it, each word quoted
+    /// with crumbkit's rule and without the flags that flightdeck adds,
+    /// such as `shelf books remove 2`. With [`Extra::DryRun`] it holds
+    /// `--dry-run` before the positional values, as the dry run ran. With
     /// [`Extra::Yes`] it holds `--yes` there when the command takes it, as
-    /// the confirmation ran, before any `--`.
-    pub(super) fn line(&self, extra: Extra) -> String {
+    /// the confirmation ran, before any `--`. It is `None` when a word
+    /// cannot be one word of a printed command, as `crate::word` decides,
+    /// such as a value that holds a backtick.
+    pub(super) fn line(&self, extra: Extra) -> Option<String> {
+        if !self.line.whole {
+            return None;
+        }
         let flag = match extra {
             Extra::DryRun => format!(" {}", CrumbkitFlag::DryRun.name()),
             Extra::Yes if self.yes => format!(" {}", CrumbkitFlag::Yes.name()),
             Extra::None | Extra::Yes => String::new(),
         };
-        format!("{}{flag}{}", self.line.head, self.line.tail)
+        Some(format!("{}{flag}{}", self.line.head, self.line.tail))
     }
 
     /// Returns the directory to run in, or `None` for the directory that
@@ -330,35 +335,43 @@ fn given(argument: &Argument, value: &Value) -> Result<Given, Reason> {
 
 /// The display line of a vector: the head, with the tool's name, the path
 /// and the options, and the tail, with the positional values. A flag of a
-/// run goes between the two.
+/// run goes between the two. `whole` is false once a word could not be
+/// one word, and the vector then has no line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Line {
     head: String,
     tail: String,
+    whole: bool,
 }
 
 impl Line {
     /// Starts the line with the tool's name and the command's path.
     fn new(tool: &str, path: &[String]) -> Self {
-        let mut head = quote_or_empty(tool);
-        for word in path {
-            push(&mut head, word);
-        }
-        Self {
-            head,
+        let mut line = Self {
+            head: String::new(),
             tail: String::new(),
+            whole: true,
+        };
+        line.head = line.quoted(tool);
+        for word in path {
+            line.head.push(' ');
+            let quoted = line.quoted(word);
+            line.head.push_str(&quoted);
         }
+        line
     }
 
     /// Adds a flag, such as `--all`.
     fn flag(&mut self, name: &str) {
-        push(&mut self.head, name);
+        let quoted = self.quoted(name);
+        self.head.push(' ');
+        self.head.push_str(&quoted);
     }
 
     /// Adds an option as one word, such as `--limit=10` or
     /// `--from='my ids.txt'`.
     fn option(&mut self, name: &str, value: &str) {
-        let word = format!("{}={}", quote_or_empty(name), quote_or_empty(value));
+        let word = format!("{}={}", self.quoted(name), self.quoted(value));
         self.head.push(' ');
         self.head.push_str(&word);
     }
@@ -368,25 +381,25 @@ impl Line {
     /// has some.
     fn positionals(&mut self, values: &[String], separated: bool) {
         if separated || values.iter().any(|value| value.starts_with('-')) {
-            push(&mut self.tail, "--");
+            self.tail.push_str(" --");
         }
         for value in values {
-            push(&mut self.tail, value);
+            let quoted = self.quoted(value);
+            self.tail.push(' ');
+            self.tail.push_str(&quoted);
         }
     }
-}
 
-/// Adds one quoted word to `text`.
-fn push(text: &mut String, word: &str) {
-    text.push(' ');
-    text.push_str(&quote_or_empty(word));
-}
-
-/// Returns `word` quoted for a POSIX shell. A word that holds a NUL byte,
-/// which no shell word can hold, prints as the empty word `''`. The model
-/// refuses a tool whose name, command words or argument names hold a
-/// control character, NUL among them, when it loads, and `build` refuses
-/// every such value, so that word never prints.
-fn quote_or_empty(word: &str) -> String {
-    shlex::try_quote(word).map_or_else(|_| "''".to_owned(), |quoted| quoted.into_owned())
+    /// Returns `word` through `crate::word`, as the page quotes it, so sh,
+    /// bash, zsh and fish each read it back as one argument. A word that
+    /// cannot be one word, such as a value that holds a backtick, leaves
+    /// the line not whole. The model refuses a tool whose name, command
+    /// words or argument names hold a control or format character, and
+    /// `build` refuses every such value.
+    fn quoted(&mut self, word: &str) -> String {
+        crate::word(word).unwrap_or_else(|| {
+            self.whole = false;
+            String::new()
+        })
+    }
 }

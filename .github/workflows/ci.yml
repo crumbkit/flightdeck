@@ -133,8 +133,17 @@ jobs:
       # The pinned Board runs gitleaks from a fixed path before each write.
       - name: gitleaks
         run: scripts/install-gitleaks.sh
+      # The tests that read printed command lines back through sh, bash, zsh
+      # and fish need zsh and fish, which the image lacks. The variable makes
+      # a missing shell fail those tests.
+      - name: shells
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends fish zsh
       # Every test, including the binaries that `default-filter` leaves out.
       - name: tests
+        env:
+          CRUMBKIT_EVERY_SHELL: "1"
         run: cargo nextest run --locked --workspace --all-features --ignore-default-filter
 
   # The page's lane in ui/ (BASE-16 of the TypeScript standards). The
@@ -191,7 +200,14 @@ jobs:
       - name: knip
         run: pnpm run knip
         working-directory: ui
+      # The page's command lines are read back through the four shells too.
+      - name: shells
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends fish zsh
       - name: test
+        env:
+          CRUMBKIT_EVERY_SHELL: "1"
         run: pnpm run test
         working-directory: ui
       - name: build

@@ -10,14 +10,14 @@ describe("transcript", () => {
       type: "add",
       number: 1,
       request,
-      line: "shelf books show 2",
+      line: { text: "shelf books show 2", copyable: true },
       long: false,
     });
     runs = transcript(runs, {
       type: "add",
       number: 2,
       request,
-      line: "shelf books show 2",
+      line: { text: "shelf books show 2", copyable: true },
       long: false,
     });
 
@@ -28,7 +28,13 @@ describe("transcript", () => {
   });
 
   it("follows a run from its start through its lines to its end, in one frame's batch of events", () => {
-    let runs = transcript([], { type: "add", number: 1, request, line: "page line", long: false });
+    let runs = transcript([], {
+      type: "add",
+      number: 1,
+      request,
+      line: { text: "page line", copyable: true },
+      long: false,
+    });
     const events = [
       {
         event: "started",
@@ -45,6 +51,7 @@ describe("transcript", () => {
       number: 1,
       request,
       line: "shelf books show 2",
+      copyable: true,
       long: false,
       state: {
         kind: "ended",
@@ -58,7 +65,13 @@ describe("transcript", () => {
   });
 
   it("ignores the keepalive lines of a quiet run", () => {
-    let runs = transcript([], { type: "add", number: 1, request, line: "page line", long: false });
+    let runs = transcript([], {
+      type: "add",
+      number: 1,
+      request,
+      line: { text: "page line", copyable: true },
+      long: false,
+    });
     const started = {
       event: "started",
       run: "r1",
@@ -73,7 +86,13 @@ describe("transcript", () => {
   });
 
   it("shows a stream that closes before its ended line as cut off, with the lines so far", () => {
-    let runs = transcript([], { type: "add", number: 1, request, line: "page line", long: false });
+    let runs = transcript([], {
+      type: "add",
+      number: 1,
+      request,
+      line: { text: "page line", copyable: true },
+      long: false,
+    });
     const started = {
       event: "started",
       run: "r1",
@@ -93,7 +112,13 @@ describe("transcript", () => {
   });
 
   it("keeps an ended run as it is when its stream closes", () => {
-    let runs = transcript([], { type: "add", number: 1, request, line: "page line", long: false });
+    let runs = transcript([], {
+      type: "add",
+      number: 1,
+      request,
+      line: { text: "page line", copyable: true },
+      long: false,
+    });
     const ended = { event: "ended", outcome: { kind: "result" }, exit: 0, duration_ms: 1 } as const;
     runs = transcript(runs, { type: "events", number: 1, events: [ended] });
     const before = runs;
@@ -103,7 +128,13 @@ describe("transcript", () => {
   });
 
   it("keeps the lines of a stream that breaks after it started, as a cut-off run with the error", () => {
-    let runs = transcript([], { type: "add", number: 1, request, line: "page line", long: false });
+    let runs = transcript([], {
+      type: "add",
+      number: 1,
+      request,
+      line: { text: "page line", copyable: true },
+      long: false,
+    });
     const started = {
       event: "started",
       run: "r1",
@@ -120,6 +151,29 @@ describe("transcript", () => {
       lines: ["{}"],
       words: "The server did not answer.",
     });
+  });
+});
+
+describe("a run whose value holds a backtick", () => {
+  it("keeps the page's line and offers no copy when the server sends no line", () => {
+    let runs = transcript([], {
+      type: "add",
+      number: 1,
+      request: { path: ["books", "show"], values: { "<ID>": ["a`b"] } },
+      line: { text: "shelf books show a`b", copyable: false },
+      long: false,
+    });
+    const started = {
+      event: "started",
+      run: "r1",
+      line: null,
+      started_at: "2026-11-02T09:00:00Z",
+    } as const;
+    runs = transcript(runs, { type: "events", number: 1, events: [started] });
+
+    expect(runs[0]?.line).toBe("shelf books show a`b");
+    expect(runs[0]?.copyable).toBe(false);
+    expect(runs[0]?.state.kind).toBe("running");
   });
 });
 
@@ -140,7 +194,7 @@ describe("a preview card", () => {
       type: "preview",
       number: 1,
       request: remove,
-      line: "shelf books remove 2",
+      line: { text: "shelf books remove 2", copyable: true },
       long: false,
       basis: null,
       asks: true,
@@ -206,11 +260,32 @@ describe("a preview card", () => {
   });
 });
 
+describe("a run whose page line offers no copy", () => {
+  it("offers a copy once the server sends the line that it ran", () => {
+    const request = { path: ["books", "show"], values: { "<ID>": ["2"] } };
+    const line = { text: "shelf books show 2\\u{200b}", copyable: false };
+    let runs = transcript([], { type: "add", number: 1, request, line, long: false });
+
+    expect(runs[0]?.copyable).toBe(false);
+
+    const started = {
+      event: "started",
+      run: "r1",
+      line: "shelf books show 2",
+      started_at: "2026-11-02T09:00:00Z",
+    } as const;
+    runs = transcript(runs, { type: "events", number: 1, events: [started] });
+
+    expect(runs[0]).toMatchObject({ line: "shelf books show 2", copyable: true });
+  });
+});
+
 describe("drawnKey", () => {
   const run = (state: Run["state"]): Run => ({
     number: 1,
     request: { path: ["books", "list"], values: {} },
     line: "books list",
+    copyable: true,
     long: false,
     state,
   });

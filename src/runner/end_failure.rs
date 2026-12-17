@@ -18,10 +18,14 @@ pub enum EndFailure {
     /// may reach a log. The line, with every value, is a field for the page.
     #[failure(
         code = RUN_NO_DOCUMENT,
-        hint = "run the command line of the line field in a terminal to see what it prints",
+        recovery = Recovery::hint(if line.is_some() {
+            "run the command line of the line field in a terminal to see what it prints"
+        } else {
+            "run the command at the path field with its values in a terminal to see what it prints"
+        }),
         field(
             path = path.as_str(),
-            line = line.as_str(),
+            line = text_or_null(line.as_deref()),
             exit = exit_code(*exit),
             meaning = text_or_null(meaning.as_deref()),
             stderr = FieldValue::list(stderr.iter().map(String::as_str)),
@@ -30,8 +34,9 @@ pub enum EndFailure {
     NoDocument {
         /// The command's path, such as `books remove`.
         path: String,
-        /// The command line that ran, with `--dry-run` for a dry run.
-        line: String,
+        /// The command line that ran, with `--dry-run` for a dry run, or
+        /// `None` when a word cannot be one word of a printed command.
+        line: Option<String>,
         /// How the child ended.
         exit: Exit,
         /// The meaning that the tool declares for the exit code.
@@ -77,7 +82,7 @@ impl EndFailure {
     /// ended with `exit` and no document, with the declared `meaning` of its
     /// exit and the last lines of `stderr`.
     pub(super) fn no_document(
-        (path, line): (String, String),
+        (path, line): (String, Option<String>),
         exit: Exit,
         meaning: Option<String>,
         stderr: &[u8],

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { shelf } from "../../tests/fixtures/shelf";
-import { requestOfExample } from "./example";
+import { requestOfExample, words } from "./example";
+import { quotedWord } from "./shell";
+import table from "./shell-words.json";
 
 describe("requestOfExample", () => {
   it("reads an example's positionals into the request", () => {
@@ -32,5 +34,20 @@ describe("requestOfExample", () => {
     expect(requestOfExample(shelf, "ledger books list")).toBeNull();
     expect(requestOfExample(shelf, "shelf books list --limti 2")).toBeNull();
     expect(requestOfExample(shelf, "shelf books")).toBeNull();
+  });
+});
+
+describe("words", () => {
+  it("reads each value of the shared table back from the word that crumbkit prints", () => {
+    for (const { value, word } of table) {
+      expect(words(`shelf books show ${word} --from ${quotedWord(value)}`), value).toEqual([
+        "shelf",
+        "books",
+        "show",
+        value,
+        "--from",
+        value,
+      ]);
+    }
   });
 });

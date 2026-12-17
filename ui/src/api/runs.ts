@@ -40,11 +40,12 @@ export const RunEvent = z.discriminatedUnion("event", [
   z.object({
     event: z.literal("started"),
     run: z.string().nullable(),
-    line: z.string(),
+    /** The line the server runs, or null when a word cannot be one word of a printed command. */
+    line: z.string().nullable(),
     started_at: z.string(),
     preview: z.boolean().optional(),
-    /** The line as the confirmation runs it, which only a preview's line carries. */
-    confirmed_line: z.string().optional(),
+    /** The line as the confirmation runs it, which only a preview's line carries, or null as for `line`. */
+    confirmed_line: z.string().nullable().optional(),
     confirmation: z.string().nullable().optional(),
   }),
   z.object({ event: z.literal("line"), text: z.string() }),

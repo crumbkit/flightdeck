@@ -99,8 +99,6 @@ tempfile = { version = "3.27.0", default-features = false }
 # reads its output within limits and a deadline, stops it by escalating
 # signals, and reaps it.
 crumbkit-process = { version = "0.6.11", default-features = false }
-# shlex quotes each word of a run's display line for a POSIX shell.
-shlex = { version = "2.0.1", default-features = false }
 # unicode-general-category tells the runner which characters are format
 # characters, which a display line would not show. It has no features.
 unicode-general-category = { version = "1.1.0", default-features = false }

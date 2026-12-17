@@ -122,3 +122,34 @@ fn the_source_runs_with_all_when_it_takes_it_and_with_nothing_else() {
         RunRequest::new(["child", "roster"])
     );
 }
+
+#[test]
+fn a_source_failure_says_the_step_in_words_when_a_word_of_the_source_holds_a_backtick() {
+    use crumbkit::{Failure as _, Recovery};
+
+    use crate::runner::RunFailure;
+
+    let path = ["books".to_owned(), "a`b".to_owned()];
+
+    assert_eq!(
+        RunFailure::no_listing("shelf", &path, "not_listing").alternatives(),
+        [Recovery::hint(
+            "run the source command at the path field to see why it fails"
+        )]
+    );
+    assert_eq!(
+        RunFailure::choices_time("shelf", &path).alternatives(),
+        [Recovery::hint(
+            "run the source command at the path field to list every row"
+        )]
+    );
+    assert_eq!(
+        RunFailure::no_listing(
+            "shelf",
+            &["books".to_owned(), "list".to_owned()],
+            "not_listing"
+        )
+        .alternatives(),
+        [Recovery::hint("run shelf books list to see why it fails")]
+    );
+}

@@ -171,12 +171,18 @@ pub enum RunFailure {
     #[failure(
         code = CHOICES_NO_LISTING,
         hint = "type the value",
-        alternative = Recovery::hint(format!("run {path} to see why it fails")),
+        alternative = Recovery::hint(line.as_ref().map_or_else(
+            || "run the source command at the path field to see why it fails".to_owned(),
+            |line| format!("run {line} to see why it fails"),
+        )),
         field(path = path.as_str(), outcome = *outcome),
     )]
     NoListing {
         /// The source's path.
         path: String,
+        /// The tool's name and the source's path as one command line, or
+        /// `None` when a word cannot be one word of a printed command.
+        line: Option<String>,
         /// How the source ended: the kind of its outcome, or `not_listing`
         /// for a result that is not one listing.
         outcome: &'static str,
@@ -186,12 +192,18 @@ pub enum RunFailure {
     #[failure(
         code = CHOICES_TIME_LIMIT,
         hint = "type the value",
-        alternative = Recovery::hint(format!("run {path} to list every row")),
+        alternative = Recovery::hint(line.as_ref().map_or_else(
+            || "run the source command at the path field to list every row".to_owned(),
+            |line| format!("run {line} to list every row"),
+        )),
         field(path = path.as_str()),
     )]
     ChoicesTime {
         /// The source's path.
         path: String,
+        /// The tool's name and the source's path as one command line, or
+        /// `None` when a word cannot be one word of a printed command.
+        line: Option<String>,
     },
 }
 
@@ -205,6 +217,32 @@ impl RunFailure {
             reason,
         }
     }
+
+    /// Returns the failure of the source at `path` of the tool `tool`,
+    /// which ended without a listing, by the kind of its `outcome`.
+    pub(crate) fn no_listing(tool: &str, path: &[String], outcome: &'static str) -> Self {
+        Self::NoListing {
+            path: path.join(" "),
+            line: source_line(tool, path),
+            outcome,
+        }
+    }
+
+    /// Returns the failure of the source at `path` of the tool `tool`,
+    /// which had not ended within the choices time.
+    pub(crate) fn choices_time(tool: &str, path: &[String]) -> Self {
+        Self::ChoicesTime {
+            path: path.join(" "),
+            line: source_line(tool, path),
+        }
+    }
+}
+
+/// Returns the command line of the source at `path` of the tool `tool`,
+/// which a person runs to see its rows or why it fails, or `None` when a
+/// word cannot be one word of a printed command.
+fn source_line(tool: &str, path: &[String]) -> Option<String> {
+    crate::command_line(std::iter::once(tool).chain(path.iter().map(String::as_str)))
 }
 
 /// Prints a sentence for each refusal and failure, such as
@@ -255,7 +293,7 @@ impl fmt::Display for RunFailure {
             Self::NoListing { path, .. } => {
                 write!(f, "{path} ended without a listing of choices")
             }
-            Self::ChoicesTime { path } => {
+            Self::ChoicesTime { path, .. } => {
                 write!(f, "{path} did not list its choices in time")
             }
         }

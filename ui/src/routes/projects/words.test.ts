@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Question, Task } from "@/api/projects";
+import table from "@/lib/shell-words.json";
+import { shellDifferences } from "@/lib/shellCheck";
 import {
   ago,
   boardLabel,
@@ -7,9 +9,11 @@ import {
   counted,
   gapOf,
   joined,
+  lineOf,
   livesIn,
   mountNameOf,
   questionsHeadline,
+  stepWords,
   tasksHeadline,
   waited,
 } from "./words";
@@ -147,5 +151,45 @@ describe("words", () => {
       fills: "Board's plans plugin failed, so this poll has no questions.",
     });
     expect(gapOf("", "questions").fills).toBe("Board could not read the questions on this poll.");
+  });
+});
+
+describe("the lines of a button's command", () => {
+  it("give each path of the board as one word in sh, bash, zsh and fish", () => {
+    const cases = table.map(({ value }): [string, string[]] => [
+      lineOf({ action: "remove_task", project: "/projects/home.md", task: `/tasks/${value}` }),
+      [
+        "board",
+        "projects",
+        "edit",
+        "--path",
+        "/projects/home.md",
+        "--remove-task",
+        `/tasks/${value}`,
+      ],
+    ]);
+
+    expect(shellDifferences(cases)).toEqual([]);
+    expect(
+      lineOf({
+        action: "remove_task",
+        project: "/projects/home.md",
+        task: "/tasks/Jane's notes.md",
+      }),
+    ).toBe(
+      "board projects edit --path /projects/home.md --remove-task '/tasks/Jane'\\''s notes.md'",
+    );
+  });
+
+  it("give the result's line of what ran, and of what failed, with each word as one word", () => {
+    const argv = ["board", "tasks", "claim", "--path", "/tasks/a b.md"];
+    const step = { argv, ok: true, code: null, message: null, output: null };
+
+    expect(stepWords(step)).toBe("Ran board tasks claim --path '/tasks/a b.md'.");
+    expect(stepWords({ ...step, ok: false, code: "tasks::claim::taken" })).toBe(
+      "board tasks claim --path '/tasks/a b.md' failed with tasks::claim::taken. Nothing more ran.",
+    );
+    const ran = stepWords(step).slice("Ran ".length, -".".length);
+    expect(shellDifferences([[ran, argv]])).toEqual([]);
   });
 });

@@ -17,13 +17,14 @@ const startedAt = "2026-11-02T09:00:00Z";
 /** Renders a card of `shown`, books show by default, in `state`, and returns what it composes. */
 function renderCard(
   state: RunState,
-  { line = "shelf books show 2 7 9", shown = command(shelf, "books show") } = {},
+  { line = "shelf books show 2 7 9", shown = command(shelf, "books show"), copyable = true } = {},
 ) {
   const composed: RunRequest[] = [];
   const run: Run = {
     number: 1,
     request: { path: shown.path, values: {} },
     line,
+    copyable,
     long: false,
     state,
   };
@@ -73,6 +74,73 @@ const streaming: Command = { ...list, result: { ...list.result, form: "stream" }
 const item = (id: number) => JSON.stringify({ schema: "shelf/books-list/v1", data: { id } });
 
 describe("RunCard", () => {
+  it("offers Copy line for a line that each shell reads as its words", () => {
+    renderCard({ kind: "starting" });
+
+    expect(screen.getByRole("button", { name: "Copy line" })).toBeVisible();
+  });
+
+  it("shows the escaped line of a value with a hidden character and offers no Copy line", () => {
+    renderCard({ kind: "starting" }, { line: "shelf books show Emma\\u{200b}", copyable: false });
+
+    expect(screen.getByText("shelf books show Emma\\u{200b}")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Copy line" })).toBeNull();
+  });
+
+  it("copies a picked column that a row of data named as one word of --fields", async () => {
+    const user = userEvent.setup();
+    const unnamed: Command = { ...list, result: { ...list.result, columns: [] } };
+    renderCard(
+      ended([
+        {
+          schema: "shelf/books-list/v1",
+          data: [
+            { id: 2, "Jane's notes": "x" },
+            { id: 7, "Jane's notes": "y" },
+          ],
+        },
+      ]),
+      {
+        line: "shelf books list",
+        shown: unnamed,
+      },
+    );
+
+    await user.click(screen.getByText("Columns"));
+    await user.click(screen.getByRole("checkbox", { name: "id" }));
+    await user.click(screen.getByRole("button", { name: "Copy line" }));
+
+    expect(await navigator.clipboard.readText()).toBe(
+      "shelf books list --fields 'Jane'\\''s notes'",
+    );
+  });
+
+  it("offers no Copy line once a picked column holds a hidden character", async () => {
+    const user = userEvent.setup();
+    const unnamed: Command = { ...list, result: { ...list.result, columns: [] } };
+    renderCard(
+      ended([
+        {
+          schema: "shelf/books-list/v1",
+          data: [
+            { id: 2, "Emma\u200b": "x" },
+            { id: 7, "Emma\u200b": "y" },
+          ],
+        },
+      ]),
+      {
+        line: "shelf books list",
+        shown: unnamed,
+      },
+    );
+
+    await user.click(screen.getByText("Columns"));
+    await user.click(screen.getByRole("checkbox", { name: "id" }));
+
+    expect(screen.getByText("shelf books list --fields Emma\\u{200b}")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Copy line" })).toBeNull();
+  });
+
   it("lists the same item failure twice without a duplicate key", () => {
     const errors = vi.spyOn(console, "error").mockImplementation(noop);
     const failure = notFound("7", 0);
@@ -203,6 +271,7 @@ describe("RunCard", () => {
       number: 1,
       request: { path: ["books", "show"], values: {}, directory: "/home/you/books" },
       line: "shelf books show",
+      copyable: true,
       long: false,
       state: { kind: "starting" },
     };

@@ -1,38 +1,95 @@
 import { describe, expect, it } from "vitest";
-import { boardGet, shellWord } from "./shell";
+import { boardGet, escapedLine, escapedText, shellLine, shellWord, shownLine } from "./shell";
+import table from "./shell-words.json";
+import { shellDifferences } from "./shellCheck";
 
 describe("shellWord", () => {
+  it("gives each value of the shared table the word that crumbkit gives it", () => {
+    for (const { value, word } of table) {
+      expect(shellWord(value), value).toBe(word);
+    }
+  });
+
   it("leaves a plain board path as it is", () => {
     expect(shellWord("/flows/development/3029fae590f5a628")).toBe(
       "/flows/development/3029fae590f5a628",
     );
   });
+});
 
-  it("quotes a path holding a space, a semicolon or a newline", () => {
-    expect(shellWord("/changes/a b;rm -rf ~")).toBe("'/changes/a b;rm -rf ~'");
-    expect(shellWord("/a\nb")).toBe("'/a\nb'");
+describe("a value with a backtick", () => {
+  it("has no word", () => {
+    for (const value of ["a`b", "`", "/tasks/a`b"]) {
+      expect(shellWord(value), value).toBeNull();
+    }
   });
 
-  it("writes a single quote so that it ends and restarts the quoting", () => {
-    expect(shellWord("/it's")).toBe("'/it'\\''s'");
+  it("gives no line and no board get command", () => {
+    expect(shellLine(["shelf", "books", "show", "a`b"])).toBeNull();
+    expect(boardGet("/tasks/a`b")).toBeNull();
   });
 
-  it("quotes an empty text", () => {
-    expect(shellWord("")).toBe("''");
+  it("shows the words as they are and offers no copy", () => {
+    expect(shownLine(["shelf", "books", "show", "a`b"])).toEqual({
+      text: "shelf books show a`b",
+      copyable: false,
+    });
+  });
+});
+
+describe("shellLine", () => {
+  it("gives each value of the shared table as one word in sh, bash, zsh and fish", () => {
+    const cases = table.map(({ value }): [string, string[]] => [
+      shellLine(["shelf", "books", "show", value]) ?? "",
+      ["shelf", "books", "show", value],
+    ]);
+
+    expect(shellDifferences(cases)).toEqual([]);
+  });
+
+  it("gives no line when a word holds a control character, a format character or a separator", () => {
+    for (const word of ["a\u001b[201~b", "a\nb", "a\u0000b", "a\u009bb", "a​b", "a b"]) {
+      expect(shellLine(["board", "get", word]), JSON.stringify(word)).toBeNull();
+    }
+  });
+});
+
+describe("escapedText", () => {
+  it("writes each hidden character as crumbkit's escape and leaves the rest", () => {
+    expect(escapedText("Emma​")).toBe("Emma\\u{200b}");
+    expect(escapedText("a\tb\nc\rd\u001be ")).toBe("a\\tb\\nc\\rd\\u{1b}e\\u{2029}");
+    expect(escapedText("Jane's notes")).toBe("Jane's notes");
+  });
+});
+
+describe("shownLine", () => {
+  it("shows the escaped words and offers no copy when a word holds a hidden character", () => {
+    expect(shownLine(["shelf", "books", "show", "Emma​"])).toEqual({
+      text: "shelf books show Emma\\u{200b}",
+      copyable: false,
+    });
+    expect(escapedLine(["shelf", "Emma​"])).toBe("shelf Emma\\u{200b}");
+  });
+
+  it("shows the quoted line and offers a copy otherwise", () => {
+    expect(shownLine(["shelf", "books", "show", "a b"])).toEqual({
+      text: "shelf books show 'a b'",
+      copyable: true,
+    });
   });
 });
 
 describe("boardGet", () => {
-  it("gives the command that reads a path, quoted for a POSIX shell", () => {
-    expect(boardGet("/flows/development/3029fae590f5a628")).toBe(
-      "board get /flows/development/3029fae590f5a628",
-    );
-    expect(boardGet("/changes/a b")).toBe("board get '/changes/a b'");
+  it("gives the command that reads a path, which each shell reads as the path", () => {
+    const cases = table.map(({ value }): [string, string[]] => [
+      boardGet(`/tasks/${value}`) ?? "",
+      ["board", "get", `/tasks/${value}`],
+    ]);
+
+    expect(shellDifferences(cases)).toEqual([]);
   });
 
-  it("gives no command for a path holding a C0, DEL or C1 control character", () => {
-    for (const path of ["/a\u001b[201~b", "/a\nb", "/a\u0000b", "/a\u007fb", "/a\u009bb"]) {
-      expect(boardGet(path)).toBeNull();
-    }
+  it("gives no command for a path holding a format character", () => {
+    expect(boardGet("/a‮b")).toBeNull();
   });
 });

@@ -1,0 +1,34 @@
+[
+  {
+    "value": "books",
+    "word": "books"
+  },
+  {
+    "value": "Jane's notes",
+    "word": "'Jane'\\''s notes'"
+  },
+  {
+    "value": "C:\\books",
+    "word": "'C:'\\\\'books'"
+  },
+  {
+    "value": "a b",
+    "word": "'a b'"
+  },
+  {
+    "value": "=x",
+    "word": "'=x'"
+  },
+  {
+    "value": "%self",
+    "word": "'%self'"
+  },
+  {
+    "value": "-x",
+    "word": "-x"
+  },
+  {
+    "value": "",
+    "word": "''"
+  }
+]

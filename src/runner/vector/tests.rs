@@ -226,8 +226,8 @@ fn the_line_quotes_each_value_and_puts_the_separator_before_a_positional_that_st
     let (_, vector) = build(&tool, &request).unwrap();
 
     assert_eq!(
-        vector.line(Extra::None),
-        "shelf books show --from='my ids.txt' -- -2 5"
+        vector.line(Extra::None).as_deref(),
+        Some("shelf books show --from='my ids.txt' -- -2 5")
     );
 }
 
@@ -305,7 +305,10 @@ fn a_positional_value_is_refused_when_an_earlier_positional_has_none() {
 
     assert_eq!(reason(&failure), r#"Text("skipped")"#);
     assert_eq!(field(&failure, "earlier"), r#"Text("<FIRST>")"#);
-    assert_eq!(vector.line(Extra::None), "unruly child pair x");
+    assert_eq!(
+        vector.line(Extra::None).as_deref(),
+        Some("unruly child pair x")
+    );
 }
 
 #[test]
@@ -319,6 +322,95 @@ fn a_false_flag_and_an_empty_list_are_left_out() {
     let (_, vector) = build(&tool, &request).unwrap();
     let (_, empty) = build(&tool, &empty).unwrap();
 
-    assert_eq!(vector.line(Extra::None), "shelf books list --limit=2");
-    assert_eq!(empty.line(Extra::None), "shelf books show");
+    assert_eq!(
+        vector.line(Extra::None).as_deref(),
+        Some("shelf books list --limit=2")
+    );
+    assert_eq!(empty.line(Extra::None).as_deref(), Some("shelf books show"));
+}
+
+/// The shared table of values, each with the word that crumbkit's quoting
+/// gives it, which the page's tests read too.
+const SHELL_WORDS: &str = include_str!("../../../ui/src/lib/shell-words.json");
+
+/// One row of the shared table.
+#[derive(serde::Deserialize)]
+struct ShellWord {
+    value: String,
+    word: String,
+}
+
+fn shell_words() -> Vec<ShellWord> {
+    serde_json::from_str(SHELL_WORDS).unwrap()
+}
+
+#[test]
+fn each_value_of_the_shared_table_quotes_as_the_table_says() {
+    for row in shell_words() {
+        assert_eq!(
+            crumbkit::help::quote(&row.value),
+            row.word,
+            "{:?}",
+            row.value
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn the_line_of_a_run_gives_each_value_as_one_word_in_sh_bash_zsh_and_fish() {
+    let tool = shelf();
+    let cases: Vec<(String, Vec<String>)> = shell_words()
+        .into_iter()
+        .map(|row| {
+            let request = RunRequest::new(["books", "show"])
+                .value("--from", Value::One(row.value.clone()))
+                .value("<ID>", many(&[&row.value]));
+            let (_, vector) = build(&tool, &request).unwrap();
+            let separator = if row.value.starts_with('-') {
+                " --"
+            } else {
+                ""
+            };
+            let line = vector.line(Extra::None).unwrap();
+            assert_eq!(
+                line,
+                format!("shelf books show --from={0}{separator} {0}", row.word),
+                "the server quotes {:?} as the page does",
+                row.value
+            );
+            let mut words: Vec<String> = ["shelf", "books", "show"].map(str::to_owned).to_vec();
+            words.push(format!("--from={}", row.value));
+            if row.value.starts_with('-') {
+                words.push("--".to_owned());
+            }
+            words.push(row.value);
+            (line, words)
+        })
+        .collect();
+    let words: Vec<Vec<&str>> = cases
+        .iter()
+        .map(|(_, words)| words.iter().map(String::as_str).collect())
+        .collect();
+    let cases: Vec<(&str, &[&str])> = cases
+        .iter()
+        .zip(&words)
+        .map(|((line, _), words)| (line.as_str(), words.as_slice()))
+        .collect();
+
+    crumbkit_test::check_shell_words(&cases);
+}
+
+#[test]
+fn a_run_whose_value_holds_a_backtick_has_no_line() {
+    let tool = shelf();
+    for request in [
+        RunRequest::new(["books", "show"]).value("<ID>", many(&["a`b"])),
+        RunRequest::new(["books", "show"]).value("--from", Value::One("a`b".to_owned())),
+    ] {
+        let (_, vector) = build(&tool, &request).unwrap();
+
+        assert_eq!(vector.line(Extra::None), None, "{request:?}");
+        assert_eq!(vector.line(Extra::Yes), None, "{request:?}");
+    }
 }

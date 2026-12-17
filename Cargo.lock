@@ -226,7 +226,6 @@ dependencies = [
  "secrecy",
  "serde",
  "serde_json",
- "shlex",
  "signal-hook",
  "starmap",
  "starmap-test",

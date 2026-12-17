@@ -49,10 +49,19 @@ pub enum LoadError {
     /// A query of the tool's description failed.
     #[failure(
         code = TOOL_LOAD,
-        hint = "run {tool} {command} to see what it prints",
+        recovery = Recovery::hint(
+            crate::command_line(
+                std::iter::once(tool.as_str()).chain(words.iter().map(String::as_str))
+            )
+            .map_or_else(
+                || "run the tool with the words of the command field to see what it prints"
+                    .to_owned(),
+                |line| format!("run {line} to see what it prints"),
+            )
+        ),
         field(
             tool = tool.as_str(),
-            command = command.as_str(),
+            command = words.join(" "),
             problem = problem.name(),
             exit = exit_code(*exit),
             stderr = FieldValue::list(stderr.iter().map(String::as_str)),
@@ -61,8 +70,9 @@ pub enum LoadError {
     Load {
         /// The name or path as the person gave it.
         tool: String,
-        /// The query's argument vector, joined by spaces.
-        command: String,
+        /// The query's argument vector, which the field `command` joins by
+        /// spaces and the hint quotes word by word.
+        words: Vec<String>,
         /// What went wrong.
         problem: Problem,
         /// How the query's process ended.
@@ -73,18 +83,18 @@ pub enum LoadError {
 }
 
 impl LoadError {
-    /// Returns the load failure of the query `command` of `tool`, with the
+    /// Returns the load failure of the query `words` of `tool`, with the
     /// last lines of `stderr`.
-    pub(super) fn load(
+    pub(super) fn load<S: AsRef<str>>(
         tool: &str,
-        command: String,
+        words: &[S],
         problem: Problem,
         exit: Exit,
         stderr: &[u8],
     ) -> Self {
         Self::Load {
             tool: tool.to_owned(),
-            command,
+            words: words.iter().map(|word| word.as_ref().to_owned()).collect(),
             problem,
             exit,
             stderr: last_lines(stderr),
@@ -107,12 +117,12 @@ impl fmt::Display for LoadError {
             }
             Self::Load {
                 tool,
-                command,
+                words,
                 problem,
                 exit,
                 ..
             } => {
-                write!(f, "{tool} {command} ")?;
+                write!(f, "{tool} {} ", words.join(" "))?;
                 match (problem, exit) {
                     (Problem::Exit, Exit::Code(code)) => write!(f, "exited with {code}"),
                     (Problem::Exit, _) => f.write_str("was ended by a signal"),

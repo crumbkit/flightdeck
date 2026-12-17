@@ -9,6 +9,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Commands that the page shows or copies quote each value, so a path with a
+  space, a quote or a backslash pastes as one word.
 - flightdeck takes every crumbkit crate at 0.6.11. The text of `workflows
   show`, `projects show` and `workspaces show` shows a control or format
   character in a title or name as its escape, such as `\n`.
