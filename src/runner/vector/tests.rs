@@ -416,6 +416,7 @@ fn a_run_whose_value_holds_a_backtick_has_no_line() {
 }
 
 /// Values with a space, a quote or a backslash in them.
+#[cfg(unix)]
 const ONE_WORD_VALUES: &[&str] = &["a;echo two", r"a\';echo two;#", "a' --all '"];
 
 #[cfg(unix)]
