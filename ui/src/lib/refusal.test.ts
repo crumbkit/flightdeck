@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { refusedSpan } from "./refusal";
+import table from "./shell-words.json";
 
 const usage = (fields: Record<string, unknown>) => ({ code: "shelf::cli::usage", fields });
 
@@ -37,5 +38,13 @@ describe("refusedSpan", () => {
     ).toBeNull();
     expect(refusedSpan(line, usage({ argument: "--from" }))).toBeNull();
     expect(refusedSpan(line, null)).toBeNull();
+  });
+
+  it("marks a refused positional value that the line quotes, with its quotes", () => {
+    for (const { value, word } of table.filter((row) => row.value !== "")) {
+      const line = `shelf books show 2 ${word}`;
+
+      expect(marked(line, refusedSpan(line, usage({ argument: "<ID>", value }))), value).toBe(word);
+    }
   });
 });

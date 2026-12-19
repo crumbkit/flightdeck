@@ -89,24 +89,46 @@ fn a_failure_with_no_next_step_says_why_and_one_with_no_fields_has_none() {
 
 #[test]
 fn a_choices_failure_offers_typing_the_value_and_running_the_source_as_two_repairs() {
-    let no_listing = document(&RunFailure::NoListing {
-        path: "books list".to_owned(),
-        outcome: "failure",
-    });
-    let time = document(&RunFailure::ChoicesTime {
-        path: "books list".to_owned(),
-    });
+    let path = ["books".to_owned(), "list".to_owned()];
+    let no_listing = document(&RunFailure::no_listing("shelf", &path, "failure"));
+    let time = document(&RunFailure::choices_time("shelf", &path));
 
     assert_eq!(no_listing["recovery"]["text"], "type the value");
     assert_eq!(
         no_listing["alternatives"][0]["text"],
-        "run books list to see why it fails"
+        "run shelf books list to see why it fails"
     );
+    assert_eq!(no_listing["fields"]["path"], "books list");
     assert_eq!(time["recovery"]["text"], "type the value");
     assert_eq!(
         time["alternatives"][0]["text"],
-        "run books list to list every row"
+        "run shelf books list to list every row"
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_choices_failure_names_the_source_with_each_word_as_one_word_in_every_shell() {
+    let path = ["books".to_owned(), "list".to_owned()];
+    let no_listing = document(&RunFailure::no_listing(
+        "/opt/my tools/shelf",
+        &path,
+        "failure",
+    ));
+    let time = document(&RunFailure::choices_time("/opt/my tools/shelf", &path));
+
+    let line = |document: &Value, end: &str| {
+        let text = document["alternatives"][0]["text"].as_str().unwrap();
+        text.strip_prefix("run ")
+            .and_then(|rest| rest.strip_suffix(end))
+            .unwrap()
+            .to_owned()
+    };
+    let words = ["/opt/my tools/shelf", "books", "list"];
+    crumbkit_test::check_shell_words(&[
+        (&line(&no_listing, " to see why it fails"), &words),
+        (&line(&time, " to list every row"), &words),
+    ]);
 }
 
 #[test]

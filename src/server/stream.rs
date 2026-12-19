@@ -117,9 +117,11 @@ enum Record<'a> {
         /// The id that the cancel route takes, or `None` for a preview that
         /// runs nothing.
         run: Option<String>,
-        /// The command line, POSIX-quoted, without the flags that
-        /// flightdeck adds.
-        line: &'a str,
+        /// The command line, each word quoted with crumbkit's rule, without
+        /// the flags that flightdeck adds, or `None` when a word cannot be
+        /// one word of a printed command, such as a value that holds a
+        /// backtick.
+        line: Option<&'a str>,
         /// When the run started, as RFC 3339 text in UTC.
         started_at: String,
         /// What a preview adds.
@@ -152,8 +154,8 @@ struct PreviewStart<'a> {
     /// True when the preview runs the command with `--dry-run`.
     preview: bool,
     /// The command line as the confirmation runs it, with `--yes` before
-    /// any `--` when the command takes it.
-    confirmed_line: &'a str,
+    /// any `--` when the command takes it, or `None` as for `line`.
+    confirmed_line: Option<&'a str>,
     /// The confirmation id, which a preview that runs nothing issues at
     /// once, and a dry run issues when it ends with a result.
     confirmation: Option<String>,

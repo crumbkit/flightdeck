@@ -14,7 +14,7 @@ fn ending(form: Form) -> Ending {
     Ending {
         tool: "shelf".to_owned(),
         path: "books show".to_owned(),
-        line: "shelf books show 2 7".to_owned(),
+        line: Some("shelf books show 2 7".to_owned()),
         form: Some(form),
         exits,
         limits: Limits::default(),
@@ -179,4 +179,27 @@ fn an_indented_failure_document_is_the_tools_failure() {
         panic!("{outcome:?}");
     };
     assert_eq!(failure.code(), "shelf::books::not_found");
+}
+
+#[test]
+fn no_document_without_a_line_gives_a_null_line_and_says_the_step_in_words() {
+    use crumbkit::Recovery;
+
+    let ending = Ending {
+        line: None,
+        ..ending(Form::Document)
+    };
+
+    let outcome = outcome(&ending, Some("not json"), Exit::Code(3), None, b"");
+
+    assert_eq!(field(&outcome, "line"), Some(FieldValue::Null));
+    let Outcome::Failed(failure) = &outcome else {
+        panic!("{outcome:?}");
+    };
+    assert_eq!(
+        failure.recovery(),
+        Recovery::hint(
+            "run the command at the path field with its values in a terminal to see what it prints"
+        )
+    );
 }

@@ -1,5 +1,6 @@
 import type { Argument, Command, CommandPath } from "@/api/model";
 import type { RunRequest, Value } from "@/api/runs";
+import { quotedWord, type ShownLine, shownLine } from "./shell";
 
 /** crumbkit's own flags that the page offers, because they choose a page. */
 const pagingFlags = ["--limit", "--all"];
@@ -125,9 +126,14 @@ export function longOf(draft: Draft): boolean {
   return draft.values["--long"] === true;
 }
 
-/** Returns the command line of `draft`, with `--long` when it asks for the long columns. */
+/**
+ * Returns the command line of `draft` for the line editor, with `--long`
+ * when it asks for the long columns. Each word is quoted, so the editor
+ * reads the line back into the same values.
+ */
 export function lineOfDraft(tool: string, command: Command, draft: Draft): string {
-  return lineOf(tool, command, { path: command.path, values: fieldValues(command, draft) });
+  const request = { path: command.path, values: fieldValues(command, draft) };
+  return wordsOf(tool, command, request).map(quotedWord).join(" ");
 }
 
 /** Returns the names of the required fields whose chosen argument has no value. */
@@ -152,11 +158,6 @@ export function draftFrom(command: Command, request: RunRequest): Draft {
   return { path: command.path, values: { ...request.values }, chosen };
 }
 
-/** Quotes a word for a POSIX shell when it holds anything but plain characters. */
-function quote(word: string): string {
-  return /^[\w./:=,@%+-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`;
-}
-
 type CommandArgument = Command["arguments"][number];
 
 /** Returns the values that `request` gives `argument`, as plain words. */
@@ -169,15 +170,15 @@ function valuesOf(argument: CommandArgument, request: RunRequest): string[] {
 }
 
 /**
- * Returns the positional values of `request`, quoted, and whether the line
- * writes `--` before them: when a value starts with a dash, or an argument
- * that takes its values after `--` has some, as the server's line has them.
+ * Returns the positional values of `request`, and whether the line writes
+ * `--` before them: when a value starts with a dash, or an argument that
+ * takes its values after `--` has some, as the server's line has them.
  */
 function tailOf(command: Command, request: RunRequest): { words: string[]; separated: boolean } {
   const given = command.arguments
     .filter((each) => each.kind === "positional")
     .map((each) => ({ each, values: valuesOf(each, request) }));
-  const words = given.flatMap(({ values }) => values.map(quote));
+  const words = given.flatMap(({ values }) => values);
   const separated =
     words.some((word) => word.startsWith("-")) ||
     given.some(({ each, values }) => each.after_double_dash && values.length > 0);
@@ -187,23 +188,24 @@ function tailOf(command: Command, request: RunRequest): { words: string[]; separ
 /**
  * Returns the program that `request` starts for a command that runs one:
  * the values of the argument that takes them after `--`, quoted as the
- * line quotes them, such as "cargo run" or "sh -c 'rm -rf build'", or the command's own words when it has none.
+ * line quotes them, such as "cargo run" or "sh -c 'rm -rf build'", or the
+ * command's own words when it has none.
  */
 export function programOf(command: Command, request: RunRequest): string {
   const words = command.arguments
     .filter((each) => each.after_double_dash)
     .flatMap((each) => valuesOf(each, request));
-  return (words.length > 0 ? words.map(quote) : command.path).join(" ");
+  return shownLine(words.length > 0 ? words : command.path).text;
 }
 
 /**
- * Returns the command line of `request` as a person would type it: the
- * tool, the path, the positional values, then each option in the order the
- * command declares it. When the values go after `--`, the options come
- * first and then `--` and the values, as the server's line has them. The
- * server's own line replaces it once a run starts.
+ * Returns the words of `request`'s command line as a person would type
+ * them, unquoted: the tool, the path, the positional values, then each
+ * option in the order the command declares it. When the values go after
+ * `--`, the options come first and then `--` and the values, as the
+ * server's line has them.
  */
-export function lineOf(tool: string, command: Command, request: RunRequest): string {
+function wordsOf(tool: string, command: Command, request: RunRequest): string[] {
   const { words: positional, separated } = tailOf(command, request);
   const named = command.arguments
     .filter((each) => each.kind === "named")
@@ -214,8 +216,17 @@ export function lineOf(tool: string, command: Command, request: RunRequest): str
       }
       return value === true
         ? [each.name]
-        : valuesOf(each, request).flatMap((item) => [each.name, quote(item)]);
+        : valuesOf(each, request).flatMap((item) => [each.name, item]);
     });
   const words = separated ? [...named, "--", ...positional] : [...positional, ...named];
-  return [tool, ...command.path, ...words].join(" ");
+  return [tool, ...command.path, ...words];
+}
+
+/**
+ * Returns the command line of `request` to show, with each word quoted.
+ * When a value holds a hidden character, the line shows it escaped and
+ * offers no copy. The server's own line replaces it once a run starts.
+ */
+export function lineOf(tool: string, command: Command, request: RunRequest): ShownLine {
+  return shownLine(wordsOf(tool, command, request));
 }

@@ -208,7 +208,14 @@ fn a_refused_name_is_quoted_in_the_failure_with_each_control_character_escaped()
     let failure = |problem| {
         super::LoadError::load(
             "shelf",
-            "commands list --json --full --all --no-input".to_owned(),
+            &[
+                "commands",
+                "list",
+                "--json",
+                "--full",
+                "--all",
+                "--no-input",
+            ],
             super::Problem::NotDocument(problem),
             crate::spawn::Exit::Code(0),
             &[],
@@ -1057,4 +1064,50 @@ fn the_help_pages_stop_at_the_cap_and_count_the_commands_left_out() {
     assert_eq!(paths, ["", "books", "books list"]);
     assert!(all.len() > 3);
     assert_eq!(left_out, tool.commands().len() - 1);
+}
+
+#[cfg(unix)]
+#[test]
+fn the_load_hint_gives_a_tool_path_with_a_space_and_each_query_word_as_one_word_in_every_shell() {
+    use crumbkit::{Failure as _, Recovery};
+
+    let words = ["commands", "list", "--json"];
+    let failure = super::LoadError::load(
+        "/opt/my tools/shelf",
+        &words,
+        super::Problem::Exit,
+        crate::spawn::Exit::Code(2),
+        &[],
+    );
+
+    let Recovery::Hint(hint) = failure.recovery() else {
+        panic!("{:?}", failure.recovery());
+    };
+    let line = hint
+        .strip_prefix("run ")
+        .and_then(|rest| rest.strip_suffix(" to see what it prints"))
+        .unwrap();
+    assert_eq!(line, "'/opt/my tools/shelf' commands list --json");
+    crumbkit_test::check_shell_words(&[(
+        line,
+        &["/opt/my tools/shelf", "commands", "list", "--json"],
+    )]);
+}
+
+#[test]
+fn the_load_hint_says_the_step_in_words_when_a_word_of_the_command_holds_a_backtick() {
+    use crumbkit::{Failure as _, Recovery};
+
+    let failure = super::LoadError::load(
+        "/opt/a`b/shelf",
+        &["commands", "list", "--json"],
+        super::Problem::Exit,
+        crate::spawn::Exit::Code(2),
+        &[],
+    );
+
+    assert_eq!(
+        failure.recovery(),
+        Recovery::hint("run the tool with the words of the command field to see what it prints")
+    );
 }

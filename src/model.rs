@@ -509,7 +509,7 @@ pub fn load(program: &Program, time_limit: Duration) -> Result<Tool, LoadError> 
 /// of the query names.
 struct Answer<'a> {
     tool: &'a str,
-    command: String,
+    words: Vec<String>,
     stdout: Vec<u8>,
     stderr: Vec<u8>,
 }
@@ -524,7 +524,11 @@ impl<'a> Answer<'a> {
         query: &Query<'_>,
         time_limit: Duration,
     ) -> Result<Self, LoadError> {
-        let command = program.query_words(query).join(" ");
+        let words: Vec<String> = program
+            .query_words(query)
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
         let finished = match spawn::describe(program, query, time_limit) {
             Ok(finished) => finished,
             Err(SpawnError::Start(source))
@@ -540,20 +544,19 @@ impl<'a> Answer<'a> {
             }
             Err(SpawnError::Start(error)) => {
                 let problem = Problem::Start(error);
-                return Err(LoadError::load(tool, command, problem, Exit::Unknown, &[]));
+                return Err(LoadError::load(tool, &words, problem, Exit::Unknown, &[]));
             }
             Err(SpawnError::Run(error)) => {
                 let problem = Problem::Read(error);
-                return Err(LoadError::load(tool, command, problem, Exit::Unknown, &[]));
+                return Err(LoadError::load(tool, &words, problem, Exit::Unknown, &[]));
             }
         };
         let exit = finished.exit();
-        let fail =
-            |problem| LoadError::load(tool, command.clone(), problem, exit, finished.stderr());
+        let fail = |problem| LoadError::load(tool, &words, problem, exit, finished.stderr());
         match (exit, finished.stdout()) {
             (Exit::Code(0), Stdout::Whole(stdout)) => Ok(Self {
                 tool,
-                command,
+                words: words.clone(),
                 stdout: stdout.clone(),
                 stderr: finished.stderr().to_vec(),
             }),
@@ -565,13 +568,7 @@ impl<'a> Answer<'a> {
 
     /// Returns the failure of this query with `problem`.
     fn fail(&self, problem: Problem) -> LoadError {
-        LoadError::load(
-            self.tool,
-            self.command.clone(),
-            problem,
-            Exit::Code(0),
-            &self.stderr,
-        )
+        LoadError::load(self.tool, &self.words, problem, Exit::Code(0), &self.stderr)
     }
 
     /// Parses the output as the document `T`.

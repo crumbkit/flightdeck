@@ -2,20 +2,16 @@ import type { Argument, Command, Tool } from "@/api/model";
 import type { RunRequest, Value } from "@/api/runs";
 import { draftFrom, requestOf } from "./form";
 import { parseLine, stripPrompt } from "./line";
+import { tokenize } from "./tokens";
 
 /**
- * Splits a line into words at spaces, keeping a single- or double-quoted
- * part as one word without its quotes.
- *
- * This reads the calls of a result's next steps and a failure's recovery,
- * which use plain words and simple quotes. It handles no backslash escapes
- * and no quote that is left open; the command line reads a typed or pasted
- * line with the full POSIX tokenizer in `tokens.ts`.
+ * Splits a printed call, such as a next step's or a recovery's, into its
+ * words as a POSIX shell reads them, with `tokenize`, the reader the line
+ * editor uses. A word that crumbkit quotes, such as `'C:'\\'books'`, reads
+ * back as one value.
  */
 export function words(line: string): string[] {
-  return [...line.matchAll(/'([^']*)'|"([^"]*)"|(\S+)/g)].map(
-    (match) => match[1] ?? match[2] ?? match[3] ?? "",
-  );
+  return tokenize(line).tokens.map((token) => token.value);
 }
 
 /** Returns the runnable command whose path the words start with, longest first. */

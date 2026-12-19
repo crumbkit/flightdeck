@@ -52,7 +52,7 @@ impl Outcome {
 pub(super) struct Ending {
     tool: String,
     path: String,
-    line: String,
+    line: Option<String>,
     form: Option<Form>,
     exits: Vec<ExitMeaning>,
     limits: Limits,
@@ -60,8 +60,14 @@ pub(super) struct Ending {
 
 impl Ending {
     /// Returns the ending of a run of `command` of `tool` as `line` within
-    /// `limits`.
-    pub(super) fn new(tool: &Tool, command: &Command, line: String, limits: Limits) -> Self {
+    /// `limits`. `line` is `None` when a word cannot be one word of a
+    /// printed command.
+    pub(super) fn new(
+        tool: &Tool,
+        command: &Command,
+        line: Option<String>,
+        limits: Limits,
+    ) -> Self {
         Self {
             tool: tool.name().to_owned(),
             path: command.path().to_string(),

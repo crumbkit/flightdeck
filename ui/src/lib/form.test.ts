@@ -8,9 +8,12 @@ import {
   lineOfDraft,
   longOf,
   missing,
+  programOf,
   requestOf,
   setValue,
 } from "./form";
+import table from "./shell-words.json";
+import { shellDifferences } from "./shellCheck";
 
 const show = command(shelf, "books show");
 const list = command(shelf, "books list");
@@ -107,12 +110,12 @@ describe("lineOf", () => {
       values: { "--limit": "2", "--all": true as const },
     };
 
-    expect(lineOf("shelf", list, request)).toBe("shelf books list --limit 2 --all");
+    expect(lineOf("shelf", list, request).text).toBe("shelf books list --limit 2 --all");
     expect(
       lineOf("shelf", show, {
         path: ["books", "show"],
         values: { "<ID>": ["2", "it's"] },
-      }),
+      }).text,
     ).toBe("shelf books show 2 'it'\\''s'");
   });
 
@@ -133,12 +136,65 @@ describe("lineOf", () => {
           values: { "<ID>": ["cargo", "run"], "--long": true as const },
         },
       ),
-    ).toBe("starmap run --long -- cargo run");
+    ).toEqual({ text: "starmap run --long -- cargo run", copyable: true });
   });
 
   it("writes -- before a positional value that starts with a dash, as the server's line does", () => {
-    expect(lineOf("shelf", show, { path: ["books", "show"], values: { "<ID>": ["-1"] } })).toBe(
-      "shelf books show -- -1",
+    expect(
+      lineOf("shelf", show, { path: ["books", "show"], values: { "<ID>": ["-1"] } }).text,
+    ).toBe("shelf books show -- -1");
+    expect(
+      lineOf("shelf", show, { path: ["books", "show"], values: { "<ID>": ["-a b"] } }).text,
+    ).toBe("shelf books show -- '-a b'");
+  });
+
+  it("gives each value of the shared table as one word in sh, bash, zsh and fish", () => {
+    const cases = table.flatMap(({ value }): [string, string[]][] => {
+      const separated = value.startsWith("-") ? ["--"] : [];
+      return [
+        [
+          lineOf("shelf", show, { path: ["books", "show"], values: { "<ID>": [value] } }).text,
+          ["shelf", "books", "show", ...separated, value],
+        ],
+        [
+          lineOf("shelf", show, { path: ["books", "show"], values: { "--from": value } }).text,
+          ["shelf", "books", "show", "--from", value],
+        ],
+      ];
+    });
+
+    expect(shellDifferences(cases)).toEqual([]);
+  });
+
+  it("shows a value with a hidden character as its escape and offers no copy", () => {
+    expect(
+      lineOf("shelf", show, { path: ["books", "show"], values: { "<ID>": ["Emma\u200b"] } }),
+    ).toEqual({ text: "shelf books show Emma\\u{200b}", copyable: false });
+  });
+});
+
+describe("a value with a backtick", () => {
+  it("shows the line's words as they are and offers no copy", () => {
+    expect(lineOf("shelf", show, { path: ["books", "show"], values: { "<ID>": ["a`b"] } })).toEqual(
+      { text: "shelf books show a`b", copyable: false },
     );
+  });
+});
+
+describe("programOf", () => {
+  it("names the program with each of its words as one word in sh, bash, zsh and fish", () => {
+    const program = {
+      ...show,
+      path: ["run"],
+      arguments: show.arguments.map((each) =>
+        each.name === "<ID>" ? { ...each, after_double_dash: true } : each,
+      ),
+    };
+    const cases = table.map(({ value }): [string, string[]] => [
+      programOf(program, { path: ["run"], values: { "<ID>": ["sh", "-c", value] } }),
+      ["sh", "-c", value],
+    ]);
+
+    expect(shellDifferences(cases)).toEqual([]);
   });
 });

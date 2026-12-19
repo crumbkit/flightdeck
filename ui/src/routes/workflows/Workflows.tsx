@@ -72,7 +72,10 @@ function dayOf(made: string): string {
   return `${date.getUTCDate()} ${date.toLocaleString("en-GB", { month: "long", timeZone: "UTC" })}`;
 }
 
-/** What the page says in place of copying a path that holds a control character. */
+/**
+ * What the page says in place of copying a path that holds a control
+ * character, a format character or a line or paragraph separator.
+ */
 const uncopyableText =
   "This record's path holds a control character, so flightdeck does not copy it.";
 

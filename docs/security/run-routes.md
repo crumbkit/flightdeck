@@ -26,8 +26,10 @@ A stream is a 200 reply of `application/x-ndjson`, one JSON object on each
 line, tagged by `event`:
 
 - `started`, with `run` (the id that the cancel route takes), `line` (the
-  command line, POSIX-quoted, without the flags that flightdeck adds) and
-  `started_at` (RFC 3339 in UTC). A preview adds `preview`, true when it
+  command line, without the flags that flightdeck adds, with each word
+  quoted as crumbkit quotes it, so sh, bash, zsh and fish each read it as
+  one word, or null when a word holds a backtick or a hidden character)
+  and `started_at` (RFC 3339 in UTC). A preview adds `preview`, true when it
   runs the command with `--dry-run`, and `confirmation`.
 - `line`, with `text`, for each line that the tool prints on standard
   output.

@@ -1,4 +1,5 @@
-import type { Action, Question, Status, Task } from "@/api/projects";
+import type { Action, Question, Status, Step, Task } from "@/api/projects";
+import { shownLine } from "@/lib/shell";
 
 // The words of the project pages: counts, times, where a record lives, the
 // command each button runs, and the headlines of the section pages. Every
@@ -138,9 +139,20 @@ export function commandOf(action: Action): string[] {
   }
 }
 
-/** Returns the command of `action` as one line. */
+/** Returns the command of `action` as one line, each word quoted as crumbkit quotes it. */
 export function lineOf(action: Action): string {
-  return commandOf(action).join(" ");
+  return shownLine(commandOf(action)).text;
+}
+
+/** Returns what a step's result says: the command that ran, or Board's code and words. */
+export function stepWords(step: Step): string {
+  const line = shownLine(step.argv).text;
+  if (step.ok) {
+    return `Ran ${line}.`;
+  }
+  const code = step.code === null ? "" : ` with ${step.code}`;
+  const message = step.message === null ? "" : `: ${step.message}`;
+  return `${line} failed${code}${message}. Nothing more ran.`;
 }
 
 /** Returns whether a task is open: readable and not done. */

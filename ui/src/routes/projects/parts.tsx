@@ -2,14 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { cn } from "cn";
 import { type ReactNode, useState } from "react";
 import { describeFailure } from "@/api/failure";
-import {
-  type Action,
-  type ActionReply,
-  confirmationOf,
-  runAction,
-  type Step,
-} from "@/api/projects";
-import { type Gap, gapOf, lineOf } from "./words";
+import { type Action, type ActionReply, confirmationOf, runAction } from "@/api/projects";
+import { type Gap, gapOf, lineOf, stepWords } from "./words";
 
 /** A chip: a status or a count, in one of the mockup's tones. */
 export function Chip({
@@ -72,16 +66,6 @@ export function Seg<T extends string>({
       ))}
     </fieldset>
   );
-}
-
-/** Returns what a step's result says: the command that ran, or Board's code and words. */
-function stepWords(step: Step): string {
-  if (step.ok) {
-    return `Ran ${step.argv.join(" ")}.`;
-  }
-  const code = step.code === null ? "" : ` with ${step.code}`;
-  const message = step.message === null ? "" : `: ${step.message}`;
-  return `${step.argv.join(" ")} failed${code}${message}. Nothing more ran.`;
 }
 
 /** The result of a button: the line of the command that ran. */

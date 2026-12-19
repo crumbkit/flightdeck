@@ -18,7 +18,7 @@ use std::ffi::OsStr;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use crumbkit::{Call, Code, Document, Failure, FieldValue, Listing, Prose, Recovery, Row};
+use crumbkit::{Call, Code, Document, Failure, FieldValue, Listing, Prose, Recovery, Row, escaped};
 use crumbkit_process::Cancel;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -595,19 +595,21 @@ impl WorkflowShow {
 }
 
 impl fmt::Display for WorkflowShow {
+    /// Writes the graph as prose. Each text that the board holds goes
+    /// through `escaped`, because prose keeps its line feeds.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let title = self
             .graph
             .as_ref()
             .map_or(self.slug.as_str(), |graph| graph.graph.title.as_str());
-        writeln!(f, "{title} ({})", self.path)?;
+        writeln!(f, "{} ({})", escaped(title), escaped(&self.path))?;
         if let Some(graph) = &self.graph {
             let graph = &graph.graph;
             writeln!(
                 f,
                 "reads {} at {}",
-                graph.subject.reference,
-                short_commit(&graph.subject.commit)
+                escaped(&graph.subject.reference),
+                escaped(short_commit(&graph.subject.commit))
             )?;
             writeln!(
                 f,
@@ -619,14 +621,16 @@ impl fmt::Display for WorkflowShow {
             )?;
         }
         match &self.code {
-            Some(code) => writeln!(f, "status: {} ({code})", self.status)?,
+            Some(code) => writeln!(f, "status: {} ({})", self.status, escaped(code))?,
             None => writeln!(f, "status: {}", self.status)?,
         }
         for problem in &self.problems {
             writeln!(
                 f,
                 "{} at {}: {}",
-                problem.code, problem.pointer, problem.message
+                escaped(&problem.code),
+                escaped(&problem.pointer),
+                escaped(&problem.message)
             )?;
         }
         for binding in &self.bindings {
@@ -635,7 +639,12 @@ impl fmt::Display for WorkflowShow {
                 .iter()
                 .filter(|placed| !placed.current)
                 .count();
-            write!(f, "{}: {} placed", binding.target, binding.records.len())?;
+            write!(
+                f,
+                "{}: {} placed",
+                escaped(&binding.target),
+                binding.records.len()
+            )?;
             if older > 0 {
                 write!(f, ", {older} on another version")?;
             }

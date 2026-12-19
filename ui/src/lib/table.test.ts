@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { command, shelf } from "../../tests/fixtures/shelf";
+import table from "./shell-words.json";
+import { shellDifferences } from "./shellCheck";
 import { columnsOf, copiedLine, footerOf, pageSizesOf, withPageSize } from "./table";
 
 const list = command(shelf, "books list");
@@ -66,13 +68,43 @@ describe("footerOf", () => {
 
 describe("copiedLine", () => {
   it("adds the picked columns as --fields, or --long for long columns", () => {
-    expect(copiedLine("shelf books list", { long: false, fields: ["id", "title"] })).toBe(
-      "shelf books list --fields id,title",
-    );
-    expect(copiedLine("shelf books list", { long: true, fields: null })).toBe(
-      "shelf books list --long",
-    );
-    expect(copiedLine("shelf books list", { long: false, fields: null })).toBe("shelf books list");
+    expect(copiedLine("shelf books list", { long: false, fields: ["id", "title"] })).toEqual({
+      text: "shelf books list --fields id,title",
+      copyable: true,
+    });
+    expect(copiedLine("shelf books list", { long: true, fields: null })).toEqual({
+      text: "shelf books list --long",
+      copyable: true,
+    });
+    expect(copiedLine("shelf books list", { long: false, fields: null })).toEqual({
+      text: "shelf books list",
+      copyable: true,
+    });
+  });
+
+  it("gives picked columns from the shared table as one word in sh, bash, zsh and fish", () => {
+    const cases = table.map(({ value }): [string, string[]] => [
+      copiedLine("shelf books list", { long: false, fields: ["id", value] }).text,
+      ["shelf", "books", "list", "--fields", `id,${value}`],
+    ]);
+
+    expect(shellDifferences(cases)).toEqual([]);
+  });
+
+  it("shows a picked column with a hidden character as its escape and offers no copy", () => {
+    expect(copiedLine("shelf books list", { long: false, fields: ["id", "Emma\u200b"] })).toEqual({
+      text: "shelf books list --fields id,Emma\\u{200b}",
+      copyable: false,
+    });
+  });
+});
+
+describe("copiedLine with a backtick", () => {
+  it("offers no copy when a picked column holds a backtick", () => {
+    expect(copiedLine("shelf books list", { long: false, fields: ["id", "a`b"] })).toEqual({
+      text: "shelf books list --fields id,a`b",
+      copyable: false,
+    });
   });
 });
 

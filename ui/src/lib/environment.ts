@@ -1,4 +1,5 @@
 import type { Rule, Variable } from "@/api/model";
+import { shownLine } from "@/lib/shell";
 import { counted } from "@/lib/words";
 
 /** What stops the tool about a variable: it is required and unset, or its value is invalid. */
@@ -142,4 +143,9 @@ export function sourceWords(variable: Variable, joiner = " · "): string {
     return variable.source;
   }
   return source.bind === null ? source.kind : source.kind + joiner + source.bind;
+}
+
+/** Returns the command that lists the tool `name`'s variables, each word quoted. */
+export function environmentLine(name: string): string {
+  return shownLine([name, "self", "environment", "list", "--full"]).text;
 }

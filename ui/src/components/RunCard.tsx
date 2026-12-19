@@ -173,7 +173,7 @@ export function RunCard(props: Props) {
       ? state.startedAt
       : null;
   const started = timeOf(startedAt);
-  const line = copiedLine(run.line, view);
+  const { text: line, copyable } = copiedLine(run.line, view);
 
   return (
     <section
@@ -224,7 +224,7 @@ export function RunCard(props: Props) {
           >
             {againWords(run, command)}
           </button>
-          <CopyButton text={line} label="Copy line" />
+          {run.copyable && copyable && <CopyButton text={line} label="Copy line" />}
           <label className="inline-flex items-center gap-1">
             <input
               type="checkbox"

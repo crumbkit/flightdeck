@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Variable } from "@/api/model";
 import { environmentShelf } from "../../tests/fixtures/shelf";
 import {
+  environmentLine,
   environmentSummary,
   isWithheld,
   reasonOf,
@@ -11,6 +12,8 @@ import {
   wrongOf,
   wrongWords,
 } from "./environment";
+import table from "./shell-words.json";
+import { shellDifferences } from "./shellCheck";
 import { partsOf } from "./variableParts";
 
 const variables = environmentShelf.environment ?? [];
@@ -237,5 +240,17 @@ describe("partsOf", () => {
     expect(partsOf("the catalogue has no book 99", ["SHELF_PORT"])).toEqual([
       { text: "the catalogue has no book 99", variable: false },
     ]);
+  });
+});
+
+describe("environmentLine", () => {
+  it("gives the tool's name and each word as one word in sh, bash, zsh and fish", () => {
+    const cases = table.map(({ value }): [string, string[]] => [
+      environmentLine(`/opt/${value}/shelf`),
+      [`/opt/${value}/shelf`, "self", "environment", "list", "--full"],
+    ]);
+
+    expect(shellDifferences(cases)).toEqual([]);
+    expect(environmentLine("shelf")).toBe("shelf self environment list --full");
   });
 });

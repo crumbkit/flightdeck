@@ -446,14 +446,15 @@ impl Runner {
             cmp::min(self.settings.limits.total(), CHOICES_OUTPUT),
         );
         let mut run = self.start(command, &vector, Extra::None, limits, || Ok(()))?;
-        let path = command.path().to_string();
+        let path = command.path().words();
+        let tool = self.tool.name();
         let deadline = self.clock.now().instant() + self.settings.choices_time;
         let mut document = String::new();
         loop {
             let remaining = deadline.saturating_duration_since(self.clock.now().instant());
             if remaining.is_zero() {
                 // Dropping the run stops the source.
-                return Err(RunFailure::ChoicesTime { path });
+                return Err(RunFailure::choices_time(tool, path));
             }
             let outcome = match run.next_timeout(remaining) {
                 Some(Waited::Event(RunEvent::Line(line))) => {
@@ -468,14 +469,8 @@ impl Runner {
             };
             return match outcome {
                 Outcome::Result | Outcome::ResultWithFailures => choices::read(command, &document)
-                    .ok_or(RunFailure::NoListing {
-                        path,
-                        outcome: "not_listing",
-                    }),
-                other => Err(RunFailure::NoListing {
-                    path,
-                    outcome: other.kind(),
-                }),
+                    .ok_or_else(|| RunFailure::no_listing(tool, path, "not_listing")),
+                other => Err(RunFailure::no_listing(tool, path, other.kind())),
             };
         }
     }
@@ -613,7 +608,7 @@ pub enum Waited {
 #[derive(Debug)]
 pub struct Run {
     id: RunId,
-    line: String,
+    line: Option<String>,
     events: Option<Events>,
     last: Tail,
     exit: Option<Exit>,
@@ -627,11 +622,13 @@ impl Run {
         self.id
     }
 
-    /// Returns the command line that the run runs, POSIX-quoted, without
-    /// the flags that flightdeck adds, such as `shelf books remove 2`.
+    /// Returns the command line that the run runs, each word quoted with
+    /// crumbkit's rule, without the flags that flightdeck adds, such as
+    /// `shelf books remove 2`, or `None` when a word cannot be one word of
+    /// a printed command, such as a value that holds a backtick.
     #[must_use]
-    pub fn line(&self) -> &str {
-        &self.line
+    pub fn line(&self) -> Option<&str> {
+        self.line.as_deref()
     }
 
     /// Returns how the child ended once the run has yielded its outcome, or
@@ -701,8 +698,8 @@ impl Iterator for Run {
 /// [`Outcome::Cancelled`]. Dropping the preview cancels its dry run.
 #[derive(Debug)]
 pub struct Preview {
-    line: String,
-    confirmed_line: String,
+    line: Option<String>,
+    confirmed_line: Option<String>,
     confirmation: Option<ConfirmationId>,
     dry_run: Option<DryRun>,
 }
@@ -726,17 +723,19 @@ impl Preview {
     }
 
     /// Returns the command line that the confirmation runs, without
-    /// `--yes`.
+    /// `--yes`, or `None` when a word cannot be one word of a printed
+    /// command.
     #[must_use]
-    pub fn line(&self) -> &str {
-        &self.line
+    pub fn line(&self) -> Option<&str> {
+        self.line.as_deref()
     }
 
     /// Returns the command line as the confirmation runs it: with `--yes`
-    /// before any `--` when the command takes it.
+    /// before any `--` when the command takes it, or `None` when a word
+    /// cannot be one word of a printed command.
     #[must_use]
-    pub fn confirmed_line(&self) -> &str {
-        &self.confirmed_line
+    pub fn confirmed_line(&self) -> Option<&str> {
+        self.confirmed_line.as_deref()
     }
 
     /// Returns the id of the dry run, which [`Runner::cancel`] takes, or

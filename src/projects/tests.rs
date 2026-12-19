@@ -411,3 +411,16 @@ fn an_action_with_a_path_that_could_read_as_a_flag_is_refused_before_board_runs(
     }
     assert!(!log.exists());
 }
+
+#[test]
+fn a_title_with_a_line_feed_prints_as_its_escape_in_the_text_of_a_project() {
+    let mut board = shown("board");
+    board.project.title = "Reading list\nfor spring".to_owned();
+
+    let text = board.to_string();
+
+    assert!(
+        text.starts_with(r"Reading list\nfor spring (/projects/board.md)"),
+        "{text}"
+    );
+}

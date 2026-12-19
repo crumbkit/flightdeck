@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import type { Variable } from "@/api/model";
 import {
+  environmentLine,
   environmentSummary,
   isWithheld,
   reasonOf,
@@ -362,8 +363,8 @@ export default function Environment({ name, variables, open }: Props) {
         )}
         <p className="text-muted-foreground m-0 mt-2.5 text-xs">
           {variablesCount(variables)} from{" "}
-          <code className="font-mono">{name} self environment list --full</code>. Start flightdeck
-          again to read the values again.
+          <code className="font-mono">{environmentLine(name)}</code>. Start flightdeck again to read
+          the values again.
         </p>
       </div>
     </div>

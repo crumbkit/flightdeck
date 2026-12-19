@@ -1,6 +1,7 @@
 import type { FailureDocument } from "@/api/client";
 import type { Outcome, RunEvent, RunRequest } from "@/api/runs";
 import type { Draft } from "./form";
+import type { ShownLine } from "./shell";
 
 /** Where one run is. */
 export type RunState =
@@ -45,25 +46,27 @@ export type Ask = {
 /**
  * One card of the transcript. `number` counts from 1 in the order the
  * person started the runs. `line` is the page's own line until the server sends the line it
- * ran. `long` is true when the person asked for the long columns, which
+ * ran. `copyable` is false while the page's line shows a word that cannot be
+ * one word, such as a hidden character as its escape or a backtick, and the card then offers no Copy line. `long` is true when the person asked for the long columns, which
  * the card's table then shows first. Only a preview card has `ask`.
  */
 export type Run = {
   number: number;
   request: RunRequest;
   line: string;
+  copyable: boolean;
   long: boolean;
   state: RunState;
   ask?: Ask;
 };
 
 export type Action =
-  | { type: "add"; number: number; request: RunRequest; line: string; long: boolean }
+  | { type: "add"; number: number; request: RunRequest; line: ShownLine; long: boolean }
   | {
       type: "preview";
       number: number;
       request: RunRequest;
-      line: string;
+      line: ShownLine;
       long: boolean;
       basis: Draft | null;
       asks: boolean;
@@ -82,12 +85,18 @@ export function transcript(runs: Run[], action: Action): Run[] {
   switch (action.type) {
     case "add": {
       const { number, request, line, long } = action;
-      return [...runs, { number, request, line, long, state: { kind: "starting" } }];
+      const { text, copyable } = line;
+      return [
+        ...runs,
+        { number, request, line: text, copyable, long, state: { kind: "starting" } },
+      ];
     }
     case "preview": {
       const { number, request, line, long, basis, asks } = action;
       const ask: Ask = { basis, confirmation: null, confirmedLine: null, answer: "open", asks };
-      return [...runs, { number, request, line, long, state: { kind: "starting" }, ask }];
+      const { text, copyable } = line;
+      const state: RunState = { kind: "starting" };
+      return [...runs, { number, request, line: text, copyable, long, state, ask }];
     }
     case "answer":
       return change(action.number, (run) => answered(run, action.answer));
@@ -170,6 +179,15 @@ function applyEvent(run: Run, event: RunEvent): Run {
   return applyRunEvent(withConfirmation(run, event), event);
 }
 
+/**
+ * Returns the card's line once the server's `started` line arrives: the
+ * server's line to copy, or the page's own line without a copy when the
+ * server sends none, because a word cannot be one word of a printed command.
+ */
+function serverLine(run: Run, line: string | null): Pick<Run, "line" | "copyable"> {
+  return line === null ? { line: run.line, copyable: false } : { line, copyable: true };
+}
+
 function applyRunEvent(run: Run, event: RunEvent): Run {
   const { state } = run;
   const lines = state.kind === "running" ? state.lines : [];
@@ -180,11 +198,11 @@ function applyRunEvent(run: Run, event: RunEvent): Run {
       return run;
     case "started":
       if (event.preview === false) {
-        return { ...run, line: event.line, state: { kind: "issued" } };
+        return { ...run, ...serverLine(run, event.line), state: { kind: "issued" } };
       }
       return {
         ...run,
-        line: event.line,
+        ...serverLine(run, event.line),
         state: { kind: "running", id: event.run, startedAt: event.started_at, lines: [] },
       };
     case "line":

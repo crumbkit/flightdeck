@@ -35,7 +35,8 @@ export function Confirmation({ run, command, stale, onConfirm, onDecline }: Prop
   if (ask.confirmation === null) {
     return null;
   }
-  // The server writes the line that the confirmation runs, with --yes before any --.
+  // The server writes the line that the confirmation runs, with --yes before any --, or
+  // null when a word cannot be one word, and the page's own line stands in.
   const line = ask.confirmedLine ?? run.line;
   if (startsProgram(command)) {
     // flightdeck runs no preview of such a command, so there is no count.

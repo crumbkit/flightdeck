@@ -1,5 +1,6 @@
 import type { Column, Command } from "@/api/model";
 import type { RunRequest, Value } from "@/api/runs";
+import { escapedText, type ShownLine, shellWord } from "./shell";
 
 /** How a card shows a table: with the long columns, or with picked fields. */
 export type View = { long: boolean; fields: string[] | null };
@@ -56,12 +57,23 @@ export function footerOf(
     : `Showing ${shown} of ${listing.total} ${noun}`;
 }
 
-/** Returns a run's line with the flags that choose the card's columns. */
-export function copiedLine(line: string, view: View): string {
+/**
+ * Returns a run's line with the flags that choose the card's columns. The
+ * picked columns join into one `--fields` word through `shellWord`, since a
+ * command without declared columns offers the keys of its rows. When the
+ * picked columns cannot be one word, such as a column with a hidden
+ * character or a backtick, they show escaped, and the line is then not
+ * offered to copy, as `shownLine` decides for the other words.
+ */
+export function copiedLine(line: string, view: View): ShownLine {
   if (view.fields !== null) {
-    return `${line} --fields ${view.fields.join(",")}`;
+    const fields = view.fields.join(",");
+    const word = shellWord(fields);
+    return word === null
+      ? { text: `${line} --fields ${escapedText(fields)}`, copyable: false }
+      : { text: `${line} --fields ${word}`, copyable: true };
   }
-  return view.long ? `${line} --long` : line;
+  return { text: view.long ? `${line} --long` : line, copyable: true };
 }
 
 /** A page size of a listing: its default, a number of rows, or every row. */

@@ -52,6 +52,27 @@ pub const CODES: &[&[crumbkit::Code<'static>]] = &[
     workspaces::WorkspacesError::CODES,
 ];
 
+/// Returns `text` as one word with crumbkit's rule, so sh, bash, zsh and
+/// fish each read it back as `text`, or `None` when `text` cannot be one
+/// word of a printed command: when it holds a character that
+/// `crumbkit::escaped` escapes, which a terminal does not show as itself,
+/// or a backtick. Every command that flightdeck prints quotes its words
+/// through this rule, and the page's `shellWord` follows it.
+pub(crate) fn word(text: &str) -> Option<String> {
+    let shown = crumbkit::escaped(text);
+    (shown == text && !text.contains('`')).then(|| crumbkit::help::quote(text))
+}
+
+/// Returns `words` as one command line, each word through [`word`], or
+/// `None` when a word cannot be one word.
+pub(crate) fn command_line<'a>(words: impl IntoIterator<Item = &'a str>) -> Option<String> {
+    words
+        .into_iter()
+        .map(word)
+        .collect::<Option<Vec<_>>>()
+        .map(|words| words.join(" "))
+}
+
 /// Runs flightdeck on `args`, whose first item is the program's name, with
 /// `vars` as its process environment, and returns the process's exit code.
 /// `main` reads the environment once (BASE-6), and flightdeck reads the

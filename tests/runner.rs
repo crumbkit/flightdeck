@@ -385,7 +385,7 @@ fn books_list_runs_at_once_and_its_one_line_is_shelfs_listing_document() {
     let shelf = session("shelf", Mode::Full);
 
     let run = shelf.runner.run(&request(&["books", "list"])).unwrap();
-    assert_eq!(run.line(), "shelf books list");
+    assert_eq!(run.line(), Some("shelf books list"));
     let (lines, outcome) = finish(run);
 
     assert!(matches!(outcome, Outcome::Result), "{outcome:?}");
@@ -468,7 +468,7 @@ fn a_preview_runs_a_dry_run_that_changes_nothing() {
     let shelf = session("shelf", Mode::Full);
 
     let mut preview = shelf.runner.preview(&remove("2")).unwrap();
-    assert_eq!(preview.line(), "shelf books remove 2");
+    assert_eq!(preview.line(), Some("shelf books remove 2"));
     assert!(preview.confirmation().is_none());
     let (lines, outcome) = finish(&mut preview);
 

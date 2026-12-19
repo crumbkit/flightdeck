@@ -7,7 +7,7 @@
 # checks.
 
 schema = "crumbkit/adoption/v1"
-standards = { version = "0.6.10", commit = "8b4a1cf08305bd0d831356bd6d32a12a1e601ab1" }
+standards = { version = "0.6.11", commit = "1624a841996c80cc9567a33f3fc30dd612c902dc" }
 
 # Cargo.toml names crumbkit, crumbkit-process and crumbkit-skills as
 # dependencies, and crumbkit-test as a dev-dependency, which the crumbkit
