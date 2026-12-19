@@ -122,3 +122,21 @@ describe("page sizes", () => {
     expect(withPageSize(request, "default").values).toEqual({});
   });
 });
+
+describe("picked columns in the Copy line", () => {
+  it("gives each key as one word of --fields", () => {
+    const cases = ["x;echo two;#", "a;echo two"].map((key): [string, string[]] => [
+      copiedLine("shelf books list", { long: false, fields: ["title", key] }).text,
+      ["shelf", "books", "list", "--fields", `title,${key}`],
+    ]);
+
+    expect(shellDifferences(cases)).toEqual([]);
+  });
+
+  it("shows a key's line feed as its escape and offers no copy", () => {
+    expect(copiedLine("shelf books list", { long: false, fields: ["x\necho two"] })).toEqual({
+      text: "shelf books list --fields x\\necho two",
+      copyable: false,
+    });
+  });
+});

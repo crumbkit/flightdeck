@@ -193,3 +193,15 @@ describe("the lines of a button's command", () => {
     expect(shellDifferences([[ran, argv]])).toEqual([]);
   });
 });
+
+describe("a button's line with a task path", () => {
+  it("gives the path as one word", () => {
+    const task = "/tasks/a;echo two";
+
+    expect(
+      shellDifferences([
+        [lineOf({ action: "claim", task }), ["board", "tasks", "claim", "--path", task]],
+      ]),
+    ).toEqual([]);
+  });
+});

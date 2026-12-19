@@ -93,3 +93,24 @@ describe("boardGet", () => {
     expect(boardGet("/a‮b")).toBeNull();
   });
 });
+
+describe("values with a space, a quote or a backslash", () => {
+  const values = ["a;echo two", "a\\';echo two;#", "a' --all '"];
+
+  it("gives each the word that crumbkit gives it", () => {
+    expect(values.map(shellWord)).toEqual([
+      "'a;echo two'",
+      "'a'\\\\\\'';echo two;#'",
+      "'a'\\'' --all '\\'",
+    ]);
+  });
+
+  it("copies the Workflows command with each value reading back as one word", () => {
+    const cases = values.map((value): [string, string[]] => [
+      boardGet(`/tasks/${value}`) ?? "",
+      ["board", "get", `/tasks/${value}`],
+    ]);
+
+    expect(shellDifferences(cases)).toEqual([]);
+  });
+});
