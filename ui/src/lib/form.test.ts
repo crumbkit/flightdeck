@@ -198,3 +198,29 @@ describe("programOf", () => {
     expect(shellDifferences(cases)).toEqual([]);
   });
 });
+
+describe("a run's line with a value that holds a quote and a backslash", () => {
+  it("gives the value as one word, as a positional and after --", () => {
+    const value = "a\\';echo two;#";
+    const program = {
+      ...show,
+      path: ["run"],
+      arguments: show.arguments.map((each) =>
+        each.name === "<ID>" ? { ...each, after_double_dash: true } : each,
+      ),
+    };
+
+    expect(
+      shellDifferences([
+        [
+          lineOf("shelf", show, { path: ["books", "show"], values: { "<ID>": [value] } }).text,
+          ["shelf", "books", "show", value],
+        ],
+        [
+          programOf(program, { path: ["run"], values: { "<ID>": ["sh", "-c", value] } }),
+          ["sh", "-c", value],
+        ],
+      ]),
+    ).toEqual([]);
+  });
+});

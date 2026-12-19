@@ -35,3 +35,12 @@ describe("callLabel", () => {
     expect(callLabel(shelf, "shelf books list")).toBe("books list");
   });
 });
+
+describe("a printed call whose value holds quotes", () => {
+  it("fills the form with the whole value as one word", () => {
+    expect(requestOfCall(shelf, "shelf books show 'a'\\'' --all '\\'", null)).toEqual({
+      path: ["books", "show"],
+      values: { "<ID>": ["a' --all '"] },
+    });
+  });
+});

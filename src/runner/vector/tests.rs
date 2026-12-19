@@ -414,3 +414,23 @@ fn a_run_whose_value_holds_a_backtick_has_no_line() {
         assert_eq!(vector.line(Extra::Yes), None, "{request:?}");
     }
 }
+
+/// Values with a space, a quote or a backslash in them.
+const ONE_WORD_VALUES: &[&str] = &["a;echo two", r"a\';echo two;#", "a' --all '"];
+
+#[cfg(unix)]
+#[test]
+fn the_line_of_a_run_quotes_each_value_so_it_reads_back_as_one_word() {
+    let tool = shelf();
+    for value in ONE_WORD_VALUES {
+        let request = RunRequest::new(["books", "show"]).value("<ID>", many(&[value]));
+        let (_, vector) = build(&tool, &request).unwrap();
+        let line = vector.line(Extra::None).unwrap();
+
+        assert_eq!(
+            line,
+            format!("shelf books show {}", crumbkit::help::quote(value))
+        );
+        crumbkit_test::check_shell_words(&[(&line, &["shelf", "books", "show", value])]);
+    }
+}
