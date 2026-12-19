@@ -7,6 +7,19 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- `model::Recovery` gains `Terminal`, `Program` and `After`, and the new
+  `model::Then` is the step that follows an `After` step's repair.
+
+### Fixed
+
+- The failure card shows a tool's `after`, `program` and `terminal` steps.
+  An `after` step shows its repair and then its next step, as a chip when
+  that step is a command of the tool. A `program` or `terminal` step shows
+  the command to run. A recovery or alternative of a kind flightdeck does
+  not know is left out by itself, so the other alternatives still show.
+
 ## [0.8.0] - 2026-12-19
 
 ### Changed

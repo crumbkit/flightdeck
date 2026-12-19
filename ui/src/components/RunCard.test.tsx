@@ -221,6 +221,73 @@ describe("RunCard", () => {
     );
   });
 
+  it("draws an after step as its repair and then its run step as the primary chip, which fills the composer", async () => {
+    const user = userEvent.setup();
+    const failure = {
+      ...notFound("7", 0),
+      recovery: {
+        kind: "after",
+        repair: "sync the clone",
+        then: { kind: "run", call: "shelf books list" },
+      },
+    };
+    const composed = renderCard(ended([{ schema: "s", data: [], failures: [failure] }], 1));
+
+    expect(screen.getByText("Sync the clone, then")).toHaveClass("text-muted-foreground");
+    await user.click(screen.getByRole("button", { name: "books list" }));
+
+    expect(screen.getByRole("button", { name: "books list" })).toHaveClass("bg-primary");
+    expect(composed).toEqual([{ path: ["books", "list"], values: {} }]);
+  });
+
+  it("draws an after step whose next step is a retry as one sentence", () => {
+    const failure = {
+      ...notFound("7", 0),
+      recovery: { kind: "after", repair: "wait for the other write to finish", then: { kind: "retry" } },
+    };
+    renderCard(ended([{ schema: "s", data: [], failures: [failure] }], 1));
+
+    expect(
+      screen.getByText("Wait for the other write to finish, then run the same command again."),
+    ).toBeVisible();
+  });
+
+  it("draws a terminal step as words that name the command, with no chip", () => {
+    const failure = {
+      ...notFound("7", 0),
+      recovery: { kind: "terminal", call: "shelf books list" },
+    };
+    renderCard(ended([{ schema: "s", data: [], failures: [failure] }], 1));
+
+    const words = screen.getByText("shelf books list").closest("span");
+    expect(words).toHaveTextContent("Run shelf books list in a terminal.");
+    expect(screen.queryByRole("button", { name: "books list" })).toBeNull();
+  });
+
+  it("draws a program step as words that name its command line, with no chip", () => {
+    const failure = {
+      ...notFound("7", 0),
+      alternatives: [{ kind: "program", program: "rm", args: ["removed.txt"], run: "rm removed.txt" }],
+    };
+    renderCard(ended([{ schema: "s", data: [], failures: [failure] }], 1));
+
+    expect(screen.getByText("rm removed.txt").closest("span")).toHaveTextContent(
+      "Run rm removed.txt.",
+    );
+    expect(screen.getByRole("button", { name: "books list" })).toHaveClass("bg-primary");
+  });
+
+  it("leaves out a recovery of a kind it does not know and keeps the chip of its run alternative", () => {
+    const failure = {
+      ...notFound("7", 0),
+      recovery: { kind: "teleport" },
+      alternatives: [{ kind: "teleport" }, { kind: "run", call: "shelf books list" }],
+    };
+    renderCard(ended([{ schema: "s", data: [], failures: [failure] }], 1));
+
+    expect(screen.getByRole("button", { name: "books list" })).toHaveClass("bg-muted");
+  });
+
   it("shows a listing's next step as a chip after its footer", () => {
     const step = {
       text: "takes up to 100 ids in one call.",

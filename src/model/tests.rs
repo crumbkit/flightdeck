@@ -1111,3 +1111,56 @@ fn the_load_hint_says_the_step_in_words_when_a_word_of_the_command_holds_a_backt
         Recovery::hint("run the tool with the words of the command field to see what it prints")
     );
 }
+
+#[test]
+fn a_terminal_step_and_an_after_step_read_as_their_kinds() {
+    let failure: super::ToolFailure = serde_json::from_value(serde_json::json!({
+        "code": "board::writer::missing",
+        "message": "this board has no writer installed",
+        "recovery": { "kind": "terminal", "call": "board upgrade apply" },
+        "alternatives": [{
+            "kind": "after",
+            "repair": "sync the clone",
+            "then": { "kind": "terminal", "call": "board sync" },
+        }],
+    }))
+    .unwrap();
+
+    assert_eq!(
+        failure.recovery(),
+        &super::Recovery::Terminal { call: "board upgrade apply".to_owned() }
+    );
+    assert_eq!(
+        failure.alternatives(),
+        [super::Recovery::After {
+            repair: "sync the clone".to_owned(),
+            then: super::Then::Terminal { call: "board sync".to_owned() },
+        }]
+    );
+}
+
+#[test]
+fn a_step_of_a_kind_flightdeck_does_not_know_reads_as_other_and_keeps_the_rest() {
+    let failure: super::ToolFailure = serde_json::from_value(serde_json::json!({
+        "code": "board::plugin::not_enabled",
+        "message": "plugin runs is not enabled on this board",
+        "recovery": { "kind": "teleport", "where": "elsewhere" },
+        "alternatives": [
+            { "kind": "after", "repair": "wait", "then": { "kind": "teleport" } },
+            { "kind": "run", "call": "board call runs.latest" },
+        ],
+    }))
+    .unwrap();
+
+    assert_eq!(failure.recovery(), &super::Recovery::Other);
+    assert_eq!(
+        failure.alternatives(),
+        [
+            super::Recovery::After { repair: "wait".to_owned(), then: super::Then::Other },
+            super::Recovery::Run { call: "board call runs.latest".to_owned(), all: None },
+        ]
+    );
+    let page = serde_json::to_value(&failure).unwrap();
+    assert_eq!(page["recovery"], serde_json::json!({ "kind": "other" }));
+    assert_eq!(page["alternatives"][0]["then"], serde_json::json!({ "kind": "other" }));
+}

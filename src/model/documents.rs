@@ -347,7 +347,7 @@ pub enum DocumentForm {
 
 /// The failure document that a crumbkit tool prints with `--json`, and each
 /// failure of a batch. It serializes as it was read, without its `schema`
-/// and with each step of a kind the page does not show as
+/// and with each step of a kind flightdeck does not know as
 /// [`Recovery::Other`], for the page.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct ToolFailure {
@@ -438,8 +438,29 @@ pub enum Recovery {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         all: Option<String>,
     },
+    /// A person must run this command of the tool in a terminal.
+    Terminal {
+        /// The command line, such as `board upgrade apply`.
+        call: String,
+    },
+    /// Run this command of another program.
+    Program {
+        /// The program, such as `rm`.
+        program: String,
+        /// The program's arguments.
+        args: Vec<String>,
+        /// The quoted command line that the tool's text output prints.
+        run: String,
+    },
     /// Run the same command again.
     Retry,
+    /// Make this repair, then take the step `then`.
+    After {
+        /// The repair, such as `sync the clone`.
+        repair: String,
+        /// The step that follows the repair.
+        then: Then,
+    },
     /// Follow this advice.
     Hint {
         /// The advice.
@@ -450,10 +471,35 @@ pub enum Recovery {
         /// Why no step repairs it.
         reason: String,
     },
-    /// A step of a kind that the page does not show, such as `terminal`,
-    /// `program` or `after`. It keeps none of the step's content and
-    /// serializes as kind `other`, which the page drops, so the failure's
-    /// code and message still reach the page.
+    /// A step of a kind that flightdeck does not know. It keeps none of the
+    /// step's content and serializes as kind `other`, which the page drops,
+    /// so the failure's code, message and other steps still reach the page.
+    #[serde(other)]
+    Other,
+}
+
+/// The step that follows the repair of a [`Recovery::After`].
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Then {
+    /// Run this command of the tool.
+    Run {
+        /// The command line, such as `shelf books list`.
+        call: String,
+        /// The list field of the failure whose every value the call takes in
+        /// place of its placeholder.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        all: Option<String>,
+    },
+    /// A person must run this command of the tool in a terminal.
+    Terminal {
+        /// The command line.
+        call: String,
+    },
+    /// Run the same command again.
+    Retry,
+    /// A step of a kind that flightdeck does not know, which serializes as
+    /// kind `other` and which the page drops.
     #[serde(other)]
     Other,
 }

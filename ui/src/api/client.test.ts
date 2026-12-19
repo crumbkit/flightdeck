@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, postStream } from "./client";
+import { ApiError, FailureDocument, postStream } from "./client";
 import { describeFailure, notStartedWord } from "./failure";
 
 afterEach(() => {
@@ -45,5 +45,44 @@ describe("postStream", () => {
     expect(problem?.code).toBe(failure.code);
     expect(describeFailure(error)).toBe(`the cause of ${failure.code}`);
     expect(notStartedWord(problem)).toBe(failure.word);
+  });
+});
+
+describe("FailureDocument", () => {
+  it("reads after, terminal and program steps", () => {
+    const after = { kind: "after", repair: "sync the clone", then: { kind: "retry" } };
+    const terminal = { kind: "terminal", call: "board upgrade apply" };
+    const program = { kind: "program", program: "git", args: ["status"], run: "git status" };
+
+    const failure = FailureDocument.parse({
+      code: "board::uri::not_found",
+      recovery: after,
+      alternatives: [terminal, program],
+    });
+
+    expect(failure.recovery).toEqual(after);
+    expect(failure.alternatives).toEqual([terminal, program]);
+  });
+
+  it("drops a step of a kind it does not know and keeps the steps beside it", () => {
+    const run = { kind: "run", call: "board ls /tasks" };
+
+    const failure = FailureDocument.parse({
+      code: "board::path::unknown",
+      recovery: { kind: "teleport" },
+      alternatives: [run, { kind: "teleport" }],
+    });
+
+    expect(failure.recovery).toBeUndefined();
+    expect(failure.alternatives).toEqual([run]);
+  });
+
+  it("keeps the repair of an after step whose next step it does not know", () => {
+    const failure = FailureDocument.parse({
+      code: "board::store::busy",
+      recovery: { kind: "after", repair: "wait", then: { kind: "teleport" } },
+    });
+
+    expect(failure.recovery).toEqual({ kind: "after", repair: "wait" });
   });
 });

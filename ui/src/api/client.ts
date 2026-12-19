@@ -1,15 +1,34 @@
 import { z } from "@/api/zod";
 import { forgetToken, readToken, writeToken } from "@/storage";
 
+const RunStep = z.object({ kind: z.literal("run"), call: z.string(), all: z.string().optional() });
+const TerminalStep = z.object({ kind: z.literal("terminal"), call: z.string() });
+const RetryStep = z.object({ kind: z.literal("retry") });
+
 /**
- * What a failure says to do next, tagged by kind: run a command, run the
- * same one again later, follow a hint, or nothing, for a reason. A `run`
- * with `all` runs the call once with every value of the failure's field
- * that `all` names in place of the call's placeholder.
+ * What a failure says to do next, tagged by kind: run a command of the
+ * tool, have a person run one in a terminal, run another program's command,
+ * run the same one again later, make a repair and then take a `run`,
+ * `terminal` or `retry` step, follow a hint, or nothing, for a reason. A
+ * `run` with `all` runs the call once with every value of the failure's
+ * field that `all` names in place of the call's placeholder. An `after`
+ * whose next step is of a kind the page does not know keeps its repair.
  */
 const Recovery = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("run"), call: z.string(), all: z.string().optional() }),
-  z.object({ kind: z.literal("retry") }),
+  RunStep,
+  TerminalStep,
+  z.object({
+    kind: z.literal("program"),
+    program: z.string(),
+    args: z.array(z.string()),
+    run: z.string(),
+  }),
+  RetryStep,
+  z.object({
+    kind: z.literal("after"),
+    repair: z.string(),
+    then: z.discriminatedUnion("kind", [RunStep, TerminalStep, RetryStep]).optional().catch(undefined),
+  }),
   z.object({ kind: z.literal("hint"), text: z.string() }),
   z.object({ kind: z.literal("none"), reason: z.string() }),
 ]);
@@ -37,14 +56,24 @@ export type Label = z.infer<typeof Label>;
  * server's problem document of a refused request, which carries a `title`
  * in place of a `message`. Each has a stable `code`. A recovery, an
  * alternative or a label of a kind the page does not know is dropped, so
- * a newer tool's failure still draws.
+ * a newer tool's failure still draws. Each alternative is read on its own,
+ * so one the page cannot read leaves the others in place.
  */
 export const FailureDocument = z.object({
   code: z.string(),
   message: z.string().optional(),
   cause: z.string().optional(),
   recovery: Recovery.optional().catch(undefined),
-  alternatives: z.array(Recovery).optional().catch(undefined),
+  alternatives: z
+    .array(z.unknown())
+    .transform((steps) =>
+      steps.flatMap((step) => {
+        const parsed = Recovery.safeParse(step);
+        return parsed.success ? [parsed.data] : [];
+      }),
+    )
+    .optional()
+    .catch(undefined),
   labels: z.array(Label).optional().catch(undefined),
   fields: z.record(z.string(), z.unknown()).optional(),
   title: z.string().optional(),

@@ -20,8 +20,9 @@ type Props = {
 /**
  * One failure: its message, its cause, its code with a copy button, its
  * fields, the places in a source it points at, and what to do next. A
- * `run` recovery is the primary chip and each `run` alternative a quiet
- * one, and each chip fills the composer with its call and runs nothing.
+ * `run` recovery, or the `run` step after an `after` recovery's repair, is
+ * the primary chip and each such alternative a quiet one, and each chip
+ * fills the composer with its call and runs nothing.
  * The name of a variable that the tool declares, in the message, the cause
  * or a hint, opens the environment view on its row.
  */
@@ -93,21 +94,30 @@ type RepairProps = {
   onCompose: (request: RunRequest) => void;
 };
 
-/** One recovery or alternative: a chip for a call, and words for the rest. */
+/**
+ * One recovery or alternative: a chip for a call of the tool, and words for
+ * the rest. An `after` step is its repair, ", then" and its next step. A
+ * `terminal` or `program` step names the command to run and has no chip,
+ * because a chip runs only the tool's own commands.
+ */
 function Repair({ repair, primary, fields, tool, onCompose }: RepairProps) {
   switch (repair.kind) {
-    case "run": {
-      const values = repair.all === undefined ? null : fields[repair.all];
-      const request = requestOfCall(tool, repair.call, Array.isArray(values) ? values : null);
-      if (request === null) {
-        return <code className="font-mono text-xs">{repair.call}</code>;
-      }
+    case "run":
+      return <RunStep step={repair} {...{ primary, fields, tool, onCompose }} />;
+    case "terminal":
       return (
-        <Chip primary={primary} title={repair.call} onClick={() => onCompose(request)}>
-          {callLabel(tool, repair.call)}
-        </Chip>
+        <span className="text-muted-foreground text-xs">
+          Run <Command line={repair.call} /> in a terminal.
+        </span>
       );
-    }
+    case "program":
+      return (
+        <span className="text-muted-foreground text-xs">
+          Run <Command line={repair.run} />.
+        </span>
+      );
+    case "after":
+      return <AfterStep step={repair} {...{ primary, fields, tool, onCompose }} />;
     case "retry":
       return (
         <span className="text-muted-foreground text-xs">Run the same command again later.</span>
@@ -121,6 +131,62 @@ function Repair({ repair, primary, fields, tool, onCompose }: RepairProps) {
     case "none":
       return <span className="text-muted-foreground text-xs">{repair.reason}</span>;
   }
+}
+
+type AfterStepProps = Omit<RepairProps, "repair"> & {
+  step: Extract<Recovery, { kind: "after" }>;
+};
+
+/** An `after` step: its repair, ", then" and its next step, or its repair alone when the page does not know that step. */
+function AfterStep({ step, primary, fields, tool, onCompose }: AfterStepProps) {
+  const said = sentence(step.repair);
+  switch (step.then?.kind) {
+    case "run":
+      return (
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span className="text-muted-foreground text-xs">{said}, then</span>
+          <RunStep step={step.then} {...{ primary, fields, tool, onCompose }} />
+        </span>
+      );
+    case "terminal":
+      return (
+        <span className="text-muted-foreground text-xs">
+          {said}, then run <Command line={step.then.call} /> in a terminal.
+        </span>
+      );
+    case "retry":
+      return (
+        <span className="text-muted-foreground text-xs">{said}, then run the same command again.</span>
+      );
+    case undefined:
+      return <span className="text-muted-foreground text-xs">{said}.</span>;
+  }
+}
+
+type RunStepProps = Omit<RepairProps, "repair"> & { step: { call: string; all?: string } };
+
+/** A call of the tool as a chip that fills the composer, or as code when it does not resolve. */
+function RunStep({ step, primary, fields, tool, onCompose }: RunStepProps) {
+  const values = step.all === undefined ? null : fields[step.all];
+  const request = requestOfCall(tool, step.call, Array.isArray(values) ? values : null);
+  if (request === null) {
+    return <code className="font-mono text-xs">{step.call}</code>;
+  }
+  return (
+    <Chip primary={primary} title={step.call} onClick={() => onCompose(request)}>
+      {callLabel(tool, step.call)}
+    </Chip>
+  );
+}
+
+/** A command line inside a step's words. */
+function Command({ line }: { line: string }) {
+  return <code className="text-foreground font-mono text-xs">{line}</code>;
+}
+
+/** Returns a tool's repair, such as "sync the clone", as the start of a sentence. */
+function sentence(repair: string): string {
+  return repair.charAt(0).toUpperCase() + repair.slice(1);
 }
 
 /**
