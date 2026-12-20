@@ -1128,13 +1128,17 @@ fn a_terminal_step_and_an_after_step_read_as_their_kinds() {
 
     assert_eq!(
         failure.recovery(),
-        &super::Recovery::Terminal { call: "board upgrade apply".to_owned() }
+        &super::Recovery::Terminal {
+            call: "board upgrade apply".to_owned()
+        }
     );
     assert_eq!(
         failure.alternatives(),
         [super::Recovery::After {
             repair: "sync the clone".to_owned(),
-            then: super::Then::Terminal { call: "board sync".to_owned() },
+            then: super::Then::Terminal {
+                call: "board sync".to_owned()
+            },
         }]
     );
 }
@@ -1156,11 +1160,20 @@ fn a_step_of_a_kind_flightdeck_does_not_know_reads_as_other_and_keeps_the_rest()
     assert_eq!(
         failure.alternatives(),
         [
-            super::Recovery::After { repair: "wait".to_owned(), then: super::Then::Other },
-            super::Recovery::Run { call: "board call runs.latest".to_owned(), all: None },
+            super::Recovery::After {
+                repair: "wait".to_owned(),
+                then: super::Then::Other
+            },
+            super::Recovery::Run {
+                call: "board call runs.latest".to_owned(),
+                all: None
+            },
         ]
     );
     let page = serde_json::to_value(&failure).unwrap();
     assert_eq!(page["recovery"], serde_json::json!({ "kind": "other" }));
-    assert_eq!(page["alternatives"][0]["then"], serde_json::json!({ "kind": "other" }));
+    assert_eq!(
+        page["alternatives"][0]["then"],
+        serde_json::json!({ "kind": "other" })
+    );
 }

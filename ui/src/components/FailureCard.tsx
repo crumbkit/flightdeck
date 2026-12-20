@@ -165,7 +165,7 @@ function AfterStep({ step, primary, fields, tool, onCompose }: AfterStepProps) {
   }
 }
 
-type RunStepProps = Omit<RepairProps, "repair"> & { step: { call: string; all?: string } };
+type RunStepProps = Omit<RepairProps, "repair"> & { step: Extract<Recovery, { kind: "run" }> };
 
 /** A call of the tool as a chip that fills the composer, or as code when it does not resolve. */
 function RunStep({ step, primary, fields, tool, onCompose }: RunStepProps) {
