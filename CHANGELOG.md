@@ -18,7 +18,9 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   An `after` step shows its repair and then its next step, as a chip when
   that step is a command of the tool. A `program` or `terminal` step shows
   the command to run. A recovery or alternative of a kind flightdeck does
-  not know is left out by itself, so the other alternatives still show.
+  not know is left out by itself, so the other alternatives still show. An
+  `after`, `program` or `terminal` step that lacks a field it needs is left
+  out the same way, and the failure's code and message still show.
 
 ## [0.8.0] - 2026-12-19
 

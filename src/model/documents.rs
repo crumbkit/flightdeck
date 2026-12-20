@@ -425,9 +425,12 @@ impl ToolFailure {
     }
 }
 
-/// A step that repairs a failure.
+/// A step that repairs a failure. A `terminal`, `program` or `after` step
+/// that lacks a field it needs reads as [`Recovery::Other`], as every step
+/// of those kinds did before flightdeck read them, so the failure's code,
+/// message and other steps still reach the page.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(tag = "kind", rename_all = "lowercase")]
+#[serde(remote = "Self", tag = "kind", rename_all = "lowercase")]
 pub enum Recovery {
     /// Run this command of the tool.
     Run {
@@ -478,9 +481,11 @@ pub enum Recovery {
     Other,
 }
 
-/// The step that follows the repair of a [`Recovery::After`].
+/// The step that follows the repair of a [`Recovery::After`]. A step that
+/// lacks a field it needs reads as [`Then::Other`], so the `after` step
+/// keeps its repair.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(tag = "kind", rename_all = "lowercase")]
+#[serde(remote = "Self", tag = "kind", rename_all = "lowercase")]
 pub enum Then {
     /// Run this command of the tool.
     Run {
@@ -502,6 +507,60 @@ pub enum Then {
     /// kind `other` and which the page drops.
     #[serde(other)]
     Other,
+}
+
+impl<'de> Deserialize<'de> for Recovery {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        lenient(
+            Value::deserialize(deserializer)?,
+            &["terminal", "program", "after"],
+            Self::deserialize,
+            Self::Other,
+        )
+    }
+}
+
+impl Serialize for Recovery {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        Self::serialize(self, serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for Then {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        lenient(
+            Value::deserialize(deserializer)?,
+            &["run", "terminal", "retry"],
+            Self::deserialize,
+            Self::Other,
+        )
+    }
+}
+
+impl Serialize for Then {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        Self::serialize(self, serializer)
+    }
+}
+
+/// Reads `step` with `read`, and returns `other` when `read` refuses a step
+/// whose kind is one of `kinds`. A refused step of any other kind stays an
+/// error.
+fn lenient<T, E: serde::de::Error>(
+    step: Value,
+    kinds: &[&str],
+    read: fn(Value) -> Result<T, serde_json::Error>,
+    other: T,
+) -> Result<T, E> {
+    let forgiven = step
+        .get("kind")
+        .and_then(Value::as_str)
+        .is_some_and(|kind| kinds.contains(&kind));
+    match read(step) {
+        Ok(read) => Ok(read),
+        Err(_) if forgiven => Ok(other),
+        Err(error) => Err(E::custom(error)),
+    }
 }
 
 /// Returns true when `schema`, or a schema inside it, lists `name` among its

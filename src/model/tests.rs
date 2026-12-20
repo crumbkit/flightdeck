@@ -1177,3 +1177,38 @@ fn a_step_of_a_kind_flightdeck_does_not_know_reads_as_other_and_keeps_the_rest()
         serde_json::json!({ "kind": "other" })
     );
 }
+
+#[test]
+fn a_terminal_program_or_after_step_without_its_fields_reads_as_other_and_keeps_the_failure() {
+    let failure: super::ToolFailure = serde_json::from_value(serde_json::json!({
+        "code": "board::writer::missing",
+        "message": "this board has no writer installed",
+        "recovery": { "kind": "terminal" },
+        "alternatives": [
+            { "kind": "program", "program": "rm" },
+            { "kind": "after", "then": { "kind": "retry" } },
+            { "kind": "after", "repair": "sync the clone", "then": { "kind": "terminal" } },
+            { "kind": "run", "call": "board sync" },
+        ],
+    }))
+    .unwrap();
+
+    assert_eq!(failure.code(), "board::writer::missing");
+    assert_eq!(failure.message(), "this board has no writer installed");
+    assert_eq!(failure.recovery(), &super::Recovery::Other);
+    assert_eq!(
+        failure.alternatives(),
+        [
+            super::Recovery::Other,
+            super::Recovery::Other,
+            super::Recovery::After {
+                repair: "sync the clone".to_owned(),
+                then: super::Then::Other
+            },
+            super::Recovery::Run {
+                call: "board sync".to_owned(),
+                all: None
+            },
+        ]
+    );
+}
