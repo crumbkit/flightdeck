@@ -156,7 +156,9 @@ function AfterStep({ step, primary, fields, tool, onCompose }: AfterStepProps) {
       );
     case "retry":
       return (
-        <span className="text-muted-foreground text-xs">{said}, then run the same command again.</span>
+        <span className="text-muted-foreground text-xs">
+          {said}, then run the same command again.
+        </span>
       );
     case undefined:
       return <span className="text-muted-foreground text-xs">{said}.</span>;

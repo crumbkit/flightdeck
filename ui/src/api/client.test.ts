@@ -50,6 +50,7 @@ describe("postStream", () => {
 
 describe("FailureDocument", () => {
   it("reads after, terminal and program steps", () => {
+    // biome-ignore lint/suspicious/noThenProperty: crumbkit's failure document names this field then
     const after = { kind: "after", repair: "sync the clone", then: { kind: "retry" } };
     const terminal = { kind: "terminal", call: "board upgrade apply" };
     const program = { kind: "program", program: "git", args: ["status"], run: "git status" };
@@ -80,6 +81,7 @@ describe("FailureDocument", () => {
   it("keeps the repair of an after step whose next step it does not know", () => {
     const failure = FailureDocument.parse({
       code: "board::store::busy",
+      // biome-ignore lint/suspicious/noThenProperty: crumbkit's failure document names this field then
       recovery: { kind: "after", repair: "wait", then: { kind: "teleport" } },
     });
 

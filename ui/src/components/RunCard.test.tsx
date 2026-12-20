@@ -228,6 +228,7 @@ describe("RunCard", () => {
       recovery: {
         kind: "after",
         repair: "sync the clone",
+        // biome-ignore lint/suspicious/noThenProperty: crumbkit's failure document names this field then
         then: { kind: "run", call: "shelf books list" },
       },
     };
@@ -243,7 +244,12 @@ describe("RunCard", () => {
   it("draws an after step whose next step is a retry as one sentence", () => {
     const failure = {
       ...notFound("7", 0),
-      recovery: { kind: "after", repair: "wait for the other write to finish", then: { kind: "retry" } },
+      recovery: {
+        kind: "after",
+        repair: "wait for the other write to finish",
+        // biome-ignore lint/suspicious/noThenProperty: crumbkit's failure document names this field then
+        then: { kind: "retry" },
+      },
     };
     renderCard(ended([{ schema: "s", data: [], failures: [failure] }], 1));
 
@@ -267,7 +273,9 @@ describe("RunCard", () => {
   it("draws a program step as words that name its command line, with no chip", () => {
     const failure = {
       ...notFound("7", 0),
-      alternatives: [{ kind: "program", program: "rm", args: ["removed.txt"], run: "rm removed.txt" }],
+      alternatives: [
+        { kind: "program", program: "rm", args: ["removed.txt"], run: "rm removed.txt" },
+      ],
     };
     renderCard(ended([{ schema: "s", data: [], failures: [failure] }], 1));
 

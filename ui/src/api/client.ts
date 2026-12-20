@@ -27,7 +27,11 @@ const Recovery = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("after"),
     repair: z.string(),
-    then: z.discriminatedUnion("kind", [RunStep, TerminalStep, RetryStep]).optional().catch(undefined),
+    // biome-ignore lint/suspicious/noThenProperty: crumbkit's failure document names this field then
+    then: z
+      .discriminatedUnion("kind", [RunStep, TerminalStep, RetryStep])
+      .optional()
+      .catch(undefined),
   }),
   z.object({ kind: z.literal("hint"), text: z.string() }),
   z.object({ kind: z.literal("none"), reason: z.string() }),
