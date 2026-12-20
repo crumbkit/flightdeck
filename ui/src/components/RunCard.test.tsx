@@ -258,6 +258,39 @@ describe("RunCard", () => {
     ).toBeVisible();
   });
 
+  it("draws an after step whose next step is a terminal step as one sentence that names the command, with no chip", () => {
+    const failure = {
+      ...notFound("7", 0),
+      recovery: {
+        kind: "after",
+        repair: "sync the clone",
+        // biome-ignore lint/suspicious/noThenProperty: crumbkit's failure document names this field then
+        then: { kind: "terminal", call: "shelf books list" },
+      },
+    };
+    renderCard(ended([{ schema: "s", data: [], failures: [failure] }], 1));
+
+    expect(screen.getByText("shelf books list").closest("span")).toHaveTextContent(
+      "Sync the clone, then run shelf books list in a terminal.",
+    );
+    expect(screen.queryByRole("button", { name: "books list" })).toBeNull();
+  });
+
+  it("draws an after step whose next step is of a kind it does not know as its repair alone", () => {
+    const failure = {
+      ...notFound("7", 0),
+      recovery: {
+        kind: "after",
+        repair: "wait for the sync",
+        // biome-ignore lint/suspicious/noThenProperty: crumbkit's failure document names this field then
+        then: { kind: "teleport" },
+      },
+    };
+    renderCard(ended([{ schema: "s", data: [], failures: [failure] }], 1));
+
+    expect(screen.getByText("Wait for the sync.")).toHaveClass("text-muted-foreground");
+  });
+
   it("draws a terminal step as words that name the command, with no chip", () => {
     const failure = {
       ...notFound("7", 0),
