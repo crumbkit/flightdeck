@@ -45,7 +45,7 @@ pub use self::command::{
 pub use self::day::Day;
 pub use self::documents::{
     CommandsList, Document, DocumentForm, DocumentKind, Listing, NextStep, Recovery, SchemasList,
-    SchemasShow, StepCommand, ToolFailure,
+    SchemasShow, StepCommand, Then, ToolFailure,
 };
 pub use self::environment::{Described, Value, ValueState, Variable};
 pub use self::error::{LoadError, NotDocument, Problem, TOOL_LOAD, TOOL_NOT_FOUND};

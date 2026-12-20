@@ -360,7 +360,13 @@ fn a_failure_whose_recovery_is_an_after_step_ends_the_run_as_the_tools_failure()
         panic!("{outcome:?}");
     };
     assert_eq!(failure.code(), "shelf::books::bad_ids_file");
-    assert_eq!(failure.recovery(), &model::Recovery::Other);
+    assert_eq!(
+        failure.recovery(),
+        &model::Recovery::After {
+            repair: "make each line of the ids file one book id".to_owned(),
+            then: model::Then::Retry,
+        }
+    );
 }
 
 #[test]
@@ -377,7 +383,15 @@ fn a_failure_whose_alternative_is_a_program_step_ends_the_run_as_the_tools_failu
         panic!("{outcome:?}");
     };
     assert_eq!(failure.code(), "shelf::books::removed_file");
-    assert_eq!(failure.alternatives(), [model::Recovery::Other]);
+    let [model::Recovery::Program { program, args, run }] = failure.alternatives() else {
+        panic!("{:?}", failure.alternatives());
+    };
+    assert_eq!(program, "rm");
+    assert!(
+        matches!(&args[..], [path] if path.ends_with("removed.txt")),
+        "{args:?}"
+    );
+    assert!(run.starts_with("rm "), "{run}");
 }
 
 #[test]

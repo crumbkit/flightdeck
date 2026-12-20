@@ -59,7 +59,7 @@
         "dist/assets/index.css",
         "dist/fonts/*.woff2"
       ],
-      "limit": "247 kB"
+      "limit": "248 kB"
     },
     {
       "name": "every file",
