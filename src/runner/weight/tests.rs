@@ -1,6 +1,6 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use super::{Ask, WeightCell};
 use crate::model::weight::Weight;
@@ -75,8 +75,8 @@ fn a_caller_that_waited_on_a_measurement_gets_its_result_even_when_it_failed_and
     // cell and is on its way to wait, so the second caller always waits.
     let measure = || {
         measures.fetch_add(1, Ordering::SeqCst);
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while cell.arrived() < 2 && Instant::now() < deadline {
+        let deadline = crate::clock::instant() + Duration::from_secs(10);
+        while cell.arrived() < 2 && crate::clock::instant() < deadline {
             std::thread::yield_now();
         }
         failed()

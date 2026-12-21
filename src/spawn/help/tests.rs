@@ -1,6 +1,6 @@
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crumbkit_process::{Cancel, Outcome, Status, StopReason};
 use tempfile::TempDir;
@@ -133,7 +133,7 @@ fn a_stop_during_a_measurement_ends_the_runs_in_progress_at_once() {
     let pages: Vec<Vec<String>> = (0..8).map(|n| vec![n.to_string()]).collect();
     let limits = HelpLimits::new().run(Duration::from_secs(30));
     let stop = Cancel::new();
-    let started = Instant::now();
+    let started = crate::clock::instant();
 
     let measured = std::thread::scope(|scope| {
         let measuring = scope.spawn(|| measure_help(&Program::new(&path), &pages, limits, &stop));
@@ -147,9 +147,9 @@ fn a_stop_during_a_measurement_ends_the_runs_in_progress_at_once() {
     });
 
     assert!(
-        started.elapsed() < Duration::from_secs(3),
+        crate::clock::elapsed(started) < Duration::from_secs(3),
         "the measurement took {:?} after its stop",
-        started.elapsed()
+        crate::clock::elapsed(started)
     );
     assert!(
         measured.iter().all(|page| *page == HelpPage::NotRun),

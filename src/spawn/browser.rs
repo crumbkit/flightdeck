@@ -18,7 +18,7 @@
 use std::ffi::OsStr;
 use std::io;
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crumbkit_process::{Outcome, RunOptions, Scope};
 
@@ -69,7 +69,7 @@ pub fn open_browser(page: &Path) -> Result<Exit, SpawnError> {
 fn open_with(opener: &OsStr, page: &Path, time_limit: Duration) -> Result<Exit, SpawnError> {
     let settings = RunOptions::new()
         .scope(Scope::Child)
-        .deadline(Instant::now() + time_limit);
+        .deadline(crate::clock::instant() + time_limit);
     let finished = crumbkit_process::run(Program::new(opener).command(&[page]), &settings)?;
     Ok(match finished.outcome() {
         Outcome::TimedOut => Exit::TimedOut,
