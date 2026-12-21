@@ -87,7 +87,7 @@ use std::sync::{Mutex, OnceLock};
 use std::thread::Scope;
 use std::time::{Duration, Instant};
 
-use secrecy::{ExposeSecret as _, SecretString};
+use secrecy::SecretString;
 use serde::{Deserialize, Serialize};
 
 use self::assets::Asset;
@@ -664,9 +664,7 @@ impl Shared {
                     serde_json::from_slice(&body).map_err(|_| Refusal::Body)?;
                 let mut session = lock(&self.session);
                 let token = session.exchange(&exchange.code, clock.now())?;
-                // The token is hex digits, which JSON needs no escape for.
-                let document = format!(r#"{{"token":"{}"}}"#, token.expose_secret());
-                Ok(Answer::Reply(Reply::Json(document.into_bytes())))
+                Ok(Answer::Reply(Reply::Token(token.clone())))
             }
             Route::Deck => Ok(Answer::Reply(Reply::Json(self.deck()))),
             Route::Workspaces => Ok(Answer::Reply(self.workspaces()?.list())),
@@ -793,11 +791,8 @@ impl Shared {
     /// closed by the idle limit wakes the watcher, which stops the server.
     fn authenticate(&self, head: &Head, clock: &dyn Clock) -> Result<(), Refusal> {
         let mut session = lock(&self.session);
-        let authenticated = session.authenticate(
-            head.one("Authorization"),
-            clock.now(),
-            self.settings.idle_limit,
-        );
+        let authenticated =
+            session.authenticate(head.authorization(), clock.now(), self.settings.idle_limit);
         if session.is_closed() {
             // A full channel already holds a wake that stops the server.
             self.wake.try_send(Wake::Closed).ok();

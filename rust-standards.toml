@@ -43,9 +43,13 @@ note = "crumbkit-process starts the threads that read a child's pipes and wait f
 
 [[binding]]
 rule = "BASE-24"
-owners = ["src/server/secret.rs"]
-checks = ["review: expose_secret appears only in the files below"]
-note = "The launch code and the token are secrecy::SecretString values inside server::secret::Secret, and the launch code that the page sends is read straight into one. expose_secret is called in src/server/secret.rs to compare a presented value, in src/server/session.rs to compare a presented launch code, in src/server.rs to write the token reply, and in src/opener.rs to write the opener page."
+owners = ["src/server/secret.rs", "src/server/session.rs", "src/server/http.rs", "src/server/reply.rs", "src/opener.rs"]
+checks = [
+  "clippy disallowed_methods (clippy.toml), which refuses expose_secret outside an `expect` that gives a BASE-24 reason",
+  "the test in tests/standards.rs that compares the files under src/ that call expose_secret with this binding's owners",
+  "the Debug tests of a Head and a Request in src/server/http/tests.rs, of the token Reply in src/server/reply/tests.rs and of a Session in src/server/session/tests.rs",
+]
+note = "The launch code and the token are secrecy::SecretString values inside server::secret::Secret, and the launch code that the page sends is read straight into one. A request's Head keeps each Authorization header, which carries the token, as a SecretString, the Request keeps the body bytes that arrived with its head, which may hold the launch code, as a SecretSlice, and the token reply is a Reply::Token that holds a SecretString. expose_secret is called in src/server/secret.rs to compare a presented value, in src/server/session.rs to compare a presented launch code and to read the Bearer token, in src/server/http.rs to start a request's body with the bytes that came with the head, in src/server/reply.rs to write the token reply, and in src/opener.rs to write the opener page."
 
 [[binding]]
 rule = "SVC-4"
