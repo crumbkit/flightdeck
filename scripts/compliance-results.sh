@@ -8,9 +8,11 @@
 #
 # The shared lane's clippy and tests, in the `lane` job, judge the rules in
 # `lane_rules`, the `skill` job's skill check judges the rule in
-# `skill_rules`, and the `app` job's tests judge the rules in `app_rules`,
-# so each rule takes its job's result. Both `lane` and `app` check the rules
-# in `lane_and_app_rules`, so each of those passes only when both jobs did.
+# `skill_rules`, the `app` job's tests judge the rules in `app_rules`, and
+# the `page` job's Biome lint and vitest tests judge the rule in
+# `page_rules`, so each rule takes its job's result. Both `lane` and `app`
+# check the rules in `lane_and_app_rules`, so each of those passes only when
+# both jobs did.
 # KIT-1 and KIT-3 have no lane check in full, so a review in standards.toml
 # judges them. Each job in `gates`, which the required check `gate` needs,
 # is the case `gates/<job>` of standards.toml's suite `gates`, printed
@@ -35,6 +37,7 @@ lane_and_app_rules="rust-standards/BASE-5 rust-standards/BASE-24 rust-standards/
   rust-standards/PROC-1 rust-standards/SVC-1"
 app_rules="rust-standards/SVC-2 rust-standards/SVC-4 rust-standards/SVC-5
   typescript-standards/EMB-5"
+page_rules="typescript-standards/BASE-7"
 
 # The cases of the suite `gates`, in the order printed.
 gates="lane app page"
@@ -117,6 +120,9 @@ for rule in $lane_and_app_rules; do
 done
 for rule in $app_rules; do
   add "$rule" app
+done
+for rule in $page_rules; do
+  add "$rule" page
 done
 for job in $gates; do
   add "gates/$job" "$job"

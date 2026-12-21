@@ -110,6 +110,7 @@ describe("RunCard", () => {
     await user.click(screen.getByRole("checkbox", { name: "id" }));
     await user.click(screen.getByRole("button", { name: "Copy line" }));
 
+    // biome-ignore lint/style/noRestrictedGlobals: the test reads what the page copied (BASE-7)
     expect(await navigator.clipboard.readText()).toBe(
       "shelf books list --fields 'Jane'\\''s notes'",
     );

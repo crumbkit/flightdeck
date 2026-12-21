@@ -36,6 +36,7 @@ async function openerOf(child: ChildProcess): Promise<string> {
   const reader = createInterface({ input: child.stderr });
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<never>((_, reject) => {
+    // biome-ignore lint/style/noRestrictedGlobals: the test harness times flightdeck's start in Node, outside the page (BASE-7)
     timer = setTimeout(
       () => reject(new Error("flightdeck did not print its opener page in time")),
       startLimitMs,
