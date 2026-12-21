@@ -35,6 +35,10 @@ impl Opener {
     /// # Errors
     ///
     /// Returns the error of creating the directory or writing the page.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "BASE-24: the opener page carries the launch code to the browser"
+    )]
     pub fn write(origin: &str, code: &SecretString) -> io::Result<Self> {
         let directory = private_directory()?;
         let page = directory.path().join(PAGE);

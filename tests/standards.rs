@@ -30,7 +30,7 @@ const JOBS: [&str; 4] = ["lane", "skill", "app", "page"];
 /// the Rust standards' rules, and `app` runs the tests that their bindings
 /// name, most of which `lane` leaves out, so a rule with both kinds of check
 /// takes both jobs' results.
-const JOB_RULES: [(&str, &[&str]); 13] = [
+const JOB_RULES: [(&str, &[&str]); 14] = [
     ("crumbkit/KIT-2", &["lane"]),
     ("crumbkit/KIT-4", &["lane"]),
     ("crumbkit/KIT-5", &["lane"]),
@@ -38,6 +38,7 @@ const JOB_RULES: [(&str, &[&str]); 13] = [
     ("crumbkit/KIT-7", &["lane"]),
     ("crumbkit/KIT-PROC-1", &["lane"]),
     ("crumbkit/KIT-SKILL-1", &["skill"]),
+    ("rust-standards/BASE-24", &["lane", "app"]),
     ("rust-standards/PROC-1", &["lane", "app"]),
     ("rust-standards/SVC-1", &["lane", "app"]),
     ("rust-standards/SVC-2", &["app"]),
@@ -53,9 +54,8 @@ const PINNED_RULE: &str = "rust-standards/BASE-58";
 /// The bound rules that flightdeck does not meet in full. They take no
 /// result, also where a job runs part of a rule's checks, so the report reads
 /// each as stale. standards.toml says what each one needs.
-const UNJUDGED_RULES: [&str; 4] = [
+const UNJUDGED_RULES: [&str; 3] = [
     "rust-standards/BASE-5",
-    "rust-standards/BASE-24",
     "rust-standards/BASE-50",
     "typescript-standards/BASE-7",
 ];
@@ -711,4 +711,43 @@ fn the_script_refuses_a_missing_repeated_or_unknown_job_or_result_and_admits_eac
         let output = script(args);
         assert_eq!(output.status.code(), Some(0), "{args:?}: {output:?}");
     }
+}
+
+/// Returns the files under `directory`, relative to the repository root,
+/// whose text calls `expose_secret`.
+fn files_that_expose_a_secret(directory: &Path) -> BTreeSet<String> {
+    let mut found = BTreeSet::new();
+    let entries = std::fs::read_dir(directory)
+        .unwrap_or_else(|error| panic!("{} is readable: {error}", directory.display()));
+    for entry in entries {
+        let path = entry.expect("a directory entry is readable").path();
+        if path.is_dir() {
+            found.extend(files_that_expose_a_secret(&path));
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            let text = std::fs::read_to_string(&path)
+                .unwrap_or_else(|error| panic!("{} is readable: {error}", path.display()));
+            if text.contains("expose_secret") {
+                let relative = path
+                    .strip_prefix(root())
+                    .expect("the file is in the repository");
+                found.insert(relative.to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    found
+}
+
+#[test]
+fn the_base_24_binding_lists_exactly_the_files_that_call_expose_secret() {
+    let map = document("rust-standards.toml");
+    let binding = tables(&map, "binding")
+        .into_iter()
+        .find(|binding| string(binding, "rule") == "BASE-24")
+        .expect("rust-standards.toml binds BASE-24");
+
+    assert_eq!(
+        files_that_expose_a_secret(&root().join("src")),
+        strings(binding, "owners"),
+        "BASE-24: a file calls expose_secret only when the binding's owners list it"
+    );
 }

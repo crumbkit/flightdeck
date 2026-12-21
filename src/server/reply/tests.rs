@@ -3,7 +3,10 @@ use std::net::{TcpListener, TcpStream};
 
 use crumbkit::Spelling;
 
-use super::{Refusal, start};
+use secrecy::SecretString;
+
+use super::{Refusal, Reply, start};
+use crate::server::secret::shows_part_of;
 
 #[test]
 fn every_refusal_has_its_own_stable_code_and_a_client_error_status() {
@@ -62,4 +65,14 @@ fn a_streamed_reply_sends_its_head_without_a_length_and_then_each_line_as_it_is_
     assert!(head.ends_with("\r\nConnection: close"), "{head}");
     assert!(!head.contains("Content-Length"), "{head}");
     assert_eq!(body, "{\"line\":1}\n{\"line\":2}\n");
+}
+
+#[test]
+fn the_token_replys_debug_shows_no_part_of_the_token() {
+    let token = "a made-up token that the reply carries for this test only";
+    let reply = Reply::Token(SecretString::from(token));
+
+    let printed = format!("{reply:?}");
+
+    assert!(!shows_part_of(&printed, token), "{printed}");
 }

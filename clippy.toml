@@ -28,6 +28,9 @@ disallowed-methods = [
     { path = "std::env::remove_var", reason = "give a child its variables through spawn::Program::env" },
     { path = "std::env::current_dir", reason = "flightdeck reads no working directory" },
     { path = "std::env::set_current_dir", reason = "pass the directory to the operation instead" },
+    # BASE-24: only the files that the BASE-24 binding in rust-standards.toml
+    # lists read a secret, each behind an `expect` that says why.
+    { path = "secrecy::ExposeSecret::expose_secret", reason = "read a secret only in a file that the BASE-24 binding in rust-standards.toml lists, behind an `expect` that says why" },
     # BASE-7
     { path = "std::process::exit", reason = "return the exit code from main so destructors run" },
     # BASE-11
