@@ -151,6 +151,7 @@ test("the column picker's choice appears in the copied line as --fields", async 
   await card.getByRole("button", { name: "Copy line" }).click();
 
   await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
+  // biome-ignore lint/style/noRestrictedGlobals: the test reads what the page copied (BASE-7)
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toBe("shelf books list --fields id,title");
   await expect(card.getByRole("columnheader")).toHaveCount(3);
@@ -449,6 +450,7 @@ test.describe("reading", () => {
 /** Waits two frames, so effects that run after the page draws have run. */
 async function settle(page: Page): Promise<void> {
   await page.evaluate(
+    // biome-ignore lint/style/noRestrictedGlobals: the test waits for the page's frames in the browser (BASE-7)
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
 }

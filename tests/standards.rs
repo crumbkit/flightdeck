@@ -1,9 +1,10 @@
 //! The checks that flightdeck's standards.toml adopts the Rust standards and
 //! the rules of crumbkit's standard for each crumbkit crate flightdeck uses,
 //! that scripts/compliance-results.sh gives each rule that the `lane`,
-//! `skill` and `app` jobs check those jobs' result, that its suite `gates` holds each
-//! job that the required check needs with that job's result, and that the
-//! `skill` job runs the skill check that KIT-SKILL-1 names.
+//! `skill`, `app` and `page` jobs check those jobs' result, that its suite
+//! `gates` holds each job that the required check needs with that job's
+//! result, and that the `skill` job runs the skill check that KIT-SKILL-1
+//! names.
 
 #![cfg(test)]
 #![expect(
@@ -18,8 +19,7 @@ use std::process::{Command, Output};
 use serde_json::Value;
 use toml::{Table, Value as Toml};
 
-/// The CI jobs whose results the script takes. `page` judges no rule and is
-/// a case of the suite `gates`.
+/// The CI jobs whose results the script takes.
 const JOBS: [&str; 4] = ["lane", "skill", "app", "page"];
 
 /// Each rule that CI judges, with every job that runs one of its checks, in
@@ -29,8 +29,9 @@ const JOBS: [&str; 4] = ["lane", "skill", "app", "page"];
 /// standards.toml judges KIT-1 and KIT-3. `lane` runs the clippy checks of
 /// the Rust standards' rules, and `app` runs the tests that their bindings
 /// name, most of which `lane` leaves out, so a rule with both kinds of check
-/// takes both jobs' results.
-const JOB_RULES: [(&str, &[&str]); 16] = [
+/// takes both jobs' results. `page` runs the Biome lint and the vitest owners
+/// test that the TypeScript standards' BASE-7 binding names.
+const JOB_RULES: [(&str, &[&str]); 17] = [
     ("crumbkit/KIT-2", &["lane"]),
     ("crumbkit/KIT-4", &["lane"]),
     ("crumbkit/KIT-5", &["lane"]),
@@ -47,16 +48,12 @@ const JOB_RULES: [(&str, &[&str]); 16] = [
     ("rust-standards/SVC-4", &["app"]),
     ("rust-standards/SVC-5", &["app"]),
     ("typescript-standards/EMB-5", &["app"]),
+    ("typescript-standards/BASE-7", &["page"]),
 ];
 
 /// The rule bound in rust-standards.toml that `trew report` judges by the
 /// version pin in its index.
 const PINNED_RULE: &str = "rust-standards/BASE-58";
-
-/// The bound rules that flightdeck does not meet in full. They take no
-/// result, also where a job runs part of a rule's checks, so the report reads
-/// each as stale. standards.toml says what each one needs.
-const UNJUDGED_RULES: [&str; 1] = ["typescript-standards/BASE-7"];
 
 /// The cases of the suite `gates`, in the order the script prints them: the
 /// jobs that `gate`, the check the ruleset requires, needs.
@@ -368,7 +365,7 @@ fn each_crumbkit_rule_takes_a_jobs_result_or_a_review_and_never_both() {
 }
 
 #[test]
-fn each_bound_rust_or_typescript_rule_is_judged_once_or_named_as_unjudged() {
+fn each_bound_rust_or_typescript_rule_is_judged_once() {
     let mut bound: Vec<String> = [
         ("rust-standards.toml", "rust-standards"),
         ("ui/typescript-standards.toml", "typescript-standards"),
@@ -388,14 +385,13 @@ fn each_bound_rust_or_typescript_rule_is_judged_once_or_named_as_unjudged() {
         .chain(reviewed_rules())
         .filter(|rule| !rule.starts_with("crumbkit/"))
         .chain([PINNED_RULE.to_owned()])
-        .chain(UNJUDGED_RULES.map(str::to_owned))
         .collect();
     covered.sort();
     assert_eq!(covered, bound);
 }
 
 #[test]
-fn the_lane_and_app_jobs_run_the_checks_that_their_rules_name() {
+fn the_lane_app_and_page_jobs_run_the_checks_that_their_rules_name() {
     let ci = text(".github/workflows/ci.yml");
     assert!(
         job(&ci, "lane").contains("uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@"),
@@ -406,6 +402,15 @@ fn the_lane_and_app_jobs_run_the_checks_that_their_rules_name() {
             "run: cargo nextest run --locked --workspace --all-features --ignore-default-filter"
         ),
         "the `app` job runs every test, with the binaries that `lane` leaves out"
+    );
+    let page = job(&ci, "page");
+    assert!(
+        page.contains("run: pnpm run lint"),
+        "the `page` job runs Biome, which refuses each effect's globals outside its owner"
+    );
+    assert!(
+        page.contains("run: pnpm run test"),
+        "the `page` job runs vitest, whose ui/src/owners.test.ts finds each effect's calls outside its owner"
     );
 }
 

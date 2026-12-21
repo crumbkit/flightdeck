@@ -27,6 +27,7 @@ function stubServer(flow: object = developmentFlow) {
 /** Records what the page copies to the clipboard. */
 function stubClipboard() {
   const writeText = vi.fn(async (_text: string) => {});
+  // biome-ignore lint/style/noRestrictedGlobals: the test stands in for the clipboard (BASE-7)
   vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
   return writeText;
 }

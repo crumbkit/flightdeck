@@ -10,6 +10,7 @@ import {
   workflowQuery,
   workflowsQuery,
 } from "@/api/workflows";
+import { copyText } from "@/clipboard";
 import { Failure } from "@/components/Failure";
 import { go, hrefOf } from "@/lib/place";
 import { layout } from "@/lib/workflowLayout";
@@ -417,7 +418,7 @@ export default function Workflows({ slug, selected, onSignedOut }: Props) {
       setCopied(null);
       return;
     }
-    navigator.clipboard?.writeText(command).then(
+    copyText(command).then(
       () => setCopied(command),
       () => setCopied(null),
     );

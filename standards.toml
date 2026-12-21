@@ -57,7 +57,9 @@ cases = ["lane", "app", "page"]
 # KIT-7 and KIT-PROC-1, and the `skill` job's skill check judges
 # KIT-SKILL-1. The `app` job's tests judge the Rust standards' SVC-2, SVC-4
 # and SVC-5 and the TypeScript standards' EMB-5. The lane's clippy and the
-# `app` job's tests together judge BASE-24, BASE-50, PROC-1 and SVC-1. CI's
+# `app` job's tests together judge BASE-24, BASE-50, PROC-1 and SVC-1. The
+# `page` job's Biome lint and vitest tests judge the TypeScript standards'
+# BASE-7. CI's
 # `results` job gives each of these rules its jobs' result through
 # scripts/compliance-results.sh. No lane checks KIT-1 and KIT-3 in full, so
 # each has a review here: the review of the pull request that adopted
@@ -75,15 +77,3 @@ on = 2026-12-05
 rule = "crumbkit/KIT-3"
 by = "the review report of the pull request that adopted crumbkit 0.6.5's standard"
 on = 2026-12-05
-
-# One bound rule has no result, and the report reads it as stale, because
-# flightdeck does not meet it in full. A job checks part of it, and that
-# check passes although the rule is not met:
-#
-# - typescript-standards/BASE-7: ui/src/components/CopyButton.tsx and
-#   ui/src/routes/workflows/Workflows.tsx each write to the clipboard, so
-#   that effect has no one owning module. The `page` job's Biome step
-#   refuses a bare `fetch`, `localStorage` or `sessionStorage` outside its
-#   owner, and the console. It does not check the clipboard.
-#
-# The change that meets a rule gives it a result or a review here.
