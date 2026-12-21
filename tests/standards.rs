@@ -875,7 +875,7 @@ const CLOCK_TEXTS: [&str; 5] = [
     concat!("Instant::", "now"),
     concat!("SystemTime::", "now"),
     concat!("Timestamp::", "now"),
-    concat!("Zoned::", "now"),
+    concat!("ZonedDateTime::", "now"),
     concat!(".", "elapsed("),
 ];
 
