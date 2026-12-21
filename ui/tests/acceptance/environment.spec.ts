@@ -32,7 +32,12 @@ test.describe("a shelf that mounts self environment list", () => {
     served,
   }) => {
     const reply = page.waitForResponse((response) => response.url().endsWith("/api/model"));
-    await page.goto(served.opener);
+    // The start page asks for its fonts as it shows. The test waits for the
+    // page and its fonts, so no request is open when flightdeck stops.
+    await signIn(page, served);
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
     const model = await (await reply).json();
 
     const kept: unknown = JSON.parse(await readFile(fixture, "utf8"));

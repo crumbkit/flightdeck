@@ -86,7 +86,12 @@ test("⌘K finds books show by the caption of its example", async ({ page, serve
 
 test("the model fixture matches the server's model of shelf", async ({ page, served }, info) => {
   const reply = page.waitForResponse((response) => response.url().endsWith("/api/model"));
-  await page.goto(served.opener);
+  // The start page asks for its fonts as it shows. The test waits for the
+  // page and its fonts, so no request is open when flightdeck stops.
+  await signIn(page, served);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
   // The directory is wherever the test runner started flightdeck, so the
   // comparison holds it fixed.
   const model: unknown = { ...(await (await reply).json()), directory: "/work/shelf" };
