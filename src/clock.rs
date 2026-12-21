@@ -1,5 +1,7 @@
-//! The clock that the runner and the server read, which a test replaces
-//! (BASE-5).
+//! The one place where flightdeck reads the time (BASE-5): the clock that
+//! the runner and the server read, which a test replaces, and the functions
+//! that read the real time for code that has no clock to hand, such as a
+//! child process's deadline.
 
 use std::fmt;
 use std::time::{Duration, Instant, SystemTime};
@@ -17,8 +19,34 @@ pub struct SystemClock;
 
 impl Clock for SystemClock {
     fn now(&self) -> Moment {
-        Moment::new(Instant::now(), SystemTime::now())
+        Moment::new(instant(), wall())
     }
+}
+
+/// Returns the current time by the monotonic clock.
+#[must_use]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "BASE-5: src/clock.rs is the one module that reads the monotonic clock"
+)]
+pub fn instant() -> Instant {
+    Instant::now()
+}
+
+/// Returns the current time by the wall clock.
+#[must_use]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "BASE-5: src/clock.rs is the one module that reads the wall clock"
+)]
+pub fn wall() -> SystemTime {
+    SystemTime::now()
+}
+
+/// Returns how long has passed since `earlier` by the monotonic clock.
+#[must_use]
+pub fn elapsed(earlier: Instant) -> Duration {
+    instant().saturating_duration_since(earlier)
 }
 
 /// One moment by the monotonic clock and by the wall clock.

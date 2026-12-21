@@ -55,7 +55,7 @@ use std::env;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crumbkit::queries;
 use crumbkit_process::{Capture, Outcome, OverLimit, RunError, RunOptions, Status};
@@ -510,7 +510,7 @@ pub(crate) fn describe(
     let settings = RunOptions::new()
         .stdout(Capture::whole(STDOUT_LIMIT).over(OverLimit::Sink))
         .stderr(Capture::tail(STDERR_LIMIT))
-        .deadline(Instant::now() + time_limit);
+        .deadline(crate::clock::instant() + time_limit);
     let words = cargo::words(program.name(), query.words());
     let finished = crumbkit_process::run(program.command(&words), &settings)?;
     let exit = match finished.outcome() {

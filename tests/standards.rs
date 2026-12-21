@@ -30,7 +30,7 @@ const JOBS: [&str; 4] = ["lane", "skill", "app", "page"];
 /// the Rust standards' rules, and `app` runs the tests that their bindings
 /// name, most of which `lane` leaves out, so a rule with both kinds of check
 /// takes both jobs' results.
-const JOB_RULES: [(&str, &[&str]); 15] = [
+const JOB_RULES: [(&str, &[&str]); 16] = [
     ("crumbkit/KIT-2", &["lane"]),
     ("crumbkit/KIT-4", &["lane"]),
     ("crumbkit/KIT-5", &["lane"]),
@@ -38,6 +38,7 @@ const JOB_RULES: [(&str, &[&str]); 15] = [
     ("crumbkit/KIT-7", &["lane"]),
     ("crumbkit/KIT-PROC-1", &["lane"]),
     ("crumbkit/KIT-SKILL-1", &["skill"]),
+    ("rust-standards/BASE-5", &["lane", "app"]),
     ("rust-standards/BASE-24", &["lane", "app"]),
     ("rust-standards/BASE-50", &["lane", "app"]),
     ("rust-standards/PROC-1", &["lane", "app"]),
@@ -55,7 +56,7 @@ const PINNED_RULE: &str = "rust-standards/BASE-58";
 /// The bound rules that flightdeck does not meet in full. They take no
 /// result, also where a job runs part of a rule's checks, so the report reads
 /// each as stale. standards.toml says what each one needs.
-const UNJUDGED_RULES: [&str; 2] = ["rust-standards/BASE-5", "typescript-standards/BASE-7"];
+const UNJUDGED_RULES: [&str; 1] = ["typescript-standards/BASE-7"];
 
 /// The cases of the suite `gates`, in the order the script prints them: the
 /// jobs that `gate`, the check the ruleset requires, needs.
@@ -863,5 +864,51 @@ fn the_base_50_binding_lists_exactly_the_files_that_call_a_lock_method() {
         source_files_whose_text(&calls_a_lock_method),
         base_50_owners(),
         "BASE-50: a file takes, waits on or recovers a std::sync lock only when the binding's owners list it"
+    );
+}
+
+/// The text of a call that reads the time: the path forms of the refused
+/// clock reads, and the call form of `elapsed`, which only `Instant` and
+/// `SystemTime` have in flightdeck. Each is split with `concat!` so that
+/// this file's own text does not hold it.
+const CLOCK_TEXTS: [&str; 5] = [
+    concat!("Instant::", "now"),
+    concat!("SystemTime::", "now"),
+    concat!("Timestamp::", "now"),
+    concat!("ZonedDateTime::", "now"),
+    concat!(".", "elapsed("),
+];
+
+/// Whether `text` holds the text of a call that reads the time.
+fn reads_the_clock(text: &str) -> bool {
+    CLOCK_TEXTS.iter().any(|needle| text.contains(needle))
+}
+
+fn base_5_owners() -> BTreeSet<String> {
+    let map = document("rust-standards.toml");
+    let binding = tables(&map, "binding")
+        .into_iter()
+        .find(|binding| string(binding, "rule") == "BASE-5")
+        .expect("rust-standards.toml binds BASE-5");
+    strings(binding, "owners")
+}
+
+#[test]
+fn the_base_5_binding_lists_exactly_the_files_that_allow_a_clock_read() {
+    let allowance = format!("reason = \"{}:", "BASE-5");
+
+    assert_eq!(
+        source_files_whose_text(&|text| text.contains(&allowance)),
+        base_5_owners(),
+        "BASE-5: a file allows a clock read only when the binding's owners list it"
+    );
+}
+
+#[test]
+fn the_base_5_binding_lists_exactly_the_files_that_read_the_clock() {
+    assert_eq!(
+        source_files_whose_text(&reads_the_clock),
+        base_5_owners(),
+        "BASE-5: a file reads the time only when the binding's owners list it; call clock::instant, clock::wall or clock::elapsed instead"
     );
 }

@@ -1,5 +1,3 @@
-use std::time::{Instant, SystemTime};
-
 use super::{LaunchCode, Session};
 use crate::clock::Moment;
 use crate::server::secret::{known, shows_part_of};
@@ -8,7 +6,7 @@ use crate::server::secret::{known, shows_part_of};
 fn a_sessions_debug_shows_no_part_of_its_token_or_its_launch_code() {
     let token = "a made-up token that a session holds for this test only";
     let code = "a made-up launch code that a session holds for this test only";
-    let now = Moment::new(Instant::now(), SystemTime::now());
+    let now = Moment::new(crate::clock::instant(), crate::clock::wall());
     let session = Session {
         token: known(token),
         code: Some(LaunchCode {

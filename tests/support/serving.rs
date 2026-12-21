@@ -39,8 +39,8 @@ pub(crate) struct FakeClock {
 impl FakeClock {
     fn new() -> Self {
         Self {
-            start: Instant::now(),
-            start_wall: SystemTime::now(),
+            start: crumbkit_flightdeck::clock::instant(),
+            start_wall: crumbkit_flightdeck::clock::wall(),
             millis: AtomicU64::new(0),
             wall_millis: AtomicU64::new(0),
         }
@@ -335,9 +335,9 @@ const STOP_LIMIT: Duration = Duration::from_secs(5);
 /// Waits up to `limit` for the thread of `handle` to finish, and returns
 /// whether it has.
 fn finished_within<T>(handle: &std::thread::ScopedJoinHandle<'_, T>, limit: Duration) -> bool {
-    let deadline = Instant::now() + limit;
+    let deadline = crumbkit_flightdeck::clock::instant() + limit;
     while !handle.is_finished() {
-        if Instant::now() >= deadline {
+        if crumbkit_flightdeck::clock::instant() >= deadline {
             return false;
         }
         #[expect(

@@ -53,6 +53,15 @@ disallowed-methods = [
     { path = "std::sync::PoisonError::into_inner", reason = "src/lock.rs takes, waits on and recovers every std::sync lock, so the decision about poisoning has one home" },
     { path = "std::sync::PoisonError::get_ref", reason = "src/lock.rs takes, waits on and recovers every std::sync lock, so the decision about poisoning has one home" },
     { path = "std::sync::PoisonError::get_mut", reason = "src/lock.rs takes, waits on and recovers every std::sync lock, so the decision about poisoning has one home" },
+    # BASE-5: only src/clock.rs, which the BASE-5 binding in
+    # rust-standards.toml lists, reads the time, each read behind an
+    # `expect` that gives a BASE-5 reason.
+    { path = "std::time::Instant::now", reason = "src/clock.rs reads the time, so tests can replace it; call clock::instant, clock::wall or clock::elapsed" },
+    { path = "std::time::Instant::elapsed", reason = "src/clock.rs reads the time, so tests can replace it; call clock::instant, clock::wall or clock::elapsed" },
+    { path = "std::time::SystemTime::now", reason = "src/clock.rs reads the time, so tests can replace it; call clock::instant, clock::wall or clock::elapsed" },
+    { path = "std::time::SystemTime::elapsed", reason = "src/clock.rs reads the time, so tests can replace it; call clock::instant, clock::wall or clock::elapsed" },
+    { path = "jiff::Timestamp::now", reason = "src/clock.rs reads the time, so tests can replace it; call clock::instant, clock::wall or clock::elapsed" },
+    { path = "jiff::ZonedDateTime::now", reason = "src/clock.rs reads the time, so tests can replace it; call clock::instant, clock::wall or clock::elapsed" },
     # BASE-7
     { path = "std::process::exit", reason = "return the exit code from main so destructors run" },
     # BASE-11

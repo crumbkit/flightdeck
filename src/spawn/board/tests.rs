@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crumbkit_process::Cancel;
 use tempfile::TempDir;
@@ -88,7 +88,7 @@ fn a_path_that_could_read_as_a_flag_is_no_board_path() {
 #[test]
 fn the_board_operation_cancels_a_query_that_passes_its_deadline() {
     let (_directory, board) = fake_board("sleep 30");
-    let started = Instant::now();
+    let started = crate::clock::instant();
 
     let finished = run_all(
         &Program::new(&board),
@@ -99,7 +99,7 @@ fn the_board_operation_cancels_a_query_that_passes_its_deadline() {
     );
 
     assert_eq!(finished[0].as_ref().unwrap().exit(), Exit::TimedOut);
-    assert!(started.elapsed() < Duration::from_secs(10));
+    assert!(crate::clock::elapsed(started) < Duration::from_secs(10));
 }
 
 /// Returns one query of each kind. The match fails to compile when a kind is

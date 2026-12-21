@@ -484,7 +484,7 @@ impl Server {
             // left, and it has one write time in all to write them. A line
             // already being written ends by its own deadline, which is no
             // later.
-            let cut_off = Instant::now() + shared.settings.write_time;
+            let cut_off = crate::clock::instant() + shared.settings.write_time;
             shared.cut_off.set(cut_off).ok();
             shared.connections.close_reads();
             ended
