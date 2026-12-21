@@ -16,7 +16,8 @@
 mod signals;
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
 #[cfg(unix)]
@@ -86,7 +87,9 @@ fn isolated(program: impl Into<std::ffi::OsString>) -> (TempDir, Program) {
 struct TestClock {
     start: Instant,
     start_wall: SystemTime,
-    passed: Mutex<Duration>,
+    /// The nanoseconds the test moved the clock forward, kept in an atomic
+    /// so the test clock takes no lock (BASE-50).
+    passed: AtomicU64,
 }
 
 impl TestClock {
@@ -94,18 +97,20 @@ impl TestClock {
         Arc::new(Self {
             start: Instant::now(),
             start_wall: SystemTime::now(),
-            passed: Mutex::new(Duration::ZERO),
+            passed: AtomicU64::new(0),
         })
     }
 
     fn advance(&self, by: Duration) {
-        *self.passed.lock().unwrap() += by;
+        let nanos =
+            u64::try_from(by.as_nanos()).expect("a test moves the clock by less than 584 years");
+        self.passed.fetch_add(nanos, Ordering::SeqCst);
     }
 }
 
 impl Clock for TestClock {
     fn now(&self) -> Moment {
-        let passed = *self.passed.lock().unwrap();
+        let passed = Duration::from_nanos(self.passed.load(Ordering::SeqCst));
         Moment::new(self.start + passed, self.start_wall + passed)
     }
 }

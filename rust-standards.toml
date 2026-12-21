@@ -98,8 +98,12 @@ note = "One clock::Clock serves the runner and the server, and clock::SystemCloc
 [[binding]]
 rule = "BASE-50"
 owners = ["src/lock.rs"]
-checks = ["review"]
-note = "The functions of src/lock.rs take and wait on every lock of flightdeck. They recover a poisoned lock, because each change to the confirmation ids, to the list of runs, to the queue of a run's lines and to the server's map of open connections is one insert, removal, replacement or flag, and each method of server::Session keeps the session whole."
+checks = [
+  "clippy disallowed_methods (clippy.toml), which refuses each std::sync lock, wait and poison-recovery method in code that no `expect(clippy::disallowed_methods)` covers. Ten integration test files and tests/support/contract.rs carry a file-wide expect of that lint for starting the binary and reading files, and some items in src/ and tests/ carry one for other calls, so clippy checks no lock call in that code",
+  "the_base_50_binding_lists_exactly_the_files_that_allow_a_lock_method in tests/standards.rs, which compares the files under src/ and tests/ whose text gives an expect a BASE-50 reason with this binding's owners",
+  "the_base_50_binding_lists_exactly_the_files_that_call_a_lock_method in tests/standards.rs, which compares the files under src/ and tests/ whose text holds a lock call with this binding's owners. It searches every file for the names PoisonError, LockResult, TryLockError, MutexGuard and RwLock, for the path forms of the refused Mutex and Condvar methods, and for the call forms `.lock()` (leaving out the standard streams' own lock), `.try_lock(`, `.clear_poison(`, `.try_read(`, `.try_write(`, `.wait_while(` and `.wait_timeout_while(`. It searches for `.wait(`, `.wait_timeout(`, `.into_inner()` and `.get_mut()`, which other types share, only in a file that names Mutex or Condvar. It reads text and resolves no types, so it misses a lock that a file reaches through a type alias or another module's field and calls only with one of those four shared forms, and a path-form call through a renamed import such as `M::lock`",
+]
+note = "The functions of src/lock.rs take, wait on and take the data out of every lock of flightdeck. They recover a poisoned lock, because each change to the confirmation ids, to the list of runs, to the queue of a run's lines, to the server's map of open connections and to the results of `at_most` in src/spawn.rs is one insert, removal, replacement or flag, and each method of server::Session keeps the session whole. A comment at each function says why."
 
 [[decision]]
 id = "lanes"
