@@ -147,9 +147,7 @@ fn at_most<T: Sync, R: Send>(
             });
         }
     });
-    results
-        .into_inner()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+    crate::lock::into_inner(results)
 }
 
 /// A program to start, by name or path, the variables that its runs get

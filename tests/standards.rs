@@ -30,7 +30,7 @@ const JOBS: [&str; 4] = ["lane", "skill", "app", "page"];
 /// the Rust standards' rules, and `app` runs the tests that their bindings
 /// name, most of which `lane` leaves out, so a rule with both kinds of check
 /// takes both jobs' results.
-const JOB_RULES: [(&str, &[&str]); 14] = [
+const JOB_RULES: [(&str, &[&str]); 15] = [
     ("crumbkit/KIT-2", &["lane"]),
     ("crumbkit/KIT-4", &["lane"]),
     ("crumbkit/KIT-5", &["lane"]),
@@ -39,6 +39,7 @@ const JOB_RULES: [(&str, &[&str]); 14] = [
     ("crumbkit/KIT-PROC-1", &["lane"]),
     ("crumbkit/KIT-SKILL-1", &["skill"]),
     ("rust-standards/BASE-24", &["lane", "app"]),
+    ("rust-standards/BASE-50", &["lane", "app"]),
     ("rust-standards/PROC-1", &["lane", "app"]),
     ("rust-standards/SVC-1", &["lane", "app"]),
     ("rust-standards/SVC-2", &["app"]),
@@ -54,11 +55,7 @@ const PINNED_RULE: &str = "rust-standards/BASE-58";
 /// The bound rules that flightdeck does not meet in full. They take no
 /// result, also where a job runs part of a rule's checks, so the report reads
 /// each as stale. standards.toml says what each one needs.
-const UNJUDGED_RULES: [&str; 3] = [
-    "rust-standards/BASE-5",
-    "rust-standards/BASE-50",
-    "typescript-standards/BASE-7",
-];
+const UNJUDGED_RULES: [&str; 2] = ["rust-standards/BASE-5", "typescript-standards/BASE-7"];
 
 /// The cases of the suite `gates`, in the order the script prints them: the
 /// jobs that `gate`, the check the ruleset requires, needs.
@@ -749,5 +746,47 @@ fn the_base_24_binding_lists_exactly_the_files_that_call_expose_secret() {
         files_that_expose_a_secret(&root().join("src")),
         strings(binding, "owners"),
         "BASE-24: a file calls expose_secret only when the binding's owners list it"
+    );
+}
+
+/// Returns the files under `directory`, relative to the repository root,
+/// whose text allows a refused lock method with a BASE-50 reason.
+fn files_that_take_a_lock(directory: &Path) -> BTreeSet<String> {
+    let allowance = format!("reason = \"{}:", "BASE-50");
+    let mut found = BTreeSet::new();
+    let entries = std::fs::read_dir(directory)
+        .unwrap_or_else(|error| panic!("{} is readable: {error}", directory.display()));
+    for entry in entries {
+        let path = entry.expect("a directory entry is readable").path();
+        if path.is_dir() {
+            found.extend(files_that_take_a_lock(&path));
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            let text = std::fs::read_to_string(&path)
+                .unwrap_or_else(|error| panic!("{} is readable: {error}", path.display()));
+            if text.contains(&allowance) {
+                let relative = path
+                    .strip_prefix(root())
+                    .expect("the file is in the repository");
+                found.insert(relative.to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    found
+}
+
+#[test]
+fn the_base_50_binding_lists_exactly_the_files_that_allow_a_lock_method() {
+    let map = document("rust-standards.toml");
+    let binding = tables(&map, "binding")
+        .into_iter()
+        .find(|binding| string(binding, "rule") == "BASE-50")
+        .expect("rust-standards.toml binds BASE-50");
+    let mut files = files_that_take_a_lock(&root().join("src"));
+    files.extend(files_that_take_a_lock(&root().join("tests")));
+
+    assert_eq!(
+        files,
+        strings(binding, "owners"),
+        "BASE-50: a file allows a lock method only when the binding's owners list it"
     );
 }

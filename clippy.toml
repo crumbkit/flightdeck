@@ -31,6 +31,28 @@ disallowed-methods = [
     # BASE-24: only the files that the BASE-24 binding in rust-standards.toml
     # lists read a secret, each behind an `expect` that says why.
     { path = "secrecy::ExposeSecret::expose_secret", reason = "read a secret only in a file that the BASE-24 binding in rust-standards.toml lists, behind an `expect` that says why" },
+    # BASE-50: only src/lock.rs, which the BASE-50 binding in
+    # rust-standards.toml lists, calls these, each behind an `expect` that
+    # gives a BASE-50 reason.
+    { path = "std::sync::Mutex::lock", reason = "src/lock.rs takes, waits on and recovers every std::sync lock, so the decision about poisoning has one home" },
+    { path = "std::sync::Mutex::try_lock", reason = "src/lock.rs takes, waits on and recovers every std::sync lock, so the decision about poisoning has one home" },
+    { path = "std::sync::Mutex::into_inner", reason = "src/lock.rs takes, waits on and recovers every std::sync lock, so the decision about poisoning has one home" },
+    { path = "std::sync::Mutex::get_mut", reason = "src/lock.rs takes, waits on and recovers every std::sync lock, so the decision about poisoning has one home" },
+    { path = "std::sync::Mutex::clear_poison", reason = "src/lock.rs takes, waits on and recovers every std::sync lock, so the decision about poisoning has one home" },
+    { path = "std::sync::RwLock::read", reason = "src/lock.rs takes, waits on and recovers every std::sync lock, so the decision about poisoning has one home" },
+    { path = "std::sync::RwLock::write", reason = "src/lock.rs takes, waits on and recovers every std::sync lock, so the decision about poisoning has one home" },
+    { path = "std::sync::RwLock::try_read", reason = "src/lock.rs takes, waits on and recovers every std::sync lock, so the decision about poisoning has one home" },
+    { path = "std::sync::RwLock::try_write", reason = "src/lock.rs takes, waits on and recovers every std::sync lock, so the decision about poisoning has one home" },
+    { path = "std::sync::RwLock::into_inner", reason = "src/lock.rs takes, waits on and recovers every std::sync lock, so the decision about poisoning has one home" },
+    { path = "std::sync::RwLock::get_mut", reason = "src/lock.rs takes, waits on and recovers every std::sync lock, so the decision about poisoning has one home" },
+    { path = "std::sync::RwLock::clear_poison", reason = "src/lock.rs takes, waits on and recovers every std::sync lock, so the decision about poisoning has one home" },
+    { path = "std::sync::Condvar::wait", reason = "src/lock.rs takes, waits on and recovers every std::sync lock, so the decision about poisoning has one home" },
+    { path = "std::sync::Condvar::wait_while", reason = "src/lock.rs takes, waits on and recovers every std::sync lock, so the decision about poisoning has one home" },
+    { path = "std::sync::Condvar::wait_timeout", reason = "src/lock.rs takes, waits on and recovers every std::sync lock, so the decision about poisoning has one home" },
+    { path = "std::sync::Condvar::wait_timeout_while", reason = "src/lock.rs takes, waits on and recovers every std::sync lock, so the decision about poisoning has one home" },
+    { path = "std::sync::PoisonError::into_inner", reason = "src/lock.rs takes, waits on and recovers every std::sync lock, so the decision about poisoning has one home" },
+    { path = "std::sync::PoisonError::get_ref", reason = "src/lock.rs takes, waits on and recovers every std::sync lock, so the decision about poisoning has one home" },
+    { path = "std::sync::PoisonError::get_mut", reason = "src/lock.rs takes, waits on and recovers every std::sync lock, so the decision about poisoning has one home" },
     # BASE-7
     { path = "std::process::exit", reason = "return the exit code from main so destructors run" },
     # BASE-11

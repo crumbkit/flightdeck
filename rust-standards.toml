@@ -98,8 +98,11 @@ note = "One clock::Clock serves the runner and the server, and clock::SystemCloc
 [[binding]]
 rule = "BASE-50"
 owners = ["src/lock.rs"]
-checks = ["review"]
-note = "The functions of src/lock.rs take and wait on every lock of flightdeck. They recover a poisoned lock, because each change to the confirmation ids, to the list of runs, to the queue of a run's lines and to the server's map of open connections is one insert, removal, replacement or flag, and each method of server::Session keeps the session whole."
+checks = [
+  "clippy disallowed_methods (clippy.toml), which refuses each std::sync lock, wait and poison-recovery method outside an `expect` that gives a BASE-50 reason",
+  "the test in tests/standards.rs that compares the files under src/ and tests/ that allow those methods with a BASE-50 reason with this binding's owners",
+]
+note = "The functions of src/lock.rs take, wait on and take the data out of every lock of flightdeck. They recover a poisoned lock, because each change to the confirmation ids, to the list of runs, to the queue of a run's lines, to the server's map of open connections and to the results of `at_most` in src/spawn.rs is one insert, removal, replacement or flag, and each method of server::Session keeps the session whole. A comment at each function says why."
 
 [[decision]]
 id = "lanes"

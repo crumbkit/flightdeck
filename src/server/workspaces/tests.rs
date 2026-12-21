@@ -186,7 +186,7 @@ fn a_slow_status_of_one_workspace_does_not_hold_up_another() {
     });
     // Only reading-list's status slept, and the stop ended it asleep.
     assert_eq!(runs_of(&log, "woke"), 0);
-    assert!(routes.show.lock().unwrap().is_empty());
+    assert!(crate::lock::lock(&routes.show).is_empty());
 }
 
 #[test]
@@ -223,7 +223,7 @@ fn a_shared_show_leaves_no_flight_behind() {
     }
     assert_eq!(runs_of(&log, "status --workspace=reading-list"), 1);
     assert_eq!(runs_of(&log, "woke status --workspace=reading-list"), 1);
-    assert!(routes.show.lock().unwrap().is_empty());
+    assert!(crate::lock::lock(&routes.show).is_empty());
 }
 
 #[test]
