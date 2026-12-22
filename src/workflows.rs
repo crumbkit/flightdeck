@@ -23,18 +23,22 @@ use crumbkit_process::Cancel;
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
 
 use crate::spawn::{
-    self, BoardAt, BoardLimits, BoardPath, BoardQuery, Commit, Exit, Finished, GRAPHS_UNDER,
-    Program, RecordType, SpawnError, Stdout,
+    self, BoardAt, BoardLimits, BoardPath, BoardQuery, Exit, Finished, GRAPHS_UNDER, Program,
+    RecordType, SpawnError, Stdout,
 };
 use crate::workflow_graph::{
-    self, Binding, MAX_BINDINGS, MAX_EDGES, MAX_GROUPS, MAX_LANES, MAX_NODES, MAX_SOURCES, Op,
-    Problem, WorkflowGraph,
+    self, MAX_BINDINGS, MAX_EDGES, MAX_GROUPS, MAX_LANES, MAX_NODES, MAX_SOURCES, Problem,
+    WorkflowGraph,
 };
 
+mod place;
+mod slug;
 mod wire;
+
+use self::place::{freshness, freshness_queries, place};
+pub use self::slug::{Slug, SlugError};
 
 #[cfg(unix)]
 #[cfg(test)]
@@ -80,89 +84,6 @@ pub(crate) const WORKFLOWS_SHOW: Document<Prose<WorkflowShow>> = Document::new(
     1,
     "One workflow graph with its problems, the live records each binding places on it, its earlier readings and whether its subject changed since.",
 );
-
-/// A graph's slug: lowercase letters and digits in words joined by `-`,
-/// such as `development-flow`.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct Slug(String);
-
-/// Why a slug was refused.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SlugError {
-    /// The slug is not lowercase words joined by `-`.
-    Shape,
-}
-
-impl SlugError {
-    /// Returns the reason's name, for the failure's field.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Shape => "shape",
-        }
-    }
-}
-
-impl fmt::Display for SlugError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("a graph's slug is lowercase letters and digits in words joined by -, such as development-flow")
-    }
-}
-
-impl std::error::Error for SlugError {}
-
-impl Slug {
-    /// Returns the slug `text`, or why it is refused.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`SlugError::Shape`] unless `text` is lowercase letters and
-    /// digits in words joined by single hyphens.
-    pub fn new(text: &str) -> Result<Self, SlugError> {
-        let words = text.split('-');
-        let mut any = false;
-        for word in words {
-            if word.is_empty()
-                || !word
-                    .bytes()
-                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
-            {
-                return Err(SlugError::Shape);
-            }
-            any = true;
-        }
-        if any {
-            Ok(Self(text.to_owned()))
-        } else {
-            Err(SlugError::Shape)
-        }
-    }
-
-    /// Returns the slug as text.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-
-    /// Returns the graph's path, `/workflow-graphs/<slug>`.
-    fn path(&self) -> String {
-        format!("{GRAPHS_UNDER}{}", self.0)
-    }
-}
-
-impl std::str::FromStr for Slug {
-    type Err = SlugError;
-
-    fn from_str(text: &str) -> Result<Self, SlugError> {
-        Self::new(text)
-    }
-}
-
-impl fmt::Display for Slug {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
 
 /// The Board program that the queries run and the board they read, or no
 /// program when `board` cannot be looked up the same way from every
@@ -885,194 +806,6 @@ pub fn show(board: &Board, slug: &Slug, stop: &Cancel) -> Result<WorkflowShow, W
         freshness,
         running: None,
     })
-}
-
-/// Returns the queries that tell whether the subject at `reference`
-/// changed after `commit`: the newest commit that changed it from the
-/// head, and, except for a flow, the newest from `commit`.
-fn freshness_queries(reference: &str, commit: &str) -> Vec<BoardQuery> {
-    let Some(path) = BoardPath::new(reference) else {
-        return Vec::new();
-    };
-    let mut queries = vec![BoardQuery::Log {
-        path: path.clone(),
-        at: None,
-        every: false,
-    }];
-    if !reference.starts_with(FLOWS)
-        && let Some(commit) = Commit::new(commit)
-    {
-        queries.push(BoardQuery::Log {
-            path,
-            at: Some(commit),
-            every: false,
-        });
-    }
-    queries
-}
-
-/// Returns whether the subject at `reference` changed since the reading at
-/// `commit`, from the answers of [`freshness_queries`].
-fn freshness(
-    reference: &str,
-    commit: &str,
-    answers: &mut impl Iterator<Item = Result<Finished, SpawnError>>,
-) -> Freshness {
-    if BoardPath::new(reference).is_none() {
-        return Freshness::Unchecked {
-            reason: "the subject is not a board path".to_owned(),
-        };
-    }
-    let newest = |answer: Option<Result<Finished, SpawnError>>| {
-        read::<wire::Log>(answer, wire::LOG).map(|log| log.data.into_iter().next())
-    };
-    let head = match newest(answers.next()) {
-        Ok(Some(version)) if version.blob.is_some() => version,
-        Ok(_) => return Freshness::Gone,
-        Err(answer) if answer.code() == Some(PATH_NOT_FOUND) => return Freshness::Gone,
-        Err(answer) => {
-            return Freshness::Unchecked {
-                reason: answer.into_board_error().message,
-            };
-        }
-    };
-    if reference.starts_with(FLOWS) {
-        return Freshness::Unchecked {
-            reason: "Board cannot name the running version of a flow yet".to_owned(),
-        };
-    }
-    if Commit::new(commit).is_none() {
-        return Freshness::Unchecked {
-            reason: "the reading's commit is not a full commit id".to_owned(),
-        };
-    }
-    match newest(answers.next()) {
-        Ok(Some(read_at)) if read_at.commit == head.commit => Freshness::Current,
-        Ok(_) => Freshness::Changed,
-        Err(answer) => Freshness::Unchecked {
-            reason: answer.into_board_error().message,
-        },
-    }
-}
-
-/// Board's code of a path that names nothing.
-const PATH_NOT_FOUND: &str = "board::path::not_found";
-
-/// Returns the live records that `binding` places, from the records of
-/// each type in `by_type`, marking those on another version than
-/// `subject`.
-fn place(
-    binding: &Binding,
-    subject: &str,
-    by_type: &BTreeMap<String, Result<Vec<wire::Row>, BoardError>>,
-) -> BindingState {
-    let mut state = BindingState {
-        target: binding.target.clone(),
-        records: Vec::new(),
-        left_out: 0,
-        skipped: 0,
-        error: None,
-    };
-    let rows = match by_type.get(&binding.record_type) {
-        Some(Ok(rows)) => rows,
-        Some(Err(error)) => {
-            state.error = Some(error.clone());
-            return state;
-        }
-        None => {
-            state.error = Some(BoardError {
-                code: None,
-                message: format!("{} is not a record type", binding.record_type),
-            });
-            return state;
-        }
-    };
-    for row in rows
-        .iter()
-        .filter(|row| under(&row.logical, &binding.under))
-    {
-        let record = if row.status == "ok" { row.json() } else { None };
-        let Some(record) = record else {
-            state.skipped += 1;
-            continue;
-        };
-        match matches(binding, &record) {
-            Matched::No => {}
-            Matched::Unreadable => state.skipped += 1,
-            Matched::Yes { version } => {
-                if state.records.len() == PLACED_LIMIT {
-                    state.left_out += 1;
-                    continue;
-                }
-                let title = record.get("title").and_then(Value::as_str).map_or_else(
-                    || {
-                        row.logical
-                            .rsplit('/')
-                            .next()
-                            .unwrap_or_default()
-                            .to_owned()
-                    },
-                    str::to_owned,
-                );
-                state.records.push(Placed {
-                    current: version.as_deref().is_none_or(|version| version == subject),
-                    path: row.logical.clone(),
-                    title,
-                    version,
-                });
-            }
-        }
-    }
-    state
-}
-
-/// Whether a record matches a binding.
-enum Matched {
-    /// Every condition holds, and the record follows this version.
-    Yes {
-        /// The version, or `None` when the binding names no version field.
-        version: Option<String>,
-    },
-    /// A condition does not hold.
-    No,
-    /// A field that the binding reads is not a string.
-    Unreadable,
-}
-
-/// Returns whether `record` matches every condition of `binding`.
-fn matches(binding: &Binding, record: &Value) -> Matched {
-    for condition in &binding.conditions {
-        let holds = match record.pointer(&condition.field) {
-            None => false,
-            Some(Value::String(text)) => match condition.op {
-                Op::Equals => *text == condition.value,
-                Op::Under => under(text, &condition.value),
-            },
-            Some(_) => return Matched::Unreadable,
-        };
-        if !holds {
-            return Matched::No;
-        }
-    }
-    let version = match binding
-        .version
-        .as_deref()
-        .map(|field| record.pointer(field))
-    {
-        None | Some(None) => None,
-        Some(Some(Value::String(text))) => Some(text.clone()),
-        Some(Some(_)) => return Matched::Unreadable,
-    };
-    Matched::Yes { version }
-}
-
-/// Returns whether the board path `path` is `parent` or below it.
-fn under(path: &str, parent: &str) -> bool {
-    let parent = parent.trim_end_matches('/');
-    path == parent
-        || path
-            .strip_prefix(parent)
-            .is_some_and(|rest| rest.starts_with('/'))
 }
 
 /// Returns the first size limit of the plugin's schema that `graph` passes,
