@@ -42,11 +42,7 @@ function guideOrder(tool: Tool, paths: string[][]): Command[] {
 
 /** The word for what a command changes, or for a command that starts a program. */
 export type Effect =
-  | "read-only"
-  | "additive"
-  | "destructive"
-  | "effects unknown"
-  | "starts a program";
+  "read-only" | "additive" | "destructive" | "effects unknown" | "starts a program";
 
 /**
  * Returns the word for what the command changes, from the class that the
