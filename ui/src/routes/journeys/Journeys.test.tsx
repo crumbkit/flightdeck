@@ -54,7 +54,14 @@ function stubServer(failure: object | null = null) {
     const asked = new URLSearchParams(path.split("?")[1]).get("path") ?? "";
     const text = records[asked];
     return text === undefined
-      ? Response.json({ schema: "crumbkit/failure/v1", code: "flightdeck::journeys::not_found", message: "gone" }, { status: 404 })
+      ? Response.json(
+          {
+            schema: "crumbkit/failure/v1",
+            code: "flightdeck::journeys::not_found",
+            message: "gone",
+          },
+          { status: 404 },
+        )
       : Response.json({ schema: "flightdeck/journey-record/v1", path: asked, text });
   });
   vi.stubGlobal("matchMedia", () => ({
@@ -82,15 +89,24 @@ describe("the Journeys page", () => {
     renderPage();
 
     const tree = await screen.findByRole("navigation", { name: "Journeys" });
-    expect(within(tree).getByRole("button", { name: /^shelf\d/ })).toHaveAttribute("aria-expanded", "true");
-    expect(within(tree).getByText("A reader finds a book on the shelf by a word of its title")).toBeVisible();
+    expect(within(tree).getByRole("button", { name: /^shelf\d/ })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(
+      within(tree).getByText("A reader finds a book on the shelf by a word of its title"),
+    ).toBeVisible();
     expect(within(tree).getByText("shared steps", { exact: false })).toBeVisible();
     const missing = within(tree).getByRole("link", {
       name: /A reader who asks for a book that is not there/,
     });
     expect(missing).toHaveTextContent("failed, product");
-    expect(within(tree).getByRole("link", { name: /an empty shelf/ })).toHaveTextContent("never run");
-    expect(within(tree).getByRole("link", { name: /pages through a shelf/ })).toHaveTextContent("blocked");
+    expect(within(tree).getByRole("link", { name: /an empty shelf/ })).toHaveTextContent(
+      "never run",
+    );
+    expect(within(tree).getByRole("link", { name: /pages through a shelf/ })).toHaveTextContent(
+      "blocked",
+    );
     expect(missing).toHaveAttribute(
       "href",
       "#/journeys?selected=%2Fjourneys%2Fshelf%2Fa-missing-book-is-named.md",
@@ -126,7 +142,9 @@ describe("the Journeys page", () => {
     expect(
       await within(panel).findByText("Failed at step 4; the product was at fault"),
     ).toBeVisible();
-    expect(within(panel).getByText("/suites/journeys-shelf/runs/20261222T0300Z-5e1f")).toBeVisible();
+    expect(
+      within(panel).getByText("/suites/journeys-shelf/runs/20261222T0300Z-5e1f"),
+    ).toBeVisible();
     expect(within(panel).getByText("2026-12-22 03:04 UTC")).toBeVisible();
     expect(await within(panel).findByText("$ shelf books list --json")).toBeVisible();
     const failed = within(panel).getByText("Show a book that does not exist");

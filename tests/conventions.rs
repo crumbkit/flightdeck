@@ -52,6 +52,10 @@ const NEEDS_BOARD: &str = "Only a Board that is missing, fails or lacks the grap
 /// The reason that no command line provokes the graph slug code.
 const SLUG_FROM_PAGE: &str = "Only the page's route returns it; the command line refuses such a slug as a usage error before flightdeck runs.";
 
+/// The reason that no command line provokes a journeys code: only the
+/// page's routes read journeys.
+const JOURNEYS_FROM_PAGE: &str = "Only the page's journeys routes return it, and no command prints journeys; tests/routes.rs provokes it with a fake board.";
+
 /// The reason that no command line provokes a projects code in the
 /// convention tests: each needs a board that the test sets up.
 const NEEDS_PROJECTS_BOARD: &str = "Only a Board that lacks the projects plugin or the project provokes it, and a command line sets no variable; tests/projects.rs provokes it with a fake board.";
@@ -123,6 +127,15 @@ const UNPROVOKED_RECOVERIES: &[Unprovoked<'_>] = &[
         crumbkit_flightdeck::projects::CONFIRMATION,
         ACTION_FROM_PAGE,
     ),
+    Unprovoked::new(crumbkit_flightdeck::journeys::NO_PLUGIN, JOURNEYS_FROM_PAGE),
+    Unprovoked::new(
+        crumbkit_flightdeck::journeys::RECORD_PATH,
+        JOURNEYS_FROM_PAGE,
+    ),
+    Unprovoked::new(
+        crumbkit_flightdeck::journeys::RECORD_NOT_FOUND,
+        JOURNEYS_FROM_PAGE,
+    ),
     Unprovoked::new(crumbkit_flightdeck::plugin::NO_DATA_HOME, NEEDS_DATA_HOME),
     Unprovoked::new(crumbkit_flightdeck::plugin::INSTALL_FAILED, NEEDS_DATA_HOME),
     Unprovoked::area("flightdeck", "run", NO_RUN),
@@ -191,6 +204,15 @@ const UNTWINNED: &[Unprovoked<'_>] = &[
     Unprovoked::new(
         crumbkit_flightdeck::projects::CONFIRMATION,
         ACTION_FROM_PAGE,
+    ),
+    Unprovoked::new(crumbkit_flightdeck::journeys::NO_PLUGIN, JOURNEYS_FROM_PAGE),
+    Unprovoked::new(
+        crumbkit_flightdeck::journeys::RECORD_PATH,
+        JOURNEYS_FROM_PAGE,
+    ),
+    Unprovoked::new(
+        crumbkit_flightdeck::journeys::RECORD_NOT_FOUND,
+        JOURNEYS_FROM_PAGE,
     ),
     Unprovoked::new(crumbkit_flightdeck::plugin::NO_DATA_HOME, NEEDS_DATA_HOME),
     Unprovoked::new(crumbkit_flightdeck::plugin::INSTALL_FAILED, NEEDS_DATA_HOME),

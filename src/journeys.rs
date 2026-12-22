@@ -349,7 +349,7 @@ impl RecordPath {
             && segments
                 .iter()
                 .all(|segment| AppName::new(segment).is_some())
-            && (segments.len() == 2 || segments[1] == "steps");
+            && (segments.len() == 2 || segments.get(1) == Some(&"steps"));
         fits.then(|| BoardPath::new(text).map(Self)).flatten()
     }
 
