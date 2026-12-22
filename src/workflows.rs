@@ -23,15 +23,14 @@ use crumbkit_process::Cancel;
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
 
 use crate::spawn::{
-    self, BoardAt, BoardLimits, BoardPath, BoardQuery, Commit, Exit, Finished, GRAPHS_UNDER,
-    Program, RecordType, SpawnError, Stdout,
+    self, BoardAt, BoardLimits, BoardPath, BoardQuery, Exit, Finished, GRAPHS_UNDER, Program,
+    RecordType, SpawnError, Stdout,
 };
 use crate::workflow_graph::{
-    self, Binding, MAX_BINDINGS, MAX_EDGES, MAX_GROUPS, MAX_LANES, MAX_NODES, MAX_SOURCES, Op,
-    Problem, WorkflowGraph,
+    self, MAX_BINDINGS, MAX_EDGES, MAX_GROUPS, MAX_LANES, MAX_NODES, MAX_SOURCES, Problem,
+    WorkflowGraph,
 };
 
 mod place;

@@ -94,7 +94,7 @@ use serde::{Deserialize, Serialize};
 pub use self::http::{BODY_LIMIT, HEAD_LIMIT, HEADER_LIMIT, REQUEST_TIME, WRITE_TIME};
 use self::projects::Projects;
 use self::reply::{Refusal, Replies, Reply};
-use self::request::{Address, Head, Method};
+use self::request::{Address, Head};
 use self::route::Route;
 pub use self::session::{CODE_LIFETIME, Session};
 use self::stream::{Pacing, Stream};
