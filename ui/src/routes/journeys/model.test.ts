@@ -52,6 +52,15 @@ describe("statusOf", () => {
     expect(statusOf(last("skipped")).kind).toBe("skipped");
   });
 
+  it("calls an outcome that a later plugin adds an unknown result and keeps its note", () => {
+    expect(statusOf(last("flaky", "passed on the second try"))).toEqual({
+      kind: "unknown",
+      fault: null,
+      step: null,
+      message: "passed on the second try",
+    });
+  });
+
   it("calls a journey with no result never run", () => {
     expect(statusOf(null)).toEqual({ kind: "never", fault: null, step: null, message: null });
   });

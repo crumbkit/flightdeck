@@ -3,12 +3,15 @@ import { describeFailure } from "@/api/failure";
 import { journeyRecordQuery } from "@/api/journeys";
 import { type Found, parseRecord, type RecordStep, type Status, statusOf } from "./model";
 
-/** The word of a journey's `changes` with the colours of a command's effect. */
-const effects = {
+/**
+ * The classes of a journey's `changes` with the colours of a command's
+ * effect. A value that a later plugin adds is a plain chip.
+ */
+const effects: Record<string, string> = {
   reads: "jr-eff jr-reads",
   writes: "jr-eff jr-writes",
   destroys: "jr-eff jr-destroys",
-} as const;
+};
 
 /** The party at fault, as the last run's sentence names it. */
 const faults = {
@@ -32,8 +35,11 @@ function stepName(steps: RecordStep[], id: string): string {
   return step?.kind === "step" && step.number !== "" ? step.number : id;
 }
 
-/** Returns the last run's sentence, such as `Failed at step 4; the product was at fault`. */
-function headingOf(status: Status, steps: RecordStep[]): string {
+/**
+ * Returns the last run's sentence, such as `Failed at step 4; the product
+ * was at fault`, or the outcome's word when this page does not know it.
+ */
+function headingOf(status: Status, steps: RecordStep[], outcome: string): string {
   const at = status.step === null ? "" : ` at step ${stepName(steps, status.step)}`;
   switch (status.kind) {
     case "failed":
@@ -42,6 +48,8 @@ function headingOf(status: Status, steps: RecordStep[]): string {
       return `Blocked${at}`;
     case "skipped":
       return "Skipped";
+    case "unknown":
+      return `The last run's outcome is ${outcome}`;
     default:
       return "Passed";
   }
@@ -71,7 +79,7 @@ function LastRun({ found, status, steps }: { found: Found; status: Status; steps
       </div>
     );
   }
-  const heading = headingOf(status, steps);
+  const heading = headingOf(status, steps, last.outcome);
   return (
     <div className={status.kind === "failed" ? "jr-runbox jr-runbox-failed" : "jr-runbox"}>
       <div className="jr-big">
@@ -171,7 +179,9 @@ export function Panel({ found }: { found: Found }) {
       <div className="jr-hd">
         <h2>{found.node.title ?? found.node.name}</h2>
         <div className="jr-row">
-          {journey !== null && <span className={effects[journey.changes]}>{journey.changes}</span>}
+          {journey !== null && (
+            <span className={effects[journey.changes] ?? "jr-chip"}>{journey.changes}</span>
+          )}
           {journey !== null && <span className="jr-chip">{journey.surface}</span>}
           <span className="jr-chip jr-mono">{found.entry}</span>
         </div>

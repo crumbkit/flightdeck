@@ -5,12 +5,15 @@ import { getJson } from "./client";
 // The replies of `GET /api/journeys`, which carries the journeys plugin's
 // `tree` output for each app as Board sent it, and of
 // `GET /api/journeys/record`, one record's text. No object is strict, so a
-// field that the plugin adds later does not break the page.
+// field that the plugin adds later does not break the page. A node's kind, a
+// journey's surface and changes, and a result's outcome are read as any
+// word, so a value that a later plugin adds is shown plainly instead of
+// making the whole reply unreadable.
 
 const Count = z.number().int().nonnegative();
 
-const Outcome = z.enum(["pass", "fail", "error", "skipped"]);
-export type Outcome = z.infer<typeof Outcome>;
+/** `pass`, `fail`, `error` or `skipped` today. */
+const Outcome = z.string();
 
 /** The newest result for a journey across its app's runs. */
 const Last = z.object({
@@ -22,18 +25,18 @@ const Last = z.object({
 });
 export type Last = z.infer<typeof Last>;
 
-const Changes = z.enum(["reads", "writes", "destroys"]);
-export type Changes = z.infer<typeof Changes>;
-
 const Journey = z.object({
-  surface: z.enum(["cli", "web", "api"]),
-  changes: Changes,
+  /** `cli`, `web` or `api` today. */
+  surface: z.string(),
+  /** `reads`, `writes` or `destroys` today. */
+  changes: z.string(),
   last: Last.nullable(),
 });
 
 /** One node of an app's tree: an entry, a shared steps record, a shared step heading or a journey. */
 export type Node = {
-  kind: "entry" | "steps" | "step" | "journey";
+  /** `entry`, `steps`, `step` or `journey` today; the page draws any other kind as a plain branch. */
+  kind: string;
   name: string;
   path: string | null;
   title: string | null;
@@ -44,7 +47,7 @@ export type Node = {
 
 const Node: z.ZodType<Node> = z.lazy(() =>
   z.object({
-    kind: z.enum(["entry", "steps", "step", "journey"]),
+    kind: z.string(),
     name: z.string(),
     path: z.string().nullable(),
     title: z.string().nullable(),

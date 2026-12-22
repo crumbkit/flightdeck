@@ -28,7 +28,7 @@ mod wire;
 #[cfg(test)]
 mod tests;
 
-pub use self::wire::{AppTree, Changes, Journey, Last, Node, NodeKind, Outcome, Problem, Surface};
+pub use self::wire::{AppTree, Journey, Last, Node, Problem};
 
 /// The code of a Board that does not exist or will not start, which the
 /// workflows pages share.
@@ -59,12 +59,13 @@ const FOLDER: &str = "/journeys/";
 /// The type of a journey record.
 const JOURNEY_TYPE: &str = "journeys/journey/v1";
 
-/// Board's codes of a plugin or capability that the board lacks, and of a
-/// command line it cannot parse.
+/// Board's codes of a plugin or capability that the board lacks. A Board
+/// too old for the plugin answers `board::plugin::not_installed`, so a
+/// usage error means the call's arguments are wrong and is shown as a
+/// failure.
 const NO_PLUGIN_CODES: &[&str] = &[
     "board::plugin::not_installed",
     "board::plugin::no_capability",
-    "board::cli::usage",
 ];
 
 /// Board's code of a path that holds nothing.

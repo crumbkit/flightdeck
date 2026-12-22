@@ -10,7 +10,7 @@ export type Fault = "product" | "journey" | "environment";
 
 /** A journey's last result as the page shows it. */
 export type Status = {
-  kind: "passed" | "failed" | "blocked" | "skipped" | "never";
+  kind: "passed" | "failed" | "blocked" | "skipped" | "unknown" | "never";
   fault: Fault | null;
   /** The id of the step that failed or was blocked, a heading's slug, or null. */
   step: string | null;
@@ -53,6 +53,9 @@ export function statusOf(last: Last | null): Status {
     }
     return { kind: "skipped", fault: null, step: null, message: note };
   }
+  if (last.outcome !== "fail" && last.outcome !== "error") {
+    return { kind: "unknown", fault: null, step: null, message: note };
+  }
   const failed = note === null ? null : faultNote.exec(note);
   if (failed !== null) {
     return {
@@ -65,9 +68,15 @@ export function statusOf(last: Last | null): Status {
   return { kind: "failed", fault: null, step: null, message: note };
 }
 
+/** The words of the statuses whose word is not their kind. */
+const words: Partial<Record<Status["kind"], string>> = {
+  never: "never run",
+  unknown: "unknown result",
+};
+
 /** The words of a status in the tree, such as `failed, product`. */
 export function statusWords(status: Status): string {
-  const word = status.kind === "never" ? "never run" : status.kind;
+  const word = words[status.kind] ?? status.kind;
   return status.fault === null ? word : `${word}, ${status.fault}`;
 }
 

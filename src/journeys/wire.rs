@@ -5,7 +5,10 @@
 //! The tree's structs follow the plugin's output field for field, and
 //! flightdeck sends them on as they are, so the page reads the plugin's
 //! shape. No struct denies unknown fields, so a field that the plugin adds
-//! later is dropped rather than refused.
+//! later is dropped rather than refused. A node's kind, a journey's surface
+//! and changes, and a result's outcome are kept as the words the plugin
+//! sent, so a value that a later plugin adds reaches the page, which shows
+//! it plainly, instead of making the whole reply unreadable.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -84,25 +87,14 @@ pub struct AppTree {
     pub problems: Vec<Problem>,
 }
 
-/// What a node of the tree stands for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum NodeKind {
-    /// An entry point: a command or a route.
-    Entry,
-    /// A shared steps record that journeys include with `use:`.
-    Steps,
-    /// A step heading that two or more journeys share at the same place.
-    Step,
-    /// One journey record.
-    Journey,
-}
-
 /// One node of an app's tree.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Node {
-    /// What the node stands for.
-    pub kind: NodeKind,
+    /// What the node stands for: `entry` for an entry point, `steps` for a
+    /// shared steps record that journeys include with `use:`, `step` for a
+    /// step heading that two or more journeys share at the same place, or
+    /// `journey` for one journey record.
+    pub kind: String,
     /// The entry's value, a record's file name without `.md`, or a step
     /// heading's slug.
     pub name: String,
@@ -118,54 +110,15 @@ pub struct Node {
     pub journey: Option<Journey>,
 }
 
-/// How a journey drives its app.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Surface {
-    /// Commands in a shell.
-    Cli,
-    /// A browser.
-    Web,
-    /// HTTP requests.
-    Api,
-}
-
-/// The most that a run of a journey changes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Changes {
-    /// It changes nothing.
-    Reads,
-    /// It creates or edits data that its After section removes.
-    Writes,
-    /// It removes something it did not create.
-    Destroys,
-}
-
 /// A journey node's facts.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Journey {
-    /// How it drives the app.
-    pub surface: Surface,
-    /// The most a run changes.
-    pub changes: Changes,
+    /// How it drives the app: `cli`, `web` or `api`.
+    pub surface: String,
+    /// The most a run changes: `reads`, `writes` or `destroys`.
+    pub changes: String,
     /// The newest result for the journey, or null when it never ran.
     pub last: Option<Last>,
-}
-
-/// What a run's result says.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Outcome {
-    /// Every step passed.
-    Pass,
-    /// A step failed.
-    Fail,
-    /// The run could not finish the journey.
-    Error,
-    /// The journey did not run; a note that starts `blocked:` says it was
-    /// blocked.
-    Skipped,
 }
 
 /// The newest result for a journey.
@@ -173,8 +126,9 @@ pub enum Outcome {
 pub struct Last {
     /// The run record's path.
     pub run: String,
-    /// What the result says.
-    pub outcome: Outcome,
+    /// What the result says: `pass`, `fail`, `error`, or `skipped`, where a
+    /// note that starts `blocked:` says the journey was blocked.
+    pub outcome: String,
     /// When the run finished, as RFC 3339, or null when it does not say.
     pub finished: Option<String>,
     /// Why it did not pass, or null.

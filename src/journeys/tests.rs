@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use crumbkit_process::Cancel;
 
-use super::{JourneysError, NodeKind, Outcome, RecordPath, ToolEntries, app_of, record, tree};
+use super::{AppTree, JourneysError, RecordPath, ToolEntries, app_of, record, tree};
 use crate::spawn::{BoardAt, Program};
 use crate::workflows::Board;
 
@@ -43,11 +43,11 @@ fn the_tree_asks_the_plugin_once_for_each_app_that_has_a_journey_at_the_board_ro
     assert_eq!(shelf.gaps, None);
     let first = &shelf.tree[0];
     assert_eq!(
-        (first.kind, first.name.as_str()),
-        (NodeKind::Entry, "shelf books list")
+        (first.kind.as_str(), first.name.as_str()),
+        ("entry", "shelf books list")
     );
     let shared = &first.children[0];
-    assert_eq!(shared.kind, NodeKind::Steps);
+    assert_eq!(shared.kind, "steps");
     assert_eq!(
         shared.path.as_deref(),
         Some("/journeys/shelf/steps/find-a-book.md")
@@ -62,7 +62,7 @@ fn the_tree_passes_each_journeys_last_result_on_as_the_plugin_sent_it() {
     let missing = &journeys.apps[1].tree[0].children[0].children[0].children[0];
     assert_eq!(missing.name, "a-missing-book-is-named");
     let last = missing.journey.as_ref().unwrap().last.as_ref().unwrap();
-    assert_eq!(last.outcome, Outcome::Fail);
+    assert_eq!(last.outcome, "fail");
     assert_eq!(last.run, "/suites/journeys-shelf/runs/20261222T0300Z-5e1f");
     assert!(
         last.note
@@ -122,6 +122,63 @@ fn a_board_without_the_journeys_plugin_says_so_by_its_own_code() {
         matches!(&error, JourneysError::NoPlugin { code } if code == "board::plugin::not_installed"),
         "{error:?}"
     );
+}
+
+#[test]
+fn a_board_that_refuses_the_calls_arguments_is_a_failure_and_not_a_missing_plugin() {
+    let error = tree(
+        &board(&[("FAKE_BOARD_JOURNEYS", "usage")]),
+        None,
+        &Cancel::new(),
+    )
+    .unwrap_err();
+
+    assert!(
+        matches!(&error, JourneysError::BoardFailed { code: Some(code), .. } if code == "board::cli::usage"),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn a_kind_surface_change_or_outcome_that_a_later_plugin_adds_is_passed_on_as_sent() {
+    let sent = serde_json::json!({
+        "app": "shelf",
+        "folder": "/journeys/shelf",
+        "journeys": 1,
+        "tree": [{
+            "kind": "lane",
+            "name": "shelf books list",
+            "path": null,
+            "title": null,
+            "journeys": 1,
+            "children": [{
+                "kind": "journey",
+                "name": "a-reader-lists-books",
+                "path": "/journeys/shelf/a-reader-lists-books.md",
+                "title": "A reader lists the books",
+                "journeys": 1,
+                "children": [],
+                "journey": {
+                    "surface": "tui",
+                    "changes": "archives",
+                    "last": {
+                        "run": "/suites/journeys-shelf/runs/r1",
+                        "outcome": "flaky",
+                        "finished": null,
+                        "note": null,
+                        "evidence": null
+                    }
+                }
+            }],
+            "journey": null
+        }],
+        "gaps": null,
+        "problems": []
+    });
+
+    let app: AppTree = serde_json::from_value(sent.clone()).unwrap();
+
+    assert_eq!(serde_json::to_value(&app).unwrap(), sent);
 }
 
 #[test]

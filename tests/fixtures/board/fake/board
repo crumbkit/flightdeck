@@ -20,7 +20,8 @@
 # - FAKE_BOARD_PROJECTS=missing answers `projects` as a Board without the
 #   projects plugin: a usage failure and exit code 2.
 # - FAKE_BOARD_JOURNEYS=missing answers `call journeys.tree` as a Board
-#   without the journeys plugin.
+#   without the journeys plugin, and FAKE_BOARD_JOURNEYS=usage as a Board
+#   that refuses the call's arguments.
 # - FAKE_BOARD_REFUSE=<code> answers each button's command with a failure
 #   of that code and exit code 1.
 # - FAKE_BOARD_NOW=1 moves every time in the projects documents so that
@@ -92,6 +93,9 @@ call)
   elif [ "${FAKE_BOARD_JOURNEYS:-}" = missing ]; then
     echo '{"schema":"board/failure/v1","code":"board::plugin::not_installed","message":"plugin journeys is not installed","fields":{"plugin":"journeys"},"recovery":{"kind":"hint","text":"run `board plugin list` to see the installed plugins and their capabilities"}}'
     exit 1
+  elif [ "${FAKE_BOARD_JOURNEYS:-}" = usage ]; then
+    echo '{"schema":"board/failure/v1","code":"board::cli::usage","message":"unexpected argument --entries","fields":{},"recovery":{"kind":"hint","text":"run `board call --help`"}}'
+    exit 2
   else
     case "$*" in
     *--entries*) tree="$here/journeys/tree-$4-entries.json" ;;

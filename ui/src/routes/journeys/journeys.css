@@ -253,6 +253,10 @@
   background: var(--k-usage);
 }
 
+.jr-st-unknown {
+  background: var(--input);
+}
+
 .jr-st-never {
   background: transparent;
   outline: 1px dashed var(--input);

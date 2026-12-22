@@ -45,11 +45,70 @@ $ shelf books list --json
 `,
 };
 
-/** Answers the journeys routes with the fixtures, or with `failure` for the tree. */
-function stubServer(failure: object | null = null) {
+/**
+ * A reply from a later plugin, with a node kind, a surface, a changes value
+ * and an outcome that this page does not know.
+ */
+const later = {
+  tool: null,
+  apps: [
+    {
+      app: "shelf",
+      folder: "/journeys/shelf",
+      journeys: 1,
+      tree: [
+        {
+          kind: "entry",
+          name: "shelf books list",
+          path: null,
+          title: null,
+          journeys: 1,
+          journey: null,
+          children: [
+            {
+              kind: "lane",
+              name: "books-lane",
+              path: null,
+              title: "The books lane",
+              journeys: 1,
+              children: [
+                {
+                  kind: "journey",
+                  name: "a-missing-book-is-named",
+                  path: "/journeys/shelf/a-missing-book-is-named.md",
+                  title:
+                    "A reader who asks for a book that is not there is told which id was missing",
+                  journeys: 1,
+                  children: [],
+                  journey: {
+                    surface: "tui",
+                    changes: "archives",
+                    last: {
+                      run: "/suites/journeys-shelf/runs/r1",
+                      outcome: "flaky",
+                      finished: null,
+                      note: "passed on the second try",
+                      evidence: null,
+                    },
+                  },
+                },
+              ],
+              journey: null,
+            },
+          ],
+        },
+      ],
+      gaps: null,
+      problems: [],
+    },
+  ],
+};
+
+/** Answers the journeys routes with `tree`, or with `failure` for the tree. */
+function stubServer(failure: object | null = null, tree: object = reply) {
   vi.stubGlobal("fetch", async (path: string) => {
     if (path === "/api/journeys") {
-      return failure === null ? Response.json(reply) : Response.json(failure, { status: 502 });
+      return failure === null ? Response.json(tree) : Response.json(failure, { status: 502 });
     }
     const asked = new URLSearchParams(path.split("?")[1]).get("path") ?? "";
     const text = records[asked];
@@ -158,6 +217,22 @@ describe("the Journeys page", () => {
 
     const panel = await screen.findByRole("complementary", { name: "Selected journey" });
     expect(await within(panel).findByText("Never run")).toBeVisible();
+  });
+
+  it("shows a kind, surface, change and outcome that a later plugin adds as plain words", async () => {
+    stubServer(null, later);
+    renderPage("/journeys/shelf/a-missing-book-is-named.md");
+
+    const tree = await screen.findByRole("navigation", { name: "Journeys" });
+    expect(within(tree).getByRole("button", { name: /^The books lane/ })).toBeVisible();
+    expect(within(tree).getByRole("link", { name: /told which id was missing/ })).toHaveTextContent(
+      "unknown result",
+    );
+    const panel = screen.getByRole("complementary", { name: "Selected journey" });
+    expect(within(panel).getByText("The last run's outcome is flaky")).toBeVisible();
+    expect(within(panel).getByText("passed on the second try")).toBeVisible();
+    expect(within(panel).getByText("archives")).toBeVisible();
+    expect(within(panel).getByText("tui")).toBeVisible();
   });
 
   it("says that a board without the journeys plugin shows no journeys", async () => {
