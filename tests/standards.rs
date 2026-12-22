@@ -25,13 +25,13 @@ const JOBS: [&str; 4] = ["lane", "skill", "app", "page"];
 /// Each rule that CI judges, with every job that runs one of its checks, in
 /// the order the script prints them. The shared lane's clippy and tests in
 /// `lane` judge every adopted rule of crumbkit's standard but KIT-1, KIT-3
-/// and KIT-SKILL-1, and its tests judge the Rust standards' BASE-21, the `skill` job judges KIT-SKILL-1, and a review in
+/// and KIT-SKILL-1, and its tests judge the Rust standards' BASE-21 and SVC-12, the `skill` job judges KIT-SKILL-1, and a review in
 /// standards.toml judges KIT-1 and KIT-3. `lane` runs the clippy checks of
 /// the Rust standards' rules, and `app` runs the tests that their bindings
 /// name, most of which `lane` leaves out, so a rule with both kinds of check
 /// takes both jobs' results. `page` runs the Biome lint and the vitest owners
 /// test that the TypeScript standards' BASE-7 binding names.
-const JOB_RULES: [(&str, &[&str]); 18] = [
+const JOB_RULES: [(&str, &[&str]); 19] = [
     ("crumbkit/KIT-2", &["lane"]),
     ("crumbkit/KIT-4", &["lane"]),
     ("crumbkit/KIT-5", &["lane"]),
@@ -39,6 +39,7 @@ const JOB_RULES: [(&str, &[&str]); 18] = [
     ("crumbkit/KIT-7", &["lane"]),
     ("crumbkit/KIT-PROC-1", &["lane"]),
     ("rust-standards/BASE-21", &["lane"]),
+    ("rust-standards/SVC-12", &["lane"]),
     ("crumbkit/KIT-SKILL-1", &["skill"]),
     ("rust-standards/BASE-5", &["lane", "app"]),
     ("rust-standards/BASE-24", &["lane", "app"]),
@@ -952,4 +953,52 @@ fn the_base_21_test_leaves_out_only_files_that_hold_only_tests() {
     assert!(!holds_only_tests("src/server.rs"));
     assert!(!holds_only_tests("src/workflows/place.rs"));
     assert!(!holds_only_tests("src/contests.rs"));
+}
+
+/// Text that only code building a Board or mxv command holds: the SQL of a
+/// `board query` of Board's `records` table, the words that choose the
+/// personal board and start `board log` at a commit, the words of the Board
+/// commands that the project pages' buttons run, and the words of mxv's
+/// workspace and proxy queries. Each is a string literal's opening, so a
+/// comment that names a command does not match.
+const STORE_TEXTS: [&str; 10] = [
+    "SELECT ",
+    "FROM records",
+    "\"--personal\"",
+    "\"--at\"",
+    "\"plans\"",
+    "\"--remove-task\"",
+    "\"--option\"",
+    "\"--words=",
+    "\"--workspace=",
+    "\"proxy\"",
+];
+
+/// Whether `text` holds the text of code that builds a Board query or
+/// write, or an mxv query.
+fn builds_a_store_command(text: &str) -> bool {
+    STORE_TEXTS.iter().any(|needle| text.contains(needle))
+}
+
+fn svc_12_owners() -> BTreeSet<String> {
+    let map = document("rust-standards.toml");
+    let binding = tables(&map, "binding")
+        .into_iter()
+        .find(|binding| string(binding, "rule") == "SVC-12")
+        .expect("rust-standards.toml binds SVC-12");
+    strings(binding, "owners")
+}
+
+#[test]
+fn the_svc_12_binding_lists_exactly_the_files_that_build_a_board_or_mxv_command() {
+    let builders: BTreeSet<String> = files_whose_text(&root().join("src"), &builds_a_store_command)
+        .into_iter()
+        .filter(|path| !holds_only_tests(path))
+        .collect();
+    assert_eq!(
+        builders,
+        svc_12_owners(),
+        "SVC-12: only the owners of Board and mxv build their SQL and argument vectors; \
+         call a typed operation of spawn::board, spawn::board::write or spawn::mxv instead"
+    );
 }

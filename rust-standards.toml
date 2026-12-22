@@ -77,6 +77,19 @@ checks = [
 ]
 note = "On Ctrl-C, SIGTERM or the idle limit, Server::run stops accepting and calls runner::Runner::shutdown before its scope joins the connection threads. runner::Runner::shutdown marks the runner closed, so every new run is refused with flightdeck::run::closed, and a run that was starting is stopped. spawn::wait_ended then lets the runs end by themselves until the shutdown grace of the settings passes, while each stays where a cancel finds it. The shutdown then cancels the runs that are left and joins every run. A cancelled run ends within the graces of its escalation and spawn::DRAIN_GRACE, because once it is stopped the reader of a full queue drops lines instead of waiting for the caller."
 
+[[binding]]
+rule = "SVC-12"
+owners = ["src/spawn/board.rs", "src/spawn/board/write.rs", "src/spawn/mxv.rs"]
+checks = [
+  "the_svc_12_binding_lists_exactly_the_files_that_build_a_board_or_mxv_command in tests/standards.rs, which the `lane` job's tests run. It compares the production files under src/ whose text holds the SQL of a Board query, the words that choose the personal board or start `board log` at a commit, the words of a Board write or the words of an mxv query with this binding's owners. It reads text and resolves no types, so it misses a command built from words that it does not list, such as a new Board subcommand, and a word built from pieces",
+  "review of each change to a caller of spawn::board, spawn::board::write or spawn::mxv",
+]
+note = """flightdeck uses two stores outside its process, Board and mxv, and reaches each through its command-line program as a child process, which PROC-1 governs; it uses no SDK client or driver. Callers name a typed operation and never build a query or an argument.
+- Board's reads are owned by src/spawn/board.rs, whose BoardQuery has five operations: Graphs, a `board query` of every record under /workflow-graphs/; OfType, a `board query` of every record of one RecordType; Log, `board log` of one BoardPath, from the head or a Commit, newest only or all; Projects, `board projects list`; and Project, `board projects show --path` of one BoardPath. Each reads, with `--json --no-input`, after the words of BoardAt that choose the board. src/workflows.rs, src/workflows/place.rs and src/projects.rs call them.
+- Board's writes are owned by src/spawn/board/write.rs, whose BoardWrite has three operations, one for each button of a project page: Answer, `board plans answer`; RemoveTask, `board projects edit --remove-task`; and Claim, `board tasks claim`. src/projects/act.rs calls them.
+- mxv's reads are owned by src/spawn/mxv.rs, whose MxvQuery has three operations: List, `mxv list --all`; Status, `mxv status` of one WorkspaceName; and ProxyStatus, `mxv proxy status`. src/workspaces.rs calls them. flightdeck writes nothing through mxv.
+flightdeck calls no other store or service: it uses no database, queue, object store or third-party API, and it no longer runs gh."""
+
 [[decision]]
 id = "readiness"
 requirement = "The page's server has no readiness endpoint, so SVC-6 has nothing to bind. The server answers once Server::new has returned, and it needs no store."
