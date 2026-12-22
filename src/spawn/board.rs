@@ -1,7 +1,8 @@
 //! The operation that reads a board: it runs `board query` with one of two
-//! fixed SQL statements, `board log` of one path, and `board projects list`
-//! and `board projects show` of one path, each of which Board declares
-//! read-only, and captures the JSON document each prints. It states the
+//! fixed SQL statements, `board log` and `board get` of one path, `board
+//! projects list`, `board projects show` of one path, and `board call
+//! journeys.tree` of one app, each of which Board declares read-only, and
+//! captures the JSON document each prints. It states the
 //! five items of PROC-2:
 //!
 //! - Program: `FLIGHTDECK_BOARD_PROGRAM` when it is set, or else `board`
@@ -16,7 +17,9 @@
 //!   letters, digits, `-` and two `/`, so no quote reaches the SQL. A path
 //!   that `board log` or `board projects show` reads is a [`BoardPath`],
 //!   which starts with `/`, so Board never reads it as a flag, and a commit
-//!   is a [`Commit`] of 40 or 64 lowercase hex digits.
+//!   is a [`Commit`] of 40 or 64 lowercase hex digits. The journeys tree
+//!   takes an [`AppName`] and [`EntryPoint`]s, none of which starts with
+//!   `-`.
 //! - Environment: the child inherits flightdeck's environment, plus the
 //!   variables that [`Program::env`] adds.
 //! - Streams and deadline: standard input is closed. Standard output is kept
@@ -132,6 +135,56 @@ impl BoardPath {
     }
 }
 
+/// An app whose journeys live at `/journeys/<app>/`, such as `shelf`:
+/// lowercase letters, digits and `-`, starting with a letter or digit, so
+/// Board never reads it as a flag.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct AppName(String);
+
+impl AppName {
+    /// Returns the app `text`, or `None` when it is not an app's name.
+    #[must_use]
+    pub fn new(text: &str) -> Option<Self> {
+        (text
+            .bytes()
+            .next()
+            .is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+            && text
+                .bytes()
+                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-'))
+        .then(|| Self(text.to_owned()))
+    }
+
+    /// Returns the app as text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// One entry point of an app: a command path such as `shelf books list`,
+/// whose words are each an [`AppName`], or a route such as `/settings`.
+/// Neither starts with `-`, so Board never reads one as a flag.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EntryPoint(String);
+
+impl EntryPoint {
+    /// Returns the entry point `text`, or `None` when it is neither a
+    /// command path nor a route.
+    #[must_use]
+    pub fn new(text: &str) -> Option<Self> {
+        let route = text.starts_with('/') && !text.chars().any(char::is_control);
+        let command = text.split(' ').all(|word| AppName::new(word).is_some());
+        (route || command).then(|| Self(text.to_owned()))
+    }
+
+    /// Returns the entry point as text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 /// Which board the queries read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BoardAt {
@@ -177,6 +230,17 @@ pub enum BoardQuery {
     /// `board projects show --path <path>`: one project with everything
     /// that belongs to it, in one document.
     Project(BoardPath),
+    /// `board call journeys.tree --app <app>`: the journeys plugin's tree
+    /// of one app's journeys, with `--entries` for each entry point of the
+    /// app that has no journey yet, when flightdeck knows them.
+    JourneysTree {
+        /// The app, the folder under `/journeys/`.
+        app: AppName,
+        /// The app's entry points, such as `shelf books list`.
+        entries: Vec<EntryPoint>,
+    },
+    /// `board get <path>`: the text of one file.
+    Get(BoardPath),
 }
 
 impl BoardQuery {
@@ -211,6 +275,19 @@ impl BoardQuery {
                 }
                 words
             }
+            Self::JourneysTree { app, entries } => {
+                let mut words = vec![
+                    "call".to_owned(),
+                    "journeys.tree".to_owned(),
+                    "--app".to_owned(),
+                    app.as_str().to_owned(),
+                ];
+                for entry in entries {
+                    words.extend(["--entries".to_owned(), entry.as_str().to_owned()]);
+                }
+                words
+            }
+            Self::Get(path) => vec!["get".to_owned(), path.as_str().to_owned()],
             Self::Projects => vec!["projects".to_owned(), "list".to_owned()],
             Self::Project(path) => vec![
                 "projects".to_owned(),
@@ -259,7 +336,7 @@ impl BoardLimits {
     #[must_use]
     pub fn start(self) -> BoardBudget {
         BoardBudget {
-            deadline: Instant::now() + self.time,
+            deadline: crate::clock::instant() + self.time,
             stdout: self.stdout,
         }
     }

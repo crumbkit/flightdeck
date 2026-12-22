@@ -1,6 +1,8 @@
 //! The checks that every request passes before the server routes it. They
 //! read only the request line and the headers.
 
+use secrecy::SecretString;
+
 use super::http::BODY_LIMIT;
 use super::reply::Refusal;
 
@@ -36,29 +38,47 @@ pub(super) enum Method {
     Other,
 }
 
-/// The parts of a request that the checks and the routes read.
+/// The header that carries the page's token.
+const AUTHORIZATION: &str = "Authorization";
+
+/// The parts of a request that the checks and the routes read. The value
+/// of each `Authorization` header is a secret, whose `Debug` prints a
+/// placeholder (BASE-24), and the other headers are plain text.
 #[derive(Debug)]
 pub(super) struct Head {
     method: Method,
     path: String,
     query: Option<String>,
     headers: Vec<(String, String)>,
+    authorization: Vec<SecretString>,
     body_length: Option<u64>,
 }
 
 impl Head {
     /// Returns the head with `method`, the request target `target`, split
-    /// into its path and its query, and `headers`, with no declared body.
-    pub(super) fn new(method: Method, target: String, headers: Vec<(String, String)>) -> Self {
+    /// into its path and its query, and `fields`, with no declared body.
+    /// Each `Authorization` value moves into a secret, and the other fields
+    /// stay headers.
+    pub(super) fn new(method: Method, target: String, fields: Vec<(String, String)>) -> Self {
         let (path, query) = match target.split_once('?') {
             Some((path, query)) => (path.to_owned(), Some(query.to_owned())),
             None => (target, None),
         };
+        let mut headers = Vec::with_capacity(fields.len());
+        let mut authorization = Vec::new();
+        for (name, value) in fields {
+            if name.eq_ignore_ascii_case(AUTHORIZATION) {
+                authorization.push(SecretString::from(value));
+            } else {
+                headers.push((name, value));
+            }
+        }
         Self {
             method,
             path,
             query,
             headers,
+            authorization,
             body_length: None,
         }
     }
@@ -91,8 +111,18 @@ impl Head {
         self.body_length
     }
 
+    /// Returns the value of the request's `Authorization` header when it
+    /// has exactly one, or `None` when it has none or several.
+    pub(super) fn authorization(&self) -> Option<&SecretString> {
+        match self.authorization.as_slice() {
+            [value] => Some(value),
+            _ => None,
+        }
+    }
+
     /// Returns the value of the header `name` when the request has exactly
-    /// one, or `None` when it has none or several.
+    /// one, or `None` when it has none or several. `Authorization` is not
+    /// among these headers: [`Head::authorization`] reads it.
     pub(super) fn one(&self, name: &str) -> Option<&str> {
         match self.all(name).as_slice() {
             [value] => Some(value),
@@ -100,12 +130,14 @@ impl Head {
         }
     }
 
-    /// Returns true when the request has the header `name`.
+    /// Returns true when the request has the header `name`, other than
+    /// `Authorization`.
     pub(super) fn has(&self, name: &str) -> bool {
         !self.all(name).is_empty()
     }
 
-    /// Returns every value of the header `name`, in any case.
+    /// Returns every value of the header `name`, in any case, other than
+    /// `Authorization`.
     pub(super) fn all(&self, name: &str) -> Vec<&str> {
         self.headers
             .iter()

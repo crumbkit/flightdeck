@@ -1,10 +1,15 @@
 use std::io;
 use std::net::{TcpListener, TcpStream};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use super::{Body, HEAD_LIMIT, HEADER_LIMIT, ends_head, parse_head};
+use super::{Body, HEAD_LIMIT, HEADER_LIMIT, Request, ends_head, parse_head};
 use crate::server::reply::Refusal;
 use crate::server::request::Method;
+use crate::server::secret::shows_part_of;
+
+/// A made-up secret, which reads as words so that no secret scan takes it
+/// for a real one.
+const MADE_UP: &str = "a made-up secret that a request carries for this test only";
 
 #[test]
 fn the_end_of_a_head_is_found_when_its_empty_line_arrives_across_two_reads() {
@@ -91,7 +96,7 @@ fn a_stream_that_is_cut_off_at_a_deadline_that_has_passed_writes_nothing_more() 
     let mut body = Body::lines(&mut connection, Duration::from_secs(10));
     body.send(b"{}\n").unwrap();
 
-    body.cut_off(Instant::now());
+    body.cut_off(crate::clock::instant());
 
     let refused = body.send(b"{}\n").unwrap_err();
     assert_eq!(refused.kind(), io::ErrorKind::TimedOut);
@@ -104,8 +109,38 @@ fn a_cut_off_later_than_a_replys_own_deadline_leaves_the_earlier_one() {
     let (mut connection, _) = listener.accept().unwrap();
     let mut body = Body::whole(&mut connection, Duration::ZERO);
 
-    body.cut_off(Instant::now() + Duration::from_secs(60));
+    body.cut_off(crate::clock::instant() + Duration::from_secs(60));
 
     let refused = body.send(b"{}").unwrap_err();
     assert_eq!(refused.kind(), io::ErrorKind::TimedOut);
+}
+
+#[test]
+fn a_heads_debug_shows_no_part_of_the_token_in_its_authorization_header() {
+    let bytes =
+        format!("GET /api/model HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {MADE_UP}\r\n\r\n");
+    let (head, _) = parse_head(bytes.as_bytes()).unwrap();
+
+    let printed = format!("{head:?}");
+
+    assert!(!shows_part_of(&printed, MADE_UP), "{printed}");
+}
+
+#[test]
+fn a_requests_debug_shows_no_part_of_a_launch_code_in_the_body_that_came_with_its_head() {
+    let body = format!(r#"{{"code":"{MADE_UP}"}}"#);
+    let bytes = format!(
+        "POST /api/session HTTP/1.1\r\nHost: x\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
+    );
+    let (head, end) = parse_head(bytes.as_bytes()).unwrap();
+    let request = Request {
+        head,
+        early_body: bytes.as_bytes().get(end..).unwrap().to_vec().into(),
+        deadline: crate::clock::instant(),
+    };
+
+    let printed = format!("{request:?}");
+
+    assert!(!shows_part_of(&printed, MADE_UP), "{printed}");
 }

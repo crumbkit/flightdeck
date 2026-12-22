@@ -110,6 +110,18 @@ pub(super) const ALL: &[Asset] = &[
         content_type: "text/css; charset=utf-8",
         body: include_bytes!("../../ui/dist/assets/Projects.css"),
     },
+    // The Journeys page, which the page loads the first time it shows.
+    Asset {
+        path: "/assets/Journeys.js",
+        content_type: "text/javascript; charset=utf-8",
+        body: include_bytes!("../../ui/dist/assets/Journeys.js"),
+    },
+    // The Journeys page's layout, which loads with its file.
+    Asset {
+        path: "/assets/Journeys.css",
+        content_type: "text/css; charset=utf-8",
+        body: include_bytes!("../../ui/dist/assets/Journeys.css"),
+    },
     // The help-page measurement that the weight and both tabs share.
     Asset {
         path: "/assets/measure.js",

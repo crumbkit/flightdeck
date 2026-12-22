@@ -55,7 +55,7 @@ use std::env;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crumbkit::queries;
 use crumbkit_process::{Capture, Outcome, OverLimit, RunError, RunOptions, Status};
@@ -77,8 +77,8 @@ pub use self::board::write::{
     BoardWrite, OptionId, WORDS_LIMIT, WRITE_STDOUT_LIMIT, WRITE_TIME_LIMIT, Words,
 };
 pub use self::board::{
-    BOARD_AT_ONCE, BOARD_STDOUT_LIMIT, BOARD_TIME_LIMIT, BoardAt, BoardBudget, BoardLimits,
-    BoardPath, BoardQuery, Commit, GRAPHS_UNDER, RecordType,
+    AppName, BOARD_AT_ONCE, BOARD_STDOUT_LIMIT, BOARD_TIME_LIMIT, BoardAt, BoardBudget,
+    BoardLimits, BoardPath, BoardQuery, Commit, EntryPoint, GRAPHS_UNDER, RecordType,
 };
 pub use self::browser::{BROWSER_TIME_LIMIT, open_browser};
 pub(crate) use self::help::measure_help;
@@ -147,9 +147,7 @@ fn at_most<T: Sync, R: Send>(
             });
         }
     });
-    results
-        .into_inner()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+    crate::lock::into_inner(results)
 }
 
 /// A program to start, by name or path, the variables that its runs get
@@ -512,7 +510,7 @@ pub(crate) fn describe(
     let settings = RunOptions::new()
         .stdout(Capture::whole(STDOUT_LIMIT).over(OverLimit::Sink))
         .stderr(Capture::tail(STDERR_LIMIT))
-        .deadline(Instant::now() + time_limit);
+        .deadline(crate::clock::instant() + time_limit);
     let words = cargo::words(program.name(), query.words());
     let finished = crumbkit_process::run(program.command(&words), &settings)?;
     let exit = match finished.outcome() {

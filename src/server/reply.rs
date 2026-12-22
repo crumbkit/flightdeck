@@ -7,6 +7,7 @@ use std::net::TcpStream;
 use std::time::Duration;
 
 use crumbkit::{Code, Spelling};
+use secrecy::{ExposeSecret as _, SecretString};
 use serde::Serialize;
 
 use super::StartError;
@@ -199,6 +200,9 @@ struct Problem {
 pub(super) enum Reply {
     /// A JSON document.
     Json(Vec<u8>),
+    /// The reply to `POST /api/session`: the document `{"token":…}` with
+    /// the page's token, whose `Debug` prints a placeholder (BASE-24).
+    Token(SecretString),
     /// One of the embedded assets.
     Asset(&'static Asset),
     /// A refusal.
@@ -255,9 +259,19 @@ impl Replies {
     ///
     /// Returns the error of a write, as when the client has closed the
     /// connection.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "BASE-24: the token reply writes the token to the page"
+    )]
     pub(super) fn write(&self, connection: &mut TcpStream, reply: &Reply) -> io::Result<()> {
+        let document: SecretString;
         let (status, content_type, body): (u16, &str, &[u8]) = match reply {
             Reply::Json(body) => (200, JSON, body),
+            Reply::Token(token) => {
+                // The token is hex digits, which JSON needs no escape for.
+                document = format!(r#"{{"token":"{}"}}"#, token.expose_secret()).into();
+                (200, JSON, document.expose_secret().as_bytes())
+            }
             Reply::Asset(asset) => (200, asset.content_type(), asset.body()),
             Reply::Refused(refusal) => (refusal.status(), PROBLEM, self.problem(*refusal)),
             Reply::Failure { status, document } => (*status, PROBLEM, document),

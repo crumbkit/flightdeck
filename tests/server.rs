@@ -742,7 +742,7 @@ fn stopping_the_server_during_a_measurement_ends_it_within_the_shutdown_bound() 
                 )]
                 std::thread::sleep(Duration::from_millis(5));
             }
-            stopped.set(std::time::Instant::now()).unwrap();
+            stopped.set(crumbkit_flightdeck::clock::instant()).unwrap();
             page.stop();
             assert_eq!(measuring.join().unwrap().status, 200);
         });
@@ -752,7 +752,7 @@ fn stopping_the_server_during_a_measurement_ends_it_within_the_shutdown_bound() 
     // Server::run promises the write time after the runner's shutdown, which
     // has no run to wait for here. A help run would otherwise hold the stop
     // for its 2 s limit, and the measurement for up to 30 s.
-    let took = stopped.get().unwrap().elapsed();
+    let took = crumbkit_flightdeck::clock::elapsed(*stopped.get().unwrap());
     assert!(took < Duration::from_secs(1), "the stop took {took:?}");
 }
 

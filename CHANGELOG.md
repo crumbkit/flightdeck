@@ -7,6 +7,34 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- A Journeys page draws each app's journeys as the tree that Board's
+  journeys plugin works out, from the app to where the user starts, then
+  the steps that journeys share, then each journey with its last run
+  result. A side panel shows the selected journey's steps and its last
+  run, with the step that failed and who was at fault. When flightdeck
+  holds a tool, the tool's commands with no journey show as gaps. The
+  `journeys` module and `GET /api/journeys` and
+  `GET /api/journeys/record` serve it.
+
+## [0.9.0] - 2026-12-20
+
+### Changed
+
+- `model::Recovery` gains `Terminal`, `Program` and `After`, and the new
+  `model::Then` is the step that follows an `After` step's repair.
+
+### Fixed
+
+- The failure card shows a tool's `after`, `program` and `terminal` steps.
+  An `after` step shows its repair and then its next step, as a chip when
+  that step is a command of the tool. A `program` or `terminal` step shows
+  the command to run. A recovery or alternative of a kind flightdeck does
+  not know is left out by itself, so the other alternatives still show. An
+  `after`, `program` or `terminal` step that lacks a field it needs is left
+  out the same way, and the failure's code and message still show.
+
 ## [0.8.0] - 2026-12-19
 
 ### Changed
@@ -807,7 +835,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `flightdeck::choices::time_limit` when the source gives no listing within
   eight seconds.
 
-[Unreleased]: https://github.com/crumbkit/flightdeck/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/crumbkit/flightdeck/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/crumbkit/flightdeck/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/crumbkit/flightdeck/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/crumbkit/flightdeck/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/crumbkit/flightdeck/compare/v0.5.0...v0.6.0

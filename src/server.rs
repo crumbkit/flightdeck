@@ -31,6 +31,12 @@
 //!   confirmation id that Remove from project needs, as the
 //!   `projects` module describes. They answer 404 when the server reads no
 //!   board.
+//! - `GET /api/journeys` answers with the journeys plugin's tree of each
+//!   app, and `GET /api/journeys/record?path=<path>` with the text of one
+//!   journey or steps record, as the `journeys` module describes. When the
+//!   server holds a tool, the tree of the tool's app names the tool's
+//!   commands that no journey starts at. They answer 404 when the server
+//!   reads no board.
 //! - `GET /api/model` returns the tool's model, whether the page is
 //!   read-only and the directory that flightdeck started in.
 //! - `GET /api/weight` returns the bytes of each distinct help page of the
@@ -65,9 +71,11 @@
 mod assets;
 mod document;
 mod http;
+mod journeys;
 mod projects;
 mod reply;
 mod request;
+mod route;
 mod secret;
 mod session;
 mod stream;
@@ -87,14 +95,15 @@ use std::sync::{Mutex, OnceLock};
 use std::thread::Scope;
 use std::time::{Duration, Instant};
 
-use secrecy::{ExposeSecret as _, SecretString};
+use secrecy::SecretString;
 use serde::{Deserialize, Serialize};
 
-use self::assets::Asset;
 pub use self::http::{BODY_LIMIT, HEAD_LIMIT, HEADER_LIMIT, REQUEST_TIME, WRITE_TIME};
+use self::journeys::Journeys;
 use self::projects::Projects;
 use self::reply::{Refusal, Replies, Reply};
-use self::request::{API, Address, Head, Method};
+use self::request::{Address, Head};
+use self::route::Route;
 pub use self::session::{CODE_LIFETIME, Session};
 use self::stream::{Pacing, Stream};
 use self::workflows::Workflows;
@@ -322,6 +331,8 @@ struct Shared {
     workspaces: Option<Workspaces>,
     workflows: Option<Workflows>,
     projects: Option<Projects>,
+    journeys: Option<Journeys>,
+    tool_entries: Option<crate::journeys::ToolEntries>,
     settings: Settings,
     wake: SyncSender<Wake>,
     cut_off: OnceLock<Instant>,
@@ -358,7 +369,17 @@ impl Server {
             tool: runner.tool(),
         })
         .map_err(StartError::Json)?;
-        Self::serving(listener, session, Some((model, runner)), settings)
+        let tool = runner.tool();
+        let entries = crate::journeys::ToolEntries::new(
+            tool.name(),
+            tool.commands()
+                .iter()
+                .filter(|command| !command.built_in())
+                .map(|command| command.path().words()),
+        );
+        let mut server = Self::serving(listener, session, Some((model, runner)), settings)?;
+        server.shared.tool_entries = entries;
+        Ok(server)
     }
 
     /// Returns the server that answers on `listener` with `session` and
@@ -392,6 +413,10 @@ impl Server {
     #[must_use]
     pub fn workflows(mut self, board: Board, mode: Mode) -> Self {
         self.shared.projects = Some(Projects::new(board.clone(), mode == Mode::ReadOnly));
+        self.shared.journeys = Some(Journeys::new(
+            board.clone(),
+            self.shared.tool_entries.clone(),
+        ));
         self.shared.workflows = Some(Workflows::new(board));
         self
     }
@@ -418,6 +443,8 @@ impl Server {
                 workspaces: None,
                 workflows: None,
                 projects: None,
+                journeys: None,
+                tool_entries: None,
                 settings,
                 wake,
                 cut_off: OnceLock::new(),
@@ -477,6 +504,9 @@ impl Server {
             if let Some(projects) = &shared.projects {
                 projects.stop();
             }
+            if let Some(journeys) = &shared.journeys {
+                journeys.stop();
+            }
             if let Some(runner) = &shared.runner {
                 runner.shutdown();
             }
@@ -484,7 +514,7 @@ impl Server {
             // left, and it has one write time in all to write them. A line
             // already being written ends by its own deadline, which is no
             // later.
-            let cut_off = Instant::now() + shared.settings.write_time;
+            let cut_off = crate::clock::instant() + shared.settings.write_time;
             shared.cut_off.set(cut_off).ok();
             shared.connections.close_reads();
             ended
@@ -664,15 +694,15 @@ impl Shared {
                     serde_json::from_slice(&body).map_err(|_| Refusal::Body)?;
                 let mut session = lock(&self.session);
                 let token = session.exchange(&exchange.code, clock.now())?;
-                // The token is hex digits, which JSON needs no escape for.
-                let document = format!(r#"{{"token":"{}"}}"#, token.expose_secret());
-                Ok(Answer::Reply(Reply::Json(document.into_bytes())))
+                Ok(Answer::Reply(Reply::Token(token.clone())))
             }
             Route::Deck => Ok(Answer::Reply(Reply::Json(self.deck()))),
             Route::Workspaces => Ok(Answer::Reply(self.workspaces()?.list())),
             Route::Workspace(name) => Ok(Answer::Reply(self.workspaces()?.show(name))),
             Route::Workflows => Ok(Answer::Reply(self.workflows()?.list())),
             Route::Workflow(slug) => Ok(Answer::Reply(self.workflows()?.show(slug))),
+            Route::Journeys => Ok(Answer::Reply(self.journeys()?.tree())),
+            Route::JourneyRecord => Ok(Answer::Reply(self.journeys()?.record(head.query()))),
             Route::Projects => Ok(Answer::Reply(self.projects()?.list())),
             Route::Project(name) => Ok(Answer::Reply(self.projects()?.show(name, head.query()))),
             Route::ProjectActions => {
@@ -770,6 +800,12 @@ impl Shared {
         self.workflows.as_ref().ok_or(Refusal::NotFound)
     }
 
+    /// Returns the journeys routes, or the refusal of a path that the
+    /// server does not serve when it reads no board.
+    fn journeys(&self) -> Result<&Journeys, Refusal> {
+        self.journeys.as_ref().ok_or(Refusal::NotFound)
+    }
+
     /// Returns the projects routes, or the refusal of a path that the
     /// server does not serve when it reads no board.
     fn projects(&self) -> Result<&Projects, Refusal> {
@@ -793,11 +829,8 @@ impl Shared {
     /// closed by the idle limit wakes the watcher, which stops the server.
     fn authenticate(&self, head: &Head, clock: &dyn Clock) -> Result<(), Refusal> {
         let mut session = lock(&self.session);
-        let authenticated = session.authenticate(
-            head.one("Authorization"),
-            clock.now(),
-            self.settings.idle_limit,
-        );
+        let authenticated =
+            session.authenticate(head.authorization(), clock.now(), self.settings.idle_limit);
         if session.is_closed() {
             // A full channel already holds a wake that stops the server.
             self.wake.try_send(Wake::Closed).ok();
@@ -936,120 +969,5 @@ impl fmt::Debug for Server {
             .field("listener", &self.listener)
             .field("settings", &self.shared.settings)
             .finish_non_exhaustive()
-    }
-}
-
-/// The path prefix of a confirmed run, which the confirmation id follows.
-const CONFIRMATIONS: &str = "/api/confirmations/";
-
-/// The path prefix of a run, which its id and `/cancel` follow.
-const RUNS: &str = "/api/runs/";
-
-/// The path prefix of one workspace, which its name follows.
-const WORKSPACE: &str = "/api/workspaces/";
-
-/// The path prefix of one workflow graph, which its slug follows.
-const WORKFLOW: &str = "/api/workflows/";
-
-/// The path prefix of one project, which its name follows.
-const PROJECT: &str = "/api/projects/";
-
-/// Where a request goes.
-#[derive(Debug)]
-enum Route<'a> {
-    /// `POST /api/session`.
-    Session,
-    /// `GET /api/deck`.
-    Deck,
-    /// `GET /api/workspaces`.
-    Workspaces,
-    /// `GET /api/workspaces/<name>`, with the name as the page sent it.
-    Workspace(&'a str),
-    /// `GET /api/workflows`.
-    Workflows,
-    /// `GET /api/workflows/<slug>`, with the slug as the page sent it.
-    Workflow(&'a str),
-    /// `GET /api/projects`.
-    Projects,
-    /// `GET /api/projects/<name>`, with the name as the page sent it.
-    Project(&'a str),
-    /// `POST /api/projects/actions`.
-    ProjectActions,
-    /// `POST /api/projects/previews`.
-    ProjectPreviews,
-    /// `GET /api/model`.
-    Model,
-    /// `GET /api/weight`.
-    Weight,
-    /// `POST /api/runs`.
-    Runs,
-    /// `POST /api/previews`.
-    Previews,
-    /// `POST /api/confirmations/<id>`, with the id as the page sent it.
-    Confirmation(&'a str),
-    /// `POST /api/runs/<id>/cancel`, with the id as the page sent it.
-    Cancel(&'a str),
-    /// `POST /api/choices`.
-    Choices,
-    /// A `GET` of an embedded asset.
-    Asset(&'static Asset),
-    /// Another path under `/api/`, which needs the token before it gets 404.
-    ApiNotFound,
-    /// Any other request.
-    NotFound,
-}
-
-impl<'a> Route<'a> {
-    /// Returns the route of a request with `method` and `path`.
-    fn of(method: Method, path: &'a str) -> Self {
-        if method == Method::Post {
-            if let Some(id) = path.strip_prefix(CONFIRMATIONS) {
-                return Self::Confirmation(id);
-            }
-            if let Some(id) = path
-                .strip_prefix(RUNS)
-                .and_then(|rest| rest.strip_suffix("/cancel"))
-            {
-                return Self::Cancel(id);
-            }
-        }
-        if method == Method::Get
-            && let Some(name) = path.strip_prefix(WORKSPACE)
-        {
-            return Self::Workspace(name);
-        }
-        if method == Method::Get
-            && let Some(slug) = path.strip_prefix(WORKFLOW)
-        {
-            return Self::Workflow(slug);
-        }
-        if method == Method::Get
-            && let Some(name) = path.strip_prefix(PROJECT)
-        {
-            return Self::Project(name);
-        }
-        match (method, path) {
-            (Method::Post, "/api/session") => Self::Session,
-            (Method::Get, "/api/projects") => Self::Projects,
-            (Method::Post, "/api/projects/actions") => Self::ProjectActions,
-            (Method::Post, "/api/projects/previews") => Self::ProjectPreviews,
-            (Method::Get, "/api/deck") => Self::Deck,
-            (Method::Get, "/api/workspaces") => Self::Workspaces,
-            (Method::Get, "/api/workflows") => Self::Workflows,
-            (Method::Get, "/api/model") => Self::Model,
-            (Method::Get, "/api/weight") => Self::Weight,
-            (Method::Post, "/api/runs") => Self::Runs,
-            (Method::Post, "/api/previews") => Self::Previews,
-            (Method::Post, "/api/choices") => Self::Choices,
-            _ if path.starts_with(API) => Self::ApiNotFound,
-            (Method::Get, _) => assets::find(path).map_or(Self::NotFound, Self::Asset),
-            _ => Self::NotFound,
-        }
-    }
-
-    /// Returns true when the route needs the token: every `/api/` path
-    /// except `/api/session`.
-    const fn needs_token(&self) -> bool {
-        !matches!(self, Self::Session | Self::Asset(_) | Self::NotFound)
     }
 }

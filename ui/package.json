@@ -59,14 +59,14 @@
         "dist/assets/index.css",
         "dist/fonts/*.woff2"
       ],
-      "limit": "247 kB"
+      "limit": "248 kB"
     },
     {
       "name": "every file",
       "path": [
         "dist/**/*"
       ],
-      "limit": "290 kB"
+      "limit": "296 kB"
     },
     {
       "name": "workflows page",
@@ -83,6 +83,14 @@
         "dist/assets/Projects.css"
       ],
       "limit": "12 kB"
+    },
+    {
+      "name": "journeys page",
+      "path": [
+        "dist/assets/Journeys.js",
+        "dist/assets/Journeys.css"
+      ],
+      "limit": "8 kB"
     }
   ]
 }

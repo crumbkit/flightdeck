@@ -117,7 +117,7 @@ impl MxvLimits {
     #[must_use]
     pub fn start(self) -> Budget {
         Budget {
-            deadline: Instant::now() + self.time,
+            deadline: crate::clock::instant() + self.time,
             stdout: self.stdout,
         }
     }

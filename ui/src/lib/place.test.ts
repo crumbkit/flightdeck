@@ -121,3 +121,13 @@ describe("placeOf for the project pages", () => {
     }
   });
 });
+
+describe("placeOf for the Journeys page", () => {
+  it("reads the page and the selected journey's path, and writes them back", () => {
+    expect(placeOf("#/journeys")).toEqual({ view: "journeys", selected: null });
+    const selected = { view: "journeys", selected: "/journeys/shelf/a-b.md" } as const;
+    expect(placeOf("#/journeys?selected=%2Fjourneys%2Fshelf%2Fa-b.md")).toEqual(selected);
+    expect(placeOf(hrefOf(selected))).toEqual(selected);
+    expect(hrefOf({ view: "journeys", selected: null })).toBe("#/journeys");
+  });
+});

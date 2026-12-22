@@ -12,6 +12,7 @@ mod cli;
 pub mod clock;
 pub mod commit;
 mod environment;
+pub mod journeys;
 mod lock;
 pub mod model;
 mod open;
@@ -44,6 +45,7 @@ pub use crate::open::{ENVIRONMENT_INVALID, OpenError, SERVER_FAILED, TOOL_SEARCH
 pub const CODES: &[&[crumbkit::Code<'static>]] = &[
     model::LoadError::CODES,
     OpenError::CODES,
+    journeys::JourneysError::CODES,
     plugin::InstallError::CODES,
     projects::ProjectsError::CODES,
     runner::RunFailure::CODES,

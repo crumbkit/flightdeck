@@ -27,6 +27,10 @@ impl Secret {
     /// Returns true when `presented` is this secret. The comparison takes
     /// the same time for every presented value of the secret's length, so
     /// its timing tells a caller nothing about how much of a guess is right.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "BASE-24: a presented value is compared with the secret"
+    )]
     pub(super) fn matches(&self, presented: &str) -> bool {
         self.text
             .expose_secret()
@@ -40,4 +44,25 @@ impl Secret {
     pub(super) const fn text(&self) -> &SecretString {
         &self.text
     }
+}
+
+/// Returns the secret `text`, for a test that needs to know its value.
+#[cfg(test)]
+pub(super) fn known(text: &str) -> Secret {
+    Secret { text: text.into() }
+}
+
+/// Returns true when `printed` shows any eight characters of `secret` in a
+/// row, as text or as the byte values that `Debug` prints for a `Vec<u8>`,
+/// such as `48, 49, 50`.
+#[cfg(test)]
+pub(super) fn shows_part_of(printed: &str, secret: &str) -> bool {
+    let characters: Vec<char> = secret.chars().collect();
+    let values: Vec<String> = secret.bytes().map(|byte| byte.to_string()).collect();
+    characters
+        .windows(8)
+        .any(|window| printed.contains(&window.iter().collect::<String>()))
+        || values
+            .windows(8)
+            .any(|window| printed.contains(&window.join(", ")))
 }

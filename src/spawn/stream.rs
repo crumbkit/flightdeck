@@ -241,7 +241,7 @@ impl Slot {
             match deadline {
                 None => state = wait(&self.changed, state),
                 Some(deadline) => {
-                    let left = deadline.saturating_duration_since(Instant::now());
+                    let left = deadline.saturating_duration_since(crate::clock::instant());
                     if left.is_zero() {
                         return false;
                     }
@@ -314,7 +314,7 @@ pub(crate) struct Watch(Arc<Slot>);
 /// Waits until each run of `watches` has ended or `grace` has passed, and
 /// returns once every run has ended or the grace is over.
 pub(crate) fn wait_ended(watches: &[Watch], grace: Duration) {
-    let deadline = Instant::now() + grace;
+    let deadline = crate::clock::instant() + grace;
     for Watch(slot) in watches {
         if !slot.wait_ended(Some(deadline)) {
             return;
@@ -351,7 +351,7 @@ impl Events {
     /// Waits at most `timeout` for the next line or the end, as
     /// [`Events::recv`] does, and returns [`Silent`] when neither arrived.
     pub(crate) fn recv_timeout(&self, timeout: Duration) -> Result<Option<Event>, Silent> {
-        let deadline = Instant::now() + timeout;
+        let deadline = crate::clock::instant() + timeout;
         match self.lines.recv_timeout(timeout) {
             Ok(Some(line)) => Ok(Some(Event::Line(text(line)))),
             Ok(None) if self.slot.wait_ended(Some(deadline)) => Ok(self.end()),

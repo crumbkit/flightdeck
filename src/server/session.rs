@@ -9,6 +9,9 @@ use super::reply::Refusal;
 use super::secret::Secret;
 use crate::clock::Moment;
 
+#[cfg(test)]
+mod tests;
+
 /// How long a launch code stays valid after the server issues it.
 pub const CODE_LIFETIME: Duration = Duration::from_secs(60);
 
@@ -62,6 +65,10 @@ impl Session {
     /// Exchanges `presented` for the token at `now`. A code works once and
     /// for [`CODE_LIFETIME`] after it was issued. A wrong code leaves the
     /// real one valid, so a guess cannot lock the page out.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "BASE-24: the presented launch code is compared with the real one"
+    )]
     pub(super) fn exchange(
         &mut self,
         presented: &SecretString,
@@ -90,9 +97,13 @@ impl Session {
     /// it refuses every token and closes the session, so the server stops
     /// even when this request arrives before the server next checks its
     /// idle time.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "BASE-24: the presented token is compared with the real one"
+    )]
     pub(super) fn authenticate(
         &mut self,
-        authorization: Option<&str>,
+        authorization: Option<&SecretString>,
         now: Moment,
         idle_limit: Duration,
     ) -> Result<(), Refusal> {
@@ -100,7 +111,7 @@ impl Session {
             return Err(Refusal::Unauthorized);
         }
         let presented = authorization
-            .and_then(|value| value.strip_prefix(BEARER))
+            .and_then(|value| value.expose_secret().strip_prefix(BEARER))
             .ok_or(Refusal::Unauthorized)?;
         if !self.token.matches(presented) {
             return Err(Refusal::Unauthorized);

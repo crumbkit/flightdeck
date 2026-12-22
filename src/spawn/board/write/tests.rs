@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crumbkit_process::Cancel;
 use tempfile::TempDir;
@@ -83,7 +83,7 @@ fn every_write_names_its_paths_after_the_flags_the_page_shows() {
 #[test]
 fn the_write_operation_cancels_a_write_that_passes_its_time() {
     let (_directory, board) = fake_board("sleep 30");
-    let started = Instant::now();
+    let started = crate::clock::instant();
 
     let finished = run_write(
         &Program::new(&board),
@@ -97,5 +97,5 @@ fn the_write_operation_cancels_a_write_that_passes_its_time() {
     .unwrap();
 
     assert_eq!(finished.exit(), Exit::TimedOut);
-    assert!(started.elapsed() < Duration::from_secs(10));
+    assert!(crate::clock::elapsed(started) < Duration::from_secs(10));
 }

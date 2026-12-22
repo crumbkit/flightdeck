@@ -30,7 +30,7 @@
 //!   change whole or not at all.
 
 use std::ffi::OsString;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crumbkit_process::{Cancel, Capture, Outcome, OverLimit, RunOptions};
 
@@ -169,7 +169,7 @@ pub(crate) fn run_write(
     let settings = RunOptions::new()
         .stdout(Capture::whole(WRITE_STDOUT_LIMIT).over(OverLimit::Sink))
         .stderr(Capture::tail(STDERR_LIMIT))
-        .deadline(Instant::now() + time)
+        .deadline(crate::clock::instant() + time)
         .cancel(stop);
     let mut words = at.words();
     words.extend(write.words().into_iter().map(OsString::from));

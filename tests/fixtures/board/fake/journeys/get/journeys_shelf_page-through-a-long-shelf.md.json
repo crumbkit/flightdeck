@@ -1,0 +1,9 @@
+{
+  "schema": "board/get-report/v2",
+  "data": [
+    {
+      "blob": "0000000000000000000000000000000000000000",
+      "text": "---\n$type: journeys/journey/v1\ntitle: A reader pages through a shelf of more books than one page holds\njob: When my shelf holds many books, I want to page through them, so I can see every book.\nactor: reader at a terminal\nsurface: cli\nentry: shelf books list\nchanges: reads\ncovers:\n  commands: [shelf books list]\n---\n\nA reader with a long shelf wants to see every book.\n\n## Steps\n\nuse: /journeys/shelf/steps/find-a-book.md word=river\n\n### 3. Read the next page\n\n```console\n$ shelf books list --json --page 2\n? 0\n```\n"
+    }
+  ]
+}

@@ -459,14 +459,14 @@ fn a_background_process_that_holds_standard_output_open_is_stopped_when_the_tool
     let (directory, path) =
         fake_tool("sleep 60 &\necho $! > \"$(dirname \"$0\")/pid\"\necho 'hello'");
     let (_dirs, program) = isolated(path);
-    let started = std::time::Instant::now();
+    let started = crumbkit_flightdeck::clock::instant();
 
     let error = model::load(&program, Duration::from_secs(20)).unwrap_err();
 
     assert!(
-        started.elapsed() < Duration::from_secs(20),
+        crumbkit_flightdeck::clock::elapsed(started) < Duration::from_secs(20),
         "{:?}",
-        started.elapsed()
+        crumbkit_flightdeck::clock::elapsed(started)
     );
     assert_eq!(
         field(&error, "problem"),

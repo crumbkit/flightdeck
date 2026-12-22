@@ -1,5 +1,5 @@
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crumbkit_process::Cancel;
 use tempfile::TempDir;
@@ -104,7 +104,7 @@ fn mxv_records_the_runs_as_flightdecks() {
 #[test]
 fn a_query_that_outlasts_the_time_limit_is_stopped_and_reported_as_timed_out() {
     let (_directory, mxv) = fake_mxv("exec sleep 30");
-    let started = Instant::now();
+    let started = crate::clock::instant();
 
     let finished = run_all(
         &Program::new(&mxv),
@@ -113,7 +113,7 @@ fn a_query_that_outlasts_the_time_limit_is_stopped_and_reported_as_timed_out() {
         &Cancel::new(),
     );
 
-    assert!(started.elapsed() < Duration::from_secs(5));
+    assert!(crate::clock::elapsed(started) < Duration::from_secs(5));
     for each in finished {
         assert_eq!(each.unwrap().exit(), Exit::TimedOut);
     }
@@ -143,7 +143,7 @@ fn a_cancel_stops_the_running_queries_and_starts_no_more() {
     let queries: Vec<MxvQuery> = (0..12)
         .map(|index| MxvQuery::Status(name(&format!("w{index}"))))
         .collect();
-    let started = Instant::now();
+    let started = crate::clock::instant();
 
     let finished = std::thread::scope(|scope| {
         let running = scope.spawn(|| {
@@ -159,7 +159,7 @@ fn a_cancel_stops_the_running_queries_and_starts_no_more() {
         running.join().unwrap()
     });
 
-    assert!(started.elapsed() < Duration::from_secs(5));
+    assert!(crate::clock::elapsed(started) < Duration::from_secs(5));
     assert_eq!(finished.len(), 12);
     let runs = std::fs::read_to_string(directory.path().join("mxv.runs")).unwrap();
     assert!(runs.lines().count() < 12, "{runs}");
@@ -182,9 +182,9 @@ fn a_missing_program_fails_to_start() {
 
 /// Waits until the file at `path` exists.
 fn wait_for_runs(path: &Path) {
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = crate::clock::instant() + Duration::from_secs(5);
     while !path.exists() {
-        assert!(Instant::now() < deadline, "no run started");
+        assert!(crate::clock::instant() < deadline, "no run started");
         #[expect(
             clippy::disallowed_methods,
             reason = "the test waits for a child that it cannot observe otherwise"

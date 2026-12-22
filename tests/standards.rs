@@ -1,9 +1,10 @@
 //! The checks that flightdeck's standards.toml adopts the Rust standards and
 //! the rules of crumbkit's standard for each crumbkit crate flightdeck uses,
 //! that scripts/compliance-results.sh gives each rule that the `lane`,
-//! `skill` and `app` jobs check those jobs' result, that its suite `gates` holds each
-//! job that the required check needs with that job's result, and that the
-//! `skill` job runs the skill check that KIT-SKILL-1 names.
+//! `skill`, `app` and `page` jobs check those jobs' result, that its suite
+//! `gates` holds each job that the required check needs with that job's
+//! result, and that the `skill` job runs the skill check that KIT-SKILL-1
+//! names.
 
 #![cfg(test)]
 #![expect(
@@ -18,47 +19,43 @@ use std::process::{Command, Output};
 use serde_json::Value;
 use toml::{Table, Value as Toml};
 
-/// The CI jobs whose results the script takes. `page` judges no rule and is
-/// a case of the suite `gates`.
+/// The CI jobs whose results the script takes.
 const JOBS: [&str; 4] = ["lane", "skill", "app", "page"];
 
 /// Each rule that CI judges, with every job that runs one of its checks, in
 /// the order the script prints them. The shared lane's clippy and tests in
 /// `lane` judge every adopted rule of crumbkit's standard but KIT-1, KIT-3
-/// and KIT-SKILL-1, the `skill` job judges KIT-SKILL-1, and a review in
+/// and KIT-SKILL-1, and its tests judge the Rust standards' BASE-21 and SVC-12, the `skill` job judges KIT-SKILL-1, and a review in
 /// standards.toml judges KIT-1 and KIT-3. `lane` runs the clippy checks of
 /// the Rust standards' rules, and `app` runs the tests that their bindings
 /// name, most of which `lane` leaves out, so a rule with both kinds of check
-/// takes both jobs' results.
-const JOB_RULES: [(&str, &[&str]); 13] = [
+/// takes both jobs' results. `page` runs the Biome lint and the vitest owners
+/// test that the TypeScript standards' BASE-7 binding names.
+const JOB_RULES: [(&str, &[&str]); 19] = [
     ("crumbkit/KIT-2", &["lane"]),
     ("crumbkit/KIT-4", &["lane"]),
     ("crumbkit/KIT-5", &["lane"]),
     ("crumbkit/KIT-6", &["lane"]),
     ("crumbkit/KIT-7", &["lane"]),
     ("crumbkit/KIT-PROC-1", &["lane"]),
+    ("rust-standards/BASE-21", &["lane"]),
+    ("rust-standards/SVC-12", &["lane"]),
     ("crumbkit/KIT-SKILL-1", &["skill"]),
+    ("rust-standards/BASE-5", &["lane", "app"]),
+    ("rust-standards/BASE-24", &["lane", "app"]),
+    ("rust-standards/BASE-50", &["lane", "app"]),
     ("rust-standards/PROC-1", &["lane", "app"]),
     ("rust-standards/SVC-1", &["lane", "app"]),
     ("rust-standards/SVC-2", &["app"]),
     ("rust-standards/SVC-4", &["app"]),
     ("rust-standards/SVC-5", &["app"]),
     ("typescript-standards/EMB-5", &["app"]),
+    ("typescript-standards/BASE-7", &["page"]),
 ];
 
-/// The rule bound in rust-standards.toml that `trew report` judges by the
-/// version pin in its index.
-const PINNED_RULE: &str = "rust-standards/BASE-58";
-
-/// The bound rules that flightdeck does not meet in full. They take no
-/// result, also where a job runs part of a rule's checks, so the report reads
-/// each as stale. standards.toml says what each one needs.
-const UNJUDGED_RULES: [&str; 4] = [
-    "rust-standards/BASE-5",
-    "rust-standards/BASE-24",
-    "rust-standards/BASE-50",
-    "typescript-standards/BASE-7",
-];
+/// The rules bound in rust-standards.toml and ui/typescript-standards.toml
+/// that `trew report` judges by the version pin in their index.
+const PINNED_RULES: [&str; 2] = ["rust-standards/BASE-58", "typescript-standards/BASE-35"];
 
 /// The cases of the suite `gates`, in the order the script prints them: the
 /// jobs that `gate`, the check the ruleset requires, needs.
@@ -370,7 +367,7 @@ fn each_crumbkit_rule_takes_a_jobs_result_or_a_review_and_never_both() {
 }
 
 #[test]
-fn each_bound_rust_or_typescript_rule_is_judged_once_or_named_as_unjudged() {
+fn each_bound_rust_or_typescript_rule_is_judged_once() {
     let mut bound: Vec<String> = [
         ("rust-standards.toml", "rust-standards"),
         ("ui/typescript-standards.toml", "typescript-standards"),
@@ -389,15 +386,14 @@ fn each_bound_rust_or_typescript_rule_is_judged_once_or_named_as_unjudged() {
         .map(|(rule, _)| (*rule).to_owned())
         .chain(reviewed_rules())
         .filter(|rule| !rule.starts_with("crumbkit/"))
-        .chain([PINNED_RULE.to_owned()])
-        .chain(UNJUDGED_RULES.map(str::to_owned))
+        .chain(PINNED_RULES.map(str::to_owned))
         .collect();
     covered.sort();
     assert_eq!(covered, bound);
 }
 
 #[test]
-fn the_lane_and_app_jobs_run_the_checks_that_their_rules_name() {
+fn the_lane_app_and_page_jobs_run_the_checks_that_their_rules_name() {
     let ci = text(".github/workflows/ci.yml");
     assert!(
         job(&ci, "lane").contains("uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@"),
@@ -408,6 +404,15 @@ fn the_lane_and_app_jobs_run_the_checks_that_their_rules_name() {
             "run: cargo nextest run --locked --workspace --all-features --ignore-default-filter"
         ),
         "the `app` job runs every test, with the binaries that `lane` leaves out"
+    );
+    let page = job(&ci, "page");
+    assert!(
+        page.contains("run: pnpm run lint"),
+        "the `page` job runs Biome, which refuses each effect's globals outside its owner"
+    );
+    assert!(
+        page.contains("run: pnpm run test"),
+        "the `page` job runs vitest, whose ui/src/owners.test.ts finds each effect's calls outside its owner"
     );
 }
 
@@ -711,4 +716,289 @@ fn the_script_refuses_a_missing_repeated_or_unknown_job_or_result_and_admits_eac
         let output = script(args);
         assert_eq!(output.status.code(), Some(0), "{args:?}: {output:?}");
     }
+}
+
+/// Returns the files under `directory`, relative to the repository root,
+/// whose text calls `expose_secret`.
+fn files_that_expose_a_secret(directory: &Path) -> BTreeSet<String> {
+    let mut found = BTreeSet::new();
+    let entries = std::fs::read_dir(directory)
+        .unwrap_or_else(|error| panic!("{} is readable: {error}", directory.display()));
+    for entry in entries {
+        let path = entry.expect("a directory entry is readable").path();
+        if path.is_dir() {
+            found.extend(files_that_expose_a_secret(&path));
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            let text = std::fs::read_to_string(&path)
+                .unwrap_or_else(|error| panic!("{} is readable: {error}", path.display()));
+            if text.contains("expose_secret") {
+                let relative = path
+                    .strip_prefix(root())
+                    .expect("the file is in the repository");
+                found.insert(relative.to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    found
+}
+
+#[test]
+fn the_base_24_binding_lists_exactly_the_files_that_call_expose_secret() {
+    let map = document("rust-standards.toml");
+    let binding = tables(&map, "binding")
+        .into_iter()
+        .find(|binding| string(binding, "rule") == "BASE-24")
+        .expect("rust-standards.toml binds BASE-24");
+
+    assert_eq!(
+        files_that_expose_a_secret(&root().join("src")),
+        strings(binding, "owners"),
+        "BASE-24: a file calls expose_secret only when the binding's owners list it"
+    );
+}
+
+/// Returns the files under `directory`, relative to the repository root,
+/// whose text `matches` accepts.
+fn files_whose_text(directory: &Path, matches: &dyn Fn(&str) -> bool) -> BTreeSet<String> {
+    let mut found = BTreeSet::new();
+    let entries = std::fs::read_dir(directory)
+        .unwrap_or_else(|error| panic!("{} is readable: {error}", directory.display()));
+    for entry in entries {
+        let path = entry.expect("a directory entry is readable").path();
+        if path.is_dir() {
+            found.extend(files_whose_text(&path, matches));
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            let text = std::fs::read_to_string(&path)
+                .unwrap_or_else(|error| panic!("{} is readable: {error}", path.display()));
+            if matches(&text) {
+                let relative = path
+                    .strip_prefix(root())
+                    .expect("the file is in the repository");
+                found.insert(relative.to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    found
+}
+
+/// Returns the files under src/ and tests/ whose text `matches` accepts.
+fn source_files_whose_text(matches: &dyn Fn(&str) -> bool) -> BTreeSet<String> {
+    let mut files = files_whose_text(&root().join("src"), matches);
+    files.extend(files_whose_text(&root().join("tests"), matches));
+    files
+}
+
+/// Text that only code taking, waiting on or recovering a `std::sync` lock
+/// holds: the names of the poison and guard types and of the read-write lock, the
+/// path forms of the refused `Mutex` and `Condvar` methods, and the call
+/// forms of the refused methods that no other type in flightdeck has. Each
+/// is split with `concat!` so that this file's own text does not hold it.
+const LOCK_TEXTS: [&str; 18] = [
+    concat!("Poison", "Error"),
+    concat!("Lock", "Result"),
+    concat!("TryLock", "Error"),
+    concat!("Mutex", "Guard"),
+    concat!("Rw", "Lock"),
+    concat!("Mutex::", "lock"),
+    concat!("Mutex::", "try_lock"),
+    concat!("Mutex::", "into_inner"),
+    concat!("Mutex::", "get_mut"),
+    concat!("Mutex::", "clear_poison"),
+    concat!("Condvar::", "wait"),
+    concat!(".", "lock()"),
+    concat!(".", "try_lock("),
+    concat!(".", "clear_poison("),
+    concat!(".", "try_read("),
+    concat!(".", "try_write("),
+    concat!(".", "wait_while("),
+    concat!(".", "wait_timeout_while("),
+];
+
+/// The call forms of refused lock methods that other types share, such as
+/// a child process's `wait` and a buffered writer's `into_inner`. The test
+/// looks for them only in a file that names `Mutex` or `Condvar`.
+const SHARED_LOCK_CALL_TEXTS: [&str; 4] = [
+    concat!(".", "wait("),
+    concat!(".", "wait_timeout("),
+    concat!(".", "into_inner()"),
+    concat!(".", "get_mut()"),
+];
+
+/// The standard streams' own `lock`, which takes no `std::sync` lock.
+const STREAM_LOCKS: [&str; 3] = [
+    concat!("stdin().", "lock()"),
+    concat!("stdout().", "lock()"),
+    concat!("stderr().", "lock()"),
+];
+
+/// Whether `text` holds the text of a call that takes, waits on or
+/// recovers a `std::sync` lock.
+fn calls_a_lock_method(text: &str) -> bool {
+    let text = STREAM_LOCKS
+        .iter()
+        .fold(text.to_owned(), |text, stream| text.replace(stream, ""));
+    let names_a_lock = text.contains(concat!("Mu", "tex")) || text.contains(concat!("Cond", "var"));
+    LOCK_TEXTS.iter().any(|needle| text.contains(needle))
+        || (names_a_lock
+            && SHARED_LOCK_CALL_TEXTS
+                .iter()
+                .any(|needle| text.contains(needle)))
+}
+
+fn base_50_owners() -> BTreeSet<String> {
+    let map = document("rust-standards.toml");
+    let binding = tables(&map, "binding")
+        .into_iter()
+        .find(|binding| string(binding, "rule") == "BASE-50")
+        .expect("rust-standards.toml binds BASE-50");
+    strings(binding, "owners")
+}
+
+#[test]
+fn the_base_50_binding_lists_exactly_the_files_that_allow_a_lock_method() {
+    let allowance = format!("reason = \"{}:", "BASE-50");
+
+    assert_eq!(
+        source_files_whose_text(&|text| text.contains(&allowance)),
+        base_50_owners(),
+        "BASE-50: a file allows a lock method only when the binding's owners list it"
+    );
+}
+
+#[test]
+fn the_base_50_binding_lists_exactly_the_files_that_call_a_lock_method() {
+    assert_eq!(
+        source_files_whose_text(&calls_a_lock_method),
+        base_50_owners(),
+        "BASE-50: a file takes, waits on or recovers a std::sync lock only when the binding's owners list it"
+    );
+}
+
+/// The text of a call that reads the time: the path forms of the refused
+/// clock reads, and the call form of `elapsed`, which only `Instant` and
+/// `SystemTime` have in flightdeck. Each is split with `concat!` so that
+/// this file's own text does not hold it.
+const CLOCK_TEXTS: [&str; 5] = [
+    concat!("Instant::", "now"),
+    concat!("SystemTime::", "now"),
+    concat!("Timestamp::", "now"),
+    concat!("ZonedDateTime::", "now"),
+    concat!(".", "elapsed("),
+];
+
+/// Whether `text` holds the text of a call that reads the time.
+fn reads_the_clock(text: &str) -> bool {
+    CLOCK_TEXTS.iter().any(|needle| text.contains(needle))
+}
+
+fn base_5_owners() -> BTreeSet<String> {
+    let map = document("rust-standards.toml");
+    let binding = tables(&map, "binding")
+        .into_iter()
+        .find(|binding| string(binding, "rule") == "BASE-5")
+        .expect("rust-standards.toml binds BASE-5");
+    strings(binding, "owners")
+}
+
+#[test]
+fn the_base_5_binding_lists_exactly_the_files_that_allow_a_clock_read() {
+    let allowance = format!("reason = \"{}:", "BASE-5");
+
+    assert_eq!(
+        source_files_whose_text(&|text| text.contains(&allowance)),
+        base_5_owners(),
+        "BASE-5: a file allows a clock read only when the binding's owners list it"
+    );
+}
+
+#[test]
+fn the_base_5_binding_lists_exactly_the_files_that_read_the_clock() {
+    assert_eq!(
+        source_files_whose_text(&reads_the_clock),
+        base_5_owners(),
+        "BASE-5: a file reads the time only when the binding's owners list it; call clock::instant, clock::wall or clock::elapsed instead"
+    );
+}
+
+/// BASE-21's limit on the lines of a production `.rs` file.
+const LINE_LIMIT: usize = 1_000;
+
+/// Whether the file at `path`, relative to the repository root, holds only
+/// tests, which BASE-21 leaves out: a `tests.rs` file or a file under a
+/// `tests/` folder.
+fn holds_only_tests(path: &str) -> bool {
+    path.ends_with("/tests.rs") || path.contains("/tests/")
+}
+
+#[test]
+fn no_production_rust_file_under_src_has_more_than_1000_lines() {
+    let over: Vec<String> = files_whose_text(&root().join("src"), &|_| true)
+        .into_iter()
+        .filter(|path| !holds_only_tests(path))
+        .filter_map(|path| {
+            let lines = text(&path).lines().count();
+            (lines > LINE_LIMIT).then(|| format!("{path} has {lines} lines"))
+        })
+        .collect();
+    assert!(
+        over.is_empty(),
+        "BASE-21: a production .rs file has at most {LINE_LIMIT} lines; split each of these by responsibility: {over:?}"
+    );
+}
+
+#[test]
+fn the_base_21_test_leaves_out_only_files_that_hold_only_tests() {
+    assert!(holds_only_tests("src/server/tests.rs"));
+    assert!(holds_only_tests("src/runner/tests/fixtures.rs"));
+    assert!(!holds_only_tests("src/server.rs"));
+    assert!(!holds_only_tests("src/workflows/place.rs"));
+    assert!(!holds_only_tests("src/contests.rs"));
+}
+
+/// Text that only code building a Board or mxv command holds: the SQL of a
+/// `board query` of Board's `records` table, the words that choose the
+/// personal board and start `board log` at a commit, the words of the Board
+/// commands that the project pages' buttons run, and the words of mxv's
+/// workspace and proxy queries. Each is a string literal's opening, so a
+/// comment that names a command does not match.
+const STORE_TEXTS: [&str; 10] = [
+    "SELECT ",
+    "FROM records",
+    "\"--personal\"",
+    "\"--at\"",
+    "\"plans\"",
+    "\"--remove-task\"",
+    "\"--option\"",
+    "\"--words=",
+    "\"--workspace=",
+    "\"proxy\"",
+];
+
+/// Whether `text` holds the text of code that builds a Board query or
+/// write, or an mxv query.
+fn builds_a_store_command(text: &str) -> bool {
+    STORE_TEXTS.iter().any(|needle| text.contains(needle))
+}
+
+fn svc_12_owners() -> BTreeSet<String> {
+    let map = document("rust-standards.toml");
+    let binding = tables(&map, "binding")
+        .into_iter()
+        .find(|binding| string(binding, "rule") == "SVC-12")
+        .expect("rust-standards.toml binds SVC-12");
+    strings(binding, "owners")
+}
+
+#[test]
+fn the_svc_12_binding_lists_exactly_the_files_that_build_a_board_or_mxv_command() {
+    let builders: BTreeSet<String> = files_whose_text(&root().join("src"), &builds_a_store_command)
+        .into_iter()
+        .filter(|path| !holds_only_tests(path))
+        .collect();
+    assert_eq!(
+        builders,
+        svc_12_owners(),
+        "SVC-12: only the owners of Board and mxv build their SQL and argument vectors; \
+         call a typed operation of spawn::board, spawn::board::write or spawn::mxv instead"
+    );
 }
