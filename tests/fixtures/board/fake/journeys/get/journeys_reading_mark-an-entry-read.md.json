@@ -1,0 +1,9 @@
+{
+  "schema": "board/get-report/v2",
+  "data": [
+    {
+      "blob": "0000000000000000000000000000000000000000",
+      "text": "---\n$type: journeys/journey/v1\ntitle: A reader marks an entry read and it leaves today's list\njob: When I finish an entry, I want to mark it read, so today's list shows only what is left.\nactor: reader in a browser\nsurface: web\nentry: /\nchanges: writes\ncovers:\n  files: [/repos/reading/web/src/Today.tsx]\n---\n\nA reader finishes an entry.\n\n## Steps\n\n### 1. Open the page\n\nOpen `{url:web}`.\n\n- see: heading \"Today\"\n\n### 2. Mark the first entry read\n\nPress \"Mark read\" on the first entry.\n\n- see: text \"1 entry left\"\n"
+    }
+  ]
+}

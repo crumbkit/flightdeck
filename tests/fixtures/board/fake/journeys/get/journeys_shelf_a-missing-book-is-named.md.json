@@ -1,0 +1,9 @@
+{
+  "schema": "board/get-report/v2",
+  "data": [
+    {
+      "blob": "0000000000000000000000000000000000000000",
+      "text": "---\n$type: journeys/journey/v1\ntitle: A reader who asks for a book that is not there is told which id was missing\njob: When I mistype a book's id, I want to be told which id was missing, so I can try again with the right one.\nactor: reader at a terminal\nsurface: cli\nentry: shelf books list\nchanges: reads\ncovers:\n  commands: [shelf books list, shelf books show]\n---\n\nA reader copies an id by hand and gets one digit wrong.\n\n## Steps\n\nuse: /journeys/shelf/steps/find-a-book.md word=garden\n\n### 3. Show the book\n\n```console\n$ shelf books show {book}\n? 0\n```\n\n### 4. Show a book that does not exist\n\n```console\n$ shelf books show 999999\n? 1\n```\n\n- expect: The failure names the id 999999 and says how to list the books.\n"
+    }
+  ]
+}

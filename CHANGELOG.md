@@ -7,6 +7,17 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- A Journeys page draws each app's journeys as the tree that Board's
+  journeys plugin works out, from the app to where the user starts, then
+  the steps that journeys share, then each journey with its last run
+  result. A side panel shows the selected journey's steps and its last
+  run, with the step that failed and who was at fault. When flightdeck
+  holds a tool, the tool's commands with no journey show as gaps. The
+  `journeys` module and `GET /api/journeys` and
+  `GET /api/journeys/record` serve it.
+
 ## [0.9.0] - 2026-12-20
 
 ### Changed

@@ -1,0 +1,497 @@
+/* The layout of the Journeys page, in the measures of the signed-off
+   Journeys tree mockup. It loads with the page's own file, so it adds
+   nothing to the first load. Colours come from the roles in index.css. */
+
+.jr {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.jr h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.jr-sub,
+.jr-cap {
+  color: var(--muted-foreground);
+}
+
+.jr-cap {
+  margin: 0;
+  font-size: 12px;
+}
+
+.jr-mono,
+.jr code {
+  font-family: var(--mono);
+}
+
+.jr-small {
+  font-size: 12px;
+}
+
+.jr-lab {
+  margin-bottom: 6px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.jr-note {
+  border: 1px solid var(--border);
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+
+.jr-bad {
+  color: var(--destructive-ink);
+}
+
+.jr-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.jr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--pill);
+  padding: 2px 8px;
+  font-size: 12px;
+  background: var(--card);
+}
+
+.jr-btn {
+  min-height: 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--pill);
+  padding: 4px 12px;
+  font-size: 12px;
+  background: var(--muted);
+}
+
+.jr-btn:hover {
+  background: var(--accent);
+  border-color: var(--input);
+}
+
+.jr-btn[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-foreground);
+  font-weight: 500;
+}
+
+.jr-legend {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.jr-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 440px;
+  gap: 16px;
+  align-items: start;
+}
+
+.jr-tree {
+  background: var(--rail);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px;
+}
+
+.jr-tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.jr-tree ul ul {
+  margin-left: 14px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border);
+}
+
+.jr-node {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px 4px 6px;
+  border-radius: var(--radius);
+  text-align: left;
+  color: inherit;
+  text-decoration: none;
+}
+
+.jr-node:hover {
+  background: color-mix(in oklch, var(--card) 60%, transparent);
+}
+
+.jr-node[aria-current="true"] {
+  background: var(--accent);
+  font-weight: 600;
+}
+
+.jr-chev {
+  width: 14px;
+  flex: none;
+  color: var(--faint-foreground);
+  font-size: 10px;
+  transition: transform 0.15s;
+  display: inline-block;
+  text-align: center;
+}
+
+.jr-node[aria-expanded="true"] .jr-chev {
+  transform: rotate(90deg);
+}
+
+.jr-lbl {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jr-app > .jr-node {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.jr-app + .jr-app {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--hair);
+}
+
+.jr-arrow,
+.jr-grp,
+.jr-kind {
+  color: var(--faint-foreground);
+}
+
+.jr-kind {
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.jr-counts {
+  flex: none;
+  display: flex;
+  gap: 10px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+
+.jr-counts .jr-f {
+  color: var(--k-fail);
+}
+
+.jr-counts .jr-g {
+  color: var(--faint-foreground);
+}
+
+.jr-gap .jr-node {
+  color: var(--faint-foreground);
+  cursor: default;
+}
+
+.jr-gap .jr-node:hover {
+  background: none;
+}
+
+.jr-gap .jr-lbl::after {
+  content: "no journey";
+  margin-left: 10px;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-style: italic;
+}
+
+.jr-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  display: inline-block;
+}
+
+.jr-st-passed {
+  background: var(--k-ok);
+  outline: 1px solid var(--input);
+  outline-offset: -1px;
+}
+
+.jr-st-failed {
+  background: var(--k-fail);
+}
+
+.jr-st-blocked,
+.jr-st-skipped {
+  background: var(--k-usage);
+}
+
+.jr-st-never {
+  background: transparent;
+  outline: 1px dashed var(--input);
+  outline-offset: -1px;
+}
+
+.jr-stword {
+  flex: none;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  min-width: 116px;
+}
+
+.jr-stword.jr-failed {
+  color: var(--destructive-ink);
+}
+
+.jr-leaf .jr-lbl {
+  font-weight: 400;
+}
+
+.jr-leaf .jr-node[aria-current="true"] .jr-lbl {
+  font-weight: 600;
+}
+
+.jr-problems {
+  font-size: 12px;
+  color: var(--destructive-ink);
+  padding: 4px 8px 6px 28px;
+}
+
+.jr-panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  position: sticky;
+  top: 12px;
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+}
+
+.jr-hd {
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.jr-panel h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.jr-panel section {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.jr-panel section:last-child {
+  border-bottom: 0;
+}
+
+.jr-eff {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: var(--pill);
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.jr-reads {
+  color: var(--read-only);
+  background: var(--read-only-soft);
+}
+
+.jr-writes {
+  color: var(--additive);
+  background: var(--additive-soft);
+}
+
+.jr-destroys {
+  color: var(--destructive);
+  background: var(--destructive-soft);
+}
+
+.jr-kv {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.jr-kv dt {
+  color: var(--muted-foreground);
+}
+
+.jr-kv dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.jr-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.jr-steps > li:not(.jr-use) {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 0 6px;
+  font-size: 13px;
+}
+
+.jr-n {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--faint-foreground);
+  text-align: right;
+}
+
+.jr-steps code {
+  display: block;
+  margin-top: 2px;
+  background: var(--code);
+  border-radius: var(--radius);
+  padding: 3px 6px;
+  font-size: 12px;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.jr-act {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.jr-steps li.bad .jr-t {
+  color: var(--destructive-ink);
+  font-weight: 600;
+}
+
+.jr-steps li.unrun {
+  opacity: 0.55;
+}
+
+.jr-shared-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-left: 2px solid var(--border);
+  padding-left: 8px;
+  font-size: 13px;
+}
+
+.jr-runbox {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--background);
+  font-size: 13px;
+}
+
+.jr-runbox-failed {
+  border-color: var(--destructive);
+  background: var(--destructive-soft);
+}
+
+.jr-big {
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.jr-empty {
+  margin: 0;
+  padding: 28px 16px;
+  color: var(--muted-foreground);
+}
+
+@media (max-width: 1023px) {
+  .jr-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .jr-panel {
+    position: static;
+    max-height: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .jr-stword {
+    min-width: 0;
+  }
+
+  .jr-stword .jr-w {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .jr-counts .jr-p {
+    display: none;
+  }
+
+  .jr-tree ul ul {
+    margin-left: 8px;
+    padding-left: 6px;
+  }
+
+  .jr-leaf .jr-lbl {
+    white-space: normal;
+  }
+
+  .jr-leaf .jr-node {
+    align-items: flex-start;
+  }
+
+  .jr-leaf .jr-dot {
+    margin-top: 6px;
+  }
+}

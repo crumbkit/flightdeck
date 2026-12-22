@@ -31,6 +31,12 @@
 //!   confirmation id that Remove from project needs, as the
 //!   `projects` module describes. They answer 404 when the server reads no
 //!   board.
+//! - `GET /api/journeys` answers with the journeys plugin's tree of each
+//!   app, and `GET /api/journeys/record?path=<path>` with the text of one
+//!   journey or steps record, as the `journeys` module describes. When the
+//!   server holds a tool, the tree of the tool's app names the tool's
+//!   commands that no journey starts at. They answer 404 when the server
+//!   reads no board.
 //! - `GET /api/model` returns the tool's model, whether the page is
 //!   read-only and the directory that flightdeck started in.
 //! - `GET /api/weight` returns the bytes of each distinct help page of the
@@ -65,6 +71,7 @@
 mod assets;
 mod document;
 mod http;
+mod journeys;
 mod projects;
 mod reply;
 mod request;
@@ -92,6 +99,7 @@ use secrecy::SecretString;
 use serde::{Deserialize, Serialize};
 
 pub use self::http::{BODY_LIMIT, HEAD_LIMIT, HEADER_LIMIT, REQUEST_TIME, WRITE_TIME};
+use self::journeys::Journeys;
 use self::projects::Projects;
 use self::reply::{Refusal, Replies, Reply};
 use self::request::{Address, Head};
@@ -323,6 +331,8 @@ struct Shared {
     workspaces: Option<Workspaces>,
     workflows: Option<Workflows>,
     projects: Option<Projects>,
+    journeys: Option<Journeys>,
+    tool_entries: Option<crate::journeys::ToolEntries>,
     settings: Settings,
     wake: SyncSender<Wake>,
     cut_off: OnceLock<Instant>,
@@ -359,7 +369,17 @@ impl Server {
             tool: runner.tool(),
         })
         .map_err(StartError::Json)?;
-        Self::serving(listener, session, Some((model, runner)), settings)
+        let tool = runner.tool();
+        let entries = crate::journeys::ToolEntries::new(
+            tool.name(),
+            tool.commands()
+                .iter()
+                .filter(|command| !command.built_in())
+                .map(|command| command.path().words()),
+        );
+        let mut server = Self::serving(listener, session, Some((model, runner)), settings)?;
+        server.shared.tool_entries = entries;
+        Ok(server)
     }
 
     /// Returns the server that answers on `listener` with `session` and
@@ -393,6 +413,10 @@ impl Server {
     #[must_use]
     pub fn workflows(mut self, board: Board, mode: Mode) -> Self {
         self.shared.projects = Some(Projects::new(board.clone(), mode == Mode::ReadOnly));
+        self.shared.journeys = Some(Journeys::new(
+            board.clone(),
+            self.shared.tool_entries.clone(),
+        ));
         self.shared.workflows = Some(Workflows::new(board));
         self
     }
@@ -419,6 +443,8 @@ impl Server {
                 workspaces: None,
                 workflows: None,
                 projects: None,
+                journeys: None,
+                tool_entries: None,
                 settings,
                 wake,
                 cut_off: OnceLock::new(),
@@ -477,6 +503,9 @@ impl Server {
             }
             if let Some(projects) = &shared.projects {
                 projects.stop();
+            }
+            if let Some(journeys) = &shared.journeys {
+                journeys.stop();
             }
             if let Some(runner) = &shared.runner {
                 runner.shutdown();
@@ -672,6 +701,8 @@ impl Shared {
             Route::Workspace(name) => Ok(Answer::Reply(self.workspaces()?.show(name))),
             Route::Workflows => Ok(Answer::Reply(self.workflows()?.list())),
             Route::Workflow(slug) => Ok(Answer::Reply(self.workflows()?.show(slug))),
+            Route::Journeys => Ok(Answer::Reply(self.journeys()?.tree())),
+            Route::JourneyRecord => Ok(Answer::Reply(self.journeys()?.record(head.query()))),
             Route::Projects => Ok(Answer::Reply(self.projects()?.list())),
             Route::Project(name) => Ok(Answer::Reply(self.projects()?.show(name, head.query()))),
             Route::ProjectActions => {
@@ -767,6 +798,12 @@ impl Shared {
     /// server does not serve when it reads no board.
     fn workflows(&self) -> Result<&Workflows, Refusal> {
         self.workflows.as_ref().ok_or(Refusal::NotFound)
+    }
+
+    /// Returns the journeys routes, or the refusal of a path that the
+    /// server does not serve when it reads no board.
+    fn journeys(&self) -> Result<&Journeys, Refusal> {
+        self.journeys.as_ref().ok_or(Refusal::NotFound)
     }
 
     /// Returns the projects routes, or the refusal of a path that the
