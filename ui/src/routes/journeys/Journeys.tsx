@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "@/api/client";
 import { describeFailure, isSignedOut } from "@/api/failure";
 import { type AppTree, journeysQuery, type Node } from "@/api/journeys";
@@ -70,7 +70,7 @@ function Branch({
   children: ReactNode;
 }) {
   const open = tree.open(id);
-  const list = `jr-${id.replace(/[^a-z0-9]+/gi, "-")}`;
+  const list = useId();
   return (
     <li className={className}>
       <button
@@ -371,12 +371,7 @@ export default function Journeys({ selected, onSignedOut }: Props) {
                 </ul>
               )}
             </nav>
-            <aside
-              ref={panel}
-              className="jr-panel"
-              aria-live="polite"
-              aria-label="Selected journey"
-            >
+            <aside ref={panel} className="jr-panel" aria-label="Selected journey">
               {found === null ? (
                 <div className="jr-empty">
                   {selected === null
