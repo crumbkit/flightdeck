@@ -1,10 +1,12 @@
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crumbkit_process::Cancel;
 use tempfile::TempDir;
 
-use super::{BoardAt, BoardLimits, BoardPath, BoardQuery, Commit, RecordType, run_all};
+use super::{
+    AppName, BoardAt, BoardLimits, BoardPath, BoardQuery, Commit, EntryPoint, RecordType, run_all,
+};
 use crate::spawn::{BoardWrite, Exit, OptionId, Program, Stdout, Words};
 
 /// Writes a shell script named `board` that runs `body`, and returns its
@@ -80,6 +82,52 @@ fn each_query_names_its_board_and_has_a_fixed_argument_vector() {
 }
 
 #[test]
+fn the_journeys_tree_names_its_app_and_each_entry_point_as_a_flag_value() {
+    let (_directory, board) = fake_board(r#"printf '%s|' "$@""#);
+    let query = BoardQuery::JourneysTree {
+        app: AppName::new("shelf").unwrap(),
+        entries: vec![
+            EntryPoint::new("shelf books list").unwrap(),
+            EntryPoint::new("/settings").unwrap(),
+        ],
+    };
+
+    let finished = run_all(
+        &Program::new(&board),
+        &BoardAt::Personal,
+        &[
+            query,
+            BoardQuery::Get(BoardPath::new("/journeys/shelf/a.md").unwrap()),
+        ],
+        BoardLimits::new().start(),
+        &Cancel::new(),
+    );
+
+    let printed: Vec<String> = finished
+        .iter()
+        .map(|each| text_of(each.as_ref().unwrap()))
+        .collect();
+    assert_eq!(
+        printed,
+        [
+            "--personal|call|journeys.tree|--app|shelf|--entries|shelf books list|--entries|/settings|--json|--no-input|",
+            "--personal|get|/journeys/shelf/a.md|--json|--no-input|",
+        ]
+    );
+}
+
+#[test]
+fn an_app_or_entry_point_that_could_read_as_a_flag_is_refused() {
+    assert_eq!(AppName::new("-x"), None);
+    assert_eq!(AppName::new("Shelf"), None);
+    assert_eq!(AppName::new(""), None);
+    assert_eq!(EntryPoint::new("--all"), None);
+    assert_eq!(EntryPoint::new("shelf  books"), None);
+    assert_eq!(EntryPoint::new("shelf -x"), None);
+    assert!(EntryPoint::new("shelf books list").is_some());
+}
+
+#[test]
 fn a_path_that_could_read_as_a_flag_is_no_board_path() {
     assert_eq!(BoardPath::new("--all"), None);
     assert_eq!(BoardPath::new("/a\nb"), None);
@@ -88,7 +136,7 @@ fn a_path_that_could_read_as_a_flag_is_no_board_path() {
 #[test]
 fn the_board_operation_cancels_a_query_that_passes_its_deadline() {
     let (_directory, board) = fake_board("sleep 30");
-    let started = Instant::now();
+    let started = crate::clock::instant();
 
     let finished = run_all(
         &Program::new(&board),
@@ -99,7 +147,7 @@ fn the_board_operation_cancels_a_query_that_passes_its_deadline() {
     );
 
     assert_eq!(finished[0].as_ref().unwrap().exit(), Exit::TimedOut);
-    assert!(started.elapsed() < Duration::from_secs(10));
+    assert!(crate::clock::elapsed(started) < Duration::from_secs(10));
 }
 
 /// Returns one query of each kind. The match fails to compile when a kind is
@@ -115,7 +163,12 @@ fn every_query() -> Vec<BoardQuery> {
             every: true,
         },
         BoardQuery::Projects,
-        BoardQuery::Project(path),
+        BoardQuery::Project(path.clone()),
+        BoardQuery::JourneysTree {
+            app: AppName::new("shelf").unwrap(),
+            entries: vec![],
+        },
+        BoardQuery::Get(path),
     ];
     for query in &all {
         match query {
@@ -123,7 +176,9 @@ fn every_query() -> Vec<BoardQuery> {
             | BoardQuery::OfType(_)
             | BoardQuery::Log { .. }
             | BoardQuery::Projects
-            | BoardQuery::Project(_) => {}
+            | BoardQuery::Project(_)
+            | BoardQuery::JourneysTree { .. }
+            | BoardQuery::Get(_) => {}
         }
     }
     all
@@ -160,7 +215,7 @@ fn every_write() -> Vec<BoardWrite> {
 fn flightdeck_sends_board_these_commands_and_none_that_starts_approves_moves_or_merges_a_change() {
     let command = |words: Vec<String>| match words.first().map(String::as_str) {
         // The words after these two are a statement or a path.
-        Some("query" | "log") => words[0].clone(),
+        Some("query" | "log" | "get") => words[0].clone(),
         _ => words[..2].join(" "),
     };
     let mut commands: Vec<String> = every_query()
@@ -175,6 +230,8 @@ fn flightdeck_sends_board_these_commands_and_none_that_starts_approves_moves_or_
     assert_eq!(
         commands,
         [
+            "call journeys.tree",
+            "get",
             "log",
             "plans answer",
             "projects edit",

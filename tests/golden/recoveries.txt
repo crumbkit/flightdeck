@@ -23,6 +23,9 @@ codes that no start provokes:
   flightdeck::projects::read_only: Only the page's button route returns it; no command of flightdeck runs a button's command.
   flightdeck::projects::needs_confirmation: Only the page's button route returns it; no command of flightdeck runs a button's command.
   flightdeck::projects::confirmation: Only the page's button route returns it; no command of flightdeck runs a button's command.
+  flightdeck::journeys::no_plugin: Only the page's journeys routes return it, and no command prints journeys; tests/routes.rs provokes it with a fake board.
+  flightdeck::journeys::path: Only the page's journeys routes return it, and no command prints journeys; tests/routes.rs provokes it with a fake board.
+  flightdeck::journeys::not_found: Only the page's journeys routes return it, and no command prints journeys; tests/routes.rs provokes it with a fake board.
   flightdeck::plugin::no_data_home: Only an environment with no data directory, or a plugins directory that cannot be written, provokes it; tests/plugin.rs and src/plugin/tests.rs provoke them.
   flightdeck::plugin::install_failed: Only an environment with no data directory, or a plugins directory that cannot be written, provokes it; tests/plugin.rs and src/plugin/tests.rs provoke them.
   flightdeck::run::*: No flightdeck command runs a tool's commands yet; the runner returns the code.

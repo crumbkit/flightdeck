@@ -1,0 +1,9 @@
+{
+  "schema": "board/get-report/v2",
+  "data": [
+    {
+      "blob": "0000000000000000000000000000000000000000",
+      "text": "---\n$type: journeys/journey/v1\ntitle: A reader removes a book and no longer sees it in the list\njob: When I give a book away, I want to remove it from my shelf, so the list shows only what I own.\nactor: reader at a terminal\nsurface: cli\nentry: shelf books remove\nchanges: writes\ncovers:\n  commands: [shelf books remove, shelf books list]\n---\n\nA reader gave a book away.\n\n## Before\n\n- Add a book named `journey-{run}`.\n\n## Steps\n\n### 1. Remove the book\n\n```console\n$ shelf books remove {book} --yes\n? 0\n```\n\n### 2. List the books\n\n```console\n$ shelf books list --json\n? 0\n```\n\n- json: every /data/*/id != \"{book}\"\n\n## After\n\n- Nothing to undo.\n"
+    }
+  ]
+}

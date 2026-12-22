@@ -47,11 +47,18 @@
           "level": "error",
           "options": {
             // BASE-7. A project that uses storage names its owner in an
-            // override below, as src/api/client.ts is named for fetch.
+            // override below, as src/api/client.ts is named for fetch,
+            // src/clock.ts for the timers and src/clipboard.ts for
+            // navigator, which the page reads only for the clipboard.
             "deniedGlobals": {
               "fetch": "Fetch only through src/api/client.ts (BASE-7).",
               "localStorage": "Use storage only through its owner module (BASE-7).",
-              "sessionStorage": "Use storage only through its owner module (BASE-7)."
+              "sessionStorage": "Use storage only through its owner module (BASE-7).",
+              "navigator": "Use the clipboard only through src/clipboard.ts (BASE-7).",
+              "setInterval": "Use timers only through src/clock.ts (BASE-7).",
+              "setTimeout": "Use timers only through src/clock.ts (BASE-7).",
+              "requestAnimationFrame": "Use frames only through src/clock.ts (BASE-7).",
+              "performance": "Read the time only through src/clock.ts (BASE-7)."
             }
           }
         }
@@ -101,6 +108,14 @@
     },
     {
       "includes": ["src/api/client.ts"],
+      "linter": { "rules": { "style": { "noRestrictedGlobals": "off" } } }
+    },
+    {
+      "includes": ["src/clipboard.ts"],
+      "linter": { "rules": { "style": { "noRestrictedGlobals": "off" } } }
+    },
+    {
+      "includes": ["src/clock.ts"],
       "linter": { "rules": { "style": { "noRestrictedGlobals": "off" } } }
     }
   ]

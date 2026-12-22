@@ -110,6 +110,7 @@ describe("RunCard", () => {
     await user.click(screen.getByRole("checkbox", { name: "id" }));
     await user.click(screen.getByRole("button", { name: "Copy line" }));
 
+    // biome-ignore lint/style/noRestrictedGlobals: the test reads what the page copied (BASE-7)
     expect(await navigator.clipboard.readText()).toBe(
       "shelf books list --fields 'Jane'\\''s notes'",
     );
@@ -219,6 +220,114 @@ describe("RunCard", () => {
     expect(screen.getByRole("button", { name: "books list --limit 100 --json" })).toHaveClass(
       "bg-muted",
     );
+  });
+
+  it("draws an after step as its repair and then its run step as the primary chip, which fills the composer", async () => {
+    const user = userEvent.setup();
+    const failure = {
+      ...notFound("7", 0),
+      recovery: {
+        kind: "after",
+        repair: "sync the clone",
+        // biome-ignore lint/suspicious/noThenProperty: crumbkit's failure document names this field then
+        then: { kind: "run", call: "shelf books list" },
+      },
+    };
+    const composed = renderCard(ended([{ schema: "s", data: [], failures: [failure] }], 1));
+
+    expect(screen.getByText("Sync the clone, then")).toHaveClass("text-muted-foreground");
+    await user.click(screen.getByRole("button", { name: "books list" }));
+
+    expect(screen.getByRole("button", { name: "books list" })).toHaveClass("bg-primary");
+    expect(composed).toEqual([{ path: ["books", "list"], values: {} }]);
+  });
+
+  it("draws an after step whose next step is a retry as one sentence", () => {
+    const failure = {
+      ...notFound("7", 0),
+      recovery: {
+        kind: "after",
+        repair: "wait for the other write to finish",
+        // biome-ignore lint/suspicious/noThenProperty: crumbkit's failure document names this field then
+        then: { kind: "retry" },
+      },
+    };
+    renderCard(ended([{ schema: "s", data: [], failures: [failure] }], 1));
+
+    expect(
+      screen.getByText("Wait for the other write to finish, then run the same command again."),
+    ).toBeVisible();
+  });
+
+  it("draws an after step whose next step is a terminal step as one sentence that names the command, with no chip", () => {
+    const failure = {
+      ...notFound("7", 0),
+      recovery: {
+        kind: "after",
+        repair: "sync the clone",
+        // biome-ignore lint/suspicious/noThenProperty: crumbkit's failure document names this field then
+        then: { kind: "terminal", call: "shelf books list" },
+      },
+    };
+    renderCard(ended([{ schema: "s", data: [], failures: [failure] }], 1));
+
+    expect(screen.getByText("shelf books list").closest("span")).toHaveTextContent(
+      "Sync the clone, then run shelf books list in a terminal.",
+    );
+    expect(screen.queryByRole("button", { name: "books list" })).toBeNull();
+  });
+
+  it("draws an after step whose next step is of a kind it does not know as its repair alone", () => {
+    const failure = {
+      ...notFound("7", 0),
+      recovery: {
+        kind: "after",
+        repair: "wait for the sync",
+        // biome-ignore lint/suspicious/noThenProperty: crumbkit's failure document names this field then
+        then: { kind: "teleport" },
+      },
+    };
+    renderCard(ended([{ schema: "s", data: [], failures: [failure] }], 1));
+
+    expect(screen.getByText("Wait for the sync.")).toHaveClass("text-muted-foreground");
+  });
+
+  it("draws a terminal step as words that name the command, with no chip", () => {
+    const failure = {
+      ...notFound("7", 0),
+      recovery: { kind: "terminal", call: "shelf books list" },
+    };
+    renderCard(ended([{ schema: "s", data: [], failures: [failure] }], 1));
+
+    const words = screen.getByText("shelf books list").closest("span");
+    expect(words).toHaveTextContent("Run shelf books list in a terminal.");
+    expect(screen.queryByRole("button", { name: "books list" })).toBeNull();
+  });
+
+  it("draws a program step as words that name its command line, with no chip", () => {
+    const failure = {
+      ...notFound("7", 0),
+      alternatives: [
+        { kind: "program", program: "rm", args: ["removed.txt"], run: "rm removed.txt" },
+      ],
+    };
+    renderCard(ended([{ schema: "s", data: [], failures: [failure] }], 1));
+
+    expect(screen.getByText("rm removed.txt").closest("span")).toHaveTextContent(
+      "Run rm removed.txt.",
+    );
+    expect(screen.getByRole("button", { name: "books list" })).toHaveClass("bg-primary");
+  });
+
+  it("leaves out a recovery of a kind it does not know and keeps the chip of its run alternative", () => {
+    const failure = {
+      ...notFound("7", 0),
+      recovery: { kind: "teleport" },
+      alternatives: [{ kind: "teleport" }, { kind: "run", call: "shelf books list" }],
+    };
+    renderCard(ended([{ schema: "s", data: [], failures: [failure] }], 1));
+
+    expect(screen.getByRole("button", { name: "books list" })).toHaveClass("bg-muted");
   });
 
   it("shows a listing's next step as a chip after its footer", () => {

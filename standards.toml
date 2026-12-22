@@ -54,11 +54,13 @@ groups = ["testing"]
 cases = ["lane", "app", "page"]
 
 # The `lane` job's clippy and tests judge KIT-2, KIT-4, KIT-5, KIT-6,
-# KIT-7 and KIT-PROC-1, and the `skill` job's skill check judges
+# KIT-7 and KIT-PROC-1, and its tests judge the Rust standards' BASE-21 and SVC-12, and the `skill` job's skill check judges
 # KIT-SKILL-1. The `app` job's tests judge the Rust standards' SVC-2, SVC-4
 # and SVC-5 and the TypeScript standards' EMB-5. The lane's clippy and the
-# `app` job's tests together judge PROC-1 and SVC-1. CI's `results` job
-# gives each of these rules its jobs' result through
+# `app` job's tests together judge BASE-24, BASE-50, PROC-1 and SVC-1. The
+# `page` job's Biome lint and vitest tests judge the TypeScript standards'
+# BASE-7. CI's
+# `results` job gives each of these rules its jobs' result through
 # scripts/compliance-results.sh. No lane checks KIT-1 and KIT-3 in full, so
 # each has a review here: the review of the pull request that adopted
 # crumbkit 0.6.5's standard checked each against flightdeck's code. A row
@@ -75,27 +77,3 @@ on = 2026-12-05
 rule = "crumbkit/KIT-3"
 by = "the review report of the pull request that adopted crumbkit 0.6.5's standard"
 on = 2026-12-05
-
-# Four bound rules have no result, and the report reads each as stale,
-# because flightdeck does not meet them in full. No job checks BASE-24 or
-# BASE-50. Jobs check part of BASE-5 and BASE-7, and those checks pass
-# although the rules are not met:
-#
-# - rust-standards/BASE-5: src/clock.rs owns the clock, but 19 calls in 10
-#   other production files read `Instant::now` directly, and clippy.toml
-#   refuses neither them nor a new one. The lane's clippy refuses direct use
-#   of the standard streams, and the `app` job's tests check that the runner
-#   and the server's idle limit share the clock.
-# - rust-standards/BASE-24: src/server/request.rs keeps the Authorization
-#   header, which holds the page's token, as plain text in a `Head` whose
-#   `Debug` prints it. Nothing prints a `Head` today.
-# - rust-standards/BASE-50: src/lock.rs takes every lock, but `at_most` in
-#   src/spawn.rs also recovers a lock's poisoned data, with
-#   `Mutex::into_inner` and no comment that says why that is safe.
-# - typescript-standards/BASE-7: ui/src/components/CopyButton.tsx and
-#   ui/src/routes/workflows/Workflows.tsx each write to the clipboard, so
-#   that effect has no one owning module. The `page` job's Biome step
-#   refuses a bare `fetch`, `localStorage` or `sessionStorage` outside its
-#   owner, and the console. It does not check the clipboard.
-#
-# The change that meets a rule gives it a result or a review here.

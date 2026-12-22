@@ -14,7 +14,8 @@ export type ProjectPage = (typeof projectPages)[number];
  * Workflows page names a graph by
  * its slug, or the first graph when it names none, and may name what is
  * selected: a node's id, a group's id or a change's path, the last for a
- * change page's link. The address's fragment holds it, so the browser's
+ * change page's link. The Journeys page may name the selected journey's
+ * path. The address's fragment holds it, so the browser's
  * back button and a link work.
  */
 export type Place =
@@ -22,6 +23,7 @@ export type Place =
   | { view: "workspaces" }
   | { view: "workspace"; name: string }
   | { view: "workflows"; slug: string | null; selected: string | null }
+  | { view: "journeys"; selected: string | null }
   | { view: "projects"; board: string | null; status: string | null }
   | {
       view: "project";
@@ -84,6 +86,13 @@ function workflowsOf(rest: string): Place {
 
 /** Returns the place that the fragment `hash` names. */
 export function placeOf(hash: string): Place {
+  const journeys = /^#\/journeys(\?.*)?$/.exec(hash);
+  if (journeys !== null) {
+    return {
+      view: "journeys",
+      selected: param(new URLSearchParams(journeys[1] ?? ""), "selected"),
+    };
+  }
   const projects = /^#\/projects([/?].*)?$/.exec(hash);
   if (projects !== null) {
     return projectsOf(projects[1] ?? "");
@@ -121,6 +130,9 @@ export function hrefOf(place: Place): string {
     return place.selected === null
       ? path
       : `${path}?${new URLSearchParams({ selected: place.selected }).toString()}`;
+  }
+  if (place.view === "journeys") {
+    return withQuery("#/journeys", { selected: place.selected });
   }
   if (place.view === "workspace") {
     return `${prefix}/${encodeURIComponent(place.name)}`;

@@ -10,6 +10,8 @@ use std::io::{self, Read, Write};
 use std::net::TcpStream;
 use std::time::{Duration, Instant};
 
+use secrecy::{ExposeSecret as _, SecretSlice};
+
 use super::reply::Refusal;
 use super::request::{Head, Method};
 
@@ -42,11 +44,12 @@ const DRAIN_LIMIT: usize = 64 * 1024;
 const DRAIN_TIME: Duration = Duration::from_millis(500);
 
 /// A request whose head has been read, and the bytes of its body that
-/// arrived with the head.
+/// arrived with the head. Those bytes may hold the launch code, so they are
+/// a secret, whose `Debug` prints a placeholder (BASE-24).
 #[derive(Debug)]
 pub(super) struct Request {
     head: Head,
-    early_body: Vec<u8>,
+    early_body: SecretSlice<u8>,
     deadline: Instant,
 }
 
@@ -60,10 +63,14 @@ impl Request {
     /// refused a declared length over [`BODY_LIMIT`]. A body that does not
     /// arrive whole before the request's deadline is refused with
     /// [`Refusal::Timeout`].
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "BASE-24: the body that the routes read starts with the bytes that arrived with the head"
+    )]
     pub(super) fn body(&self, connection: &mut TcpStream) -> Result<Vec<u8>, Refusal> {
         let length = self.head.body_length().unwrap_or(0);
         let length = usize::try_from(length).map_err(|_| Refusal::TooLarge)?;
-        let mut body = self.early_body.clone();
+        let mut body = self.early_body.expose_secret().to_vec();
         body.truncate(length);
         let mut chunk = [0; 4096];
         while body.len() < length {
@@ -95,7 +102,7 @@ pub(super) fn read_request(
     connection: &mut TcpStream,
     time: Duration,
 ) -> Result<Option<Request>, Refusal> {
-    let deadline = Instant::now() + time;
+    let deadline = crate::clock::instant() + time;
     let mut buffer = Vec::new();
     let mut chunk = [0; 4096];
     loop {
@@ -109,7 +116,7 @@ pub(super) fn read_request(
         buffer.extend_from_slice(bytes);
         if ends_head(&buffer, searched) {
             let (head, end) = parse_head(&buffer)?;
-            let early_body = buffer.get(end..).unwrap_or_default().to_vec();
+            let early_body = buffer.get(end..).unwrap_or_default().to_vec().into();
             return Ok(Some(Request {
                 head,
                 early_body,
@@ -177,7 +184,7 @@ fn parse_head(bytes: &[u8]) -> Result<(Head, usize), Refusal> {
 
 /// Reads into `chunk` from `connection`, waiting no later than `deadline`.
 fn read_by(connection: &mut TcpStream, deadline: Instant, chunk: &mut [u8]) -> io::Result<usize> {
-    let remaining = deadline.saturating_duration_since(Instant::now());
+    let remaining = deadline.saturating_duration_since(crate::clock::instant());
     if remaining.is_zero() {
         return Err(io::ErrorKind::TimedOut.into());
     }
@@ -189,7 +196,7 @@ fn read_by(connection: &mut TcpStream, deadline: Instant, chunk: &mut [u8]) -> i
 /// [`DRAIN_LIMIT`] bytes for [`DRAIN_TIME`], so that closing a connection
 /// with unread bytes does not reset it before the client reads the reply.
 pub(super) fn drain(connection: &mut TcpStream) {
-    let deadline = Instant::now() + DRAIN_TIME;
+    let deadline = crate::clock::instant() + DRAIN_TIME;
     let mut left = DRAIN_LIMIT;
     let mut chunk = [0; 4096];
     while left > 0 {
@@ -241,7 +248,7 @@ impl<'w> Body<'w> {
     pub(super) fn whole(connection: &'w mut TcpStream, time: Duration) -> Self {
         Self {
             connection,
-            pace: Pace::Whole(Instant::now() + time),
+            pace: Pace::Whole(crate::clock::instant() + time),
         }
     }
 
@@ -280,7 +287,7 @@ impl<'w> Body<'w> {
     pub(super) fn send(&mut self, bytes: &[u8]) -> io::Result<()> {
         let deadline = match self.pace {
             Pace::Whole(deadline) => deadline,
-            Pace::Line(time) => Instant::now() + time,
+            Pace::Line(time) => crate::clock::instant() + time,
         };
         write_by(self.connection, bytes, deadline)
     }
@@ -290,7 +297,7 @@ impl<'w> Body<'w> {
 /// until the deadline, and the deadline is checked before each one.
 fn write_by(connection: &mut TcpStream, mut bytes: &[u8], deadline: Instant) -> io::Result<()> {
     while !bytes.is_empty() {
-        let remaining = deadline.saturating_duration_since(Instant::now());
+        let remaining = deadline.saturating_duration_since(crate::clock::instant());
         if remaining.is_zero() {
             return Err(io::ErrorKind::TimedOut.into());
         }

@@ -43,9 +43,13 @@ note = "crumbkit-process starts the threads that read a child's pipes and wait f
 
 [[binding]]
 rule = "BASE-24"
-owners = ["src/server/secret.rs"]
-checks = ["review: expose_secret appears only in the files below"]
-note = "The launch code and the token are secrecy::SecretString values inside server::secret::Secret, and the launch code that the page sends is read straight into one. expose_secret is called in src/server/secret.rs to compare a presented value, in src/server/session.rs to compare a presented launch code, in src/server.rs to write the token reply, and in src/opener.rs to write the opener page."
+owners = ["src/server/secret.rs", "src/server/session.rs", "src/server/http.rs", "src/server/reply.rs", "src/opener.rs"]
+checks = [
+  "clippy disallowed_methods (clippy.toml), which refuses expose_secret outside an `expect` that gives a BASE-24 reason",
+  "the test in tests/standards.rs that compares the files under src/ that call expose_secret with this binding's owners",
+  "the Debug tests of a Head and a Request in src/server/http/tests.rs, of the token Reply in src/server/reply/tests.rs and of a Session in src/server/session/tests.rs",
+]
+note = "The launch code and the token are secrecy::SecretString values inside server::secret::Secret, and the launch code that the page sends is read straight into one. A request's Head keeps each Authorization header, which carries the token, as a SecretString, the Request keeps the body bytes that arrived with its head, which may hold the launch code, as a SecretSlice, and the token reply is a Reply::Token that holds a SecretString. expose_secret is called in src/server/secret.rs to compare a presented value, in src/server/session.rs to compare a presented launch code and to read the Bearer token, in src/server/http.rs to start a request's body with the bytes that came with the head, in src/server/reply.rs to write the token reply, and in src/opener.rs to write the opener page."
 
 [[binding]]
 rule = "SVC-4"
@@ -73,6 +77,19 @@ checks = [
 ]
 note = "On Ctrl-C, SIGTERM or the idle limit, Server::run stops accepting and calls runner::Runner::shutdown before its scope joins the connection threads. runner::Runner::shutdown marks the runner closed, so every new run is refused with flightdeck::run::closed, and a run that was starting is stopped. spawn::wait_ended then lets the runs end by themselves until the shutdown grace of the settings passes, while each stays where a cancel finds it. The shutdown then cancels the runs that are left and joins every run. A cancelled run ends within the graces of its escalation and spawn::DRAIN_GRACE, because once it is stopped the reader of a full queue drops lines instead of waiting for the caller."
 
+[[binding]]
+rule = "SVC-12"
+owners = ["src/spawn/board.rs", "src/spawn/board/write.rs", "src/spawn/mxv.rs"]
+checks = [
+  "the_svc_12_binding_lists_exactly_the_files_that_build_a_board_or_mxv_command in tests/standards.rs, which the `lane` job's tests run. It compares the production files under src/ whose text holds the SQL of a Board query, the words that choose the personal board or start `board log` at a commit, the words of a Board write or the words of an mxv query with this binding's owners. It reads text and resolves no types, so it misses a command built from words that it does not list, such as a new Board subcommand, and a word built from pieces",
+  "review of each change to a caller of spawn::board, spawn::board::write or spawn::mxv",
+]
+note = """flightdeck uses two stores outside its process, Board and mxv, and reaches each through its command-line program as a child process, which PROC-1 governs; it uses no SDK client or driver. Callers name a typed operation and never build a query or an argument.
+- Board's reads are owned by src/spawn/board.rs, whose BoardQuery has seven operations: Graphs, a `board query` of every record under /workflow-graphs/; OfType, a `board query` of every record of one RecordType; Log, `board log` of one BoardPath, from the head or a Commit, newest only or all; Projects, `board projects list`; Project, `board projects show --path` of one BoardPath; JourneysTree, `board call journeys.tree --app` of one AppName with an `--entries` flag for each EntryPoint, which asks the journeys plugin for one app's tree and writes nothing; and Get, `board get` of one BoardPath. Each reads, with `--json --no-input`, after the words of BoardAt that choose the board. src/workflows.rs, src/workflows/place.rs, src/projects.rs and src/journeys.rs call them.
+- Board's writes are owned by src/spawn/board/write.rs, whose BoardWrite has three operations, one for each button of a project page: Answer, `board plans answer`; RemoveTask, `board projects edit --remove-task`; and Claim, `board tasks claim`. src/projects/act.rs calls them.
+- mxv's reads are owned by src/spawn/mxv.rs, whose MxvQuery has three operations: List, `mxv list --all`; Status, `mxv status` of one WorkspaceName; and ProxyStatus, `mxv proxy status`. src/workspaces.rs calls them. flightdeck writes nothing through mxv.
+flightdeck calls no other store or service: it uses no database, queue, object store or third-party API, and it no longer runs gh."""
+
 [[decision]]
 id = "readiness"
 requirement = "The page's server has no readiness endpoint, so SVC-6 has nothing to bind. The server answers once Server::new has returned, and it needs no store."
@@ -87,15 +104,32 @@ realizations = ["src/open.rs", "src/server.rs"]
 
 [[binding]]
 rule = "BASE-5"
-owners = ["src/clock.rs", "src/runner.rs", "src/server.rs"]
-checks = ["the expiry test in tests/runner.rs", "the idle-limit tests in tests/server.rs", "a_confirmation_is_refused_as_expired_once_the_shared_clock_passes_the_runners_deadline in tests/server.rs"]
-note = "One clock::Clock serves the runner and the server, and clock::SystemClock reads Instant::now and SystemTime::now. The runner reads moment.instant() from the clock, and the server reads both clocks of the moment. The server's own deadlines (src/server.rs and src/server/http.rs), the timing in the spawn modules (src/spawn.rs, src/spawn/browser.rs and src/spawn/stream.rs) and src/model.rs read Instant::now directly rather than through the clock. The tests pass a clock that they move forward."
+owners = ["src/clock.rs"]
+checks = [
+  "clippy disallowed_methods (clippy.toml), which refuses Instant::now, Instant::elapsed, SystemTime::now, SystemTime::elapsed and jiff's Timestamp::now and ZonedDateTime::now, the two reads of the clock that jiff 1.1 offers, in code that no `expect(clippy::disallowed_methods)` covers. Ten integration test files and tests/support/contract.rs carry a file-wide expect of that lint for starting the binary and reading files, and some items in src/ and tests/ carry one for other calls, so clippy checks no clock read in that code",
+  "the_base_5_binding_lists_exactly_the_files_that_allow_a_clock_read in tests/standards.rs, which compares the files under src/ and tests/ whose text gives an expect a BASE-5 reason with this binding's owners",
+  "the_base_5_binding_lists_exactly_the_files_that_read_the_clock in tests/standards.rs, which compares the files under src/ and tests/ whose text holds a clock read with this binding's owners. It searches every file for the path forms `Instant::now`, `SystemTime::now`, `Timestamp::now` and `ZonedDateTime::now` and the call form `.elapsed(`. It reads text and resolves no types, so it misses a read through a renamed import, such as `use std::time::Instant as I` and then `I::now()`, a read inside a macro from another crate, and a read in a dependency that flightdeck calls",
+  "the expiry test in tests/runner.rs, the idle-limit tests in tests/server.rs and a_confirmation_is_refused_as_expired_once_the_shared_clock_passes_the_runners_deadline in tests/server.rs, which check that the runner and the server read one clock::Clock",
+]
+note = "src/clock.rs reads the monotonic clock and the wall clock, each read behind an `expect` with a BASE-5 reason. One clock::Clock serves the runner and the server, so the tests pass a clock that they move forward. Code with no Clock to hand, such as the server's own deadlines and the deadlines and timing of the spawn modules, calls clock::instant, clock::wall and clock::elapsed, which read the real time."
+
+[[binding]]
+rule = "BASE-21"
+owners = ["src/"]
+checks = [
+  "no_production_rust_file_under_src_has_more_than_1000_lines in tests/standards.rs, which the `lane` job's tests run. It counts every line of each `.rs` file under src/, and leaves out each `tests.rs` file and each file under a `tests/` folder, which hold only tests",
+]
+note = "Every production Rust file of flightdeck is under src/: the package has no build script, no benches and no other crate. src/server/route.rs was split out of src/server.rs, and src/workflows/place.rs and src/workflows/slug.rs out of src/workflows.rs, when this rule was bound."
 
 [[binding]]
 rule = "BASE-50"
 owners = ["src/lock.rs"]
-checks = ["review"]
-note = "The functions of src/lock.rs take and wait on every lock of flightdeck. They recover a poisoned lock, because each change to the confirmation ids, to the list of runs, to the queue of a run's lines and to the server's map of open connections is one insert, removal, replacement or flag, and each method of server::Session keeps the session whole."
+checks = [
+  "clippy disallowed_methods (clippy.toml), which refuses each std::sync lock, wait and poison-recovery method in code that no `expect(clippy::disallowed_methods)` covers. Ten integration test files and tests/support/contract.rs carry a file-wide expect of that lint for starting the binary and reading files, and some items in src/ and tests/ carry one for other calls, so clippy checks no lock call in that code",
+  "the_base_50_binding_lists_exactly_the_files_that_allow_a_lock_method in tests/standards.rs, which compares the files under src/ and tests/ whose text gives an expect a BASE-50 reason with this binding's owners",
+  "the_base_50_binding_lists_exactly_the_files_that_call_a_lock_method in tests/standards.rs, which compares the files under src/ and tests/ whose text holds a lock call with this binding's owners. It searches every file for the names PoisonError, LockResult, TryLockError, MutexGuard and RwLock, for the path forms of the refused Mutex and Condvar methods, and for the call forms `.lock()` (leaving out the standard streams' own lock), `.try_lock(`, `.clear_poison(`, `.try_read(`, `.try_write(`, `.wait_while(` and `.wait_timeout_while(`. It searches for `.wait(`, `.wait_timeout(`, `.into_inner()` and `.get_mut()`, which other types share, only in a file that names Mutex or Condvar. It reads text and resolves no types, so it misses a lock that a file reaches through a type alias or another module's field and calls only with one of those four shared forms, and a path-form call through a renamed import such as `M::lock`",
+]
+note = "The functions of src/lock.rs take, wait on and take the data out of every lock of flightdeck. They recover a poisoned lock, because each change to the confirmation ids, to the list of runs, to the queue of a run's lines, to the server's map of open connections and to the results of `at_most` in src/spawn.rs is one insert, removal, replacement or flag, and each method of server::Session keeps the session whole. A comment at each function says why."
 
 [[decision]]
 id = "lanes"

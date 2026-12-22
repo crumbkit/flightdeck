@@ -1,0 +1,216 @@
+import { useQuery } from "@tanstack/react-query";
+import { describeFailure } from "@/api/failure";
+import { journeyRecordQuery } from "@/api/journeys";
+import { type Found, parseRecord, type RecordStep, type Status, statusOf } from "./model";
+
+/**
+ * The classes of a journey's `changes` with the colours of a command's
+ * effect. A value that a later plugin adds is a plain chip.
+ */
+const effects: Record<string, string> = {
+  reads: "jr-eff jr-reads",
+  writes: "jr-eff jr-writes",
+  destroys: "jr-eff jr-destroys",
+};
+
+/** The party at fault, as the last run's sentence names it. */
+const faults = {
+  product: "the product",
+  journey: "the journey",
+  environment: "the environment",
+} as const;
+
+/** Returns an RFC 3339 time as `2026-12-22 03:04 UTC`, or the text as it came. */
+function when(time: string | null): string {
+  if (time === null) {
+    return "not recorded";
+  }
+  const parsed = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(time);
+  return parsed === null ? time : `${parsed[1]} ${parsed[2]} UTC`;
+}
+
+/** Returns the number that the step `id` has in `steps`, or the id itself. */
+function stepName(steps: RecordStep[], id: string): string {
+  const step = steps.find((each) => each.kind === "step" && each.id === id);
+  return step?.kind === "step" && step.number !== "" ? step.number : id;
+}
+
+/**
+ * Returns the last run's sentence, such as `Failed at step 4; the product
+ * was at fault`, or the outcome's word when this page does not know it.
+ */
+function headingOf(status: Status, steps: RecordStep[], outcome: string): string {
+  const at = status.step === null ? "" : ` at step ${stepName(steps, status.step)}`;
+  switch (status.kind) {
+    case "failed":
+      return `Failed${at}${status.fault === null ? "" : `; ${faults[status.fault]} was at fault`}`;
+    case "blocked":
+      return `Blocked${at}`;
+    case "skipped":
+      return "Skipped";
+    case "unknown":
+      return `The last run's outcome is ${outcome}`;
+    default:
+      return "Passed";
+  }
+}
+
+/** A step's first command, or its first line of prose, or nothing. */
+function StepBody({ step }: { step: Extract<RecordStep, { kind: "step" }> }) {
+  if (step.command !== null) {
+    return <code>$ {step.command}</code>;
+  }
+  return step.action === null ? null : <span className="jr-act">{step.action}</span>;
+}
+
+/** The last run's box: its result, why it did not pass, and where the run record is. */
+function LastRun({ found, status, steps }: { found: Found; status: Status; steps: RecordStep[] }) {
+  const last = found.node.journey?.last ?? null;
+  if (last === null) {
+    return (
+      <div className="jr-runbox">
+        <div className="jr-big">
+          <span className="jr-dot jr-st-never" aria-hidden="true" />
+          Never run
+        </div>
+        <div className="jr-cap">
+          No run of <code>/suites/journeys-{found.app.app}</code> has a result for this journey yet.
+        </div>
+      </div>
+    );
+  }
+  const heading = headingOf(status, steps, last.outcome);
+  return (
+    <div className={status.kind === "failed" ? "jr-runbox jr-runbox-failed" : "jr-runbox"}>
+      <div className="jr-big">
+        <span className={`jr-dot jr-st-${status.kind}`} aria-hidden="true" />
+        {heading}
+      </div>
+      {status.message !== null && status.message !== "" && <div>{status.message}</div>}
+      <dl className="jr-kv">
+        <dt>Run</dt>
+        <dd className="jr-mono">{last.run}</dd>
+        <dt>When</dt>
+        <dd>{when(last.finished)}</dd>
+        {last.evidence !== null && (
+          <>
+            <dt>Evidence</dt>
+            <dd className="jr-mono">{last.evidence}</dd>
+          </>
+        )}
+      </dl>
+    </div>
+  );
+}
+
+/** Where a step stands in the last run: the step that failed, a step the run never reached, or neither. */
+type Mark = (id: string) => "bad" | "unrun" | "";
+
+/** The steps of a record, with each shared steps record it uses listed inside it. */
+function Steps({ steps, mark }: { steps: RecordStep[]; mark: Mark }) {
+  return (
+    <ol className="jr-steps">
+      {steps.map((step) =>
+        step.kind === "use" ? (
+          <li key={`use ${step.path} ${step.params}`} className="jr-use">
+            <Shared path={step.path} params={step.params} mark={mark} />
+          </li>
+        ) : (
+          <li key={`${step.number} ${step.id}`} className={mark(step.id)}>
+            <span className="jr-n">{step.number === "" ? "" : `${step.number}.`}</span>
+            <span>
+              <span className="jr-t">{step.title}</span>
+              <StepBody step={step} />
+            </span>
+          </li>
+        ),
+      )}
+    </ol>
+  );
+}
+
+/** A shared steps record that a journey uses, read from Board, with its own steps. */
+function Shared({ path, params, mark }: { path: string; params: string; mark: Mark }) {
+  const record = useQuery(journeyRecordQuery(path));
+  const parsed = record.data === undefined ? null : parseRecord(record.data);
+  return (
+    <div className="jr-shared-steps">
+      <div className="jr-cap">
+        Shared steps <span className="jr-mono">{path}</span>
+        {params !== "" && <span className="jr-mono"> {params}</span>}
+      </div>
+      {parsed !== null && parsed.fields.title !== undefined && (
+        <div className="jr-t">{parsed.fields.title}</div>
+      )}
+      {record.isError && <div className="jr-cap">{describeFailure(record.error)}</div>}
+      {parsed !== null && <Steps steps={parsed.steps} mark={mark} />}
+    </div>
+  );
+}
+
+/**
+ * The side panel of the selected journey: its title, what it changes, its
+ * surface, entry, actor and record, its last run, and its steps, with the
+ * step that failed marked. It shows no recording of a run.
+ */
+export function Panel({ found }: { found: Found }) {
+  const path = found.node.path ?? "";
+  const record = useQuery(journeyRecordQuery(path));
+  const parsed = record.data === undefined ? null : parseRecord(record.data);
+  const journey = found.node.journey;
+  const status = statusOf(journey?.last ?? null);
+  const steps = parsed?.steps ?? [];
+  const ids = flatIds(steps);
+  const failedAt = status.step === null ? -1 : ids.indexOf(status.step);
+  // A journey that only reads goes on after a failed step, so only a
+  // journey that writes leaves the later steps unrun.
+  const stops = journey?.changes !== "reads";
+  const mark: Mark = (id) => {
+    if (status.step === null || (status.kind !== "failed" && status.kind !== "blocked")) {
+      return "";
+    }
+    if (id === status.step) {
+      return "bad";
+    }
+    return stops && failedAt !== -1 && ids.indexOf(id) > failedAt ? "unrun" : "";
+  };
+  return (
+    <>
+      <div className="jr-hd">
+        <h2>{found.node.title ?? found.node.name}</h2>
+        <div className="jr-row">
+          {journey !== null && (
+            <span className={effects[journey.changes] ?? "jr-chip"}>{journey.changes}</span>
+          )}
+          {journey !== null && <span className="jr-chip">{journey.surface}</span>}
+          <span className="jr-chip jr-mono">{found.entry}</span>
+        </div>
+        <dl className="jr-kv">
+          {parsed?.fields.actor !== undefined && (
+            <>
+              <dt>Actor</dt>
+              <dd>{parsed.fields.actor}</dd>
+            </>
+          )}
+          <dt>Record</dt>
+          <dd className="jr-mono jr-small">{path}</dd>
+        </dl>
+      </div>
+      <section>
+        <div className="jr-lab">Last run</div>
+        <LastRun found={found} status={status} steps={steps} />
+      </section>
+      <section>
+        <div className="jr-lab">Steps</div>
+        {record.isPending && <p className="jr-cap">Reading the journey…</p>}
+        {record.isError && <p className="jr-cap">{describeFailure(record.error)}</p>}
+        {parsed !== null && <Steps steps={steps} mark={mark} />}
+      </section>
+    </>
+  );
+}
+
+/** Returns the ids of a record's own steps, in order; a shared record's steps are not read here. */
+function flatIds(steps: RecordStep[]): string[] {
+  return steps.flatMap((step) => (step.kind === "step" ? [step.id] : []));
+}

@@ -9,18 +9,27 @@ profiles = ["base", "app", "embedded"]
 
 [[binding]]
 rule = "BASE-7"
-owners = ["src/api/client.ts", "src/storage.ts", "src/clock.ts"]
+owners = ["src/api/client.ts", "src/storage.ts", "src/clock.ts", "src/clipboard.ts"]
 checks = [
-  "Biome noRestrictedGlobals, with the baseline's override for src/api/client.ts",
-  "a biome-ignore comment on each storage call in src/storage.ts",
+  "Biome noRestrictedGlobals refuses fetch, localStorage, sessionStorage, navigator, setInterval, setTimeout, requestAnimationFrame and performance outside their owners, which overrides exempt, and src/storage.ts marks each storage call with a biome-ignore comment",
+  "the owners test in src/owners.test.ts, which fails when a file under src/ other than an effect's owner holds that effect's call text: fetch, a storage write, Date.now, performance.now, setInterval, setTimeout or requestAnimationFrame, or a clipboard write",
 ]
-note = "client.ts is the only caller of fetch. storage.ts is the storage owner: it keeps the session's token in sessionStorage and the theme choice in localStorage, and nothing else touches storage. clock.ts is the clock's owner: it reads the time for a running card's elapsed time, runs the timers that tick it and sample the card's live region, and queues a stream's events for the next animation frame. A run's start time and duration come from the server."
+note = "client.ts is the only caller of fetch. storage.ts is the storage owner: it keeps the session's token in sessionStorage and the theme choice in localStorage, and nothing else touches storage. clock.ts is the clock's owner: it reads the time for a running card's elapsed time, runs the timers that tick it and sample the card's live region, and queues a stream's events for the next animation frame. A run's start time and duration come from the server. clipboard.ts is the clipboard's owner: CopyButton and the workflows page copy through its copyText, and it is the only file that reads navigator. A biome-ignore comment turns the Biome rule off for one line, so the owners test reads the text of every file under src/ as well. It reads text, so it does not see a call reached by another spelling, such as a renamed global, and it checks storage writes, not reads. The tests that stub or read the clipboard and the acceptance harness's timers carry a biome-ignore comment with a BASE-7 reason."
 
 [[binding]]
 rule = "EMB-5"
 owners = ["dist/", "../src/server/assets.rs"]
 checks = ["every_built_file_of_the_page_is_served_with_its_bytes_and_its_media_type in ../tests/server.rs"]
 note = "src/server/assets.rs embeds each file of ui/dist with include_bytes!, under the fixed names that the build writes. The test requests every file in ui/dist from the running server and checks its status, its media type and its bytes."
+
+[[binding]]
+rule = "BASE-35"
+owners = [".node-version"]
+checks = [
+  "`trew report`'s judgement of the pin that ../standards/typescript-standards.toml declares, which it reads as ui/.node-version, in the `compliance` job in ../.github/workflows/ci.yml, which runs on every run of ci.yml on main except pull requests",
+  "review of the setup-node steps in ../.github/workflows/ci.yml and ../.github/workflows/release.yml",
+]
+note = "ui/.node-version names an exact Node release, and each setup-node step in ci.yml and release.yml reads it through `node-version-file`. It is the one place the Node version is written."
 
 [[decision]]
 id = "lanes"

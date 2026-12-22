@@ -86,7 +86,12 @@ test("⌘K finds books show by the caption of its example", async ({ page, serve
 
 test("the model fixture matches the server's model of shelf", async ({ page, served }, info) => {
   const reply = page.waitForResponse((response) => response.url().endsWith("/api/model"));
-  await page.goto(served.opener);
+  // The start page asks for its fonts as it shows. The test waits for the
+  // page and its fonts, so no request is open when flightdeck stops.
+  await signIn(page, served);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
   // The directory is wherever the test runner started flightdeck, so the
   // comparison holds it fixed.
   const model: unknown = { ...(await (await reply).json()), directory: "/work/shelf" };
@@ -146,6 +151,7 @@ test("the column picker's choice appears in the copied line as --fields", async 
   await card.getByRole("button", { name: "Copy line" }).click();
 
   await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
+  // biome-ignore lint/style/noRestrictedGlobals: the test reads what the page copied (BASE-7)
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toBe("shelf books list --fields id,title");
   await expect(card.getByRole("columnheader")).toHaveCount(3);
@@ -444,6 +450,7 @@ test.describe("reading", () => {
 /** Waits two frames, so effects that run after the page draws have run. */
 async function settle(page: Page): Promise<void> {
   await page.evaluate(
+    // biome-ignore lint/style/noRestrictedGlobals: the test waits for the page's frames in the browser (BASE-7)
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
 }

@@ -31,7 +31,7 @@ mod wire;
 mod tests;
 
 use std::io;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -45,7 +45,7 @@ pub use self::command::{
 pub use self::day::Day;
 pub use self::documents::{
     CommandsList, Document, DocumentForm, DocumentKind, Listing, NextStep, Recovery, SchemasList,
-    SchemasShow, StepCommand, ToolFailure,
+    SchemasShow, StepCommand, Then, ToolFailure,
 };
 pub use self::environment::{Described, Value, ValueState, Variable};
 pub use self::error::{LoadError, NotDocument, Problem, TOOL_LOAD, TOOL_NOT_FOUND};
@@ -393,9 +393,9 @@ impl Heading {
 /// has no environment.
 pub fn load(program: &Program, time_limit: Duration) -> Result<Tool, LoadError> {
     let tool = program.name().to_string_lossy();
-    let deadline = Instant::now() + time_limit;
+    let deadline = crate::clock::instant() + time_limit;
     let ask_as = |program: &Program, query: Query<'_>| {
-        let remaining = deadline.saturating_duration_since(Instant::now());
+        let remaining = deadline.saturating_duration_since(crate::clock::instant());
         Answer::of(program, &tool, &query, remaining)
     };
     // The queries of the tool's description log their runs to a fresh state

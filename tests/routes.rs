@@ -21,7 +21,7 @@ mod serving;
 mod signals;
 
 #[cfg(unix)]
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 #[cfg(unix)]
 use crumbkit_flightdeck::runner;
@@ -140,8 +140,8 @@ fn linger_pid(lines: &mut Lines) -> rustix::process::Pid {
 /// whether it is.
 #[cfg(unix)]
 fn gone_within(pid: rustix::process::Pid, limit: Duration) -> bool {
-    let deadline = Instant::now() + limit;
-    while Instant::now() < deadline {
+    let deadline = crumbkit_flightdeck::clock::instant() + limit;
+    while crumbkit_flightdeck::clock::instant() < deadline {
         if rustix::process::test_kill_process(pid).is_err() {
             return true;
         }
@@ -856,7 +856,7 @@ fn a_source_that_outlasts_the_choices_time_is_stopped_and_answered_with_504() {
     );
     serving(setup, |running| {
         let page = Page::of(running);
-        let started = Instant::now();
+        let started = crumbkit_flightdeck::clock::instant();
 
         // The runner reads the shared fake clock, which stands still, so a
         // second thread keeps moving it past the choices time until the
@@ -878,7 +878,7 @@ fn a_source_that_outlasts_the_choices_time_is_stopped_and_answered_with_504() {
             )
         });
 
-        assert!(started.elapsed() < Duration::from_secs(5));
+        assert!(crumbkit_flightdeck::clock::elapsed(started) < Duration::from_secs(5));
         let document = refused(&reply, 504, "flightdeck::choices::time_limit");
         assert_eq!(document["fields"]["path"], "child roster");
         Then::Stop
@@ -1344,7 +1344,7 @@ fn stopping_the_server_during_a_workspaces_query_ends_the_query_at_once() {
     let setup = Setup::without_tool()
         .mxv_env("FAKE_MXV_SLEEP", "30")
         .mxv_env("FAKE_MXV_LOG", &log);
-    let started = Instant::now();
+    let started = crumbkit_flightdeck::clock::instant();
     serving(setup, |running| {
         let token = running.token();
         std::thread::scope(|scope| {
@@ -1367,7 +1367,7 @@ fn stopping_the_server_during_a_workspaces_query_ends_the_query_at_once() {
         });
         Then::Wait
     });
-    assert!(started.elapsed() < Duration::from_secs(5));
+    assert!(crumbkit_flightdeck::clock::elapsed(started) < Duration::from_secs(5));
 }
 
 // The workflows routes, `GET /api/workflows` and `GET /api/workflows/<slug>`,
@@ -1495,11 +1495,11 @@ fn the_deck_answers_at_once_while_a_slow_workflows_query_holds_the_turn() {
                 )]
                 std::thread::sleep(Duration::from_millis(5));
             }
-            let started = Instant::now();
+            let started = crumbkit_flightdeck::clock::instant();
 
             let deck = get(running, "/api/deck", &token);
 
-            assert!(started.elapsed() < Duration::from_secs(2));
+            assert!(crumbkit_flightdeck::clock::elapsed(started) < Duration::from_secs(2));
             assert_eq!(deck.json(), json!({"tool": false, "board": true}));
             let runs = std::fs::read_to_string(&log).unwrap_or_default();
             assert_eq!(runs.lines().count(), 1, "{runs}");
@@ -1940,7 +1940,10 @@ fn the_fake_board_moves_its_times_to_now_when_asked() {
             .unwrap()
             .to_owned();
         let at: jiff::Timestamp = last.parse().unwrap();
-        let age = jiff::Timestamp::now().as_second() - at.as_second();
+        let age = jiff::Timestamp::try_from(crumbkit_flightdeck::clock::wall())
+            .unwrap()
+            .as_second()
+            - at.as_second();
         // The board project's last activity is 12 minutes before the
         // artboards' moment.
         assert!((11 * 60..=13 * 60).contains(&age), "{last} is {age} s old");
@@ -1971,4 +1974,89 @@ fn the_fake_board_answers_the_first_poll_of_a_project_and_then_fails_its_questio
         );
         Then::Stop
     });
+}
+
+// The journeys routes, `GET /api/journeys` and `GET /api/journeys/record`,
+// against the fake board in tests/fixtures/board/fake.
+
+#[cfg(unix)]
+#[test]
+fn the_journeys_route_sends_the_plugins_tree_of_each_app_and_names_the_tools_gaps() {
+    serving(Setup::shelf(), |running| {
+        let token = running.token();
+
+        let reply = get(running, "/api/journeys", &token);
+
+        assert_eq!(reply.status, 200);
+        // ui/tests/fixtures/journeys.json is the reply the page's tests
+        // read, which tests/fixtures/board/fake/journeys.py writes.
+        let fixture: Value = serde_json::from_slice(
+            &std::fs::read(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("ui/tests/fixtures/journeys.json"),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(reply.json(), fixture);
+        assert_eq!(fixture["apps"][1]["gaps"], json!(["shelf books summarize"]));
+        Then::Stop
+    });
+}
+
+#[cfg(unix)]
+#[test]
+fn the_journey_record_route_reads_only_a_journey_or_steps_record() {
+    let directory = tempfile::tempdir().unwrap();
+    let log = directory.path().join("runs");
+    let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
+    serving(setup, |running| {
+        let token = running.token();
+
+        let found = get(
+            running,
+            "/api/journeys/record?path=%2Fjourneys%2Fshelf%2Fsteps%2Ffind-a-book.md",
+            &token,
+        );
+        let gone = get(
+            running,
+            "/api/journeys/record?path=%2Fjourneys%2Fshelf%2Fgone.md",
+            &token,
+        );
+
+        assert_eq!(found.status, 200);
+        assert_eq!(found.json()["path"], "/journeys/shelf/steps/find-a-book.md");
+        assert_eq!(gone.status, 404);
+        assert_eq!(gone.code(), "flightdeck::journeys::not_found");
+        let runs = std::fs::read_to_string(&log).unwrap();
+        for path in [
+            "/api/journeys/record?path=%2Ftasks%2Fx.md",
+            "/api/journeys/record?path=-rf",
+            "/api/journeys/record",
+        ] {
+            let reply = get(running, path, &token);
+
+            assert_eq!(reply.status, 422, "{path}");
+            assert_eq!(reply.code(), "flightdeck::journeys::path", "{path}");
+        }
+        assert_eq!(std::fs::read_to_string(&log).unwrap(), runs);
+        Then::Stop
+    });
+}
+
+#[cfg(unix)]
+#[test]
+fn a_board_without_the_journeys_plugin_gets_502_with_flightdecks_code() {
+    serving(
+        Setup::without_tool().board_env("FAKE_BOARD_JOURNEYS", "missing"),
+        |running| {
+            let token = running.token();
+
+            let reply = get(running, "/api/journeys", &token);
+
+            assert_eq!(reply.status, 502);
+            assert_eq!(reply.code(), "flightdeck::journeys::no_plugin");
+            Then::Stop
+        },
+    );
 }

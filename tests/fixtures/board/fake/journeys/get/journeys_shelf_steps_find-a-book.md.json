@@ -1,0 +1,9 @@
+{
+  "schema": "board/get-report/v2",
+  "data": [
+    {
+      "blob": "0000000000000000000000000000000000000000",
+      "text": "---\n$type: journeys/steps/v1\ntitle: A reader finds a book on the shelf by a word of its title\nparams: [word]\n---\n\n## Steps\n\n### 1. List the books on the shelf\n\n```console\n$ shelf books list --json\n? 0\n```\n\n- json: /schema = \"shelf/books-list/v1\"\n\n### 2. Find the book by a word of its title\n\n```console\n$ shelf books list --json --title {word}\n? 0\n```\n\n- keep: book = /data/0/id\n"
+    }
+  ]
+}

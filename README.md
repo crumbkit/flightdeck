@@ -121,6 +121,19 @@ What works today:
   MOUNT]` print the same documents, and `GET /api/projects`,
   `GET /api/projects/<name>` and `POST /api/projects/actions` serve the
   page.
+- The rail also shows Journeys on the same terms as Workflows. A journey
+  is a `journeys/journey/v1` record at `/journeys/<app>/<name>.md`, and
+  Board's journeys plugin works out each app's tree: the app, where the
+  user starts, the shared steps and step headings that journeys have in
+  common, and each journey with its newest run result. The Journeys page
+  draws that tree with counts on each branch, beside a panel with the
+  selected journey's steps, the step that failed and who was at fault.
+  When flightdeck holds a tool, the tool's commands that no journey starts
+  at or covers show dimmed behind a toggle. flightdeck runs `board query`
+  once to find the apps, `board call journeys.tree --app <app>` for each,
+  and `board get` of the selected journey and of each shared steps record
+  it uses. `GET /api/journeys` and `GET /api/journeys/record?path=<path>`
+  serve the page. Flightdeck stores nothing about a journey.
 - `flightdeck plugin install` writes the `flightdeck` Board plugin, which
   ships the schema of `flightdeck/workflow-graph/v1` and the read-only
   capability `flightdeck.check`, into Board's plugin directory. Then

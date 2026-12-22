@@ -1,0 +1,9 @@
+{
+  "schema": "board/get-report/v2",
+  "data": [
+    {
+      "blob": "0000000000000000000000000000000000000000",
+      "text": "---\n$type: journeys/journey/v1\ntitle: A reader finds a book and reads its details\njob: When I remember part of a book's title, I want to find it and read its details, so I can tell whether it is the one I meant.\nactor: reader at a terminal\nsurface: cli\nentry: shelf books list\nchanges: reads\ncovers:\n  commands: [shelf books list, shelf books show]\n  files: [/repos/shelf/src/books.rs]\n---\n\nA reader remembers one word of a title.\n\n## Steps\n\nuse: /journeys/shelf/steps/find-a-book.md word=garden\n\n### 3. Show the book\n\n```console\n$ shelf books show {book}\n? 0\n```\n\n- expect: The details name the book's title and its author.\n"
+    }
+  ]
+}
