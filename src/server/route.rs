@@ -33,6 +33,11 @@ pub(super) enum Route<'a> {
     Workflows,
     /// `GET /api/workflows/<slug>`, with the slug as the page sent it.
     Workflow(&'a str),
+    /// `GET /api/journeys`.
+    Journeys,
+    /// `GET /api/journeys/record?path=<path>`; the query is read from the
+    /// request head.
+    JourneyRecord,
     /// `GET /api/projects`.
     Projects,
     /// `GET /api/projects/<name>`, with the name as the page sent it.
@@ -94,6 +99,8 @@ impl<'a> Route<'a> {
         }
         match (method, path) {
             (Method::Post, "/api/session") => Self::Session,
+            (Method::Get, "/api/journeys") => Self::Journeys,
+            (Method::Get, "/api/journeys/record") => Self::JourneyRecord,
             (Method::Get, "/api/projects") => Self::Projects,
             (Method::Post, "/api/projects/actions") => Self::ProjectActions,
             (Method::Post, "/api/projects/previews") => Self::ProjectPreviews,

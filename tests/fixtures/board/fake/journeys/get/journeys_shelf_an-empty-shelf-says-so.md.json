@@ -1,0 +1,9 @@
+{
+  "schema": "board/get-report/v2",
+  "data": [
+    {
+      "blob": "0000000000000000000000000000000000000000",
+      "text": "---\n$type: journeys/journey/v1\ntitle: A reader with an empty shelf is told that it holds no book\njob: When my shelf is new, I want to be told that it is empty, so I know the command worked.\nactor: reader at a terminal\nsurface: cli\nentry: shelf books list\nchanges: reads\ncovers:\n  commands: [shelf books list]\n---\n\nA reader runs the tool for the first time.\n\n## Steps\n\n### 1. List the books of an empty shelf\n\n```console\n$ shelf books list\n? 0\nthe shelf holds no book\n```\n"
+    }
+  ]
+}

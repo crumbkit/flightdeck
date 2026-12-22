@@ -1,0 +1,76 @@
+{
+  "schema": "board/call-report/v2",
+  "data": {
+    "capability": "tree",
+    "output": {
+      "app": "reading",
+      "folder": "/journeys/reading",
+      "journeys": 2,
+      "tree": [
+        {
+          "kind": "entry",
+          "name": "/",
+          "path": null,
+          "title": null,
+          "journeys": 2,
+          "journey": null,
+          "children": [
+            {
+              "kind": "step",
+              "name": "open-the-page",
+              "path": null,
+              "title": "Open the page",
+              "journeys": 2,
+              "journey": null,
+              "children": [
+                {
+                  "kind": "journey",
+                  "name": "mark-an-entry-read",
+                  "path": "/journeys/reading/mark-an-entry-read.md",
+                  "title": "A reader marks an entry read and it leaves today's list",
+                  "journeys": 1,
+                  "children": [],
+                  "journey": {
+                    "surface": "web",
+                    "changes": "writes",
+                    "last": {
+                      "run": "/suites/journeys-reading/runs/20261221T2200Z-0b9c",
+                      "outcome": "fail",
+                      "finished": "2026-12-21T22:01:30Z",
+                      "note": "journey defect at step mark-the-first-entry-read: see: text \"1 entry left\": the page says \"1 entry to read\"",
+                      "evidence": "/suites/journeys-reading/evidence/20261221T2200Z-0b9c/mark-an-entry-read/steps.json"
+                    }
+                  }
+                },
+                {
+                  "kind": "journey",
+                  "name": "open-todays-reading",
+                  "path": "/journeys/reading/open-todays-reading.md",
+                  "title": "A reader opens the page and sees today's entries",
+                  "journeys": 1,
+                  "children": [],
+                  "journey": {
+                    "surface": "web",
+                    "changes": "reads",
+                    "last": {
+                      "run": "/suites/journeys-reading/runs/20261221T2200Z-0b9c",
+                      "outcome": "pass",
+                      "finished": "2026-12-21T22:01:30Z",
+                      "note": null,
+                      "evidence": "/suites/journeys-reading/evidence/20261221T2200Z-0b9c/open-todays-reading/steps.json"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "gaps": null,
+      "problems": []
+    },
+    "plugin": "journeys",
+    "warnings": []
+  },
+  "failures": []
+}

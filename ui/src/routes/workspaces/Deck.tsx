@@ -20,6 +20,9 @@ const Workflows = lazy(() => import("@/routes/workflows/Workflows"));
 // The project pages load in their own file the first time one shows.
 const Projects = lazy(() => import("@/routes/projects/Projects"));
 
+// The Journeys page loads in its own file the first time it shows.
+const Journeys = lazy(() => import("@/routes/journeys/Journeys"));
+
 /**
  * One link of the rail, filled when it names what is on screen, with an
  * optional count. `current` says what the filled link names: the page, or
@@ -53,8 +56,15 @@ function RailLink({
   );
 }
 
-/** The page of `place`: a project page, the Workflows page, one workspace or the workspaces list. */
+/** The page of `place`: a project page, the Workflows page, the Journeys page, one workspace or the workspaces list. */
 function Page({ place, onSignedOut }: { place: Place; onSignedOut: () => void }) {
+  if (place.view === "journeys") {
+    return (
+      <Suspense fallback={<Loading />}>
+        <Journeys selected={place.selected} onSignedOut={onSignedOut} />
+      </Suspense>
+    );
+  }
   if (place.view === "projects" || place.view === "project") {
     return (
       <Suspense fallback={<Loading />}>
@@ -103,8 +113,9 @@ type Props = {
  * every workspace. The Workflows entry shows, with the number of graphs,
  * when the server reads a board, until the list says that the board
  * program will not start. The Projects entry comes first, with the number
- * of questions that wait on you, on the same terms. On a phone the Workflows page keeps the rail
- * behind a Views button.
+ * of questions that wait on you, on the same terms. The Journeys entry
+ * shows on the same terms as Workflows. On a phone the Workflows and
+ * Journeys pages keep the rail behind a Views button.
  */
 export default function Deck({ place, tool, board, onSignedOut }: Props) {
   const list = useQuery({ ...workspacesQuery(), enabled: false });
@@ -117,9 +128,10 @@ export default function Deck({ place, tool, board, onSignedOut }: Props) {
   const count = list.data?.summary.workspaces;
   const listHref = hrefOf({ view: "workspaces" });
   const workflows = place.view === "workflows";
+  const journeys = place.view === "journeys";
   const phone = usePhone();
   const [views, setViews] = useState(false);
-  const folded = workflows && phone;
+  const folded = (workflows || journeys) && phone;
   return (
     <div className="deck">
       {folded && (
@@ -159,7 +171,7 @@ export default function Deck({ place, tool, board, onSignedOut }: Props) {
               Projects
             </RailLink>
           )}
-          <RailLink href={listHref} on={!workflows && !onProjects} count={count}>
+          <RailLink href={listHref} on={!workflows && !onProjects && !journeys} count={count}>
             Workspaces
           </RailLink>
           {startsBoard && (
@@ -169,6 +181,11 @@ export default function Deck({ place, tool, board, onSignedOut }: Props) {
               count={graphs.data?.summary.graphs}
             >
               Workflows
+            </RailLink>
+          )}
+          {startsBoard && (
+            <RailLink href={hrefOf({ view: "journeys", selected: null })} on={journeys}>
+              Journeys
             </RailLink>
           )}
           {tool && (

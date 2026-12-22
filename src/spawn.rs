@@ -77,8 +77,8 @@ pub use self::board::write::{
     BoardWrite, OptionId, WORDS_LIMIT, WRITE_STDOUT_LIMIT, WRITE_TIME_LIMIT, Words,
 };
 pub use self::board::{
-    BOARD_AT_ONCE, BOARD_STDOUT_LIMIT, BOARD_TIME_LIMIT, BoardAt, BoardBudget, BoardLimits,
-    BoardPath, BoardQuery, Commit, GRAPHS_UNDER, RecordType,
+    AppName, BOARD_AT_ONCE, BOARD_STDOUT_LIMIT, BOARD_TIME_LIMIT, BoardAt, BoardBudget,
+    BoardLimits, BoardPath, BoardQuery, Commit, EntryPoint, GRAPHS_UNDER, RecordType,
 };
 pub use self::browser::{BROWSER_TIME_LIMIT, open_browser};
 pub(crate) use self::help::measure_help;

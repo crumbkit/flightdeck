@@ -1,0 +1,71 @@
+{
+  "schema": "board/query-report/v2",
+  "data": [
+    [
+      "/journeys/reading/mark-an-entry-read.md",
+      "journeys/journey/v1",
+      "ok",
+      null,
+      "{}"
+    ],
+    [
+      "/journeys/reading/open-todays-reading.md",
+      "journeys/journey/v1",
+      "ok",
+      null,
+      "{}"
+    ],
+    [
+      "/journeys/shelf/a-missing-book-is-named.md",
+      "journeys/journey/v1",
+      "ok",
+      null,
+      "{}"
+    ],
+    [
+      "/journeys/shelf/an-empty-shelf-says-so.md",
+      "journeys/journey/v1",
+      "ok",
+      null,
+      "{}"
+    ],
+    [
+      "/journeys/shelf/page-through-a-long-shelf.md",
+      "journeys/journey/v1",
+      "ok",
+      null,
+      "{}"
+    ],
+    [
+      "/journeys/shelf/read-a-books-details.md",
+      "journeys/journey/v1",
+      "ok",
+      null,
+      "{}"
+    ],
+    [
+      "/journeys/shelf/remove-a-book-and-see-it-gone.md",
+      "journeys/journey/v1",
+      "ok",
+      null,
+      "{}"
+    ],
+    [
+      "/team/journeys/shelf/lend-a-book.md",
+      "journeys/journey/v1",
+      "ok",
+      null,
+      "{}"
+    ]
+  ],
+  "truncated": false,
+  "summary": {
+    "columns": [
+      "logical",
+      "type",
+      "status",
+      "code",
+      "body"
+    ]
+  }
+}

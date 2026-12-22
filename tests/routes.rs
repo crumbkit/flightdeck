@@ -1975,3 +1975,88 @@ fn the_fake_board_answers_the_first_poll_of_a_project_and_then_fails_its_questio
         Then::Stop
     });
 }
+
+// The journeys routes, `GET /api/journeys` and `GET /api/journeys/record`,
+// against the fake board in tests/fixtures/board/fake.
+
+#[cfg(unix)]
+#[test]
+fn the_journeys_route_sends_the_plugins_tree_of_each_app_and_names_the_tools_gaps() {
+    serving(Setup::shelf(), |running| {
+        let token = running.token();
+
+        let reply = get(running, "/api/journeys", &token);
+
+        assert_eq!(reply.status, 200);
+        // ui/tests/fixtures/journeys.json is the reply the page's tests
+        // read, which tests/fixtures/board/fake/journeys.py writes.
+        let fixture: Value = serde_json::from_slice(
+            &std::fs::read(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("ui/tests/fixtures/journeys.json"),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(reply.json(), fixture);
+        assert_eq!(fixture["apps"][1]["gaps"], json!(["shelf books summarize"]));
+        Then::Stop
+    });
+}
+
+#[cfg(unix)]
+#[test]
+fn the_journey_record_route_reads_only_a_journey_or_steps_record() {
+    let directory = tempfile::tempdir().unwrap();
+    let log = directory.path().join("runs");
+    let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
+    serving(setup, |running| {
+        let token = running.token();
+
+        let found = get(
+            running,
+            "/api/journeys/record?path=%2Fjourneys%2Fshelf%2Fsteps%2Ffind-a-book.md",
+            &token,
+        );
+        let gone = get(
+            running,
+            "/api/journeys/record?path=%2Fjourneys%2Fshelf%2Fgone.md",
+            &token,
+        );
+
+        assert_eq!(found.status, 200);
+        assert_eq!(found.json()["path"], "/journeys/shelf/steps/find-a-book.md");
+        assert_eq!(gone.status, 404);
+        assert_eq!(gone.code(), "flightdeck::journeys::not_found");
+        let runs = std::fs::read_to_string(&log).unwrap();
+        for path in [
+            "/api/journeys/record?path=%2Ftasks%2Fx.md",
+            "/api/journeys/record?path=-rf",
+            "/api/journeys/record",
+        ] {
+            let reply = get(running, path, &token);
+
+            assert_eq!(reply.status, 422, "{path}");
+            assert_eq!(reply.code(), "flightdeck::journeys::path", "{path}");
+        }
+        assert_eq!(std::fs::read_to_string(&log).unwrap(), runs);
+        Then::Stop
+    });
+}
+
+#[cfg(unix)]
+#[test]
+fn a_board_without_the_journeys_plugin_gets_502_with_flightdecks_code() {
+    serving(
+        Setup::without_tool().board_env("FAKE_BOARD_JOURNEYS", "missing"),
+        |running| {
+            let token = running.token();
+
+            let reply = get(running, "/api/journeys", &token);
+
+            assert_eq!(reply.status, 502);
+            assert_eq!(reply.code(), "flightdeck::journeys::no_plugin");
+            Then::Stop
+        },
+    );
+}
