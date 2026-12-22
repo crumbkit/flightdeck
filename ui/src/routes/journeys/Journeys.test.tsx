@@ -104,6 +104,53 @@ const later = {
   ],
 };
 
+/** A journey leaf named `name` that never ran. */
+function leaf(name: string) {
+  return {
+    kind: "journey",
+    name,
+    path: `/journeys/shelf/${name}.md`,
+    title: name,
+    journeys: 1,
+    children: [],
+    journey: { surface: "cli", changes: "reads", last: null },
+  };
+}
+
+/** One app whose two entries differ only in punctuation. */
+const lookalikes = {
+  tool: null,
+  apps: [
+    {
+      app: "shelf",
+      folder: "/journeys/shelf",
+      journeys: 2,
+      tree: [
+        {
+          kind: "entry",
+          name: "/shelf/books/list",
+          path: null,
+          title: null,
+          journeys: 1,
+          children: [leaf("a")],
+          journey: null,
+        },
+        {
+          kind: "entry",
+          name: "shelf books list",
+          path: null,
+          title: null,
+          journeys: 1,
+          children: [leaf("b")],
+          journey: null,
+        },
+      ],
+      gaps: null,
+      problems: [],
+    },
+  ],
+};
+
 /** Answers the journeys routes with `tree`, or with `failure` for the tree. */
 function stubServer(failure: object | null = null, tree: object = reply) {
   vi.stubGlobal("fetch", async (path: string) => {
@@ -233,6 +280,33 @@ describe("the Journeys page", () => {
     expect(within(panel).getByText("passed on the second try")).toBeVisible();
     expect(within(panel).getByText("archives")).toBeVisible();
     expect(within(panel).getByText("tui")).toBeVisible();
+  });
+
+  it("gives each branch's list its own id, even when two branches differ only in punctuation", async () => {
+    stubServer(null, lookalikes);
+    renderPage();
+
+    const tree = await screen.findByRole("navigation", { name: "Journeys" });
+    const controls = within(tree)
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-controls") ?? "");
+    expect(controls).toHaveLength(3);
+    expect(new Set(controls).size).toBe(controls.length);
+    for (const id of controls) {
+      expect(document.getElementById(id)).not.toBeNull();
+    }
+  });
+
+  it("announces only the picked journey's title and result, and does not make the panel live", async () => {
+    stubServer();
+    renderPage("/journeys/shelf/a-missing-book-is-named.md");
+
+    const panel = await screen.findByRole("complementary", { name: "Selected journey" });
+    expect(panel).not.toHaveAttribute("aria-live");
+    expect(panel.closest("[aria-live]")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Selected: A reader who asks for a book that is not there is told which id was missing, failed, product",
+    );
   });
 
   it("says that a board without the journeys plugin shows no journeys", async () => {

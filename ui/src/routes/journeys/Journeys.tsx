@@ -252,6 +252,15 @@ type Props = {
  * journey's steps and its last run. When flightdeck holds a tool, its
  * commands that no journey starts at show as gaps behind a toggle.
  */
+/**
+ * The words that a screen reader says when a journey is picked: its title
+ * and its last result. Only these are live, so the panel is not read aloud
+ * whole.
+ */
+function announced(node: Node): string {
+  return `${node.title ?? node.name}, ${statusWords(statusOf(node.journey?.last ?? null))}`;
+}
+
 export default function Journeys({ selected, onSignedOut }: Props) {
   const listed = useQuery(journeysQuery());
   const refused = isSignedOut(listed.error);
@@ -371,6 +380,9 @@ export default function Journeys({ selected, onSignedOut }: Props) {
                 </ul>
               )}
             </nav>
+            <span role="status" aria-live="polite" className="sr-only">
+              {found === null ? "" : `Selected: ${announced(found.node)}`}
+            </span>
             <aside ref={panel} className="jr-panel" aria-label="Selected journey">
               {found === null ? (
                 <div className="jr-empty">
