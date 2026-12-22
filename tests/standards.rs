@@ -25,19 +25,20 @@ const JOBS: [&str; 4] = ["lane", "skill", "app", "page"];
 /// Each rule that CI judges, with every job that runs one of its checks, in
 /// the order the script prints them. The shared lane's clippy and tests in
 /// `lane` judge every adopted rule of crumbkit's standard but KIT-1, KIT-3
-/// and KIT-SKILL-1, the `skill` job judges KIT-SKILL-1, and a review in
+/// and KIT-SKILL-1, and its tests judge the Rust standards' BASE-21, the `skill` job judges KIT-SKILL-1, and a review in
 /// standards.toml judges KIT-1 and KIT-3. `lane` runs the clippy checks of
 /// the Rust standards' rules, and `app` runs the tests that their bindings
 /// name, most of which `lane` leaves out, so a rule with both kinds of check
 /// takes both jobs' results. `page` runs the Biome lint and the vitest owners
 /// test that the TypeScript standards' BASE-7 binding names.
-const JOB_RULES: [(&str, &[&str]); 17] = [
+const JOB_RULES: [(&str, &[&str]); 18] = [
     ("crumbkit/KIT-2", &["lane"]),
     ("crumbkit/KIT-4", &["lane"]),
     ("crumbkit/KIT-5", &["lane"]),
     ("crumbkit/KIT-6", &["lane"]),
     ("crumbkit/KIT-7", &["lane"]),
     ("crumbkit/KIT-PROC-1", &["lane"]),
+    ("rust-standards/BASE-21", &["lane"]),
     ("crumbkit/KIT-SKILL-1", &["skill"]),
     ("rust-standards/BASE-5", &["lane", "app"]),
     ("rust-standards/BASE-24", &["lane", "app"]),
@@ -51,9 +52,9 @@ const JOB_RULES: [(&str, &[&str]); 17] = [
     ("typescript-standards/BASE-7", &["page"]),
 ];
 
-/// The rule bound in rust-standards.toml that `trew report` judges by the
-/// version pin in its index.
-const PINNED_RULE: &str = "rust-standards/BASE-58";
+/// The rules bound in rust-standards.toml and ui/typescript-standards.toml
+/// that `trew report` judges by the version pin in their index.
+const PINNED_RULES: [&str; 2] = ["rust-standards/BASE-58", "typescript-standards/BASE-35"];
 
 /// The cases of the suite `gates`, in the order the script prints them: the
 /// jobs that `gate`, the check the ruleset requires, needs.
@@ -384,7 +385,7 @@ fn each_bound_rust_or_typescript_rule_is_judged_once() {
         .map(|(rule, _)| (*rule).to_owned())
         .chain(reviewed_rules())
         .filter(|rule| !rule.starts_with("crumbkit/"))
-        .chain([PINNED_RULE.to_owned()])
+        .chain(PINNED_RULES.map(str::to_owned))
         .collect();
     covered.sort();
     assert_eq!(covered, bound);
@@ -916,4 +917,39 @@ fn the_base_5_binding_lists_exactly_the_files_that_read_the_clock() {
         base_5_owners(),
         "BASE-5: a file reads the time only when the binding's owners list it; call clock::instant, clock::wall or clock::elapsed instead"
     );
+}
+
+/// BASE-21's limit on the lines of a production `.rs` file.
+const LINE_LIMIT: usize = 1_000;
+
+/// Whether the file at `path`, relative to the repository root, holds only
+/// tests, which BASE-21 leaves out: a `tests.rs` file or a file under a
+/// `tests/` folder.
+fn holds_only_tests(path: &str) -> bool {
+    path.ends_with("/tests.rs") || path.contains("/tests/")
+}
+
+#[test]
+fn no_production_rust_file_under_src_has_more_than_1000_lines() {
+    let over: Vec<String> = files_whose_text(&root().join("src"), &|_| true)
+        .into_iter()
+        .filter(|path| !holds_only_tests(path))
+        .filter_map(|path| {
+            let lines = text(&path).lines().count();
+            (lines > LINE_LIMIT).then(|| format!("{path} has {lines} lines"))
+        })
+        .collect();
+    assert!(
+        over.is_empty(),
+        "BASE-21: a production .rs file has at most {LINE_LIMIT} lines; split each of these by responsibility: {over:?}"
+    );
+}
+
+#[test]
+fn the_base_21_test_leaves_out_only_files_that_hold_only_tests() {
+    assert!(holds_only_tests("src/server/tests.rs"));
+    assert!(holds_only_tests("src/runner/tests/fixtures.rs"));
+    assert!(!holds_only_tests("src/server.rs"));
+    assert!(!holds_only_tests("src/workflows/place.rs"));
+    assert!(!holds_only_tests("src/contests.rs"));
 }

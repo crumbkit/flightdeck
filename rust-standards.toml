@@ -101,6 +101,14 @@ checks = [
 note = "src/clock.rs reads the monotonic clock and the wall clock, each read behind an `expect` with a BASE-5 reason. One clock::Clock serves the runner and the server, so the tests pass a clock that they move forward. Code with no Clock to hand, such as the server's own deadlines and the deadlines and timing of the spawn modules, calls clock::instant, clock::wall and clock::elapsed, which read the real time."
 
 [[binding]]
+rule = "BASE-21"
+owners = ["src/"]
+checks = [
+  "no_production_rust_file_under_src_has_more_than_1000_lines in tests/standards.rs, which the `lane` job's tests run. It counts every line of each `.rs` file under src/, and leaves out each `tests.rs` file and each file under a `tests/` folder, which hold only tests",
+]
+note = "Every production Rust file of flightdeck is under src/: the package has no build script, no benches and no other crate. src/server/route.rs was split out of src/server.rs, and src/workflows/place.rs and src/workflows/slug.rs out of src/workflows.rs, when this rule was bound."
+
+[[binding]]
 rule = "BASE-50"
 owners = ["src/lock.rs"]
 checks = [

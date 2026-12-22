@@ -22,6 +22,15 @@ owners = ["dist/", "../src/server/assets.rs"]
 checks = ["every_built_file_of_the_page_is_served_with_its_bytes_and_its_media_type in ../tests/server.rs"]
 note = "src/server/assets.rs embeds each file of ui/dist with include_bytes!, under the fixed names that the build writes. The test requests every file in ui/dist from the running server and checks its status, its media type and its bytes."
 
+[[binding]]
+rule = "BASE-35"
+owners = [".node-version"]
+checks = [
+  "`trew report`'s judgement of the pin that ../standards/typescript-standards.toml declares, which it reads as ui/.node-version, in the `compliance` job in ../.github/workflows/ci.yml, which runs on every run of ci.yml on main except pull requests",
+  "review of the setup-node steps in ../.github/workflows/ci.yml and ../.github/workflows/release.yml",
+]
+note = "ui/.node-version names an exact Node release, and each setup-node step in ci.yml and release.yml reads it through `node-version-file`. It is the one place the Node version is written."
+
 [[decision]]
 id = "lanes"
 requirement = """
