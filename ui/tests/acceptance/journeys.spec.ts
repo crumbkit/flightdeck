@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import journeys from "../fixtures/journeys.json";
+import journeys from "../fixtures/journeys.json" with { type: "json" };
 import { expectNoAccessibilityViolations } from "./checks";
 import { test } from "./real";
 
@@ -34,7 +34,7 @@ test("the Journeys page draws the plugin's tree and the selected journey's last 
 
   const panel = page.getByRole("complementary", { name: "Selected journey" });
   await expect(panel.getByText("Failed at step 4; the product was at fault")).toBeVisible();
-  await expect(panel.getByText("$ shelf books list --json")).toBeVisible();
+  await expect(panel.getByText("$ shelf books list --json", { exact: true })).toBeVisible();
   await expect(panel.getByText("Show a book that does not exist")).toBeVisible();
   await expectNoAccessibilityViolations(page);
 });
