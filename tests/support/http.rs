@@ -186,7 +186,7 @@ pub(crate) struct Reply {
 impl Reply {
     /// Parses a whole HTTP/1.1 reply, whose body has a `Content-Length` or
     /// arrives in chunks.
-    fn parse(bytes: &[u8]) -> Self {
+    pub(crate) fn parse(bytes: &[u8]) -> Self {
         let end = bytes
             .windows(4)
             .position(|window| window == b"\r\n\r\n")

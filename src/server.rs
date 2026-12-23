@@ -5,7 +5,10 @@
 //! [`Server::run`] serves until the caller's stop flag is set or
 //! [`IDLE_LIMIT`] passes without an authenticated request. One thread
 //! accepts connections, and each connection gets a thread of its own, at
-//! most [`CONNECTION_LIMIT`] at a time. A connection holds one request:
+//! most [`CONNECTION_LIMIT`] at a time. A connection over that limit gets a
+//! 503 reply, and then a thread of its own, also at most
+//! [`CONNECTION_LIMIT`] at a time, reads and drops what it still sends
+//! before closing it. A connection holds one request:
 //! `http` reads its head within [`HEAD_LIMIT`] bytes and [`REQUEST_TIME`],
 //! the request passes the checks of `request::check`, and only then may its
 //! route read a body of at most [`BODY_LIMIT`] bytes. Every reply carries the
@@ -69,6 +72,7 @@
 //! and `docs/security/guards-limits.md` state what these guards defend against.
 
 mod assets;
+mod connections;
 mod document;
 mod http;
 mod journeys;
@@ -85,11 +89,10 @@ mod workspaces;
 #[cfg(test)]
 mod tests;
 
-use std::collections::BTreeMap;
 use std::fmt;
 use std::io;
 use std::net::{Ipv4Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender, TryRecvError};
 use std::sync::{Mutex, OnceLock};
 use std::thread::Scope;
@@ -98,6 +101,7 @@ use std::time::{Duration, Instant};
 use secrecy::SecretString;
 use serde::{Deserialize, Serialize};
 
+use self::connections::Connections;
 pub use self::http::{BODY_LIMIT, HEAD_LIMIT, HEADER_LIMIT, REQUEST_TIME, WRITE_TIME};
 use self::journeys::Journeys;
 use self::projects::Projects;
@@ -327,6 +331,9 @@ struct Shared {
     model: Option<Vec<u8>>,
     replies: Replies,
     connections: Connections,
+    /// The connections refused as busy whose request the server still
+    /// reads and drops, so that closing them does not reset them.
+    refusing: Connections,
     runner: Option<Runner>,
     workspaces: Option<Workspaces>,
     workflows: Option<Workflows>,
@@ -439,6 +446,7 @@ impl Server {
                 model,
                 replies: Replies::new(settings.write_time)?,
                 connections: Connections::default(),
+                refusing: Connections::default(),
                 runner,
                 workspaces: None,
                 workflows: None,
@@ -517,6 +525,7 @@ impl Server {
             let cut_off = crate::clock::instant() + shared.settings.write_time;
             shared.cut_off.set(cut_off).ok();
             shared.connections.close_reads();
+            shared.refusing.close_reads();
             ended
         })
     }
@@ -558,7 +567,7 @@ fn accept<'scope>(
                     drop(slot);
                 });
             }
-            None => shared.refuse_busy(&mut connection),
+            None => shared.refuse_busy(scope, connection),
         }
     }
 }
@@ -659,18 +668,40 @@ impl Shared {
         end(connection, written);
     }
 
-    /// Writes the busy refusal to `connection` on the accept thread and
-    /// closes the connection without draining it, so the accept thread
+    /// Writes the busy refusal to `connection` on the accept thread, then
+    /// closes the connection on a thread of `scope`, which reads and drops
+    /// what the client still sends as [`end`] does, so the accept thread
     /// never waits for a client. The reply fits in the socket's send
-    /// buffer, so its write does not wait either. What the client has
-    /// already sent is read and dropped without waiting.
-    fn refuse_busy(&self, connection: &mut TcpStream) {
-        // The client may already have closed the connection.
-        self.replies
-            .write(connection, &Reply::Refused(Refusal::Busy))
-            .ok();
-        connection.shutdown(Shutdown::Write).ok();
-        http::discard_arrived(connection);
+    /// buffer, so its write does not wait either.
+    ///
+    /// The client's request may arrive after the reply. Closing the
+    /// connection with that request unread would reset it, and Windows
+    /// discards a reply that the client has not read when a reset arrives.
+    /// When [`CONNECTION_LIMIT`] refusals are already being closed, the
+    /// accept thread reads and drops only what has already arrived and
+    /// closes the connection at once, so a flood of connections starts no
+    /// more threads.
+    fn refuse_busy<'scope>(
+        &'scope self,
+        scope: &'scope Scope<'scope, '_>,
+        mut connection: TcpStream,
+    ) {
+        let written = self
+            .replies
+            .write(&mut connection, &Reply::Refused(Refusal::Busy));
+        match self.refusing.admit(&connection) {
+            Some(slot) => {
+                scope.spawn(move || {
+                    end(&mut connection, written);
+                    drop(slot);
+                });
+            }
+            None => {
+                // The client may already have closed the connection.
+                connection.shutdown(Shutdown::Write).ok();
+                http::discard_arrived(&mut connection);
+            }
+        }
     }
 
     /// Checks `request`, then returns the reply of its route, which reads
@@ -910,56 +941,6 @@ fn end(connection: &mut TcpStream, written: io::Result<()>) {
         http::drain(connection);
     } else {
         connection.shutdown(Shutdown::Both).ok();
-    }
-}
-
-/// The open connections, at most [`CONNECTION_LIMIT`], each with a handle
-/// that closes it when the server stops.
-#[derive(Debug, Default)]
-struct Connections {
-    open: Mutex<BTreeMap<u64, TcpStream>>,
-    next: AtomicU64,
-}
-
-impl Connections {
-    /// Takes `connection` when fewer than [`CONNECTION_LIMIT`] are open, and
-    /// returns its slot, which frees the place when it is dropped.
-    fn admit(&self, connection: &TcpStream) -> Option<Slot<'_>> {
-        let handle = connection.try_clone().ok()?;
-        let mut open = lock(&self.open);
-        if open.len() >= CONNECTION_LIMIT {
-            return None;
-        }
-        let id = self.next.fetch_add(1, Ordering::Relaxed);
-        open.insert(id, handle);
-        Some(Slot {
-            connections: self,
-            id,
-        })
-    }
-
-    /// Closes the reading side of every open connection, so a thread that
-    /// waits for a request or its body ends at once. A thread that writes
-    /// its reply, such as the last lines of a stream, ends by its write
-    /// deadline.
-    fn close_reads(&self) {
-        for connection in lock(&self.open).values() {
-            // A connection that the client has closed refuses the shutdown.
-            connection.shutdown(Shutdown::Read).ok();
-        }
-    }
-}
-
-/// The place of one open connection.
-#[derive(Debug)]
-struct Slot<'a> {
-    connections: &'a Connections,
-    id: u64,
-}
-
-impl Drop for Slot<'_> {
-    fn drop(&mut self) {
-        lock(&self.connections.open).remove(&self.id);
     }
 }
 
