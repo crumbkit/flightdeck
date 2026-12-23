@@ -1,6 +1,6 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use super::{BoardName, Boards, Unnamed, config_of, list};
+use super::{BoardName, Boards, Unnamed, list};
 use crate::spawn::BoardAt;
 
 /// Returns a known boards file holding `json`, in a folder of its own.
@@ -20,8 +20,16 @@ fn rows(boards: &Boards) -> Vec<(&str, Option<&str>, bool)> {
         .collect()
 }
 
+// RUST-10: the folders here are Unix paths, such as /b/harbour, which are not
+// absolute on Windows. It misses Windows paths; a test with drive-letter folders
+// replaces it when flightdeck reads known boards on Windows.
+#[cfg(unix)]
 #[test]
 fn the_known_boards_file_is_found_where_board_reads_it() {
+    use std::path::Path;
+
+    use super::config_of;
+
     let home = Path::new("/home/ana");
     assert_eq!(
         config_of(Some(Path::new("/xdg")), Some(home)),
@@ -34,6 +42,10 @@ fn the_known_boards_file_is_found_where_board_reads_it() {
     assert_eq!(config_of(None, Some(Path::new("relative"))), None);
 }
 
+// RUST-10: the folders here are Unix paths, such as /b/harbour, which are not
+// absolute on Windows. It misses Windows paths; a test with drive-letter folders
+// replaces it when flightdeck reads known boards on Windows.
+#[cfg(unix)]
 #[test]
 fn each_listed_board_is_named_by_its_folder_and_the_personal_board_by_its_key() {
     let (_dir, file) = config(
@@ -42,7 +54,7 @@ fn each_listed_board_is_named_by_its_folder_and_the_personal_board_by_its_key() 
     );
     let start = BoardAt::Directory("/home/ana/Code/board/harbour".into());
 
-    let boards = list(Some(&file), &start, Some(Path::new("/home/ana")));
+    let boards = list(Some(&file), &start, Some(std::path::Path::new("/home/ana")));
 
     assert_eq!(
         rows(&boards),
@@ -61,6 +73,10 @@ fn each_listed_board_is_named_by_its_folder_and_the_personal_board_by_its_key() 
     assert!(!personal.is_start());
 }
 
+// RUST-10: the folders here are Unix paths, such as /b/harbour, which are not
+// absolute on Windows. It misses Windows paths; a test with drive-letter folders
+// replaces it when flightdeck reads known boards on Windows.
+#[cfg(unix)]
 #[test]
 fn a_start_board_the_file_does_not_name_is_listed_first_by_its_folder() {
     let (_dir, file) = config(r#"{"boards": ["/b/harbour"]}"#);
@@ -125,6 +141,10 @@ fn an_unreadable_or_malformed_file_lists_only_the_start_board_and_says_why() {
     assert_eq!(missing.config, None);
 }
 
+// RUST-10: the folders here are Unix paths, such as /b/harbour, which are not
+// absolute on Windows. It misses Windows paths; a test with drive-letter folders
+// replaces it when flightdeck reads known boards on Windows.
+#[cfg(unix)]
 #[test]
 fn two_folders_that_share_a_name_are_both_listed_and_the_name_is_refused() {
     let (_dir, file) = config(r#"{"boards": ["/a/notes", "/b/notes", "/a/notes"]}"#);

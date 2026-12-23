@@ -116,6 +116,9 @@ fn a_crafted_board_value_runs_nothing_and_is_refused_as_unknown() {
     assert_eq!(logged(log.path()), Vec::<String>::new());
 }
 
+// The fake board is a shell script, which Windows cannot run, as in
+// tests/workspaces.rs.
+#[cfg(unix)]
 #[test]
 fn a_listed_board_is_read_in_the_folder_the_file_gives_it() {
     let boards = tempfile::tempdir().unwrap();
@@ -146,6 +149,9 @@ fn a_listed_board_is_read_in_the_folder_the_file_gives_it() {
     );
 }
 
+// The fake board is a shell script, which Windows cannot run, as in
+// tests/workspaces.rs.
+#[cfg(unix)]
 #[test]
 fn the_start_board_is_listed_first_and_read_as_flightdeck_started() {
     let start = tempfile::tempdir().unwrap();
@@ -206,6 +212,9 @@ fn a_name_two_folders_share_is_listed_twice_and_refused() {
     assert_eq!(logged(log.path()), Vec::<String>::new());
 }
 
+// The fake board is a shell script, which Windows cannot run, as in
+// tests/workspaces.rs.
+#[cfg(unix)]
 #[test]
 fn a_board_removed_from_the_file_while_flightdeck_runs_is_refused_on_the_next_request() {
     let boards = tempfile::tempdir().unwrap();
@@ -224,6 +233,9 @@ fn a_board_removed_from_the_file_while_flightdeck_runs_is_refused_on_the_next_re
     assert_eq!(logged(log.path()).len(), before);
 }
 
+// The fake board is a shell script, which Windows cannot run, as in
+// tests/workspaces.rs.
+#[cfg(unix)]
 #[test]
 fn an_unreadable_file_lists_the_start_board_and_says_so() {
     let (_config, known) = known(&serde_json::json!(["not", "boards"]));
@@ -238,6 +250,9 @@ fn an_unreadable_file_lists_the_start_board_and_says_so() {
     assert_eq!(status(&routes.tree(None)), 200);
 }
 
+// The fake board is a shell script, which Windows cannot run, as in
+// tests/workspaces.rs.
+#[cfg(unix)]
 #[test]
 fn a_board_whose_folder_is_missing_is_named_as_holding_no_board() {
     let (_config, known) = known(&serde_json::json!({"boards": ["/no/such/notes-archive"]}));
