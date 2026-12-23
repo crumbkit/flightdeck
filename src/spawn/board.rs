@@ -1,6 +1,6 @@
 //! The operation that reads a board: it runs `board query` with one of two
 //! fixed SQL statements, `board log` and `board get` of one path, `board
-//! projects list`, `board projects show` of one path, and `board call
+//! get` of the files of one journey run's evidence, `board projects list`, `board projects show` of one path, and `board call
 //! journeys.tree` of one app, each of which Board declares read-only, and
 //! captures the JSON document each prints. It states the
 //! five items of PROC-2:
@@ -17,7 +17,8 @@
 //!   letters, digits, `-` and two `/`, so no quote reaches the SQL. A path
 //!   that `board log` or `board projects show` reads is a [`BoardPath`],
 //!   which starts with `/`, so Board never reads it as a flag, and a commit
-//!   is a [`Commit`] of 40 or 64 lowercase hex digits. The journeys tree
+//!   is a [`Commit`] of 40 or 64 lowercase hex digits, and each path that
+//!   `board get` reads is a [`BoardPath`] too. The journeys tree
 //!   takes an [`AppName`] and [`EntryPoint`]s, none of which starts with
 //!   `-`.
 //! - Environment: the child inherits flightdeck's environment, plus the
@@ -241,6 +242,11 @@ pub enum BoardQuery {
     },
     /// `board get <path>`: the text of one file.
     Get(BoardPath),
+    /// `board get <path>...`: several files in one call, such as a journey
+    /// run's steps record and each command's output. Board reports a path
+    /// that holds nothing among the report's failures and still prints the
+    /// others.
+    Files(Vec<BoardPath>),
 }
 
 impl BoardQuery {
@@ -288,6 +294,9 @@ impl BoardQuery {
                 words
             }
             Self::Get(path) => vec!["get".to_owned(), path.as_str().to_owned()],
+            Self::Files(paths) => std::iter::once("get".to_owned())
+                .chain(paths.iter().map(|path| path.as_str().to_owned()))
+                .collect(),
             Self::Projects => vec!["projects".to_owned(), "list".to_owned()],
             Self::Project(path) => vec![
                 "projects".to_owned(),

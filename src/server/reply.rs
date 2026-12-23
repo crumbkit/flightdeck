@@ -205,6 +205,8 @@ pub(super) enum Reply {
     Token(SecretString),
     /// One of the embedded assets.
     Asset(&'static Asset),
+    /// A PNG picture, such as a journey run's screenshot.
+    Png(Vec<u8>),
     /// A refusal.
     Refused(Refusal),
     /// A runner's failure, with the runner's failure document and the
@@ -273,6 +275,7 @@ impl Replies {
                 (200, JSON, document.expose_secret().as_bytes())
             }
             Reply::Asset(asset) => (200, asset.content_type(), asset.body()),
+            Reply::Png(bytes) => (200, "image/png", bytes),
             Reply::Refused(refusal) => (refusal.status(), PROBLEM, self.problem(*refusal)),
             Reply::Failure { status, document } => (*status, PROBLEM, document),
             Reply::Done => (204, "", &[]),

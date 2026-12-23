@@ -42,6 +42,13 @@ export default defineConfig({
               name: "shared",
               test: /node_modules/,
             },
+            // The Journeys page and the web run page share the journeys
+            // query, the run's frames, the titles and the layout. Naming
+            // that chunk keeps the bundler from naming it after one of them.
+            {
+              name: "journey-parts",
+              test: /src\/(api\/journeys\.ts|routes\/journeys\/(?!Journeys\.tsx|WebRun\.tsx)[^/]+)$/,
+            },
             {
               name: "measure",
               test: /src\/((api|lib)\/weight\.ts|routes\/usage\/useMeasured\.tsx)$/,

@@ -296,8 +296,11 @@ pub(crate) fn serving(setup: Setup, test: impl FnOnce(&Running<'_>) -> Then) -> 
     for (name, value) in &setup.board {
         board = board.env(name, value);
     }
+    // The journey routes read the run folders that the fixtures hold.
+    let runs = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/data/journeys");
     let server = server
         .workspaces(Mxv::new(mxv))
+        .journey_runs(Some(runs))
         .workflows(Board::new(board, BoardAt::Personal), setup.mode);
     let stop = AtomicBool::new(false);
     std::thread::scope(|scope| {

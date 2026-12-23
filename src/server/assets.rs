@@ -116,11 +116,24 @@ pub(super) const ALL: &[Asset] = &[
         content_type: "text/javascript; charset=utf-8",
         body: include_bytes!("../../ui/dist/assets/Journeys.js"),
     },
-    // The Journeys page's layout, which loads with its file.
+    // The full-width page of one web journey run, which the page loads the
+    // first time it shows.
     Asset {
-        path: "/assets/Journeys.css",
+        path: "/assets/WebRun.js",
+        content_type: "text/javascript; charset=utf-8",
+        body: include_bytes!("../../ui/dist/assets/WebRun.js"),
+    },
+    // What the Journeys page and the web run page share: the journeys
+    // query, a run's frames and transcript, and their layout.
+    Asset {
+        path: "/assets/journey-parts.js",
+        content_type: "text/javascript; charset=utf-8",
+        body: include_bytes!("../../ui/dist/assets/journey-parts.js"),
+    },
+    Asset {
+        path: "/assets/journey-parts.css",
         content_type: "text/css; charset=utf-8",
-        body: include_bytes!("../../ui/dist/assets/Journeys.css"),
+        body: include_bytes!("../../ui/dist/assets/journey-parts.css"),
     },
     // The help-page measurement that the weight and both tabs share.
     Asset {

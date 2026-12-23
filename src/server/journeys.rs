@@ -1,12 +1,15 @@
 //! The journeys routes: `GET /api/journeys` answers with the journeys
-//! plugin's tree of each app, and `GET /api/journeys/record?path=<path>`
-//! with the text of one journey or steps record, both from the `journeys`
-//! module.
+//! plugin's tree of each app, `GET /api/journeys/record?path=<path>` with
+//! the text of one journey or steps record, `GET
+//! /api/journeys/run?evidence=<path>` with one run's steps and output, and
+//! `GET /api/journeys/shot?evidence=<path>&file=<name>.png` with one
+//! screenshot, all from the `journeys` module.
 //!
 //! One journeys read runs at a time, and a request that arrives while one
 //! runs waits for it, so the page's polls hold Board's index only lightly
 //! while agents write. The server's stop cancels the read in progress.
 
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 use crumbkit::Failure;
@@ -14,16 +17,18 @@ use crumbkit_process::Cancel;
 
 use super::document;
 use super::reply::Reply;
-use crate::journeys::{self, JourneysError, RecordPath, ToolEntries};
+use crate::journeys::{self, EvidencePath, JourneysError, RecordPath, ShotName, ToolEntries};
 use crate::lock::lock;
 use crate::workflows::Board;
 
-/// The journeys routes' Board, the tool's entry points, their stop and the
-/// turn that one read holds at a time.
+/// The journeys routes' Board, the tool's entry points, the folder of
+/// journey runs on this Mac, their stop and the turn that one read holds
+/// at a time.
 #[derive(Debug)]
 pub(super) struct Journeys {
     board: Board,
     tool: Option<ToolEntries>,
+    runs: Option<PathBuf>,
     stop: Cancel,
     turn: Mutex<()>,
 }
@@ -31,10 +36,11 @@ pub(super) struct Journeys {
 impl Journeys {
     /// Returns the routes of `board`, which give the app of `tool`, when
     /// flightdeck holds one, the tool's commands as its entry points.
-    pub(super) fn new(board: Board, tool: Option<ToolEntries>) -> Self {
+    pub(super) fn new(board: Board, tool: Option<ToolEntries>, runs: Option<PathBuf>) -> Self {
         Self {
             board,
             tool,
+            runs,
             stop: Cancel::new(),
             turn: Mutex::new(()),
         }
@@ -59,6 +65,44 @@ impl Journeys {
         reply(journeys::record(&self.board, &path, &self.stop).map(|text| text.to_json()))
     }
 
+    /// Answers `GET /api/journeys/run?evidence=<path>`. A path that is not
+    /// a steps record's in a run's evidence gets 422 and starts no Board.
+    pub(super) fn run(&self, query: Option<&str>) -> Reply {
+        let Some(evidence) = param(query, "evidence").and_then(|text| EvidencePath::new(&text))
+        else {
+            return reply(Err(JourneysError::Evidence));
+        };
+        let _turn = lock(&self.turn);
+        reply(
+            journeys::run::run(&self.board, &evidence, self.runs.as_deref(), &self.stop)
+                .map(|run| run.to_json()),
+        )
+    }
+
+    /// Answers `GET /api/journeys/shot?evidence=<path>&file=<name>.png`
+    /// with the PNG's bytes. A path or name that flightdeck refuses gets
+    /// 422 and starts no Board.
+    pub(super) fn shot(&self, query: Option<&str>) -> Reply {
+        let Some(evidence) = param(query, "evidence").and_then(|text| EvidencePath::new(&text))
+        else {
+            return reply(Err(JourneysError::Evidence));
+        };
+        let Some(name) = param(query, "file").and_then(|text| ShotName::new(&text)) else {
+            return reply(Err(JourneysError::ShotName));
+        };
+        let _turn = lock(&self.turn);
+        match journeys::run::shot(
+            &self.board,
+            &evidence,
+            &name,
+            self.runs.as_deref(),
+            &self.stop,
+        ) {
+            Ok(bytes) => Reply::Png(bytes),
+            Err(error) => reply(Err(error)),
+        }
+    }
+
     /// Cancels the read in progress and every later one, as the server
     /// stops.
     pub(super) fn stop(&self) {
@@ -66,18 +110,21 @@ impl Journeys {
     }
 }
 
-/// Returns the record path that the query's `path` names. `%2F` and `%2f`
-/// read as `/`, as the page's `URLSearchParams` writes them; any other
-/// escape is refused, and no record path needs one.
+/// Returns the record path that the query's `path` names.
 fn path_of(query: Option<&str>) -> Option<RecordPath> {
-    let value = query?
-        .split('&')
-        .find_map(|pair| pair.strip_prefix("path="))?;
+    RecordPath::new(&param(query, "path")?)
+}
+
+/// Returns the value of the query's parameter `name`. `%2F` and `%2f` read
+/// as `/`, as the page's `URLSearchParams` writes them; any other escape
+/// is refused, and no path or name that these routes take needs one.
+fn param(query: Option<&str>, name: &str) -> Option<String> {
+    let value = query?.split('&').find_map(|pair| {
+        pair.strip_prefix(name)
+            .and_then(|rest| rest.strip_prefix('='))
+    })?;
     let decoded = value.replace("%2F", "/").replace("%2f", "/");
-    if decoded.contains('%') {
-        return None;
-    }
-    RecordPath::new(&decoded)
+    (!decoded.contains('%')).then_some(decoded)
 }
 
 /// Returns the reply of a read's result.
@@ -97,8 +144,8 @@ fn reply(result: Result<Vec<u8>, JourneysError>) -> Reply {
 /// or whose call failed.
 const fn status_of(error: &JourneysError) -> u16 {
     match error {
-        JourneysError::Path => 422,
-        JourneysError::NotFound { .. } => 404,
+        JourneysError::Path | JourneysError::Evidence | JourneysError::ShotName => 422,
+        JourneysError::NotFound { .. } | JourneysError::ShotNotFound { .. } => 404,
         JourneysError::BoardMissing { .. } => 500,
         JourneysError::NoPlugin { .. } | JourneysError::BoardFailed { .. } => 502,
     }
@@ -106,7 +153,63 @@ const fn status_of(error: &JourneysError) -> u16 {
 
 #[cfg(test)]
 mod tests {
-    use super::path_of;
+    use super::{Journeys, path_of};
+    use crate::server::reply::Reply;
+    use crate::spawn::{BoardAt, Program};
+    use crate::workflows::Board;
+
+    /// Returns the routes of the fake board, which logs each run to `log`.
+    fn routes(log: &std::path::Path) -> Journeys {
+        let program = Program::new(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures/board/fake/board"),
+        )
+        .env("FAKE_BOARD_LOG", log.to_str().unwrap());
+        Journeys::new(Board::new(program, BoardAt::Personal), None, None)
+    }
+
+    /// Returns the status of a refusal, or 200 for any other reply.
+    const fn status(reply: &Reply) -> u16 {
+        match reply {
+            Reply::Failure { status, .. } => *status,
+            _ => 200,
+        }
+    }
+
+    #[test]
+    fn an_evidence_path_outside_the_evidence_folder_is_refused_before_board_runs() {
+        let log = tempfile::NamedTempFile::new().unwrap();
+        let routes = routes(log.path());
+
+        for query in [
+            "evidence=%2Fsuites%2Fjourneys-x%2Fevidence%2F..%2F..%2Fa.png",
+            "evidence=%2Fsuites%2Fjourneys-shelf%2Fevidence%2Fr1%2F..%2Fsteps",
+            "evidence=%2Frepos%2Fx%2Fsteps",
+            "evidence=%2Fsuites%2Fjourneys-shelf%2Fevidence%2Fr1%2Fcase%2Fsteps%252F",
+            "other=1",
+        ] {
+            assert_eq!(status(&routes.run(Some(query))), 422, "{query}");
+            assert_eq!(
+                status(&routes.shot(Some(&format!("{query}&file=today.png")))),
+                422,
+                "{query}"
+            );
+        }
+        let good = "evidence=%2Fsuites%2Fjourneys-reading%2Fevidence%2Fr1%2Fcase%2Fsteps";
+        for file in [
+            "..%2Fsteps.json",
+            "%2Fetc%2Fx.png",
+            "steps.json",
+            "a%2F..%2Fb.png",
+        ] {
+            assert_eq!(
+                status(&routes.shot(Some(&format!("{good}&file={file}")))),
+                422,
+                "{file}"
+            );
+        }
+        assert_eq!(std::fs::read_to_string(log.path()).unwrap(), "");
+    }
 
     #[test]
     fn the_record_route_reads_the_path_as_the_page_escapes_it_and_refuses_any_other_escape() {

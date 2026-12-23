@@ -3,7 +3,7 @@
   "data": [
     {
       "blob": "0000000000000000000000000000000000000000",
-      "text": "---\n$type: journeys/journey/v1\ntitle: A reader opens the page and sees today's entries\njob: When I start my day, I want to see today's entries first, so I can read them in order.\nactor: reader in a browser\nsurface: web\nentry: /\nchanges: reads\ncovers:\n  files: [/repos/reading/web/src/Today.tsx]\n---\n\nA reader opens the reading page in the morning.\n\n## Steps\n\n### 1. Open the page\n\nOpen `{url:web}`.\n\n- see: heading \"Today\"\n\n### 2. Read the first entry\n\nPress the first entry's title.\n\n- see: heading \"Entry\"\n"
+      "text": "---\n$type: journeys/journey/v1\ntitle: A reader opens the page and sees today's entries\njob: When I start my day, I want to see today's entries first, so I can read them in order.\nactor: reader in a browser\nsurface: web\nentry: /\nchanges: reads\ncovers:\n  files: [/repos/reading/web/src/Today.tsx]\n---\n\nA reader opens the reading page in the morning.\n\n## Steps\n\n### 1. Open the page\n\nOpen `{url:web}`.\n\n- see: heading \"Today\"\n- shot: today\n\n### 2. Read the first entry\n\nPress the first entry's title.\n\n- see: heading \"Entry\"\n- shot: entry\n\n### 3. Go back to today's list\n\nPress \"← Today\".\n\n- see: heading \"Today\"\n"
     }
   ]
 }

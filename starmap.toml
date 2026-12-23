@@ -58,7 +58,7 @@ show = "shown"
 source = "inherited"
 
 [variables.XDG_DATA_HOME]
-purpose = "The directory under which `flightdeck plugin install` writes board/plugins/flightdeck, where Board finds its plugins."
+purpose = "The directory under which `flightdeck plugin install` writes board/plugins/flightdeck, where Board finds its plugins, and under whose journeys folder the Journeys page finds the run folders that hold passing steps' screenshots."
 type = "path"
 unset = "optional"
 effect = "When unset or relative, flightdeck uses .local/share under HOME, as Board does."
@@ -66,7 +66,7 @@ show = "shown"
 source = "inherited"
 
 [variables.HOME]
-purpose = "The home directory, under whose .local/share `flightdeck plugin install` writes the plugin when XDG_DATA_HOME is unset."
+purpose = "The home directory, under whose .local/share `flightdeck plugin install` writes the plugin, and the Journeys page finds journey run folders, when XDG_DATA_HOME is unset."
 type = "path"
 unset = "optional"
 show = "shown"

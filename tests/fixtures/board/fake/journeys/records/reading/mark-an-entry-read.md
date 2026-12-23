@@ -19,9 +19,11 @@ A reader finishes an entry.
 Open `{url:web}`.
 
 - see: heading "Today"
+- shot: today-before
 
 ### 2. Mark the first entry read
 
 Press "Mark read" on the first entry.
 
 - see: text "1 entry left"
+- shot: today-after

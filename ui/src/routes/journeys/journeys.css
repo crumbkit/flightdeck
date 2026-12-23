@@ -31,6 +31,11 @@
 .jr code {
   font-family: var(--mono);
 }
+/* A run folder's path has no spaces, so it breaks anywhere rather than
+   running past its box on a narrow screen. */
+.jr-path {
+  overflow-wrap: anywhere;
+}
 
 .jr-small {
   font-size: 12px;
@@ -454,8 +459,300 @@
   color: var(--muted-foreground);
 }
 
+/* A journey's run: the filmstrip, the large screenshot beside its checks,
+   the transcript of a command-line run, and a frame with no picture. The
+   layout follows the signed-off mockup's run artboards, with the faults
+   found in a browser fixed: captions sit on their own line, button words
+   do not break, the checks stack under the picture below 1024 px, the
+   filmstrip scrolls sideways, and the large picture can show at its own
+   size. */
+
+.jr-run-hd {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.jr-sum {
+  overflow-wrap: anywhere;
+}
+
+.jr-film {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 4px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(150px, 1fr);
+  gap: 10px;
+  overflow-x: auto;
+}
+
+.jr-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  text-align: left;
+  font-size: 12px;
+}
+
+button.jr-frame:hover {
+  border-color: var(--input);
+}
+
+.jr-frame[aria-current="true"] {
+  padding: 5px;
+  border: 2px solid var(--ring);
+  background: var(--accent);
+}
+
+.jr-ftitle {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.jr-frame[aria-current="true"] .jr-ftitle {
+  font-weight: 600;
+}
+
+.jr-shot {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top left;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+}
+
+.jr-shot-actual {
+  width: auto;
+  max-width: none;
+  aspect-ratio: auto;
+  object-fit: none;
+}
+
+.jr-noshot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border: 1px dashed var(--input);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  text-align: center;
+}
+
+.jr-big-shot .jr-noshot {
+  font-size: 13px;
+  padding: 16px 24px;
+}
+
+.jr-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 420px);
+  gap: 16px;
+  align-items: start;
+}
+
+.jr-box {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.jr-box .jr-lab {
+  margin: 0;
+}
+
+.jr-stage-hd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.jr-seg {
+  margin: 0 0 0 auto;
+  padding: 0;
+  min-width: 0;
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.jr-seg button {
+  border: 0;
+  padding: 4px 10px;
+  min-height: 28px;
+  font-size: 12px;
+  white-space: nowrap;
+  background: var(--muted);
+}
+
+.jr-seg button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-weight: 500;
+}
+
+.jr-stage-title {
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.jr-shot-frame {
+  min-width: 0;
+}
+
+.jr-shot-scroll {
+  overflow: auto;
+  max-height: 80vh;
+}
+
+.jr-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.jr-check {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.jr-mk {
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+.jr-mk-pass {
+  color: var(--read-only-ink);
+}
+
+.jr-mk-fail {
+  color: var(--destructive-ink);
+}
+
+.jr-lastrun {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.jr-lastrun .jr-lab {
+  margin: 0;
+}
+
+.jr-runev {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.jr-open {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.jr-panel .jr-film {
+  grid-auto-columns: minmax(120px, 1fr);
+}
+
+.jr-transcript {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.jr-tstep {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.jr-tline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+.jr-ttitle {
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.jr-exit {
+  margin-left: auto;
+  color: var(--faint-foreground);
+  font-family: var(--mono);
+  white-space: nowrap;
+}
+
+/* The signed-off mockup's terminal: dark in both light and dark
+   appearance, with error text and notes light enough to read on it. */
+.jr-term {
+  margin: 0;
+  background: #1d232b;
+  color: #dfe4ea;
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.45;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.jr-term .jr-err {
+  color: #f0a39b;
+}
+
+.jr-fold {
+  align-self: flex-start;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  text-decoration: underline;
+}
+
+.jr-term .jr-cap,
+.jr-term .jr-fold {
+  color: #9fb3c8;
+}
+
 @media (max-width: 1023px) {
-  .jr-layout {
+  .jr-layout,
+  .jr-stage {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -497,5 +794,13 @@
 
   .jr-leaf .jr-dot {
     margin-top: 6px;
+  }
+
+  .jr-film {
+    grid-auto-columns: 150px;
+  }
+
+  .jr-seg {
+    margin-left: 0;
   }
 }

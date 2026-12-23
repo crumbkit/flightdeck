@@ -246,7 +246,10 @@ describe("the Journeys page", () => {
 
     const panel = await screen.findByRole("complementary", { name: "Selected journey" });
     expect(
-      await within(panel).findByText("Failed at step 4; the product was at fault"),
+      // This stub serves no run, so the sentence names the step by its title.
+      await within(panel).findByText(
+        "Failed at “Show a book that does not exist”; the product was at fault",
+      ),
     ).toBeVisible();
     expect(
       within(panel).getByText("/suites/journeys-shelf/runs/20261222T0300Z-5e1f"),

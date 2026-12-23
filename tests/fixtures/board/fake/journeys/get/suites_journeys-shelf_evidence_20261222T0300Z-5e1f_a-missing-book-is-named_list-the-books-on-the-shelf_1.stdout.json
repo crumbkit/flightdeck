@@ -1,0 +1,9 @@
+{
+  "schema": "board/get-report/v2",
+  "data": [
+    {
+      "blob": "0000000000000000000000000000000000000000",
+      "text": "{\n  \"schema\": \"shelf/books-list/v1\",\n  \"data\": [\n    {\n      \"id\": 41,\n      \"title\": \"The garden at night\",\n      \"author\": \"Ana Ferreira\"\n    },\n    {\n      \"id\": 42,\n      \"title\": \"Rope and knots\",\n      \"author\": \"Tomas Lind\"\n    }\n  ]\n}"
+    }
+  ]
+}

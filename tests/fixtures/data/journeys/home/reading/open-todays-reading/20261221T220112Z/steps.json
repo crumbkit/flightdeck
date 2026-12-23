@@ -1,0 +1,48 @@
+{
+  "journey": "/journeys/reading/open-todays-reading.md",
+  "changes": "reads",
+  "started": "2026-12-21T22:01:12Z",
+  "finished": "2026-12-21T22:01:30Z",
+  "steps": [
+    {
+      "id": "open-the-page",
+      "verdict": "pass",
+      "checks": [
+        {
+          "line": "see: heading \"Today\"",
+          "ok": true
+        },
+        {
+          "line": "shot: today",
+          "ok": true,
+          "file": "today.png"
+        }
+      ]
+    },
+    {
+      "id": "read-the-first-entry",
+      "verdict": "pass",
+      "checks": [
+        {
+          "line": "see: heading \"Entry\"",
+          "ok": true
+        },
+        {
+          "line": "shot: entry",
+          "ok": true,
+          "file": "entry.png"
+        }
+      ]
+    },
+    {
+      "id": "go-back-to-today-s-list",
+      "verdict": "pass",
+      "checks": [
+        {
+          "line": "see: heading \"Today\"",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

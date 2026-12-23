@@ -1,0 +1,9 @@
+{
+  "schema": "board/get-report/v2",
+  "data": [
+    {
+      "blob": "0000000000000000000000000000000000000000",
+      "text": "{\"schema\": \"shelf/books-list/v1\", \"data\": [{\"id\": 41, \"title\": \"The garden at night\"}]}"
+    }
+  ]
+}

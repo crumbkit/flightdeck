@@ -38,6 +38,12 @@ pub(super) enum Route<'a> {
     /// `GET /api/journeys/record?path=<path>`; the query is read from the
     /// request head.
     JourneyRecord,
+    /// `GET /api/journeys/run?evidence=<path>`; the query is read from the
+    /// request head.
+    JourneyRun,
+    /// `GET /api/journeys/shot?evidence=<path>&file=<name>`; the query is
+    /// read from the request head.
+    JourneyShot,
     /// `GET /api/projects`.
     Projects,
     /// `GET /api/projects/<name>`, with the name as the page sent it.
@@ -101,6 +107,8 @@ impl<'a> Route<'a> {
             (Method::Post, "/api/session") => Self::Session,
             (Method::Get, "/api/journeys") => Self::Journeys,
             (Method::Get, "/api/journeys/record") => Self::JourneyRecord,
+            (Method::Get, "/api/journeys/run") => Self::JourneyRun,
+            (Method::Get, "/api/journeys/shot") => Self::JourneyShot,
             (Method::Get, "/api/projects") => Self::Projects,
             (Method::Post, "/api/projects/actions") => Self::ProjectActions,
             (Method::Post, "/api/projects/previews") => Self::ProjectPreviews,

@@ -232,7 +232,14 @@ fn open(
             "workspaces".to_owned(),
         ),
     };
-    let server = server.workspaces(mxv).workflows(board, mode);
+    let runs = crate::journeys::local::root_of(
+        environment.data_home().map(std::path::Path::new),
+        environment.home().map(std::path::Path::new),
+    );
+    let server = server
+        .workspaces(mxv)
+        .journey_runs(runs)
+        .workflows(board, mode);
 
     // The origin comes first, so a tool's name cannot push it out of view.
     let _ = writeln!(lines, "{origin} · {about}");

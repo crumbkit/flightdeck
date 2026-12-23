@@ -117,6 +117,29 @@ fn the_journeys_tree_names_its_app_and_each_entry_point_as_a_flag_value() {
 }
 
 #[test]
+fn the_files_of_a_journey_run_are_read_in_one_get_with_each_path_as_its_own_word() {
+    let (_directory, board) = fake_board(r#"printf '%s|' "$@""#);
+    let paths = [
+        "/suites/journeys-shelf/evidence/r1/a/steps",
+        "/suites/journeys-shelf/evidence/r1/a/b c/1.stdout",
+    ]
+    .map(|text| BoardPath::new(text).unwrap());
+
+    let finished = run_all(
+        &Program::new(&board),
+        &BoardAt::Personal,
+        &[BoardQuery::Files(paths.to_vec())],
+        BoardLimits::new().start(),
+        &Cancel::new(),
+    );
+
+    assert_eq!(
+        text_of(finished[0].as_ref().unwrap()),
+        "--personal|get|/suites/journeys-shelf/evidence/r1/a/steps|/suites/journeys-shelf/evidence/r1/a/b c/1.stdout|--json|--no-input|"
+    );
+}
+
+#[test]
 fn an_app_or_entry_point_that_could_read_as_a_flag_is_refused() {
     assert_eq!(AppName::new("-x"), None);
     assert_eq!(AppName::new("Shelf"), None);
@@ -168,7 +191,8 @@ fn every_query() -> Vec<BoardQuery> {
             app: AppName::new("shelf").unwrap(),
             entries: vec![],
         },
-        BoardQuery::Get(path),
+        BoardQuery::Get(path.clone()),
+        BoardQuery::Files(vec![path]),
     ];
     for query in &all {
         match query {
@@ -178,7 +202,8 @@ fn every_query() -> Vec<BoardQuery> {
             | BoardQuery::Projects
             | BoardQuery::Project(_)
             | BoardQuery::JourneysTree { .. }
-            | BoardQuery::Get(_) => {}
+            | BoardQuery::Get(_)
+            | BoardQuery::Files(_) => {}
         }
     }
     all

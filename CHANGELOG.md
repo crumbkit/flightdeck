@@ -7,6 +7,33 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- The Journeys panel's Last run row shows the run's result, finish time,
+  step count and duration, and how many bytes the run keeps: on this Mac,
+  when the run's folder is here, and committed to the board, counting
+  command output and failed steps' screenshots. A command-line
+  journey's run shows as a transcript: each step by its title from the
+  journey, with each command's exit status and output in a dark terminal,
+  which folds past 20 lines. Play shows the steps one at a time, or all at
+  once when the system asks for reduced motion. The Last run sentence, the
+  transcript, the filmstrip and the panel's step list number each step by
+  its position in the run, counting shared steps.
+- A web journey's run shows as a filmstrip, and "Open the run" opens a
+  full-width page with the chosen step's large screenshot and its checks.
+  The page opens on the first step that did not pass. A failed step's
+  screenshot comes from the board; a passing step's comes from the run's
+  folder on this Mac, when it is still there, and the page says so. A
+  frame with no screenshot says why. The large screenshot gives its size,
+  read from the picture, and at actual size it scrolls in a box that the
+  keyboard can reach. A step that the journey no longer has says so once
+  the journey and its shared steps are read, and a shared steps record
+  that cannot be read is named with the reason.
+- `GET /api/journeys/run` returns a run's steps, checks and output as
+  `flightdeck/journey-run/v1`, with the values the run kept and the shared
+  steps record of each step. `GET /api/journeys/shot` returns one of its
+  screenshots, and refuses any path outside the run's evidence or folder.
+
 ### Fixed
 
 - A client refused with 503 because the server already holds its limit of

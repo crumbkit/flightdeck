@@ -136,6 +136,15 @@ const UNPROVOKED_RECOVERIES: &[Unprovoked<'_>] = &[
         crumbkit_flightdeck::journeys::RECORD_NOT_FOUND,
         JOURNEYS_FROM_PAGE,
     ),
+    Unprovoked::new(
+        crumbkit_flightdeck::journeys::EVIDENCE_PATH,
+        JOURNEYS_FROM_PAGE,
+    ),
+    Unprovoked::new(crumbkit_flightdeck::journeys::SHOT_NAME, JOURNEYS_FROM_PAGE),
+    Unprovoked::new(
+        crumbkit_flightdeck::journeys::SHOT_NOT_FOUND,
+        JOURNEYS_FROM_PAGE,
+    ),
     Unprovoked::new(crumbkit_flightdeck::plugin::NO_DATA_HOME, NEEDS_DATA_HOME),
     Unprovoked::new(crumbkit_flightdeck::plugin::INSTALL_FAILED, NEEDS_DATA_HOME),
     Unprovoked::area("flightdeck", "run", NO_RUN),
@@ -212,6 +221,15 @@ const UNTWINNED: &[Unprovoked<'_>] = &[
     ),
     Unprovoked::new(
         crumbkit_flightdeck::journeys::RECORD_NOT_FOUND,
+        JOURNEYS_FROM_PAGE,
+    ),
+    Unprovoked::new(
+        crumbkit_flightdeck::journeys::EVIDENCE_PATH,
+        JOURNEYS_FROM_PAGE,
+    ),
+    Unprovoked::new(crumbkit_flightdeck::journeys::SHOT_NAME, JOURNEYS_FROM_PAGE),
+    Unprovoked::new(
+        crumbkit_flightdeck::journeys::SHOT_NOT_FOUND,
         JOURNEYS_FROM_PAGE,
     ),
     Unprovoked::new(crumbkit_flightdeck::plugin::NO_DATA_HOME, NEEDS_DATA_HOME),

@@ -38,7 +38,7 @@
                       "outcome": "fail",
                       "finished": "2026-12-21T22:01:30Z",
                       "note": "journey defect at step mark-the-first-entry-read: see: text \"1 entry left\": the page says \"1 entry to read\"",
-                      "evidence": "/suites/journeys-reading/evidence/20261221T2200Z-0b9c/mark-an-entry-read/steps.json"
+                      "evidence": "/suites/journeys-reading/evidence/20261221T2200Z-0b9c/mark-an-entry-read/steps"
                     }
                   }
                 },
@@ -57,7 +57,7 @@
                       "outcome": "pass",
                       "finished": "2026-12-21T22:01:30Z",
                       "note": null,
-                      "evidence": "/suites/journeys-reading/evidence/20261221T2200Z-0b9c/open-todays-reading/steps.json"
+                      "evidence": "/suites/journeys-reading/evidence/20261221T2200Z-0b9c/open-todays-reading/steps"
                     }
                   }
                 }
