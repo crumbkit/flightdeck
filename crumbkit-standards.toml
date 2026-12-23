@@ -7,20 +7,21 @@
 # checks.
 
 schema = "crumbkit/adoption/v1"
-standards = { version = "0.6.11", commit = "1624a841996c80cc9567a33f3fc30dd612c902dc" }
+standards = { version = "0.6.18", commit = "a8805469d3b04596084f0478aad01bf0c551c407" }
 
-# Cargo.toml names crumbkit, crumbkit-process and crumbkit-skills as
-# dependencies, and crumbkit-test as a dev-dependency, which the crumbkit
-# profile covers. crumbkit-durable comes in only through crumbkit, so it
-# needs no profile, and crumbkit-starmap is starmap's crate (KIT-7).
-profiles = ["crumbkit", "crumbkit-process", "crumbkit-skills"]
+# Cargo.toml names crumbkit, crumbkit-process, crumbkit-skills and
+# crumbkit-usage as dependencies, and crumbkit-test as a dev-dependency,
+# which the crumbkit profile covers. crumbkit-durable comes in only through
+# crumbkit, crumbkit-skills and crumbkit-usage, so it needs no profile, and
+# crumbkit-starmap is starmap's crate (KIT-7).
+profiles = ["crumbkit", "crumbkit-process", "crumbkit-skills", "crumbkit-usage"]
 
 # One binding for each rule of the adopted profiles, so `trew report` lists
 # each rule with where flightdeck meets it. CI's `lane` job judges every
-# rule but KIT-1, KIT-3 and KIT-SKILL-1, and its `skill` job judges
-# KIT-SKILL-1, through scripts/compliance-results.sh. A review in
-# standards.toml judges KIT-1 and KIT-3. flightdeck's convention suite
-# skips no crumbkit-test check; its opt-outs are Allow and Unprovoked
+# rule but KIT-1, KIT-3, KIT-SKILL-1 and KIT-USE-1, and its `skill` job
+# judges KIT-SKILL-1, through scripts/compliance-results.sh. A review in
+# standards.toml judges KIT-1, KIT-3 and KIT-USE-1. flightdeck's convention
+# suite skips no crumbkit-test check; its opt-outs are Allow and Unprovoked
 # entries with reasons.
 
 [[binding]]
@@ -66,13 +67,31 @@ note = "One Suite holds every check's inputs, and each opt-out is an Allow or an
 rule = "KIT-7"
 owners = ["crumbkit-standards.toml", "Cargo.toml"]
 checks = ["tests/standards.rs compares `profiles` with the crumbkit crates with a profile that `cargo metadata --format-version 1 --no-deps` lists as normal or build dependencies, and requires a binding for each rule of the adopted profiles"]
-note = "profiles names crumbkit, crumbkit-process and crumbkit-skills, the crumbkit crates with a profile that flightdeck's package names."
+note = "profiles names crumbkit, crumbkit-process, crumbkit-skills and crumbkit-usage, the crumbkit crates with a profile that flightdeck's package names."
+
+[[binding]]
+rule = "KIT-8"
+owners = ["src/main.rs"]
+checks = ["one_run_appends_exactly_one_line in tests/usage.rs runs the built `flightdeck` once with XDG_STATE_HOME set to a temporary folder and reads exactly one line from <folder>/flightdeck/usage.jsonl, and no_value_that_the_caller_typed_reaches_the_log, no_value_that_a_request_to_the_page_carries_reaches_the_log and flightdeck_usage_log_off_creates_no_directory there check what the lines hold and the off switch"]
+note = "flightdeck is the one binary that the repository releases. main.rs starts the usage log before it parses, and FLIGHTDECK_USAGE_LOG=off turns the log off."
 
 [[binding]]
 rule = "KIT-PROC-1"
 owners = ["src/spawn.rs", "src/spawn/board.rs", "src/spawn/board/write.rs", "src/spawn/browser.rs", "src/spawn/help.rs", "src/spawn/mxv.rs", "src/spawn/stream.rs"]
 checks = ["the PROC-1 entries of clippy.toml, which cover the KIT-PROC-1 entries and also refuse std::process::Command::new outside src/spawn.rs"]
 note = "spawn::Program builds each Command in src/spawn.rs, and every operation of src/spawn/ runs it through crumbkit_process::run with a deadline and bounded output: the tool's description queries, its streamed runs, the help measurement, the opener, and the board and mxv queries. The tests that run the built binary or a fake tool carry #[expect] with a reason."
+
+[[binding]]
+rule = "KIT-USE-1"
+owners = ["src/main.rs"]
+checks = ["review of src/main.rs, which standards.toml records", "a_command_line_that_parsing_refuses_still_appends_its_line in tests/usage.rs, which finds the line of a run that parsing refuses with exit code 2"]
+note = "main.rs starts the log with crumbkit_usage::start_under before it reads flightdeck's variables and parses the command line. flightdeck takes SIGINT and SIGTERM itself while `flightdeck open` serves, so the log starts no signal thread of its own: the first signal stops the server and the line is written when main returns, and a second signal, or either signal before `open` serves or during another command, ends flightdeck with no line. Only a shell's completion request, which crumbkit::complete answers, ends the run before the log starts, so a Tab press writes no line."
+
+[[binding]]
+rule = "KIT-USE-2"
+owners = ["src/cli.rs", "src/lib.rs"]
+checks = ["check_mounts, through crumbkit_test::conventions! in tests/conventions.rs and in tests/usage.rs, and each_self_command_that_reads_the_log_exits_with_0 there, which runs `flightdeck self usage`, `flightdeck self figures list`, `flightdeck self runs list` and `flightdeck self runs export`, each with `--json --no-input`"]
+note = "cli.rs mounts the four commands with crumbkit-usage's argument types and documents, and takes the help leaf of `self usage` from crumbkit_usage::self_usage_leaf!, so its help names the log's file and FLIGHTDECK_USAGE_LOG. lib.rs runs each through crumbkit-usage's findings, figures, runs and export."
 
 [[binding]]
 rule = "KIT-SKILL-1"

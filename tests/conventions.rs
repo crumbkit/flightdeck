@@ -238,8 +238,15 @@ const UNTWINNED: &[Unprovoked<'_>] = &[
     Unprovoked::area("flightdeck", "choices", NO_RUN),
 ];
 
+/// The reason that the example check skips the examples of `self usage`,
+/// `self figures list` and `self runs list`.
+const DAILY: &str = "The output names the day the report starts, which changes every day, and tests/usage.rs checks the usage log instead.";
+
 /// The rules that flightdeck skips for one command, each with its reason.
 const ALLOW: &[Allow] = &[
+    Allow::new(Rule::Examples, "self usage", DAILY),
+    Allow::new(Rule::Examples, "self figures list", DAILY),
+    Allow::new(Rule::Examples, "self runs list", DAILY),
     Allow::new(
         Rule::ListPages,
         "self environment list",
@@ -298,11 +305,12 @@ const TWINS: Twins<'_> = Twins::lists(EXAMPLES, CODES).unprovoked(UNTWINNED);
 /// Everything the checks read, which `conventions!` expands to one test for
 /// each check. The grammar check needs no verb besides crumbkit's own,
 /// because `open` is a root verb of the tool record, and it accepts the
-/// verbs of the `completion` commands and `plugin call`, which answers
-/// Board's call of the plugin.
+/// verbs of the `completion` commands, `plugin call`, which answers Board's
+/// call of the plugin, and `self usage` and `self runs export`, which
+/// crumbkit-usage names.
 const SUITE: Suite<'_> = Suite::new(|| (Cli::command(), TOOL))
     .allow(ALLOW)
-    .verbs(&["install", "check", "print", "call"])
+    .verbs(&["install", "check", "print", "call", "usage", "export"])
     .path_budgets(PATH_BUDGETS)
     .examples(EXAMPLES)
     .recoveries(RECOVERIES)
@@ -317,7 +325,10 @@ fn flightdeck_json(args: &[&str]) -> (Option<i32>, serde_json::Value) {
         clippy::disallowed_methods,
         reason = "the test runs the built binary to read what a removed command line prints"
     )]
+    // The run keeps its line out of the usage log of the person who runs
+    // the tests.
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_flightdeck"))
+        .env("FLIGHTDECK_USAGE_LOG", "off")
         .args(args)
         .arg("--json")
         .output()

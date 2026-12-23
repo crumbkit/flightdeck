@@ -13,6 +13,10 @@ use crumbkit::schemas::{SCHEMAS_LIST, SCHEMAS_SHOW, SchemasList, SchemasShow};
 use crumbkit::tool::Failures;
 use crumbkit::{NoInput, Tool, ViewFlags};
 use crumbkit_skills::{Skill, skills_command};
+use crumbkit_usage::{
+    SELF_FIGURES_LIST, SELF_RUNS_EXPORT, SELF_RUNS_LIST, SelfFigures, SelfRuns, SelfRunsExport,
+    SelfUsage,
+};
 
 use crate::plugin::PLUGIN_INSTALL;
 use crate::projects::{BoardMount, PROJECTS_LIST, PROJECTS_SHOW, ProjectName};
@@ -188,6 +192,29 @@ pub const TOOL: Tool = Tool::new()
                 .effects(Effects::read_only())
                 .document(COMPLETION_PRINT),
             crumbkit_starmap::list_leaf(&["self", "environment", "list"]),
+            crumbkit_usage::self_usage_leaf!(&["self", "usage"], "flightdeck", "FLIGHTDECK_USAGE_LOG")
+                .examples(&[Example::new(&[], "Report the findings of the last 7 days")]),
+            Leaf::new(&["self", "figures", "list"])
+                .examples(&[Example::new(
+                    &[],
+                    "Print the figures of each command over the last 7 days",
+                )])
+                .effects(Effects::read_only())
+                .document(SELF_FIGURES_LIST),
+            Leaf::new(&["self", "runs", "list"])
+                .examples(&[Example::new(
+                    &[],
+                    "Print each run of the last 7 days, grouped by session",
+                )])
+                .effects(Effects::read_only())
+                .document(SELF_RUNS_LIST),
+            Leaf::new(&["self", "runs", "export"])
+                .examples(&[Example::new(
+                    &["--json"],
+                    "Print every line of the usage log as JSON",
+                )])
+                .effects(Effects::read_only())
+                .stream(SELF_RUNS_EXPORT),
             Leaf::new(&["schemas", "show"])
                 .examples(&[Example::new(
                     &["flightdeck/schemas-list/v1"],
@@ -283,6 +310,36 @@ pub(crate) enum SelfCommand {
         #[command(subcommand)]
         verb: EnvironmentVerb,
     },
+    /// Report the patterns in flightdeck's usage log where callers waste effort.
+    Usage(SelfUsage),
+    /// Work with the figures of each command in flightdeck's usage log.
+    Figures {
+        /// What to do with the figures.
+        #[command(subcommand)]
+        command: FiguresCommand,
+    },
+    /// Work with each run in flightdeck's usage log.
+    Runs {
+        /// What to do with the runs.
+        #[command(subcommand)]
+        command: RunsCommand,
+    },
+}
+
+/// The commands for the figures in flightdeck's usage log.
+#[derive(Debug, Subcommand)]
+pub(crate) enum FiguresCommand {
+    /// List the figures of each command in flightdeck's usage log.
+    List(SelfFigures),
+}
+
+/// The commands for the runs in flightdeck's usage log.
+#[derive(Debug, Subcommand)]
+pub(crate) enum RunsCommand {
+    /// List each run in flightdeck's usage log, grouped by session.
+    List(SelfRuns),
+    /// Print the records of flightdeck's usage log after a run, oldest first.
+    Export(SelfRunsExport),
 }
 
 /// What to do with flightdeck's environment variables.

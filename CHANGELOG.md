@@ -7,6 +7,30 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- flightdeck keeps a usage log: each run appends one line to
+  `flightdeck/usage.jsonl` in the state directory, such as
+  `~/.local/state/flightdeck/usage.jsonl`. A line holds the command, the
+  names of its flags, the exit code and timings, never an argument's value.
+  The README says what a line holds and how to turn the log off.
+- `flightdeck self usage`, `flightdeck self figures list`, `flightdeck self
+  runs list` and `flightdeck self runs export` read the usage log back. The
+  help of `flightdeck self usage` names the log's file and the variable
+  that turns the log off.
+
+### Changed
+
+- `FLIGHTDECK_USAGE_LOG=off` turns flightdeck's usage log off.
+  `CRUMBKIT_USAGE_LOG` no longer turns it off, so a person who set
+  `CRUMBKIT_USAGE_LOG=off` sets `FLIGHTDECK_USAGE_LOG=off` instead.
+- The crumbkit crates move to 0.6.18. flightdeck's adoption map and index
+  name crumbkit 0.6.18 and adopt its usage-log rules, KIT-8, KIT-USE-1 and
+  KIT-USE-2. The Rust standards map, its index and the shared lane name the
+  commit that withdrew CLI-7, and the map's CLI-7 exception is gone.
+- CI's `skill` job installs cargo-crumbkit 0.6.18, the release that the
+  adoption map adopts.
+
 ## [0.11.0] - 2026-12-23
 
 ### Added

@@ -14,10 +14,10 @@
 # `page_rules`, so each rule takes its job's result. Both `lane` and `app`
 # check the rules in `lane_and_app_rules`, so each of those passes only when
 # both jobs did.
-# KIT-1 and KIT-3 have no lane check in full, so a review in standards.toml
-# judges them. Each job in `gates`, which the required check `gate` needs,
-# is the case `gates/<job>` of standards.toml's suite `gates`, printed
-# last. `success` is `pass`, `failure` is `fail`, and `cancelled` and
+# KIT-1, KIT-3 and KIT-USE-1 have no lane check in full, so a review in
+# standards.toml judges them. Each job in `gates`, which the required check
+# `gate` needs, is the case `gates/<job>` of standards.toml's suite `gates`,
+# printed last. `success` is `pass`, `failure` is `fail`, and `cancelled` and
 # `skipped` are `not_run` with the code `flightdeck::lanes::<result>`. The
 # script refuses an unknown job, an unknown result, and a job that is
 # missing or given twice: it exits with 2, says why on standard error and
@@ -32,8 +32,8 @@ jobs="lane skill app page"
 # and `app` runs every test, with the ones that `lane` leaves out. A rule
 # whose checks are clippy and those tests takes both jobs' results.
 lane_rules="crumbkit/KIT-2 crumbkit/KIT-4 crumbkit/KIT-5 crumbkit/KIT-6
-  crumbkit/KIT-7 crumbkit/KIT-PROC-1 rust-standards/BASE-21
-  rust-standards/SVC-12"
+  crumbkit/KIT-7 crumbkit/KIT-8 crumbkit/KIT-PROC-1 crumbkit/KIT-USE-2
+  rust-standards/BASE-21 rust-standards/SVC-12"
 skill_rules="crumbkit/KIT-SKILL-1"
 lane_and_app_rules="rust-standards/BASE-5 rust-standards/BASE-24 rust-standards/BASE-50
   rust-standards/PROC-1 rust-standards/SVC-1"

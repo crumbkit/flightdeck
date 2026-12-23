@@ -4,6 +4,9 @@ Usage: flightdeck self [OPTIONS] <COMMAND>
 
 Commands:
   environment  Explore the environment variables that flightdeck reads
+  usage        Report the patterns in flightdeck's usage log where callers waste effort
+  figures      Work with the figures of each command in flightdeck's usage log
+  runs         Work with each run in flightdeck's usage log
 
 Options:
   -h, --help  Print help (see more with '--help')

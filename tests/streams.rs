@@ -14,7 +14,10 @@ fn a_closed_standard_output_stops_a_command_without_a_panic_or_a_message() {
     let (reader, writer) = std::io::pipe().unwrap();
     drop(reader);
 
+    // The run keeps its line out of the usage log of the person who runs
+    // the tests.
     let output = Command::new(env!("CARGO_BIN_EXE_flightdeck"))
+        .env("FLIGHTDECK_USAGE_LOG", "off")
         .args(["commands", "list", "--json", "--full"])
         .stdin(Stdio::null())
         .stdout(writer)

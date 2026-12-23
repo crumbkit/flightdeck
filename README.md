@@ -307,6 +307,36 @@ takes a positional `<ID>` argument, so shelf's `books list` links its `id`
 column to `books show`. The page marks every inferred link with the word
 "inferred".
 
+## The `flightdeck` command's usage log
+
+Each run of the `flightdeck` command appends one line, of at most 1 KiB, to
+`usage.jsonl` in flightdeck's folder of the state directory: that is
+`$XDG_STATE_HOME/flightdeck/`, which is `~/.local/state/flightdeck/` on most
+machines. The line holds the command path, the names of the flags typed,
+the exit code and failure code, the duration, the bytes printed, the time
+spent waiting for a lock, the program that ran flightdeck (such as
+`claude-code`, or the name that `FLIGHTDECK_PROGRAM` gives), flightdeck's
+version, trace ids, and keyed hashes of the session and of the whole
+argument list. It holds no argument value, file path, URL or error text:
+the tool that `flightdeck open` is given appears only inside the hash of
+the argument list, and the page's sign-in code and token are never
+arguments. The key of those hashes is `usage.key` in the same folder.
+
+A run of `flightdeck open` writes its line when the page's server stops.
+The page's runs of a tool's commands are runs of that tool, so they go to
+the tool's own usage log, not to flightdeck's.
+
+The folder is readable only by its owner (mode 0700), and so are its
+files (mode 0600). Lines have no age limit. When the file grows past
+10 MB, the next run keeps its newest 5 MB. Nothing uploads the log.
+`flightdeck self usage`, `flightdeck self figures list`, `flightdeck self
+runs list` and `flightdeck self runs export` read it back.
+
+`FLIGHTDECK_USAGE_LOG=off` turns the log off, and so does any non-empty
+value other than `1`, `on`, `true` or `yes`, in any letter case. An empty
+value leaves the log on. A run with the log off writes no line and creates
+no folder. `CRUMBKIT_USAGE_LOG` no longer turns flightdeck's log off.
+
 ## Install
 
 flightdeck needs Rust 1.99 or later. Install it from GitHub:

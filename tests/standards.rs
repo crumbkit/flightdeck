@@ -24,20 +24,22 @@ const JOBS: [&str; 4] = ["lane", "skill", "app", "page"];
 
 /// Each rule that CI judges, with every job that runs one of its checks, in
 /// the order the script prints them. The shared lane's clippy and tests in
-/// `lane` judge every adopted rule of crumbkit's standard but KIT-1, KIT-3
-/// and KIT-SKILL-1, and its tests judge the Rust standards' BASE-21 and SVC-12, the `skill` job judges KIT-SKILL-1, and a review in
-/// standards.toml judges KIT-1 and KIT-3. `lane` runs the clippy checks of
+/// `lane` judge every adopted rule of crumbkit's standard but KIT-1, KIT-3,
+/// KIT-SKILL-1 and KIT-USE-1, and its tests judge the Rust standards' BASE-21 and SVC-12, the `skill` job judges KIT-SKILL-1, and a review in
+/// standards.toml judges KIT-1, KIT-3 and KIT-USE-1. `lane` runs the clippy checks of
 /// the Rust standards' rules, and `app` runs the tests that their bindings
 /// name, most of which `lane` leaves out, so a rule with both kinds of check
 /// takes both jobs' results. `page` runs the Biome lint and the vitest owners
 /// test that the TypeScript standards' BASE-7 binding names.
-const JOB_RULES: [(&str, &[&str]); 19] = [
+const JOB_RULES: [(&str, &[&str]); 21] = [
     ("crumbkit/KIT-2", &["lane"]),
     ("crumbkit/KIT-4", &["lane"]),
     ("crumbkit/KIT-5", &["lane"]),
     ("crumbkit/KIT-6", &["lane"]),
     ("crumbkit/KIT-7", &["lane"]),
+    ("crumbkit/KIT-8", &["lane"]),
     ("crumbkit/KIT-PROC-1", &["lane"]),
+    ("crumbkit/KIT-USE-2", &["lane"]),
     ("rust-standards/BASE-21", &["lane"]),
     ("rust-standards/SVC-12", &["lane"]),
     ("crumbkit/KIT-SKILL-1", &["skill"]),
@@ -61,12 +63,13 @@ const PINNED_RULES: [&str; 2] = ["rust-standards/BASE-58", "typescript-standards
 /// jobs that `gate`, the check the ruleset requires, needs.
 const GATES: [&str; 3] = ["lane", "app", "page"];
 
-/// Each profile of crumbkit 0.6.11 with the prefix of its rule ids. The
+/// Each profile of crumbkit 0.6.18 with the prefix of its rule ids. The
 /// `crumbkit` profile's ids are `KIT-<number>`, so it comes last.
-const PROFILES: [(&str, &str); 4] = [
+const PROFILES: [(&str, &str); 5] = [
     ("crumbkit-durable", "KIT-DUR-"),
     ("crumbkit-process", "KIT-PROC-"),
     ("crumbkit-skills", "KIT-SKILL-"),
+    ("crumbkit-usage", "KIT-USE-"),
     ("crumbkit", "KIT-"),
 ];
 
@@ -153,7 +156,7 @@ fn profile_of(rule: &str) -> &'static str {
                 .is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit()))
         })
         .map(|(profile, _)| *profile)
-        .unwrap_or_else(|| panic!("{rule} belongs to no profile of crumbkit 0.6.11"))
+        .unwrap_or_else(|| panic!("{rule} belongs to no profile of crumbkit 0.6.18"))
 }
 
 /// Returns the ids of the rules that the index standards/crumbkit.toml
@@ -212,7 +215,7 @@ fn standards_toml_adopts_the_rust_typescript_and_crumbkit_standards_with_their_i
     let map = document("crumbkit-standards.toml");
     assert_eq!(string(&map, "schema"), "crumbkit/adoption/v1");
     let version = map_standards(&map);
-    assert_eq!(string(version, "version"), "0.6.11");
+    assert_eq!(string(version, "version"), "0.6.18");
     assert_eq!(
         string(version, "commit"),
         string(&document("standards/crumbkit.toml"), "commit"),
@@ -428,9 +431,14 @@ fn job<'a>(ci: &'a str, name: &str) -> &'a str {
 fn the_skill_job_runs_the_skill_check_that_kit_skill_1_names() {
     let ci = text(".github/workflows/ci.yml");
     let skill = job(&ci, "skill");
+    let map = document("crumbkit-standards.toml");
+    let adopted = string(map_standards(&map), "version");
     assert!(
-        skill.contains("run: cargo install cargo-crumbkit --version 0.6.5 --locked"),
-        "the `skill` job installs the cargo-crumbkit of the adopted crumbkit release"
+        skill.contains(&format!(
+            "run: cargo install cargo-crumbkit --version {adopted} --locked"
+        )),
+        "the `skill` job installs cargo-crumbkit {adopted}, the crumbkit release that \
+         crumbkit-standards.toml adopts"
     );
     assert!(
         skill.contains("run: cargo crumbkit tool-skill check --bin flightdeck"),

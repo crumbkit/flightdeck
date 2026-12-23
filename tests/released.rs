@@ -29,8 +29,9 @@ use serde_json::{Value, json};
 /// it is released, when its frozen copy replaces the entry.
 const UNFROZEN: &[&str] = &[];
 
-/// The documents that crumbkit writes for every tool under the tool's name.
-/// crumbkit owns their shapes.
+/// The documents that crumbkit, crumbkit-skills, crumbkit-starmap and
+/// crumbkit-usage write for every tool under the tool's name. Those crates
+/// own their shapes.
 const CRUMBKIT_DOCUMENTS: &[&str] = &[
     "flightdeck/failure/v1",
     "flightdeck/commands-list/v1",
@@ -43,6 +44,10 @@ const CRUMBKIT_DOCUMENTS: &[&str] = &[
     "flightdeck/completion-check/v1",
     "flightdeck/completion-print/v1",
     "flightdeck/self-environment-list/v1",
+    "flightdeck/self-usage/v1",
+    "flightdeck/self-figures-list/v1",
+    "flightdeck/self-runs-list/v1",
+    "flightdeck/self-runs-export/v1",
 ];
 
 /// The Board plugin's type, which a board installs and compares whole.
