@@ -7,7 +7,9 @@
 //!
 //! A released document may gain an optional field under the same id. Any
 //! other change to its shape takes a new id, such as
-//! `flightdeck/projects-list/v2`, with a frozen copy of its own. A board
+//! `flightdeck/projects-list/v2`, with a frozen copy of its own, or a dated
+//! entry in `tests/released-breaks.json` that gives the reason and names each
+//! edit to the frozen copy. The entry admits those edits and no other. A board
 //! refuses a type whose schema differs from the one it holds, so
 //! `flightdeck/workflow-graph/v1` may not change at all.
 //!
@@ -23,6 +25,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::Command;
 
+use jiff::civil::Date;
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 /// The published ids that no release holds yet. A new id stays here until
@@ -53,6 +57,61 @@ const CRUMBKIT_DOCUMENTS: &[&str] = &[
 /// The Board plugin's type, which a board installs and compares whole.
 const STRICT_TYPE: &str = "flightdeck/workflow-graph/v1";
 
+/// The breaks of released shapes that the owner agreed to, as
+/// `tests/released-breaks.json` holds them.
+#[derive(Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Breaks {
+    breaks: Vec<Break>,
+}
+
+/// One agreed break.
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Break {
+    /// The day the break was agreed, such as `2026-12-23`.
+    date: String,
+    /// The ids whose shape the break changes.
+    documents: Vec<String>,
+    /// Why the shape may change under its id.
+    reason: String,
+    /// The edits that turn the frozen copy into the published shape.
+    changes: Vec<Change>,
+}
+
+/// One edit to a frozen copy, as an operation of a JSON Patch.
+#[derive(Clone, Deserialize)]
+#[serde(tag = "op", rename_all = "lowercase", deny_unknown_fields)]
+enum Change {
+    /// Removes the member at `path`.
+    Remove { path: String },
+    /// Puts `value` in place of the value at `path`.
+    Replace { path: String, value: Value },
+}
+
+impl Change {
+    /// Makes the edit in `schema`, or returns the path that `schema` does
+    /// not hold.
+    fn apply<'change>(&'change self, schema: &mut Value) -> Result<(), &'change str> {
+        match self {
+            Self::Remove { path } => {
+                let (parent, name) = path.rsplit_once('/').ok_or(path.as_str())?;
+                let name = name.replace("~1", "/").replace("~0", "~");
+                schema
+                    .pointer_mut(parent)
+                    .and_then(Value::as_object_mut)
+                    .and_then(|parent| parent.remove(&name))
+                    .map(drop)
+                    .ok_or(path)
+            }
+            Self::Replace { path, value } => schema
+                .pointer_mut(path)
+                .map(|at| *at = value.clone())
+                .ok_or(path),
+        }
+    }
+}
+
 /// The shapes that flightdeck publishes now, and what the test holds them
 /// against.
 #[derive(Clone)]
@@ -67,13 +126,49 @@ struct Shapes {
     crumbkit: Vec<String>,
     /// The ids on [`UNFROZEN`].
     unfrozen: Vec<String>,
+    /// The agreed breaks of the frozen copies.
+    agreed: Breaks,
 }
 
 impl Shapes {
+    /// Returns the frozen copies with the agreed breaks made in them, and
+    /// adds to `problems` each entry that is not a dated break of a released
+    /// document.
+    fn after_agreed_breaks(&self, problems: &mut Vec<String>) -> BTreeMap<String, Value> {
+        let mut frozen = self.frozen.clone();
+        for agreed in &self.agreed.breaks {
+            let entry = format!("the entry of {} in tests/released-breaks.json", agreed.date);
+            if agreed.date.parse::<Date>().is_err() {
+                problems.push(format!("{entry} has no date such as 2026-12-23"));
+            }
+            if agreed.reason.trim().is_empty() {
+                problems.push(format!("{entry} has no reason"));
+            }
+            for id in &agreed.documents {
+                let copy = frozen.get_mut(&file_name(id)).filter(|_| id != STRICT_TYPE);
+                let Some(copy) = copy else {
+                    problems.push(format!(
+                        "{entry} names {id}, which is not a released document"
+                    ));
+                    continue;
+                };
+                let absent = agreed
+                    .changes
+                    .iter()
+                    .filter_map(|change| change.apply(copy).err());
+                problems.extend(absent.map(|path| {
+                    format!("{entry} changes {path}, which the frozen copy of {id} does not hold")
+                }));
+            }
+        }
+        frozen
+    }
+
     /// Returns every way in which the published shapes break the frozen
-    /// copies and the two lists.
+    /// copies, the agreed breaks and the two lists.
     fn problems(&self) -> Vec<String> {
         let mut problems = Vec::new();
+        let agreed = self.after_agreed_breaks(&mut problems);
         let mut published: BTreeMap<&str, &Value> = self
             .printed
             .iter()
@@ -82,7 +177,7 @@ impl Shapes {
         published.insert(STRICT_TYPE, &self.strict);
         for (&id, &schema) in &published {
             let name = file_name(id);
-            match self.frozen.get(&name) {
+            match agreed.get(&name) {
                 Some(frozen) if id == STRICT_TYPE => {
                     if frozen != schema {
                         problems.push(format!(
@@ -250,6 +345,7 @@ fn at_head() -> Shapes {
         frozen,
         crumbkit: CRUMBKIT_DOCUMENTS.iter().map(|&id| id.into()).collect(),
         unfrozen: UNFROZEN.iter().map(|&id| id.into()).collect(),
+        agreed: serde_json::from_value(read(&root.join("tests/released-breaks.json"))).unwrap(),
     }
 }
 
@@ -289,6 +385,7 @@ fn example() -> Shapes {
         ]),
         crumbkit: Vec::new(),
         unfrozen: Vec::new(),
+        agreed: Breaks::default(),
     }
 }
 
@@ -444,6 +541,77 @@ fn a_list_entry_or_a_frozen_copy_of_an_id_that_flightdeck_does_not_publish_fails
             "CRUMBKIT_DOCUMENTS lists flightdeck/gone/v1, which flightdeck does not publish",
             "UNFROZEN lists flightdeck/gone/v1, which flightdeck does not publish",
             "tests/released/flightdeck-gone-v1.json is the frozen copy of an id that flightdeck does not publish",
+        ]
+    );
+}
+
+/// Returns the agreed break of `document` that removes the `required` list
+/// of its row and lets its state be anything.
+fn agreed(date: &str, document: &str, reason: &str) -> Breaks {
+    serde_json::from_value(json!({
+        "breaks": [{
+            "date": date,
+            "documents": [document],
+            "reason": reason,
+            "changes": [
+                { "op": "remove", "path": "/$defs/Row/required" },
+                { "op": "replace", "path": "/$defs/Row/properties/state", "value": {} },
+            ],
+        }],
+    }))
+    .unwrap()
+}
+
+#[test]
+fn an_agreed_break_admits_the_edits_it_names_and_no_other() {
+    let mut shapes = example();
+    shapes.agreed = agreed("2026-12-23", EXAMPLE, "The row promised too much.");
+    assert_eq!(
+        shapes.problems(),
+        [
+            changed_at("/$defs/Row/properties/state/enum"),
+            changed_at("/$defs/Row/required"),
+        ],
+        "an edit that the published shape does not have"
+    );
+
+    let row = &mut shapes.printed.get_mut(EXAMPLE).unwrap()["$defs"]["Row"];
+    row.as_object_mut().unwrap().remove("required");
+    row["properties"]["state"] = json!({});
+    assert_eq!(shapes.problems(), [""; 0]);
+
+    let row = &mut shapes.printed.get_mut(EXAMPLE).unwrap()["$defs"]["Row"];
+    row["properties"]["title"]["type"] = "integer".into();
+    assert_eq!(
+        shapes.problems(),
+        [changed_at("/$defs/Row/properties/title/type")]
+    );
+}
+
+#[test]
+fn an_agreed_break_needs_a_date_a_reason_a_released_document_and_paths_it_holds() {
+    let mut shapes = example();
+    let strict = agreed("soon", STRICT_TYPE, " ").breaks;
+    let mut absent = agreed("2026-12-23", EXAMPLE, "A reason.").breaks;
+    absent[0].changes = vec![
+        Change::Remove {
+            path: "/$defs/Row/items".to_owned(),
+        },
+        Change::Replace {
+            path: "/$defs/Gone".to_owned(),
+            value: json!({}),
+        },
+    ];
+    shapes.agreed.breaks = [strict, absent].concat();
+
+    assert_eq!(
+        shapes.problems(),
+        [
+            "the entry of soon in tests/released-breaks.json has no date such as 2026-12-23",
+            "the entry of soon in tests/released-breaks.json has no reason",
+            "the entry of soon in tests/released-breaks.json names flightdeck/workflow-graph/v1, which is not a released document",
+            "the entry of 2026-12-23 in tests/released-breaks.json changes /$defs/Row/items, which the frozen copy of flightdeck/example/v1 does not hold",
+            "the entry of 2026-12-23 in tests/released-breaks.json changes /$defs/Gone, which the frozen copy of flightdeck/example/v1 does not hold",
         ]
     );
 }

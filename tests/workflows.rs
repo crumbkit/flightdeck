@@ -14,7 +14,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// Returns the path of the fake board.
 fn fake_board() -> PathBuf {
@@ -179,4 +179,107 @@ fn flightdeck_board_names_the_board_that_board_reads() {
     assert_exit(&output, 0);
     let runs = std::fs::read_to_string(&log).unwrap();
     assert!(runs.starts_with("-C /boards/home query "), "{runs}");
+}
+
+/// Returns the schema of a graph record that the plugin installs in a board.
+fn record_schema() -> Value {
+    checked_in("plugin/types/flightdeck/workflow-graph/v1.schema.json")
+}
+
+/// Returns the JSON file at `path` under the repository's root.
+fn checked_in(path: &str) -> Value {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
+    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+/// Returns every place where `document` breaks `schema`, formats included.
+fn breaks(schema: &Value, document: &Value) -> Vec<String> {
+    jsonschema::options()
+        .should_validate_formats(true)
+        .with_format("board-ref", |text: &str| text.starts_with('/'))
+        .build(schema)
+        .unwrap()
+        .iter_errors(document)
+        .map(|error| format!("{} at {}", error.masked(), error.instance_path()))
+        .collect()
+}
+
+/// Returns `most` + 1 copies of `item`, one more than a list may hold.
+fn past(most: usize, item: &Value) -> Value {
+    Value::Array(vec![item.clone(); most + 1])
+}
+
+#[test]
+fn a_graph_that_breaks_one_of_the_records_rules_still_matches_the_published_schema() {
+    let graph = checked_in("tests/fixtures/board/graphs/small-flow.json");
+    let edge = json!({ "from": "a", "to": "b", "kind": "next" });
+    let binding = json!({ "target": "a", "type": "a/b/v1", "under": "/a", "match": [] });
+    let condition = json!({ "field": "/phase", "op": "equals", "value": "plan" });
+    let mut crowded = binding.clone();
+    crowded["match"] = past(8, &condition);
+    let cases = [
+        ("lanes", past(8, &graph["lanes"][0])),
+        ("lanes", json!([])),
+        (
+            "groups",
+            past(40, &json!({ "id": "a", "label": "A", "kind": "phase" })),
+        ),
+        ("nodes", past(200, &graph["nodes"][0])),
+        ("edges", past(400, &edge)),
+        ("bindings", past(40, &binding)),
+        ("bindings", json!([crowded])),
+        ("sources", past(20, &graph["subject"])),
+        ("title", json!("Two\nlines")),
+        ("title", json!("a".repeat(121))),
+        ("made", json!("yesterday")),
+        ("by", json!({})),
+        ("subject", json!({ "ref": "flows/a", "commit": "main" })),
+        (
+            "nodes",
+            json!([{
+                "id": "Not A Slug", "lane": "", "label": "", "kind": "step",
+                "cite": { "at": "lines", "source": 0, "lines": { "from": 0, "to": 0 } },
+            }]),
+        ),
+    ];
+    let published = checked_in("tests/golden/schemas/flightdeck-workflows-show-v1.json");
+    let directory = tempfile::tempdir().unwrap();
+    let report = directory.path().join("graphs.json");
+
+    assert_eq!(breaks(&record_schema(), &graph), [""; 0]);
+    for (field, value) in cases {
+        let mut broken = graph.clone();
+        broken[field] = value;
+        assert_ne!(
+            breaks(&record_schema(), &broken),
+            [""; 0],
+            "the record's schema admits this {field}: {}",
+            broken[field]
+        );
+        let row = json!([
+            "/workflow-graphs/broken",
+            "flightdeck/workflow-graph/v1",
+            "ok",
+            null,
+            broken.to_string(),
+        ]);
+        let answer = json!({
+            "schema": "board/query-report/v2",
+            "data": [row],
+            "truncated": false,
+            "summary": { "columns": ["logical", "type", "status", "code", "body"] },
+        });
+        std::fs::write(&report, answer.to_string()).unwrap();
+
+        let output = flightdeck_with(
+            &fake_board(),
+            &["workflows", "show", "broken", "--json"],
+            &[("FAKE_BOARD_GRAPHS", report.to_str().unwrap())],
+        );
+
+        assert_exit(&output, 0);
+        let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(document["data"]["graph"][field], broken[field]);
+        assert_eq!(breaks(&published, &document), [""; 0], "{field}");
+    }
 }

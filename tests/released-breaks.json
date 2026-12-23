@@ -1,0 +1,207 @@
+{
+ "breaks": [
+  {
+   "date": "2026-12-23",
+   "documents": [
+    "flightdeck/workflows-show/v1"
+   ],
+   "reason": "The graph drops limits that only its producer checked.",
+   "changes": [
+    {
+     "op": "remove",
+     "path": "/$defs/Actor/properties/person/pattern"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Actor/properties/program/pattern"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Actor/properties/session/pattern"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Actor/minProperties"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Binding/properties/match/maxItems"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Binding/properties/target/pattern"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Binding/properties/type/pattern"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Binding/properties/under/format"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Binding/properties/version/pattern"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Cite/oneOf/0/properties/pointer/pattern"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Condition/properties/field/pattern"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Edge/properties/from/pattern"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Edge/properties/label/maxLength"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Edge/properties/label/minLength"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Edge/properties/label/pattern"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Edge/properties/to/pattern"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Group/properties/id/pattern"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Group/properties/label/maxLength"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Group/properties/label/minLength"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Group/properties/label/pattern"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Group/properties/parent/pattern"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Lane/properties/id/pattern"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Lane/properties/label/maxLength"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Lane/properties/label/minLength"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Lane/properties/label/pattern"
+    },
+    {
+     "op": "replace",
+     "path": "/$defs/Lines/properties/from/minimum",
+     "value": 0
+    },
+    {
+     "op": "replace",
+     "path": "/$defs/Lines/properties/to/minimum",
+     "value": 0
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Node/properties/group/pattern"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Node/properties/id/pattern"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Node/properties/label/maxLength"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Node/properties/label/minLength"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Node/properties/label/pattern"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Node/properties/lane/pattern"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Node/properties/refs/items/format"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Source/properties/commit/pattern"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/Source/properties/ref/format"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/WorkflowGraph/properties/bindings/maxItems"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/WorkflowGraph/properties/edges/maxItems"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/WorkflowGraph/properties/groups/maxItems"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/WorkflowGraph/properties/lanes/maxItems"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/WorkflowGraph/properties/lanes/minItems"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/WorkflowGraph/properties/made/format"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/WorkflowGraph/properties/nodes/maxItems"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/WorkflowGraph/properties/nodes/minItems"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/WorkflowGraph/properties/sources/maxItems"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/WorkflowGraph/properties/title/maxLength"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/WorkflowGraph/properties/title/minLength"
+    },
+    {
+     "op": "remove",
+     "path": "/$defs/WorkflowGraph/properties/title/pattern"
+    }
+   ]
+  }
+ ]
+}

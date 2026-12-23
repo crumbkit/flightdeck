@@ -648,28 +648,24 @@
           "type": [
             "string",
             "null"
-          ],
-          "pattern": "^([a-z0-9]+(-[a-z0-9]+)*|[^@\\s]+@[^@\\s]+)$"
+          ]
         },
         "program": {
           "description": "The program that acted, such as `claude-code` or `codex`.",
           "type": [
             "string",
             "null"
-          ],
-          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          ]
         },
         "session": {
           "description": "The Claude Code session's `local_` id.",
           "type": [
             "string",
             "null"
-          ],
-          "pattern": "^local_[0-9a-f-]+$"
+          ]
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1
+      "additionalProperties": false
     },
     "ActorKind": {
       "description": "What kind of actor works in a lane.",
@@ -705,31 +701,26 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/Condition"
-          },
-          "maxItems": 8
+          }
         },
         "target": {
           "description": "The node or group the records sit at.",
-          "type": "string",
-          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          "type": "string"
         },
         "type": {
           "description": "The records' type, such as `changes/change/v2`.",
-          "type": "string",
-          "pattern": "^[a-z0-9-]+/[a-z0-9-]+/v[0-9]+$"
+          "type": "string"
         },
         "under": {
           "description": "Where the records live, such as `/changes`.",
-          "type": "string",
-          "format": "board-ref"
+          "type": "string"
         },
         "version": {
           "description": "The field that names the workflow version a record follows, such\nas `/flow`.",
           "type": [
             "string",
             "null"
-          ],
-          "pattern": "^(/[^/]*)*$"
+          ]
         }
       },
       "additionalProperties": false,
@@ -821,8 +812,7 @@
             },
             "pointer": {
               "description": "Such as `/phases/0/checks/4`.",
-              "type": "string",
-              "pattern": "^(/[^/]*)*$"
+              "type": "string"
             },
             "source": {
               "description": "The index into the subject and then the sources.",
@@ -872,8 +862,7 @@
       "properties": {
         "field": {
           "description": "The JSON pointer of the field, such as `/phase`.",
-          "type": "string",
-          "pattern": "^(/[^/]*)*$"
+          "type": "string"
         },
         "op": {
           "description": "How the field is compared.",
@@ -897,8 +886,7 @@
       "properties": {
         "from": {
           "description": "The node or group the move leaves.",
-          "type": "string",
-          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          "type": "string"
         },
         "kind": {
           "description": "What the move means.",
@@ -909,15 +897,11 @@
           "type": [
             "string",
             "null"
-          ],
-          "maxLength": 120,
-          "minLength": 1,
-          "pattern": "^[^\\n]*$"
+          ]
         },
         "to": {
           "description": "The node or group the move enters.",
-          "type": "string",
-          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          "type": "string"
         },
         "when": {
           "description": "The condition, for the side panel only.",
@@ -1069,8 +1053,7 @@
         },
         "id": {
           "description": "Unique among the record's groups. A node may share it, and an edge\nthat names it then names the node.",
-          "type": "string",
-          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          "type": "string"
         },
         "kind": {
           "description": "How the nodes inside relate.",
@@ -1078,18 +1061,14 @@
         },
         "label": {
           "description": "Such as `Plan`.",
-          "type": "string",
-          "maxLength": 120,
-          "minLength": 1,
-          "pattern": "^[^\\n]*$"
+          "type": "string"
         },
         "parent": {
           "description": "The group this one sits in.",
           "type": [
             "string",
             "null"
-          ],
-          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          ]
         }
       },
       "additionalProperties": false,
@@ -1129,15 +1108,11 @@
         },
         "id": {
           "description": "Unique among the record's lanes.",
-          "type": "string",
-          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          "type": "string"
         },
         "label": {
           "description": "Such as `Lead` or `Builder`.",
-          "type": "string",
-          "maxLength": 120,
-          "minLength": 1,
-          "pattern": "^[^\\n]*$"
+          "type": "string"
         }
       },
       "additionalProperties": false,
@@ -1155,13 +1130,13 @@
           "description": "The first line, counting from 1.",
           "type": "integer",
           "format": "uint32",
-          "minimum": 1
+          "minimum": 0
         },
         "to": {
           "description": "The last line, counting from 1.",
           "type": "integer",
           "format": "uint32",
-          "minimum": 1
+          "minimum": 0
         }
       },
       "additionalProperties": false,
@@ -1208,13 +1183,11 @@
           "type": [
             "string",
             "null"
-          ],
-          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          ]
         },
         "id": {
           "description": "Unique among the record's nodes.",
-          "type": "string",
-          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          "type": "string"
         },
         "kind": {
           "description": "What the node is.",
@@ -1222,22 +1195,17 @@
         },
         "label": {
           "description": "Short, such as `Owner signs the plan`.",
-          "type": "string",
-          "maxLength": 120,
-          "minLength": 1,
-          "pattern": "^[^\\n]*$"
+          "type": "string"
         },
         "lane": {
           "description": "The id of the lane of whoever acts.",
-          "type": "string",
-          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          "type": "string"
         },
         "refs": {
           "description": "Records the step reads or writes.",
           "type": "array",
           "items": {
-            "type": "string",
-            "format": "board-ref"
+            "type": "string"
           }
         },
         "when": {
@@ -1367,13 +1335,11 @@
       "properties": {
         "commit": {
           "description": "The commit of the board or mount that the agent read it at.",
-          "type": "string",
-          "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+          "type": "string"
         },
         "ref": {
           "description": "The record or file, such as `/flows/development/3029fae590f5a628`.",
-          "type": "string",
-          "format": "board-ref"
+          "type": "string"
         }
       },
       "additionalProperties": false,
@@ -1396,8 +1362,7 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/Binding"
-          },
-          "maxItems": 40
+          }
         },
         "by": {
           "description": "Who wrote this reading.",
@@ -1408,47 +1373,39 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/Edge"
-          },
-          "maxItems": 400
+          }
         },
         "groups": {
           "description": "The phases, loops and parallel sets that contain nodes.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/Group"
-          },
-          "maxItems": 40
+          }
         },
         "lanes": {
           "description": "Who acts: one lane per actor.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/Lane"
-          },
-          "maxItems": 8,
-          "minItems": 1
+          }
         },
         "made": {
           "description": "When the agent wrote this reading, as RFC 3339 time.",
-          "type": "string",
-          "format": "date-time"
+          "type": "string"
         },
         "nodes": {
           "description": "The steps, checks, waits, starts and ends.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/Node"
-          },
-          "maxItems": 200,
-          "minItems": 1
+          }
         },
         "sources": {
           "description": "Further records or files the agent read, such as a skill a step\nnames.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/Source"
-          },
-          "maxItems": 20
+          }
         },
         "subject": {
           "description": "The record or file the agent read.",
@@ -1461,10 +1418,7 @@
         },
         "title": {
           "description": "The workflow's name as people say it.",
-          "type": "string",
-          "maxLength": 120,
-          "minLength": 1,
-          "pattern": "^[^\\n]*$"
+          "type": "string"
         }
       },
       "additionalProperties": false,
