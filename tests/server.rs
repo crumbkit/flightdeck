@@ -15,6 +15,8 @@ mod serving;
 #[path = "support/signals.rs"]
 mod signals;
 
+use std::io::{Read, Write};
+use std::net::{Shutdown, TcpStream};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -900,6 +902,32 @@ fn a_connection_over_the_connection_limit_is_refused_and_the_others_are_still_an
             .find(|reply| reply.status != 503)
             .unwrap();
         assert_eq!(answered.status, 200);
+        Then::Stop
+    });
+}
+
+#[test]
+fn a_busy_refusal_reads_a_request_that_arrives_after_its_reply() {
+    serving(Setup::shelf(), |page| {
+        let held: Vec<_> = (0..CONNECTION_LIMIT)
+            .map(|_| raw(page.port, b"GET / HTTP/1.1\r\n"))
+            .collect();
+        let mut late = TcpStream::connect(("127.0.0.1", page.port)).unwrap();
+        // The client sends nothing until it has read the whole refusal, so
+        // its request arrives after the server has written the reply.
+        let mut reply = Vec::new();
+        late.read_to_end(&mut reply).unwrap();
+        late.write_all(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+            .unwrap();
+        late.shutdown(Shutdown::Write).unwrap();
+
+        // A server that closed the connection with the request unread would
+        // reset it, and a reset discards a reply that Windows has not
+        // handed to the client yet.
+        let after = late.read(&mut [0; 64]).map_err(|error| error.kind());
+        assert_eq!(after, Ok(0));
+        assert_refused(&Reply::parse(&reply), 503, "flightdeck::request::busy");
+        drop(held);
         Then::Stop
     });
 }
