@@ -7,6 +7,15 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- `flightdeck plugin call` answers a missing Board with
+  `flightdeck::board::not_found` and the hint "install Board, or set
+  FLIGHTDECK_BOARD_PROGRAM to its path", as `flightdeck workflows show`
+  does. It answered `flightdeck::board::failed` with no hint. A Board query
+  that fails still answers `flightdeck::board::failed`, now with the hint
+  "check again".
+
 ## [0.10.0] - 2026-12-22
 
 ### Added
