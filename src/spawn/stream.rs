@@ -48,6 +48,9 @@ use super::{Exit, Program, STDERR_LIMIT, SpawnError};
 use crate::lock::{lock, wait, wait_for};
 use crate::runner::Argv;
 
+#[cfg(test)]
+mod tests;
+
 pub use crumbkit_process::DRAIN_GRACE;
 
 /// The most bytes of one line of standard output that a run delivers.
@@ -387,26 +390,36 @@ fn text(line: Vec<u8>) -> String {
 
 /// Returns how a run that crumbkit-process followed to its end ended.
 fn ended(finished: crumbkit_process::ChildFinished) -> Ended {
-    let stopped = match finished.outcome() {
-        Outcome::Stopped(StopReason::OverLimit) => {
-            Some(Stop::Limit(if finished.stdout().long_line() {
-                Limit::Line
-            } else {
-                Limit::Total
-            }))
-        }
-        // RUST-10: `StopReason` may gain reasons, and flightdeck sets no other
-        // stop than its cancel and its limits, so `Cancelled` and any other
-        // reason read as a cancel.
-        Outcome::Stopped(_) => Some(Stop::Cancel),
-        _ => None,
-    };
+    let stdout = finished.stdout();
+    let stopped = stop_of(finished.outcome(), stdout.over_limit(), stdout.long_line());
     let exit = Exit::of(finished.status());
     let (_, stderr) = finished.into_output();
     Ended {
         exit,
         stopped,
         stderr: stderr.into_bytes(),
+    }
+}
+
+/// Returns why flightdeck stopped a run whose child ended with `outcome`,
+/// when its standard output passed a limit (`over_limit`) and when a line
+/// passed the line limit (`long_line`).
+///
+/// A child can print a line over the limit and exit before the reader
+/// reads it. crumbkit-process then reaps the child first and reports that
+/// it ended by itself, and the reader passes the limit while it drains the
+/// pipe. The output still passed the limit, so the run ends with the limit
+/// whatever the child's exit timing, and only a cancel outranks it.
+fn stop_of(outcome: Outcome, over_limit: bool, long_line: bool) -> Option<Stop> {
+    let limit = if long_line { Limit::Line } else { Limit::Total };
+    match outcome {
+        Outcome::Stopped(StopReason::OverLimit) => Some(Stop::Limit(limit)),
+        // RUST-10: `StopReason` may gain reasons, and flightdeck sets no other
+        // stop than its cancel and its limits, so `Cancelled` and any other
+        // reason read as a cancel.
+        Outcome::Stopped(_) => Some(Stop::Cancel),
+        _ if over_limit || long_line => Some(Stop::Limit(limit)),
+        _ => None,
     }
 }
 

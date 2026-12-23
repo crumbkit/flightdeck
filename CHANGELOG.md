@@ -15,6 +15,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   does. It answered `flightdeck::board::failed` with no hint. A Board query
   that fails still answers `flightdeck::board::failed`, now with the hint
   "check again".
+- A command that prints a line longer than the line limit, or more output
+  than the total limit, and then exits at once ends its run with
+  `flightdeck::run::output_limit`. When the command exited before
+  flightdeck read the long line, the run ended with
+  `flightdeck::run::no_document` instead.
 
 ## [0.10.0] - 2026-12-22
 
