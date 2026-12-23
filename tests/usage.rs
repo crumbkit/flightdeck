@@ -6,8 +6,15 @@
 #![cfg(test)]
 #![expect(
     clippy::disallowed_methods,
-    clippy::disallowed_types,
     reason = "the tests start the flightdeck binary and read the files it writes"
+)]
+// Only the page test, which runs on Unix, holds the child that serves it.
+#![cfg_attr(
+    unix,
+    expect(
+        clippy::disallowed_types,
+        reason = "the page test keeps the flightdeck that serves the page as a child and stops it with a signal"
+    )
 )]
 
 #[cfg(unix)]
