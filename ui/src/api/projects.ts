@@ -1,59 +1,30 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "@/api/zod";
 import { getJson, postJson } from "./client";
+import type { projectRowSchema } from "./generated/projects-list/projectRowSchema";
+import { projectsListSchema } from "./generated/projects-list/projectsListSchema";
+import { projectsShowSchema } from "./generated/projects-show/projectsShowSchema";
+import type { questionSchema } from "./generated/projects-show/questionSchema";
+import type { statusSchema } from "./generated/projects-show/statusSchema";
+import type { taskSchema } from "./generated/projects-show/taskSchema";
 
 // The documents of `flightdeck projects list --json --full` and
 // `flightdeck projects show <name> --json`, which `GET /api/projects` and
 // `GET /api/projects/<name>` send, and the reply of
-// `POST /api/projects/actions`. No object is strict, so a field that Board
-// adds later does not break the page, and the fields that only version 1 of
-// the documents keeps, such as `changes`, are left out.
+// `POST /api/projects/actions`, whose schema flightdeck does not publish.
 
-const Count = z.number().int().nonnegative();
-
-const Status = z.enum(["active", "paused", "done", "dropped"]);
-export type Status = z.infer<typeof Status>;
+export type Status = z.infer<typeof statusSchema>;
 
 /** One project as a row of the Projects page's realm cards. */
-const ProjectRow = z.object({
-  name: z.string(),
-  path: z.string(),
-  title: z.string(),
-  status: Status,
-  paused_reason: z.string().nullable(),
-  board: z.string(),
-  realm: z.string(),
-  parent: z.string().nullable(),
-  depth: Count,
-  repositories: z.array(z.string()),
-  open_tasks: Count,
-  done_tasks: Count,
-  questions: Count,
-  last_activity: z.string().nullable(),
-});
-export type ProjectRow = z.infer<typeof ProjectRow>;
-
-const ProjectsList = z.object({
-  data: z.array(ProjectRow),
-  summary: z.object({
-    projects: Count,
-    waiting: Count,
-    questions: Count,
-    statuses: z.record(z.string(), Count),
-    boards: z.array(z.string()),
-    headline: z.string(),
-  }),
-});
-export type ProjectsList = z.infer<typeof ProjectsList>;
+export type ProjectRow = z.infer<typeof projectRowSchema>;
+export type Task = z.infer<typeof taskSchema>;
+export type Question = z.infer<typeof questionSchema>;
+export type ProjectShow = z.infer<typeof projectsShowSchema>["data"];
 
 /**
  * A section of `projects.show`: its items, or the code of why Board could
  * not fill it.
  */
-function section<T extends z.ZodType>(item: T) {
-  return z.union([z.array(item), z.object({ unavailable: z.string() })]);
-}
-
 export type Section<T> = T[] | { unavailable: string };
 
 /** Returns the items of `section`, or null when Board could not fill it. */
@@ -66,99 +37,6 @@ export function codeOf<T>(section: Section<T>): string | null {
   return Array.isArray(section) ? null : section.unavailable;
 }
 
-const Named = z.object({ path: z.string(), name: z.string(), title: z.string().nullable() });
-
-const Project = z.object({
-  path: z.string(),
-  name: z.string(),
-  title: z.string(),
-  status: Status,
-  paused_reason: z.string().nullable(),
-  parent: z.string().nullable(),
-  board: z.string(),
-  realm: z.string(),
-  ancestors: z.array(Named),
-  body: z.string().nullable(),
-});
-export type Project = z.infer<typeof Project>;
-
-const Repository = z.object({ path: z.string(), remote: z.string() });
-
-const Child = z.object({
-  path: z.string(),
-  name: z.string().nullable(),
-  title: z.string(),
-  status: Status,
-  tasks_open: Count.nullable(),
-  questions: Count.nullable(),
-});
-export type Child = z.infer<typeof Child>;
-
-const Task = z.object({
-  path: z.string(),
-  title: z.string().nullable(),
-  status: z.string().nullable(),
-  parent: z.string().nullable(),
-  depth: Count,
-  missing: z.boolean(),
-  claimed_by: z.string().nullable(),
-  due: z.string().nullable(),
-});
-export type Task = z.infer<typeof Task>;
-
-const Choice = z.object({ id: z.string(), text: z.string() });
-
-const Question = z.object({
-  path: z.string(),
-  question: z.string(),
-  asked: z.string(),
-  blocks: z.string().nullable(),
-  session: z.string().nullable(),
-  options: z.array(Choice),
-  recommendation: z.string().nullable(),
-  why: z.string().nullable(),
-});
-export type Question = z.infer<typeof Question>;
-
-const Decision = z.object({
-  path: z.string(),
-  decision: z.string(),
-  decided: z.string(),
-  by: z.string().nullable(),
-});
-export type Decision = z.infer<typeof Decision>;
-
-const Answered = z.object({
-  path: z.string(),
-  question: z.string(),
-  option: z.string().nullable(),
-  text: z.string().nullable(),
-  answered: z.string(),
-});
-export type Answered = z.infer<typeof Answered>;
-
-const ProjectShow = z.object({
-  data: z.object({
-    project: Project,
-    headline: z.string(),
-    repos: section(Repository),
-    children: section(Child),
-    tasks: section(Task),
-    questions: section(Question),
-    decisions: section(Decision),
-    answers: section(Answered),
-    records: section(z.object({ path: z.string(), type: z.string() })),
-    counts: z.object({
-      tasks_open: Count,
-      tasks_done: Count,
-      questions: Count,
-      decisions: Count,
-    }),
-    last_activity: z.string().nullable(),
-  }),
-});
-export type ProjectShow = z.infer<typeof ProjectShow>["data"];
-
 /**
  * How long the page waits for a projects reply: Board's call may take its
  * whole 10 seconds, and the reply then has to arrive.
@@ -169,7 +47,7 @@ const deadlineMs = 15_000;
 export function projectsQuery() {
   return queryOptions({
     queryKey: ["projects"],
-    queryFn: ({ signal }) => getJson("/api/projects", ProjectsList, signal, deadlineMs),
+    queryFn: ({ signal }) => getJson("/api/projects", projectsListSchema, signal, deadlineMs),
     refetchInterval: 30_000,
     staleTime: 0,
   });
@@ -188,7 +66,7 @@ export function projectQuery(name: string, board: string | null) {
   return queryOptions({
     queryKey: ["projects", board ?? "/", name],
     queryFn: async ({ signal }) =>
-      (await getJson(showPath(name, board), ProjectShow, signal, deadlineMs)).data,
+      (await getJson(showPath(name, board), projectsShowSchema, signal, deadlineMs)).data,
     refetchInterval: 15_000,
     staleTime: 0,
   });

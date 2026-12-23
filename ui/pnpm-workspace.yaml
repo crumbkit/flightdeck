@@ -9,3 +9,11 @@ savePrefix: ""
 minimumReleaseAge: 10080
 # No dependency runs an install script unless it is listed here (BASE-14).
 allowBuilds: {}
+# @kubb/plugin-zod's ranges admit a newer @kubb/core than the pinned kubb
+# brings, and two copies of its types fail the type-check. These hold kubb's
+# packages at the one version package.json pins.
+overrides:
+  "@kubb/ast": 5.37.0
+  "@kubb/core": 5.37.0
+  "@kubb/kit": 5.37.0
+  "@kubb/renderer-jsx": 5.37.0

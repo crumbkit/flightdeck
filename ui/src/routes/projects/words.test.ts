@@ -27,6 +27,7 @@ const task = (over: Partial<Task>): Task => ({
   missing: false,
   claimed_by: null,
   due: null,
+  summary: null,
   ...over,
 });
 
@@ -121,6 +122,7 @@ describe("words", () => {
       question: path,
       asked,
       blocks,
+      blocked_work: null,
       session: null,
       options: [],
       recommendation: null,

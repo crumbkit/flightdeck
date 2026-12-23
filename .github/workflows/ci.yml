@@ -193,6 +193,10 @@ jobs:
       - name: install
         run: pnpm install --frozen-lockfile
         working-directory: ui
+      # The committed zod schemas match the published JSON Schemas (BASE-21).
+      - name: schemas
+        run: pnpm run schemas --check
+        working-directory: ui
       - name: lint
         run: pnpm run lint
         working-directory: ui

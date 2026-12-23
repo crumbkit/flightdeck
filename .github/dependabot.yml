@@ -25,13 +25,18 @@ updates:
   # The page in ui/. Dependabot does not read ui/.node-version, so a person
   # raises it, and checks the `packageManager` pin of pnpm in the same
   # change. A pull request that moves a runtime dependency also rebuilds
-  # and commits ui/dist (EMB-1).
+  # and commits ui/dist (EMB-1). @crumbkit/ui names the exact versions of
+  # kubb's packages that it works with, so a person moves them with it, in
+  # package.json and in the overrides of pnpm-workspace.yaml.
   - package-ecosystem: npm
     directory: /ui
     schedule:
       interval: weekly
     cooldown:
       default-days: 7
+    ignore:
+      - dependency-name: kubb
+      - dependency-name: "@kubb/*"
     groups:
       npm:
         patterns: ["*"]

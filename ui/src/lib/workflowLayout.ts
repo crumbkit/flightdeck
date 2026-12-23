@@ -27,13 +27,7 @@ export function visible(graph: Pick<Graph, "nodes" | "edges">, hideConditional: 
     for (const a of into) {
       for (const b of out) {
         if (a.kind === "next" && b.kind === "next") {
-          const label = a.label ?? b.label;
-          edges.push({
-            from: a.from,
-            to: b.to,
-            kind: "next",
-            ...(label === undefined ? {} : { label }),
-          });
+          edges.push({ from: a.from, to: b.to, kind: "next", label: a.label ?? b.label });
         }
       }
     }

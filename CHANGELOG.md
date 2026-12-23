@@ -7,14 +7,21 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- kubb generates the page's zod schemas of the projects, workflows and
+  workspaces documents from the JSON Schemas that flightdeck publishes, so
+  the page reads what the published schemas state. The pages look the same.
+
 ### Fixed
 
 - The schema of `flightdeck/workflows-show/v1` no longer promises that a
   graph keeps the rules of its record. `flightdeck workflows show` prints a
   record that breaks them, with the problems beside it, so the published
   schema drops the lengths, counts, patterns and text formats that such a
-  graph can break. The documents that the command prints are the same, and so
-  is the plugin's `flightdeck/workflow-graph/v1` type.
+  graph can break, and a line range's first and last line may be 0. The
+  documents that the command prints are the same, and so is the plugin's
+  `flightdeck/workflow-graph/v1` type.
 
 ## [0.12.0] - 2026-12-23
 
