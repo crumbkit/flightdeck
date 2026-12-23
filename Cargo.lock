@@ -283,9 +283,9 @@ dependencies = [
 
 [[package]]
 name = "crumbkit-starmap"
-version = "0.4.5"
+version = "0.4.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dcff63dcf55931ea6e5acdf3cd943e0890c59b08006a02146922b56f89edd82f"
+checksum = "43864a078e66d4cff5916ed99bb3c0dce000dd0bfd7d91004d9e1f7246cb0600"
 dependencies = [
  "clap",
  "crumbkit",
@@ -1200,9 +1200,9 @@ checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 
 [[package]]
 name = "starmap"
-version = "0.4.5"
+version = "0.4.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e0819074583fb5f4418fd0f95b293340fef33b14a2e46454e1ab99804a7541a9"
+checksum = "57e4b62017354e19468664597350ee2dc19b0eb85440254219e20668d4fe1ebe"
 dependencies = [
  "base64",
  "regex",
@@ -1216,9 +1216,9 @@ dependencies = [
 
 [[package]]
 name = "starmap-derive"
-version = "0.4.6"
+version = "0.4.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aee0404ec877a28ed54e7f323c219494e82d0feba66abef784dfe017bf64eefb"
+checksum = "0dd3edb10402d7d3ba68f2655782c8bffb342a0242d064f8f8a65cc1f0da2d37"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1228,9 +1228,9 @@ dependencies = [
 
 [[package]]
 name = "starmap-test"
-version = "0.4.5"
+version = "0.4.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "040ad648ca6ec01fa6f8618accaf919a03b187b7a92b687ee8afc4267987463e"
+checksum = "dd43bcd53b44a899539a526f75c982947a9153d76b70f1709cc7f1b3df7ec15d"
 dependencies = [
  "starmap",
 ]
