@@ -23,7 +23,7 @@ use std::fmt;
 use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
 
-use crumbkit::{Code, Document, Failure, Prose};
+use crumbkit::{Code, Document, Failure, Prose, Recovery, Spelling};
 use crumbkit_process::Cancel;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -57,6 +57,19 @@ pub const NO_DATA_HOME: Code = Code::from_spelling("flightdeck::plugin::no_data_
 
 /// The code of an install that could not write the plugin's directory.
 pub const INSTALL_FAILED: Code = Code::from_spelling("flightdeck::plugin::install_failed");
+
+/// The code of a Board call for a capability the plugin does not offer.
+const CALL_NO_CAPABILITY: Code = Code::from_spelling("flightdeck::call::no_capability");
+
+/// The code of a check request that the plugin cannot read, or whose path
+/// is not a graph's.
+const CHECK_BAD_INPUT: Code = Code::from_spelling("flightdeck::check::bad_input");
+
+/// The code of a graph that Board marks degraded.
+const CHECK_DEGRADED: Code = Code::from_spelling("flightdeck::check::degraded");
+
+/// The code of a path at which the board holds no graph.
+const CHECK_NOT_FOUND: Code = Code::from_spelling("flightdeck::check::not_found");
 
 /// The document that `flightdeck plugin install` prints.
 pub(crate) const PLUGIN_INSTALL: Document<Prose<Installed>> = Document::new(
@@ -287,10 +300,10 @@ pub struct Answer {
 }
 
 /// Returns the error answer with `code`, `message` and `fields`.
-fn refused(code: &str, message: String, fields: Value, hint: Option<&str>) -> Answer {
+fn refused(code: Code<'_>, message: String, fields: Value, hint: Option<&str>) -> Answer {
     let mut document = json!({
         "$type": "board/error/v1",
-        "code": code,
+        "code": Spelling::COLONS.spell(code),
         "message": message,
         "fields": fields,
     });
@@ -330,7 +343,7 @@ pub fn call(input: impl io::Read, program: Option<&std::ffi::OsStr>) -> Answer {
     }
     if request.capability != "check" {
         return refused(
-            "flightdeck::call::no_capability",
+            CALL_NO_CAPABILITY,
             format!(
                 "the flightdeck plugin offers check, not {}",
                 request.capability
@@ -349,7 +362,7 @@ pub fn call(input: impl io::Read, program: Option<&std::ffi::OsStr>) -> Answer {
         .and_then(|slug| Slug::new(slug).ok())
     else {
         return refused(
-            "flightdeck::check::bad_input",
+            CHECK_BAD_INPUT,
             format!("{path} is not a graph's path, /workflow-graphs/<slug>"),
             json!({"path": path}),
             Some("give the path of a graph, such as /workflow-graphs/development-flow"),
@@ -368,7 +381,7 @@ pub fn call(input: impl io::Read, program: Option<&std::ffi::OsStr>) -> Answer {
             failed: false,
         },
         Ok(Checked::Degraded(code)) => refused(
-            "flightdeck::check::degraded",
+            CHECK_DEGRADED,
             format!(
                 "Board marks {path} degraded ({}), so its schema refuses it before the check",
                 code.as_deref().unwrap_or("no code")
@@ -377,21 +390,33 @@ pub fn call(input: impl io::Read, program: Option<&std::ffi::OsStr>) -> Answer {
             Some("run `board check` and fix what it names, then check again"),
         ),
         Err(WorkflowsError::NotFound { .. }) => refused(
-            "flightdeck::check::not_found",
+            CHECK_NOT_FOUND,
             format!("the board holds no graph at {path}"),
             json!({"path": path}),
             Some("run `flightdeck workflows list` to see the graphs"),
         ),
         Err(error) => refused(
-            "flightdeck::board::failed",
+            error.code(),
             error.to_string(),
             json!({"path": path}),
-            None,
+            hint(&error.recovery()),
         ),
     }
 }
 
 /// Returns the refusal of a request that is not one the check reads.
 fn bad_input(message: String) -> Answer {
-    refused("flightdeck::check::bad_input", message, json!({}), None)
+    refused(CHECK_BAD_INPUT, message, json!({}), None)
+}
+
+/// Returns the text that a board/error/v1 hint gives for `recovery`, which
+/// holds only text: a hint's own words, or "check again" for a retry. A
+/// recovery that names a command of flightdeck's gives no hint, because
+/// Board's caller runs the plugin through `board`, not through flightdeck.
+fn hint(recovery: &Recovery) -> Option<&str> {
+    match recovery {
+        Recovery::Hint(text) => Some(text),
+        Recovery::Retry => Some("check again"),
+        _ => None,
+    }
 }
