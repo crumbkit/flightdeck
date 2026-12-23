@@ -193,7 +193,7 @@ export type ParsedRecord = {
 };
 
 /** Returns a heading's slug, as the runner names steps: lowercase words joined by `-`. */
-function slug(title: string): string {
+export function slug(title: string): string {
   return title
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")

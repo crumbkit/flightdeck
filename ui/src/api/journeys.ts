@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "@/api/zod";
-import { getJson } from "./client";
+import { getJson, getPicture } from "./client";
 
 // The replies of `GET /api/journeys`, which carries the journeys plugin's
 // `tree` output for each app as Board sent it, and of
@@ -106,5 +106,84 @@ export function journeyRecordQuery(path: string) {
         )
       ).text,
     staleTime: 60_000,
+  });
+}
+
+/** One stream of a command: its text, or null when it was empty or the board lacks it. */
+const Output = z.object({ text: z.string().nullable(), missing: z.boolean() });
+
+/** One `shot:` screenshot: where its picture comes from, or why there is none. */
+const Shot = z.object({
+  file: z.string(),
+  /** `board` or `this-mac` today, or null when there is no picture. */
+  from: z.string().nullable(),
+  /** `not-taken`, `no-folder` or `not-in-folder` today, or null with a picture. */
+  why: z.string().nullable(),
+});
+export type Shot = z.infer<typeof Shot>;
+
+const RunStep = z.object({
+  id: z.string(),
+  /** `pass`, `fail`, `blocked`, `skipped` or `unjudged` today. */
+  verdict: z.string(),
+  reason: z.string().nullable(),
+  cause: z.string().nullable(),
+  /** The shared steps record the step comes from, or null for the journey's own. */
+  source: z.string().nullable(),
+  checks: z.array(z.object({ line: z.string(), ok: z.boolean().nullable() })),
+  commands: z.array(
+    z.object({
+      command: z.string(),
+      status: z.number().int().nullable(),
+      truncated: z.boolean(),
+      stdout: Output,
+      stderr: Output,
+    }),
+  ),
+  shots: z.array(Shot),
+});
+export type RunStep = z.infer<typeof RunStep>;
+
+const JourneyRun = z.object({
+  evidence: z.string(),
+  journey: z.string(),
+  started: z.string().nullable(),
+  finished: z.string().nullable(),
+  /** The run folder on this Mac that passing steps' pictures come from, or null. */
+  folder: z.string().nullable(),
+  bytes: Count,
+  /** The values the run kept, such as `subject`, which headings name as `{subject}`. */
+  vars: z.record(z.string(), z.string()),
+  steps: z.array(RunStep),
+});
+export type JourneyRun = z.infer<typeof JourneyRun>;
+
+/** One run's steps, checks and output, which never change once recorded. */
+export function journeyRunQuery(evidence: string) {
+  return queryOptions({
+    queryKey: ["journeys", "run", evidence],
+    queryFn: ({ signal }) =>
+      getJson(
+        `/api/journeys/run?${new URLSearchParams({ evidence }).toString()}`,
+        JourneyRun,
+        signal,
+        deadlineMs,
+      ),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
+/** One screenshot of a run, as a `data:` address. */
+export function journeyShotQuery(evidence: string, file: string) {
+  return queryOptions({
+    queryKey: ["journeys", "shot", evidence, file],
+    queryFn: ({ signal }) =>
+      getPicture(
+        `/api/journeys/shot?${new URLSearchParams({ evidence, file }).toString()}`,
+        signal,
+        deadlineMs,
+      ),
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: false,
   });
 }

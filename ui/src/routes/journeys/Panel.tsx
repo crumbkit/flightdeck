@@ -1,7 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { describeFailure } from "@/api/failure";
-import { journeyRecordQuery } from "@/api/journeys";
+import { journeyRecordQuery, journeyRunQuery, type Last } from "@/api/journeys";
+import { hrefOf } from "@/lib/place";
+import { Filmstrip } from "./Filmstrip";
 import { type Found, parseRecord, type RecordStep, type Status, statusOf } from "./model";
+import { framesOf, summaryOf } from "./run";
+import { Transcript } from "./Transcript";
+import { useTitles } from "./useTitles";
 
 /**
  * The classes of a journey's `changes` with the colours of a command's
@@ -103,6 +109,66 @@ function LastRun({ found, status, steps }: { found: Found; status: Status; steps
   );
 }
 
+/**
+ * The last run's evidence: its summary line, then a command-line run's
+ * transcript with a Transcript/Play switch, or a web run's filmstrip with a
+ * link to the run's own page. It reads the evidence only when the panel
+ * shows the journey.
+ */
+function RunEvidence({ path, surface, last }: { path: string; surface: string; last: Last }) {
+  const evidence = last.evidence ?? "";
+  const run = useQuery(journeyRunQuery(evidence));
+  const titles = useTitles(path);
+  const [playing, setPlaying] = useState(false);
+  const web = surface === "web";
+  return (
+    <div className="jr-runev">
+      <div className="jr-lastrun">
+        {run.data !== undefined && (
+          <span className="jr-cap">{summaryOf(run.data, last.outcome)}</span>
+        )}
+        {!web && run.data !== undefined && (
+          <fieldset className="jr-seg">
+            <legend className="sr-only">Show the run as</legend>
+            <button type="button" aria-pressed={!playing} onClick={() => setPlaying(false)}>
+              Transcript
+            </button>
+            <button type="button" aria-pressed={playing} onClick={() => setPlaying(true)}>
+              Play
+            </button>
+          </fieldset>
+        )}
+      </div>
+      {run.isPending && <p className="jr-cap">Reading the run's evidence…</p>}
+      {run.isError && <p className="jr-cap">{describeFailure(run.error)}</p>}
+      {run.data !== undefined && !web && (
+        <Transcript
+          key={playing ? "play" : "all"}
+          run={run.data}
+          titles={titles}
+          playing={playing}
+        />
+      )}
+      {run.data !== undefined && web && (
+        <>
+          <Filmstrip
+            evidence={evidence}
+            frames={framesOf(run.data)}
+            titles={titles}
+            vars={run.data.vars}
+          />
+          <a
+            className="jr-btn jr-open transition-tint"
+            href={hrefOf({ view: "journey-run", journey: path, evidence })}
+          >
+            Open the run
+          </a>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** Where a step stands in the last run: the step that failed, a step the run never reached, or neither. */
 type Mark = (id: string) => "bad" | "unrun" | "";
 
@@ -199,6 +265,9 @@ export function Panel({ found }: { found: Found }) {
       <section>
         <div className="jr-lab">Last run</div>
         <LastRun found={found} status={status} steps={steps} />
+        {journey !== null && journey.last !== null && journey.last.evidence !== null && (
+          <RunEvidence path={path} surface={journey.surface} last={journey.last} />
+        )}
       </section>
       <section>
         <div className="jr-lab">Steps</div>

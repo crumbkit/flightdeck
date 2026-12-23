@@ -1976,8 +1976,9 @@ fn the_fake_board_answers_the_first_poll_of_a_project_and_then_fails_its_questio
     });
 }
 
-// The journeys routes, `GET /api/journeys` and `GET /api/journeys/record`,
-// against the fake board in tests/fixtures/board/fake.
+// The journeys routes, `GET /api/journeys`, `/api/journeys/record`,
+// `/api/journeys/run` and `/api/journeys/shot`, against the fake board in
+// tests/fixtures/board/fake and the run folders in tests/fixtures/data.
 
 #[cfg(unix)]
 #[test]
@@ -2059,4 +2060,90 @@ fn a_board_without_the_journeys_plugin_gets_502_with_flightdecks_code() {
             Then::Stop
         },
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn the_journey_run_route_sends_each_step_with_its_output_and_where_its_pictures_come_from() {
+    serving(Setup::without_tool(), |running| {
+        let token = running.token();
+
+        let reply = get(
+            running,
+            "/api/journeys/run?evidence=%2Fsuites%2Fjourneys-reading%2Fevidence%2F20261221T2200Z-0b9c%2Fopen-todays-reading%2Fsteps",
+            &token,
+        );
+
+        assert_eq!(reply.status, 200);
+        let run = reply.json();
+        assert_eq!(run["schema"], "flightdeck/journey-run/v1");
+        assert_eq!(
+            run["steps"][0]["shots"][0],
+            json!({"file": "today.png", "from": "this-mac", "why": null})
+        );
+        assert!(run["folder"].as_str().unwrap().ends_with(
+            "tests/fixtures/data/journeys/home/reading/open-todays-reading/20261221T220112Z"
+        ));
+        Then::Stop
+    });
+}
+
+#[cfg(unix)]
+#[test]
+fn the_journey_shot_route_sends_a_png_with_nosniff_refuses_a_bad_name_before_board_runs_and_says_when_no_picture_exists()
+ {
+    let directory = tempfile::tempdir().unwrap();
+    let log = directory.path().join("runs");
+    let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
+    serving(setup, |running| {
+        let token = running.token();
+        let evidence = "evidence=%2Fsuites%2Fjourneys-reading%2Fevidence%2F20261221T2200Z-0b9c%2Fopen-todays-reading%2Fsteps";
+
+        for file in ["..%2Fsteps.json", "%2Fetc%2Fpasswd.png", "steps.json"] {
+            let reply = get(
+                running,
+                &format!("/api/journeys/shot?{evidence}&file={file}"),
+                &token,
+            );
+
+            assert_eq!(reply.status, 422, "{file}");
+            assert_eq!(reply.code(), "flightdeck::journeys::shot_name", "{file}");
+        }
+        let outside = "evidence=%2Fsuites%2Fjourneys-x%2Fevidence%2F..%2F..%2Fa.png";
+        let reply = get(
+            running,
+            &format!("/api/journeys/shot?{outside}&file=entry.png"),
+            &token,
+        );
+
+        assert_eq!(reply.status, 422);
+        assert_eq!(reply.code(), "flightdeck::journeys::evidence_path");
+        assert!(!log.exists(), "Board ran for a refused name");
+        let reply = get(
+            running,
+            &format!("/api/journeys/shot?{evidence}&file=nowhere.png"),
+            &token,
+        );
+
+        assert_eq!(reply.status, 404);
+        assert_eq!(reply.code(), "flightdeck::journeys::shot_not_found");
+        let reply = get(
+            running,
+            &format!("/api/journeys/shot?{evidence}&file=entry.png"),
+            &token,
+        );
+
+        assert_eq!(reply.status, 200);
+        let header = |name: &str| {
+            reply
+                .headers
+                .iter()
+                .find(|(key, _)| key.eq_ignore_ascii_case(name))
+                .map(|(_, value)| value.as_str())
+        };
+        assert_eq!(header("Content-Type"), Some("image/png"));
+        assert_eq!(header("X-Content-Type-Options"), Some("nosniff"));
+        assert_eq!(&reply.body[..8], b"\x89PNG\r\n\x1a\n");
+        Then::Stop
+    });
 }

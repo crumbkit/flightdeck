@@ -1,0 +1,9 @@
+{
+  "schema": "board/get-report/v2",
+  "data": [
+    {
+      "blob": "0000000000000000000000000000000000000000",
+      "text": "{\n  \"journey\": \"/journeys/reading/open-todays-reading.md\",\n  \"changes\": \"reads\",\n  \"started\": \"2026-12-21T22:01:12Z\",\n  \"finished\": \"2026-12-21T22:01:30Z\",\n  \"steps\": [\n    {\n      \"id\": \"open-the-page\",\n      \"verdict\": \"pass\",\n      \"checks\": [\n        {\n          \"line\": \"see: heading \\\"Today\\\"\",\n          \"ok\": true\n        },\n        {\n          \"line\": \"shot: today\",\n          \"ok\": true,\n          \"file\": \"today.png\"\n        }\n      ]\n    },\n    {\n      \"id\": \"read-the-first-entry\",\n      \"verdict\": \"pass\",\n      \"checks\": [\n        {\n          \"line\": \"see: heading \\\"Entry\\\"\",\n          \"ok\": true\n        },\n        {\n          \"line\": \"shot: entry\",\n          \"ok\": true,\n          \"file\": \"entry.png\"\n        }\n      ]\n    },\n    {\n      \"id\": \"go-back-to-today-s-list\",\n      \"verdict\": \"pass\",\n      \"checks\": [\n        {\n          \"line\": \"see: heading \\\"Today\\\"\",\n          \"ok\": true\n        }\n      ]\n    }\n  ]\n}\n"
+    }
+  ]
+}

@@ -22,6 +22,8 @@ const Projects = lazy(() => import("@/routes/projects/Projects"));
 
 // The Journeys page loads in its own file the first time it shows.
 const Journeys = lazy(() => import("@/routes/journeys/Journeys"));
+// A journey run's page loads in its own file too.
+const WebRun = lazy(() => import("@/routes/journeys/WebRun"));
 
 /**
  * One link of the rail, filled when it names what is on screen, with an
@@ -56,8 +58,15 @@ function RailLink({
   );
 }
 
-/** The page of `place`: a project page, the Workflows page, the Journeys page, one workspace or the workspaces list. */
+/** The page of `place`: a project page, the Workflows page, the Journeys page, a journey run's page, one workspace or the workspaces list. */
 function Page({ place, onSignedOut }: { place: Place; onSignedOut: () => void }) {
+  if (place.view === "journey-run") {
+    return (
+      <Suspense fallback={<Loading />}>
+        <WebRun journey={place.journey} evidence={place.evidence} onSignedOut={onSignedOut} />
+      </Suspense>
+    );
+  }
   if (place.view === "journeys") {
     return (
       <Suspense fallback={<Loading />}>
@@ -128,7 +137,7 @@ export default function Deck({ place, tool, board, onSignedOut }: Props) {
   const count = list.data?.summary.workspaces;
   const listHref = hrefOf({ view: "workspaces" });
   const workflows = place.view === "workflows";
-  const journeys = place.view === "journeys";
+  const journeys = place.view === "journeys" || place.view === "journey-run";
   const phone = usePhone();
   const [views, setViews] = useState(false);
   const folded = (workflows || journeys) && phone;

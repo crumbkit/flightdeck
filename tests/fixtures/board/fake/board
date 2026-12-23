@@ -1,7 +1,8 @@
 #!/bin/sh
 # A fake board for the workflows, projects and journeys tests. It answers
 # the three queries and the log that flightdeck runs, `projects list`,
-# `projects show --path`, `call journeys.tree --app` and `get` of a journey,
+# `projects show --path`, `call journeys.tree --app` and `get` of a journey
+# or of a journey run's evidence files, which get.py answers,
 # with the documents beside it, as Board prints them with --json. make.py,
 # projects.py and journeys.py write them. Every project,
 # change, commit and title in them is invented. It answers each command
@@ -79,13 +80,9 @@ log)
   fi
   ;;
 get)
-  key=$(printf '%s' "${2#/}" | tr / _)
-  if [ -f "$here/journeys/get/$key.json" ]; then
-    cat "$here/journeys/get/$key.json"
-  else
-    echo '{"schema":"board/failure/v1","code":"board::path::not_found","message":"nothing is at '"$2"'","recovery":{"kind":"run","call":"board ls /journeys"}}'
-    exit 1
-  fi
+  shift
+  python3 "$here/get.py" "$@"
+  exit $?
   ;;
 call)
   if [ "$2" != journeys.tree ]; then

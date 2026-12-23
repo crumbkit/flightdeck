@@ -19,9 +19,17 @@ A reader opens the reading page in the morning.
 Open `{url:web}`.
 
 - see: heading "Today"
+- shot: today
 
 ### 2. Read the first entry
 
 Press the first entry's title.
 
 - see: heading "Entry"
+- shot: entry
+
+### 3. Go back to today's list
+
+Press "← Today".
+
+- see: heading "Today"

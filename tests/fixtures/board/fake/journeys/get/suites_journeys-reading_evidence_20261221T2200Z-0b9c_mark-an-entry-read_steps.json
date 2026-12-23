@@ -1,0 +1,9 @@
+{
+  "schema": "board/get-report/v2",
+  "data": [
+    {
+      "blob": "0000000000000000000000000000000000000000",
+      "text": "{\n  \"journey\": \"/journeys/reading/mark-an-entry-read.md\",\n  \"changes\": \"writes\",\n  \"started\": \"2026-12-21T22:01:12Z\",\n  \"finished\": \"2026-12-21T22:01:30Z\",\n  \"steps\": [\n    {\n      \"id\": \"open-the-page\",\n      \"verdict\": \"pass\",\n      \"checks\": [\n        {\n          \"line\": \"see: heading \\\"Today\\\"\",\n          \"ok\": true\n        },\n        {\n          \"line\": \"shot: today-before\",\n          \"ok\": true,\n          \"file\": \"today-before.png\"\n        }\n      ]\n    },\n    {\n      \"id\": \"mark-the-first-entry-read\",\n      \"verdict\": \"fail\",\n      \"checks\": [\n        {\n          \"line\": \"see: text \\\"1 entry left\\\"\",\n          \"ok\": false\n        },\n        {\n          \"line\": \"shot: today-after\",\n          \"ok\": true,\n          \"file\": \"today-after.png\"\n        }\n      ],\n      \"cause\": \"journey\"\n    }\n  ]\n}\n"
+    }
+  ]
+}

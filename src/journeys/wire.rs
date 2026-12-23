@@ -1,6 +1,7 @@
 //! The documents of Board that the journeys page reads: `board query
-//! --json` of the journey records, `board get --json` of one record, and the
-//! journeys plugin's `tree` output inside a `board/call-report/v2`.
+//! --json` of the journey records, `board get --json` of one record or of
+//! a run's evidence files, a run's `steps` record, and the journeys
+//! plugin's `tree` output inside a `board/call-report/v2`.
 //!
 //! The tree's structs follow the plugin's output field for field, and
 //! flightdeck sends them on as they are, so the page reads the plugin's
@@ -38,10 +39,18 @@ impl Query {
     }
 }
 
-/// The files that `board get --json` printed.
+/// The files that `board get --json` printed, and each path it refused.
 #[derive(Deserialize)]
 pub(super) struct Get {
     data: Vec<Got>,
+    #[serde(default)]
+    failures: Vec<Refused>,
+}
+
+/// A path that `board get` refused, by Board's code.
+#[derive(Deserialize)]
+struct Refused {
+    code: Option<String>,
 }
 
 /// One file of `board get`.
@@ -55,6 +64,98 @@ impl Get {
     pub(super) fn text(self) -> Option<String> {
         self.data.into_iter().next().and_then(|got| got.text)
     }
+
+    /// Returns whether Board refused a path with `code`, such as
+    /// `board::path::not_found`.
+    pub(super) fn refused(&self, code: &str) -> bool {
+        self.failures
+            .iter()
+            .any(|failure| failure.code.as_deref() == Some(code))
+    }
+}
+
+/// The files that `board get --json` printed for several paths. A path
+/// that holds nothing is among the report's failures, which flightdeck
+/// reads as the file's absence.
+#[derive(Deserialize)]
+pub(super) struct Files {
+    data: Vec<File>,
+}
+
+/// One file of `board get`: its text, or its bytes as base64 when it is
+/// not text.
+#[derive(Clone, Deserialize)]
+pub(super) struct File {
+    location: Location,
+    pub(super) text: Option<String>,
+    pub(super) base64: Option<String>,
+}
+
+/// Where a file of `board get` is.
+#[derive(Clone, Deserialize)]
+struct Location {
+    /// The file's logical path, as flightdeck asked for it.
+    display: String,
+}
+
+impl Files {
+    /// Returns each file by its logical path.
+    pub(super) fn by_path(self) -> std::collections::HashMap<String, File> {
+        self.data
+            .into_iter()
+            .map(|file| (file.location.display.clone(), file))
+            .collect()
+    }
+}
+
+/// A journey run's `steps` record, as the journeys plugin's `record`
+/// writes it: the run's `steps.json` with each command's output replaced
+/// by the path of the file that holds it.
+#[derive(Deserialize)]
+pub(super) struct StepsRecord {
+    pub(super) journey: String,
+    pub(super) started: Option<String>,
+    pub(super) finished: Option<String>,
+    /// The values the run kept, such as `subject`, by name.
+    #[serde(default)]
+    pub(super) vars: std::collections::BTreeMap<String, serde_json::Value>,
+    #[serde(default)]
+    pub(super) steps: Vec<StepRecord>,
+}
+
+/// One step of a steps record.
+#[derive(Deserialize)]
+pub(super) struct StepRecord {
+    pub(super) id: String,
+    pub(super) verdict: String,
+    pub(super) reason: Option<String>,
+    pub(super) cause: Option<String>,
+    /// The shared steps record that the step comes from, when it is not the
+    /// journey's own.
+    pub(super) from: Option<String>,
+    #[serde(default)]
+    pub(super) checks: Vec<CheckRecord>,
+    #[serde(default)]
+    pub(super) commands: Vec<CommandRecord>,
+}
+
+/// One check of a step. A `shot:` check names its file when the run found
+/// it.
+#[derive(Deserialize)]
+pub(super) struct CheckRecord {
+    pub(super) line: String,
+    pub(super) ok: Option<bool>,
+    pub(super) file: Option<String>,
+}
+
+/// One command of a step, with the paths of its output files.
+#[derive(Deserialize)]
+pub(super) struct CommandRecord {
+    pub(super) command: String,
+    pub(super) status: Option<i64>,
+    pub(super) stdout: Option<String>,
+    pub(super) stderr: Option<String>,
+    pub(super) truncated: Option<bool>,
 }
 
 /// A plugin call's report: the capability's output.

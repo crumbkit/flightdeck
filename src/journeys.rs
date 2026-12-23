@@ -8,7 +8,9 @@
 //! flightdeck holds a tool, the tool's app is asked for too, with the tool's
 //! commands as its entry points, so the plugin can name the commands that no
 //! journey starts at. [`record`] reads one journey or steps record's text
-//! with `board get`, for the page's side panel.
+//! with `board get`, for the page's side panel. The [`run`] module reads
+//! one run's evidence and screenshots, and the [`local`] module finds a
+//! run's folder on this Mac.
 //!
 //! Flightdeck stores nothing about a journey, and derives nothing but the
 //! list of apps.
@@ -22,12 +24,15 @@ use serde::{Deserialize, Serialize};
 use crate::spawn::{AppName, BoardPath, BoardQuery, EntryPoint, RecordType};
 use crate::workflows::{Answer, Board, read};
 
+pub mod local;
+pub mod run;
 mod wire;
 
 #[cfg(unix)]
 #[cfg(test)]
 mod tests;
 
+pub use self::run::{EvidencePath, JOURNEY_RUN, JourneyRun, ShotName};
 pub use self::wire::{AppTree, Journey, Last, Node, Problem};
 
 /// The code of a Board that does not exist or will not start, which the
@@ -46,6 +51,17 @@ pub const RECORD_PATH: Code = Code::from_spelling("flightdeck::journeys::path");
 
 /// The code of a record path that holds nothing.
 pub const RECORD_NOT_FOUND: Code = Code::from_spelling("flightdeck::journeys::not_found");
+
+/// The code of an evidence path that flightdeck refuses before it runs
+/// Board.
+pub const EVIDENCE_PATH: Code = Code::from_spelling("flightdeck::journeys::evidence_path");
+
+/// The code of a screenshot's name that flightdeck refuses before it runs
+/// Board.
+pub const SHOT_NAME: Code = Code::from_spelling("flightdeck::journeys::shot_name");
+
+/// The code of a screenshot that neither the board nor this Mac holds.
+pub const SHOT_NOT_FOUND: Code = Code::from_spelling("flightdeck::journeys::shot_not_found");
 
 /// The schema id of the reply of `GET /api/journeys`.
 pub const JOURNEYS: &str = "flightdeck/journeys/v1";
@@ -68,7 +84,8 @@ const NO_PLUGIN_CODES: &[&str] = &[
     "board::plugin::no_capability",
 ];
 
-/// Board's code of a path that holds nothing.
+/// Board's code of a path that holds nothing, as a failure document or as
+/// one of a `board get` report's failures.
 const PATH_NOT_FOUND: &str = "board::path::not_found";
 
 /// Why the journeys could not be read.
@@ -124,6 +141,29 @@ pub enum JourneysError {
         /// The path that was asked for.
         path: String,
     },
+    /// The path is not a steps record's path in a run's evidence.
+    #[failure(
+        code = EVIDENCE_PATH,
+        hint = "give the path of a steps record under /suites/journeys-<app>/evidence/",
+    )]
+    Evidence,
+    /// The name is not one screenshot's file name.
+    #[failure(
+        code = SHOT_NAME,
+        hint = "give one file name that ends in .png, with no folder",
+    )]
+    ShotName,
+    /// Neither the board nor the run's folder on this Mac holds the
+    /// screenshot.
+    #[failure(
+        code = SHOT_NOT_FOUND,
+        hint = "Board keeps failed steps' screenshots only; the others stay in the run's folder on the Mac that ran it",
+        field(file = file.as_str()),
+    )]
+    ShotNotFound {
+        /// The screenshot's file name.
+        file: String,
+    },
 }
 
 impl fmt::Display for JourneysError {
@@ -149,6 +189,16 @@ impl fmt::Display for JourneysError {
                 f.write_str("flightdeck reads only records under /journeys/ whose path ends in .md")
             }
             Self::NotFound { path } => write!(f, "the board holds nothing at {path}"),
+            Self::Evidence => f.write_str(
+                "flightdeck reads only steps records under /suites/journeys-<app>/evidence/",
+            ),
+            Self::ShotName => f.write_str(
+                "flightdeck serves only one file name that ends in .png, with no folder",
+            ),
+            Self::ShotNotFound { file } => write!(
+                f,
+                "neither the board nor this Mac's run folder holds the screenshot {file}"
+            ),
         }
     }
 }
@@ -402,15 +452,22 @@ pub fn record(
         Some(path.as_str()),
         stop,
     )?;
-    let text =
-        reports
-            .pop()
-            .and_then(wire::Get::text)
-            .ok_or_else(|| JourneysError::BoardFailed {
-                command: "get",
-                code: None,
-                message: "Board printed no text for the record".to_owned(),
-            })?;
+    let report = reports.pop();
+    if report
+        .as_ref()
+        .is_some_and(|report| report.refused(PATH_NOT_FOUND))
+    {
+        return Err(JourneysError::NotFound {
+            path: path.as_str().to_owned(),
+        });
+    }
+    let text = report
+        .and_then(wire::Get::text)
+        .ok_or_else(|| JourneysError::BoardFailed {
+            command: "get",
+            code: None,
+            message: "Board printed no text for the record".to_owned(),
+        })?;
     Ok(RecordText {
         schema: JOURNEY_RECORD.to_owned(),
         path: path.as_str().to_owned(),

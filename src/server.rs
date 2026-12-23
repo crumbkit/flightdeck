@@ -32,8 +32,10 @@
 //!   `projects` module describes. They answer 404 when the server reads no
 //!   board.
 //! - `GET /api/journeys` answers with the journeys plugin's tree of each
-//!   app, and `GET /api/journeys/record?path=<path>` with the text of one
-//!   journey or steps record, as the `journeys` module describes. When the
+//!   app, `GET /api/journeys/record?path=<path>` with the text of one
+//!   journey or steps record, `GET /api/journeys/run?evidence=<path>` with
+//!   one run's steps and output, and `GET /api/journeys/shot` with one of
+//!   its screenshots as a PNG, as the `journeys` module describes. When the
 //!   server holds a tool, the tree of the tool's app names the tool's
 //!   commands that no journey starts at. They answer 404 when the server
 //!   reads no board.
@@ -333,6 +335,7 @@ struct Shared {
     projects: Option<Projects>,
     journeys: Option<Journeys>,
     tool_entries: Option<crate::journeys::ToolEntries>,
+    journey_runs: Option<std::path::PathBuf>,
     settings: Settings,
     wake: SyncSender<Wake>,
     cut_off: OnceLock<Instant>,
@@ -406,6 +409,15 @@ impl Server {
         self
     }
 
+    /// Returns the server whose journey routes read the pictures of passing
+    /// steps from the run folders under `runs`, such as
+    /// `~/.local/share/journeys`. Call it before [`Server::workflows`].
+    #[must_use]
+    pub fn journey_runs(mut self, runs: Option<std::path::PathBuf>) -> Self {
+        self.shared.journey_runs = runs;
+        self
+    }
+
     /// Returns the server with the workflows and projects routes, which
     /// read the workflow graphs and the projects of `board`. With
     /// [`Mode::ReadOnly`], the projects buttons that write to the board are
@@ -416,6 +428,7 @@ impl Server {
         self.shared.journeys = Some(Journeys::new(
             board.clone(),
             self.shared.tool_entries.clone(),
+            self.shared.journey_runs.clone(),
         ));
         self.shared.workflows = Some(Workflows::new(board));
         self
@@ -445,6 +458,7 @@ impl Server {
                 projects: None,
                 journeys: None,
                 tool_entries: None,
+                journey_runs: None,
                 settings,
                 wake,
                 cut_off: OnceLock::new(),
@@ -703,6 +717,8 @@ impl Shared {
             Route::Workflow(slug) => Ok(Answer::Reply(self.workflows()?.show(slug))),
             Route::Journeys => Ok(Answer::Reply(self.journeys()?.tree())),
             Route::JourneyRecord => Ok(Answer::Reply(self.journeys()?.record(head.query()))),
+            Route::JourneyRun => Ok(Answer::Reply(self.journeys()?.run(head.query()))),
+            Route::JourneyShot => Ok(Answer::Reply(self.journeys()?.shot(head.query()))),
             Route::Projects => Ok(Answer::Reply(self.projects()?.list())),
             Route::Project(name) => Ok(Answer::Reply(self.projects()?.show(name, head.query()))),
             Route::ProjectActions => {

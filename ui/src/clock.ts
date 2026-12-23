@@ -87,3 +87,28 @@ export function frameQueue<T>(deliver: (items: T[]) => void): FrameQueue<T> {
     flush,
   };
 }
+
+/**
+ * Returns how many of `total` items to show: all of them while `active` is
+ * false, and while it is true one at first and one more each `intervalMs`
+ * until all show, as the transcript's Play does.
+ */
+export function useCountUp(total: number, intervalMs: number, active: boolean): number {
+  const [shown, setShown] = useState(1);
+  useEffect(() => {
+    if (!active) {
+      return;
+    }
+    setShown(1);
+    const timer = setInterval(() => {
+      setShown((count) => {
+        if (count + 1 >= total) {
+          clearInterval(timer);
+        }
+        return Math.min(count + 1, total);
+      });
+    }, intervalMs);
+    return () => clearInterval(timer);
+  }, [total, intervalMs, active]);
+  return active ? Math.min(shown, total) : total;
+}

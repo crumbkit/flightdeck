@@ -1,0 +1,9 @@
+{
+  "schema": "board/get-report/v2",
+  "data": [
+    {
+      "blob": "0000000000000000000000000000000000000000",
+      "text": "error: no such book\n  code: shelf::books::not_found\n"
+    }
+  ]
+}
