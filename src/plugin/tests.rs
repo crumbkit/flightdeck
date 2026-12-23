@@ -81,6 +81,23 @@ fn a_plugin_call_refuses_a_path_that_is_not_a_graph_and_names_a_degraded_one() {
 }
 
 #[test]
+fn a_plugin_call_with_no_board_answers_the_code_and_hint_the_cli_declares() {
+    let bytes = serde_json::to_vec(&check_request("/workflow-graphs/small-flow")).unwrap();
+    let missing = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/board/no-such-board");
+
+    let answered = call(bytes.as_slice(), Some(missing.as_os_str()));
+    let document: Value = serde_json::from_slice(&answered.document).unwrap();
+
+    assert!(answered.failed);
+    assert_eq!(document["$type"], "board/error/v1");
+    assert_eq!(document["code"], "flightdeck::board::not_found");
+    assert_eq!(
+        document["hint"],
+        "install Board, or set FLIGHTDECK_BOARD_PROGRAM to its path"
+    );
+}
+
+#[test]
 fn plugin_install_writes_the_manifest_and_schema_and_replaces_an_old_plugin() {
     let data = tempfile::tempdir().unwrap();
     let plugins = plugins_directory(Some(data.path()), None).unwrap();
