@@ -34,6 +34,7 @@ use crate::workflow_graph::{
 };
 
 mod place;
+mod printed;
 mod slug;
 mod wire;
 
@@ -487,6 +488,7 @@ pub struct WorkflowShow {
     /// Board's code, or flightdeck's, of a degraded record, or null.
     pub code: Option<String>,
     /// The record, or null when flightdeck cannot read it.
+    #[schemars(schema_with = "printed::graph")]
     pub graph: Option<WorkflowGraph>,
     /// Each problem the check finds, which the page lists in place of the
     /// graph.

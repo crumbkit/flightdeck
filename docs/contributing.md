@@ -35,6 +35,10 @@ that tests and tools generate.
   `flightdeck/projects-list/v2`. `flightdeck/workflow-graph/v1` may not
   change at all, descriptions included, because a board refuses a type that
   differs from the one it holds.
+- The owner may agree to correct a released shape under its id. Add a dated
+  entry with the reason to `tests/released-breaks.json`, and list each edit
+  to the frozen copy as a JSON Patch `remove` or `replace`. The test then
+  admits those edits and no other. Leave the frozen copy as it is.
 - List a new id in `UNFROZEN` in `tests/released.rs` until it is released.
   When it is released, copy its golden file from `tests/golden/schemas/`
   into `tests/released/` and remove the entry. Add each copy once and never
