@@ -38,7 +38,7 @@ env:
 
 jobs:
   # The shared pull-request lane (BASE-25) from crumbkit/rust-standards, at
-  # the commit that rust-standards.toml's `lane-commit` decision names. Its
+  # the commit that rust-standards.toml's `standards.commit` names. Its
   # check is `lane / lane`. Its tests leave out the binaries that need shelf
   # and reading, through `default-filter` in .config/nextest.toml, because the
   # shared lane cannot install them. flightdeck is not a library, so the lane
@@ -49,7 +49,7 @@ jobs:
   lane:
     permissions:
       contents: read # The lane's actions/checkout reads the repository.
-    uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@5ba71ff31c5f5d8e69b34d04bb65bd0177f7ebeb
+    uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@d7213853f146f375c77d75fd4e7116414db745e3
     with:
       library: false
       # The pull-request lane's time budget (BASE-25).
@@ -75,8 +75,10 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The version is the crumbkit release that crumbkit-standards.toml
+      # adopts, which tests/standards.rs keeps equal to it.
       - name: install cargo-crumbkit
-        run: cargo install cargo-crumbkit --version 0.6.5 --locked
+        run: cargo install cargo-crumbkit --version 0.6.18 --locked
       - name: skill check
         run: cargo crumbkit tool-skill check --bin flightdeck
 

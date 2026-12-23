@@ -34,8 +34,9 @@ use starmap::Env as _;
 
 pub use crate::cli::{Cli, TOOL};
 use crate::cli::{
-    CommandsCommand, CompletionCommand, EnvironmentVerb, PluginCommand, ProjectsCommand, Resource,
-    SKILL, SchemasCommand, SelfCommand, WorkflowsCommand, WorkspacesCommand,
+    CommandsCommand, CompletionCommand, EnvironmentVerb, FiguresCommand, PluginCommand,
+    ProjectsCommand, Resource, RunsCommand, SKILL, SchemasCommand, SelfCommand, WorkflowsCommand,
+    WorkspacesCommand,
 };
 use crate::environment::Environment;
 pub use crate::open::{ENVIRONMENT_INVALID, OpenError, SERVER_FAILED, TOOL_SEARCH_PATH};
@@ -132,16 +133,46 @@ where
                 crumbkit::finish(run, crumbkit::schemas::SCHEMAS_SHOW, result)
             }
         },
-        Resource::SelfCommand {
-            command:
-                SelfCommand::Environment {
-                    verb: EnvironmentVerb::List,
-                },
+        Resource::SelfCommand { command } => self_command(run, command, vars),
+    }
+}
+
+/// Runs a `flightdeck self` command: `self environment list`, which lists
+/// the variables in `vars` that flightdeck and crumbkit read, or `self
+/// usage`, `self figures list`, `self runs list` or `self runs export`,
+/// which read flightdeck's usage log back through crumbkit-usage.
+fn self_command(
+    mut run: crumbkit::Run,
+    command: SelfCommand,
+    vars: &[(OsString, OsString)],
+) -> ExitCode {
+    match command {
+        SelfCommand::Environment {
+            verb: EnvironmentVerb::List,
         } => {
             let result =
                 crumbkit_starmap::environment(&mut run, <Environment as starmap::Env>::SPEC, vars);
             crumbkit::finish(run, crumbkit_starmap::SELF_ENVIRONMENT_LIST, result)
         }
+        SelfCommand::Usage(args) => {
+            let result = Ok::<_, crumbkit::Error>(crumbkit_usage::findings(&mut run, &TOOL, &args));
+            crumbkit::finish(run, crumbkit_usage::SELF_USAGE, result)
+        }
+        SelfCommand::Figures {
+            command: FiguresCommand::List(args),
+        } => {
+            let result = Ok::<_, crumbkit::Error>(crumbkit_usage::figures(&mut run, &TOOL, &args));
+            crumbkit::finish(run, crumbkit_usage::SELF_FIGURES_LIST, result)
+        }
+        SelfCommand::Runs {
+            command: RunsCommand::List(args),
+        } => {
+            let result = Ok::<_, crumbkit::Error>(crumbkit_usage::runs(&mut run, &TOOL, &args));
+            crumbkit::finish(run, crumbkit_usage::SELF_RUNS_LIST, result)
+        }
+        SelfCommand::Runs {
+            command: RunsCommand::Export(args),
+        } => crumbkit_usage::export(run, &args),
     }
 }
 
