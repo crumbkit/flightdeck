@@ -10,8 +10,8 @@
 # `lane_rules`, with BASE-21 judged by the line-limit test and SVC-12 by the
 # owners test in tests/standards.rs, the `skill` job's skill check judges the rule in
 # `skill_rules`, the `app` job's tests judge the rules in `app_rules`, and
-# the `page` job's Biome lint and vitest tests judge the rule in
-# `page_rules`, so each rule takes its job's result. Both `lane` and `app`
+# the `page` job's Biome lint, vitest tests and check of the generated
+# schemas judge the rules in `page_rules`, so each rule takes its job's result. Both `lane` and `app`
 # check the rules in `lane_and_app_rules`, so each of those passes only when
 # both jobs did.
 # KIT-1, KIT-3 and KIT-USE-1 have no lane check in full, so a review in
@@ -39,7 +39,7 @@ lane_and_app_rules="rust-standards/BASE-5 rust-standards/BASE-24 rust-standards/
   rust-standards/PROC-1 rust-standards/SVC-1"
 app_rules="rust-standards/SVC-2 rust-standards/SVC-4 rust-standards/SVC-5
   typescript-standards/EMB-5"
-page_rules="typescript-standards/BASE-7"
+page_rules="typescript-standards/BASE-7 typescript-standards/BASE-21"
 
 # The cases of the suite `gates`, in the order printed.
 gates="lane app page"

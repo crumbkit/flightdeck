@@ -30,8 +30,9 @@ const JOBS: [&str; 4] = ["lane", "skill", "app", "page"];
 /// the Rust standards' rules, and `app` runs the tests that their bindings
 /// name, most of which `lane` leaves out, so a rule with both kinds of check
 /// takes both jobs' results. `page` runs the Biome lint and the vitest owners
-/// test that the TypeScript standards' BASE-7 binding names.
-const JOB_RULES: [(&str, &[&str]); 21] = [
+/// test that the TypeScript standards' BASE-7 binding names, and the check
+/// of the generated schemas that their BASE-21 binding names.
+const JOB_RULES: [(&str, &[&str]); 22] = [
     ("crumbkit/KIT-2", &["lane"]),
     ("crumbkit/KIT-4", &["lane"]),
     ("crumbkit/KIT-5", &["lane"]),
@@ -53,6 +54,7 @@ const JOB_RULES: [(&str, &[&str]); 21] = [
     ("rust-standards/SVC-5", &["app"]),
     ("typescript-standards/EMB-5", &["app"]),
     ("typescript-standards/BASE-7", &["page"]),
+    ("typescript-standards/BASE-21", &["page"]),
 ];
 
 /// The rules bound in rust-standards.toml and ui/typescript-standards.toml
@@ -412,6 +414,10 @@ fn the_lane_app_and_page_jobs_run_the_checks_that_their_rules_name() {
     assert!(
         page.contains("run: pnpm run lint"),
         "the `page` job runs Biome, which refuses each effect's globals outside its owner"
+    );
+    assert!(
+        page.contains("run: pnpm run schemas --check"),
+        "the `page` job checks the generated schemas against the published JSON Schemas"
     );
     assert!(
         page.contains("run: pnpm run test"),

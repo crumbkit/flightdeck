@@ -80,6 +80,31 @@ describe("Workflows on desktop", () => {
     expect(within(panel).getByRole("heading", { name: "changes start" })).toBeVisible();
   });
 
+  it("marks only the node whose record says that it does not block as warns only", async () => {
+    stubServer();
+    stubWidth(false);
+    renderPage("development-flow");
+
+    const graph = await screen.findByRole("region", { name: "Graph" });
+    const [tag, ...others] = within(graph).getAllByText("warns only");
+    expect(tag?.closest("button")).toHaveAccessibleName(/Open obligations listed/);
+    expect(others).toEqual([]);
+  });
+
+  it("draws a graph with nine lanes as a run sheet and says why", async () => {
+    const wide = structuredClone(developmentFlow);
+    for (const id of ["six", "seven", "eight", "nine"]) {
+      wide.data.graph.lanes.push({ id, label: id, actor: "agent" });
+    }
+    stubServer({ ...wide, data: { ...wide.data, limit: "at most 8 lanes" } });
+    stubWidth(false);
+    renderPage("development-flow");
+
+    expect(await screen.findByText(/swimlane \(at most 8 lanes\)/)).toBeVisible();
+    expect(screen.getByRole("button", { name: /signs the plan/ })).toBeVisible();
+    expect(screen.queryByRole("complementary", { name: "Selected" })).toBeNull();
+  });
+
   it("fades unrelated nodes when a node is selected and fills the panel with its next steps and changes", async () => {
     stubServer();
     stubWidth(false);

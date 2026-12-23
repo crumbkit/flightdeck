@@ -59,6 +59,12 @@ that tests and tools generate.
 
 ## The page in ui/
 
+- kubb writes the zod schemas in `ui/src/api/generated/` from the JSON
+  Schemas in `tests/golden/schemas/`. When a golden schema that
+  `ui/kubb.config.ts` names changes, run `pnpm run schemas` in `ui/` and
+  commit what it writes. CI runs `pnpm run schemas --check`, which fails for
+  an edited, missing or extra file. kubb warns that it reads an unsigned
+  integer's format as a plain integer, which is harmless.
 - Before you push a change to `ui/`, run `pnpm run lint`, `typecheck`,
   `knip`, `test`, `build`, `size` and `acceptance` in `ui/`, and commit the
   rebuilt `ui/dist`.

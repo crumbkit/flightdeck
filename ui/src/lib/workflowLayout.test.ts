@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Graph } from "@/api/workflows";
-import { workflowGraph } from "@/api/workflows";
+import { workflowGraphSchema } from "@/api/generated/workflows-show/workflowGraphSchema";
+import { type Graph, readGraph } from "@/api/workflows";
 import development from "../../tests/fixtures/graphs/development-flow.json" with { type: "json" };
 import weekly from "../../tests/fixtures/graphs/weekly-suite-loop.json" with { type: "json" };
 import { channels, edgePath, layout, rankNodes, runSheet, visible } from "./workflowLayout";
@@ -12,8 +12,8 @@ function laid(graph: Graph, hideConditional = false) {
   return layout(graph, { hideConditional, liveAt: () => 0, family: "sans-serif", measure });
 }
 
-const developmentFlow = workflowGraph.parse(development);
-const weeklyLoop = workflowGraph.parse(weekly);
+const developmentFlow = readGraph(workflowGraphSchema.parse(development));
+const weeklyLoop = readGraph(workflowGraphSchema.parse(weekly));
 
 describe("layout", () => {
   it("puts each node below every node that reaches it by a forward edge", () => {

@@ -23,6 +23,14 @@ checks = ["every_built_file_of_the_page_is_served_with_its_bytes_and_its_media_t
 note = "src/server/assets.rs embeds each file of ui/dist with include_bytes!, under the fixed names that the build writes. The test requests every file in ui/dist from the running server and checks its status, its media type and its bytes."
 
 [[binding]]
+rule = "BASE-21"
+owners = ["kubb.config.ts", "src/api/generated/"]
+checks = [
+  "`pnpm run schemas --check` in the `page` job in ../.github/workflows/ci.yml, which fails when a file under src/api/generated/ is edited, missing or extra",
+]
+note = "kubb writes the zod schemas of the projects, workflows and workspaces documents from the golden JSON Schemas, which tests/conventions.rs holds to what flightdeck publishes. src/api/workflows.ts fills in the values that flightdeck leaves out of a graph. The exception below lists the replies that have no published schema."
+
+[[binding]]
 rule = "BASE-35"
 owners = [".node-version"]
 checks = [
@@ -30,6 +38,24 @@ checks = [
   "review of the setup-node steps in ../.github/workflows/ci.yml and ../.github/workflows/release.yml",
 ]
 note = "ui/.node-version names an exact Node release, and each setup-node step in ci.yml and release.yml reads it through `node-version-file`. It is the one place the Node version is written."
+
+[[exception]]
+rule = "BASE-21"
+paths = [
+  "src/api/choices.ts",
+  "src/api/client.ts",
+  "src/api/deck.ts",
+  "src/api/journeys.ts",
+  "src/api/model.ts",
+  "src/api/projects.ts",
+  "src/api/result.ts",
+  "src/api/runs.ts",
+  "src/api/session.ts",
+  "src/api/weight.ts",
+]
+owner = "flightdeck's maintainer"
+reason = "These modules write by hand the zod schemas of replies for which flightdeck's server publishes no JSON Schema, so a generator has nothing to read. In src/api/projects.ts they are the replies about a project page's buttons."
+correction = "Publish a JSON Schema for each reply and add it to kubb.config.ts, which removes its module from this list."
 
 [[decision]]
 id = "lanes"

@@ -1,5 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6.43.0/schema.json",
   "ignoreExportsUsedInFile": true,
+  "entry": ["kubb.config.ts", "src/api/generated/**/*.ts"],
   "project": ["src/**/*.{ts,tsx,css}", "tests/**/*.ts"]
 }
