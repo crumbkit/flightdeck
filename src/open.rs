@@ -236,9 +236,15 @@ fn open(
         environment.data_home().map(std::path::Path::new),
         environment.home().map(std::path::Path::new),
     );
+    let home = environment.home().map(std::path::PathBuf::from);
+    let known = crate::journeys::boards::config_of(
+        environment.config_home().map(std::path::Path::new),
+        home.as_deref(),
+    );
     let server = server
         .workspaces(mxv)
         .journey_runs(runs)
+        .journey_boards(known, home)
         .workflows(board, mode);
 
     // The origin comes first, so a tool's name cannot push it out of view.

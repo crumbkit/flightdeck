@@ -29,6 +29,9 @@ codes that no start provokes:
   flightdeck::journeys::evidence_path: Only the page's journeys routes return it, and no command prints journeys; tests/routes.rs provokes it with a fake board.
   flightdeck::journeys::shot_name: Only the page's journeys routes return it, and no command prints journeys; tests/routes.rs provokes it with a fake board.
   flightdeck::journeys::shot_not_found: Only the page's journeys routes return it, and no command prints journeys; tests/routes.rs provokes it with a fake board.
+  flightdeck::journeys::unknown_board: Only the page's journeys routes return it, for a board name that the page sends; src/server/journeys.rs provokes it with a known boards file and a fake board.
+  flightdeck::journeys::ambiguous_board: Only the page's journeys routes return it, for a board name that the page sends; src/server/journeys.rs provokes it with a known boards file and a fake board.
+  flightdeck::journeys::no_board: Only the page's journeys routes return it, for a board name that the page sends; src/server/journeys.rs provokes it with a known boards file and a fake board.
   flightdeck::plugin::no_data_home: Only an environment with no data directory, or a plugins directory that cannot be written, provokes it; tests/plugin.rs and src/plugin/tests.rs provoke them.
   flightdeck::plugin::install_failed: Only an environment with no data directory, or a plugins directory that cannot be written, provokes it; tests/plugin.rs and src/plugin/tests.rs provoke them.
   flightdeck::run::*: No flightdeck command runs a tool's commands yet; the runner returns the code.

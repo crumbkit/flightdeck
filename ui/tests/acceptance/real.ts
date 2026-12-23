@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { appendFile, mkdtemp, readFile, rm } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
@@ -65,6 +65,43 @@ async function openerOf(child: ChildProcess): Promise<string> {
 }
 
 /**
+ * The boards that the known boards file names, besides the personal board
+ * that flightdeck starts on: each a folder under the test's home, which a
+ * `missing` board lacks and an `empty` board holds with no journeys. They
+ * sit in an object, because Playwright reads an array option as a fixture.
+ */
+type KnownBoards = { boards: { name: string; kind?: "missing" | "empty" }[] };
+
+/**
+ * Writes `config/board/config.json` under `home`, naming a personal board
+ * and each of `known`'s boards, and makes their folders, or writes nothing
+ * when `known` names no board.
+ */
+async function writeKnownBoards(home: string, known: KnownBoards) {
+  if (known.boards.length === 0) {
+    return;
+  }
+  const folder = (name: string) => path.join(home, "boards", name);
+  await mkdir(folder("personal"), { recursive: true });
+  for (const board of known.boards) {
+    if (board.kind !== "missing") {
+      await mkdir(folder(board.name), { recursive: true });
+    }
+    if (board.kind === "empty") {
+      await writeFile(path.join(folder(board.name), ".no-journeys"), "");
+    }
+  }
+  await mkdir(path.join(home, "config", "board"), { recursive: true });
+  await writeFile(
+    path.join(home, "config", "board", "config.json"),
+    JSON.stringify({
+      personal: folder("personal"),
+      boards: known.boards.map((board) => folder(board.name)),
+    }),
+  );
+}
+
+/**
  * The checked test, with `served`: flightdeck serving the debug build's
  * page for `tool`, shelf by default, or reading, as
  * scripts/install-test-tools.sh installs them. "slow reading" is reading
@@ -84,6 +121,9 @@ async function openerOf(child: ChildProcess): Promise<string> {
  * runs the tool with each argument vector first, in the same directories,
  * so its usage log holds those runs when flightdeck loads it. The runs sit
  * in an object, because Playwright reads an array option as a fixture.
+ * `test.use({ knownBoards: { boards: [{ name: "harbour" }] } })` writes a
+ * known boards file that names a personal board and those boards, so the
+ * Journeys page offers its picker; the fake board reads them all alike.
  * `huge: true` adds a copy of the last run whose wall time and output are
  * too large for the page to hold as numbers, and `heavy: true` adds a copy
  * whose output is 9,000 bytes, so its command's path passes the budget.
@@ -92,14 +132,17 @@ export const test = checked.extend<{
   tool: "shelf" | "reading" | "slow reading" | "pretty shelf" | "environment shelf" | "no tool";
   readOnly: boolean;
   ranBefore: { runs: string[][]; huge?: boolean; heavy?: boolean };
+  knownBoards: KnownBoards;
   served: Served;
 }>({
   tool: ["shelf", { option: true }],
   readOnly: [false, { option: true }],
   ranBefore: [{ runs: [] }, { option: true }],
-  served: async ({ tool, readOnly, ranBefore }, use) => {
+  knownBoards: [{ boards: [] }, { option: true }],
+  served: async ({ tool, readOnly, ranBefore, knownBoards }, use) => {
     const home = await mkdtemp(path.join(tmpdir(), "flightdeck-acceptance-"));
     const data = path.join(home, "data");
+    await writeKnownBoards(home, knownBoards);
     const installed = (name: string) => path.join(root, "target/test-tools/bin", name);
     const slow = tool === "slow reading" ? await slowReading(home, installed("reading")) : null;
     const wrappers: Record<string, string> = {
@@ -116,6 +159,7 @@ export const test = checked.extend<{
       XDG_CACHE_HOME: path.join(home, "cache"),
       FLIGHTDECK_MXV: path.join(root, "tests/fixtures/mxv/mxv"),
       FLIGHTDECK_BOARD_PROGRAM: path.join(root, "tests/fixtures/board/fake/board"),
+      FAKE_BOARD_FOLDERS: "check",
     };
     for (const words of ranBefore.runs) {
       if (program !== null) {

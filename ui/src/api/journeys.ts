@@ -76,30 +76,67 @@ export type JourneysReply = z.infer<typeof JourneysReply>;
 
 const RecordReply = z.object({ path: z.string(), text: z.string() });
 
+/** One board that the Journeys page may show. */
+const Listed = z.object({
+  /** The board's folder name, or `personal` for the personal board. */
+  name: z.string(),
+  /** The board's folder, with the home directory as `~`, or null. */
+  folder: z.string().nullable(),
+  /** Whether flightdeck started on this board. */
+  start: z.boolean(),
+});
+export type Listed = z.infer<typeof Listed>;
+
+const BoardsReply = z.object({
+  boards: z.array(Listed),
+  /** Why ~/.config/board/config.json could not be read, or null. */
+  config: z.string().nullable(),
+});
+export type BoardsReply = z.infer<typeof BoardsReply>;
+
+/**
+ * Returns the address of the journeys route `route` with `values`, and the
+ * board `board` when the page shows another board than the start board.
+ */
+function routeOf(route: string, board: string | null, values: Record<string, string> = {}): string {
+  const query = new URLSearchParams(board === null ? values : { board, ...values }).toString();
+  return query === "" ? route : `${route}?${query}`;
+}
+
 /**
  * How long the page waits for a journeys reply: the server's calls may take
  * their whole 10 seconds, and the reply then has to arrive.
  */
 const deadlineMs = 15_000;
 
-/** Every app's tree, asked again every 30 seconds while the tab is visible. */
-export function journeysQuery() {
+/** The boards that the page may show, which change only when ~/.config/board/config.json does. */
+export function journeyBoardsQuery() {
   return queryOptions({
-    queryKey: ["journeys"],
-    queryFn: ({ signal }) => getJson("/api/journeys", JourneysReply, signal, deadlineMs),
+    queryKey: ["journeys", "boards"],
+    queryFn: ({ signal }) => getJson("/api/journeys/boards", BoardsReply, signal),
+    staleTime: 60_000,
+  });
+}
+
+/** Every app's tree on `board`, asked again every 30 seconds while the tab is visible. */
+export function journeysQuery(board: string | null) {
+  return queryOptions({
+    queryKey: ["journeys", board],
+    queryFn: ({ signal }) =>
+      getJson(routeOf("/api/journeys", board), JourneysReply, signal, deadlineMs),
     refetchInterval: 30_000,
     staleTime: 0,
   });
 }
 
-/** One journey or steps record's text, which changes only when an agent edits it. */
-export function journeyRecordQuery(path: string) {
+/** One journey or steps record's text on `board`, which changes only when an agent edits it. */
+export function journeyRecordQuery(board: string | null, path: string) {
   return queryOptions({
-    queryKey: ["journeys", "record", path],
+    queryKey: ["journeys", board, "record", path],
     queryFn: async ({ signal }) =>
       (
         await getJson(
-          `/api/journeys/record?${new URLSearchParams({ path }).toString()}`,
+          routeOf("/api/journeys/record", board, { path }),
           RecordReply,
           signal,
           deadlineMs,
@@ -161,31 +198,22 @@ const JourneyRun = z.object({
 });
 export type JourneyRun = z.infer<typeof JourneyRun>;
 
-/** One run's steps, checks and output, which never change once recorded. */
-export function journeyRunQuery(evidence: string) {
+/** One run's steps, checks and output on `board`, which never change once recorded. */
+export function journeyRunQuery(board: string | null, evidence: string) {
   return queryOptions({
-    queryKey: ["journeys", "run", evidence],
+    queryKey: ["journeys", board, "run", evidence],
     queryFn: ({ signal }) =>
-      getJson(
-        `/api/journeys/run?${new URLSearchParams({ evidence }).toString()}`,
-        JourneyRun,
-        signal,
-        deadlineMs,
-      ),
+      getJson(routeOf("/api/journeys/run", board, { evidence }), JourneyRun, signal, deadlineMs),
     staleTime: Number.POSITIVE_INFINITY,
   });
 }
 
-/** One screenshot of a run, as a `data:` address. */
-export function journeyShotQuery(evidence: string, file: string) {
+/** One screenshot of a run on `board`, as a `data:` address. */
+export function journeyShotQuery(board: string | null, evidence: string, file: string) {
   return queryOptions({
-    queryKey: ["journeys", "shot", evidence, file],
+    queryKey: ["journeys", board, "shot", evidence, file],
     queryFn: ({ signal }) =>
-      getPicture(
-        `/api/journeys/shot?${new URLSearchParams({ evidence, file }).toString()}`,
-        signal,
-        deadlineMs,
-      ),
+      getPicture(routeOf("/api/journeys/shot", board, { evidence, file }), signal, deadlineMs),
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
   });

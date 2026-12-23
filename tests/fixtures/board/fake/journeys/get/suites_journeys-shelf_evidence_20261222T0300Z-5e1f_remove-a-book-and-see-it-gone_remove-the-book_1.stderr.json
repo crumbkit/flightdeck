@@ -1,0 +1,9 @@
+{
+  "schema": "board/get-report/v2",
+  "data": [
+    {
+      "blob": "0000000000000000000000000000000000000000",
+      "text": "error: the shelf's file is locked by another process\n"
+    }
+  ]
+}

@@ -54,6 +54,7 @@ const SLUG_FROM_PAGE: &str = "Only the page's route returns it; the command line
 
 /// The reason that no command line provokes a journeys code: only the
 /// page's routes read journeys.
+const BOARDS_FROM_PAGE: &str = "Only the page's journeys routes return it, for a board name that the page sends; src/server/journeys.rs provokes it with a known boards file and a fake board.";
 const JOURNEYS_FROM_PAGE: &str = "Only the page's journeys routes return it, and no command prints journeys; tests/routes.rs provokes it with a fake board.";
 
 /// The reason that no command line provokes a projects code in the
@@ -145,6 +146,15 @@ const UNPROVOKED_RECOVERIES: &[Unprovoked<'_>] = &[
         crumbkit_flightdeck::journeys::SHOT_NOT_FOUND,
         JOURNEYS_FROM_PAGE,
     ),
+    Unprovoked::new(
+        crumbkit_flightdeck::journeys::UNKNOWN_BOARD,
+        BOARDS_FROM_PAGE,
+    ),
+    Unprovoked::new(
+        crumbkit_flightdeck::journeys::AMBIGUOUS_BOARD,
+        BOARDS_FROM_PAGE,
+    ),
+    Unprovoked::new(crumbkit_flightdeck::journeys::NO_BOARD, BOARDS_FROM_PAGE),
     Unprovoked::new(crumbkit_flightdeck::plugin::NO_DATA_HOME, NEEDS_DATA_HOME),
     Unprovoked::new(crumbkit_flightdeck::plugin::INSTALL_FAILED, NEEDS_DATA_HOME),
     Unprovoked::area("flightdeck", "run", NO_RUN),
@@ -232,6 +242,15 @@ const UNTWINNED: &[Unprovoked<'_>] = &[
         crumbkit_flightdeck::journeys::SHOT_NOT_FOUND,
         JOURNEYS_FROM_PAGE,
     ),
+    Unprovoked::new(
+        crumbkit_flightdeck::journeys::UNKNOWN_BOARD,
+        BOARDS_FROM_PAGE,
+    ),
+    Unprovoked::new(
+        crumbkit_flightdeck::journeys::AMBIGUOUS_BOARD,
+        BOARDS_FROM_PAGE,
+    ),
+    Unprovoked::new(crumbkit_flightdeck::journeys::NO_BOARD, BOARDS_FROM_PAGE),
     Unprovoked::new(crumbkit_flightdeck::plugin::NO_DATA_HOME, NEEDS_DATA_HOME),
     Unprovoked::new(crumbkit_flightdeck::plugin::INSTALL_FAILED, NEEDS_DATA_HOME),
     Unprovoked::area("flightdeck", "run", NO_RUN),

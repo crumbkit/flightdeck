@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { journeyShotQuery, type Shot } from "@/api/journeys";
+import { useBoard } from "./address";
 import { emptyWords, type Frame, markOf, type Titles, titleOf, unreadWords } from "./run";
 
 /** The words of a thumbnail with no picture: an ellipsis while it loads. */
@@ -27,8 +28,9 @@ export function Picture({
 }) {
   const words = emptyWords(shot);
   const loads = shot !== null && words === null;
+  const board = useBoard();
   const picture = useQuery({
-    ...journeyShotQuery(evidence, shot?.file ?? ""),
+    ...journeyShotQuery(board, evidence, shot?.file ?? ""),
     enabled: loads,
   });
   if (loads && picture.data !== undefined) {

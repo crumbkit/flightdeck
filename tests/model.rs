@@ -1206,6 +1206,7 @@ fn flightdeck_loads_itself_with_the_environment_its_starmap_toml_declares() {
             "FLIGHTDECK_BOARD",
             "BOARD_BIN",
             "XDG_DATA_HOME",
+            "XDG_CONFIG_HOME",
             "HOME",
         ]
     );

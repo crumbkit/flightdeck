@@ -60,17 +60,19 @@ function RailLink({
 
 /** The page of `place`: a project page, the Workflows page, the Journeys page, a journey run's page, one workspace or the workspaces list. */
 function Page({ place, onSignedOut }: { place: Place; onSignedOut: () => void }) {
-  if (place.view === "journey-run") {
+  if (place.view === "journeys" || place.view === "journey-run") {
+    // The Journeys pages read their own query, which loads with them. A
+    // run's address without its journey or its evidence opens the
+    // Journeys page.
+    const params = new URLSearchParams(place.query);
+    const run = place.view === "journey-run" && params.has("journey") && params.has("evidence");
     return (
       <Suspense fallback={<Loading />}>
-        <WebRun journey={place.journey} evidence={place.evidence} onSignedOut={onSignedOut} />
-      </Suspense>
-    );
-  }
-  if (place.view === "journeys") {
-    return (
-      <Suspense fallback={<Loading />}>
-        <Journeys selected={place.selected} onSignedOut={onSignedOut} />
+        {run ? (
+          <WebRun query={place.query} onSignedOut={onSignedOut} />
+        ) : (
+          <Journeys query={place.query} onSignedOut={onSignedOut} />
+        )}
       </Suspense>
     );
   }
@@ -193,7 +195,7 @@ export default function Deck({ place, tool, board, onSignedOut }: Props) {
             </RailLink>
           )}
           {startsBoard && (
-            <RailLink href={hrefOf({ view: "journeys", selected: null })} on={journeys}>
+            <RailLink href={hrefOf({ view: "journeys", query: "" })} on={journeys}>
               Journeys
             </RailLink>
           )}

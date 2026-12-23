@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 use crate::spawn::{AppName, BoardPath, BoardQuery, EntryPoint, RecordType};
 use crate::workflows::{Answer, Board, read};
 
+pub mod boards;
 pub mod local;
 pub mod run;
 mod wire;
@@ -62,6 +63,20 @@ pub const SHOT_NAME: Code = Code::from_spelling("flightdeck::journeys::shot_name
 
 /// The code of a screenshot that neither the board nor this Mac holds.
 pub const SHOT_NOT_FOUND: Code = Code::from_spelling("flightdeck::journeys::shot_not_found");
+
+/// The code of a board name that no board in the known boards file has.
+pub const UNKNOWN_BOARD: Code = Code::from_spelling("flightdeck::journeys::unknown_board");
+
+/// The code of a board name that more than one board in the known boards
+/// file has.
+pub const AMBIGUOUS_BOARD: Code = Code::from_spelling("flightdeck::journeys::ambiguous_board");
+
+/// The code of a known board whose folder holds no board, as when the drive
+/// that holds it is not attached.
+pub const NO_BOARD: Code = Code::from_spelling("flightdeck::journeys::no_board");
+
+/// Board's code of a folder that no board holds.
+const BOARD_NOT_AT: &str = "board::config::not_found";
 
 /// The schema id of the reply of `GET /api/journeys`.
 pub const JOURNEYS: &str = "flightdeck/journeys/v1";
@@ -153,6 +168,32 @@ pub enum JourneysError {
         hint = "give one file name that ends in .png, with no folder",
     )]
     ShotName,
+    /// No board in the known boards file has the name.
+    #[failure(
+        code = UNKNOWN_BOARD,
+        hint = "reload the Journeys page and pick a board from its list",
+    )]
+    UnknownBoard,
+    /// More than one board in the known boards file has the name.
+    #[failure(
+        code = AMBIGUOUS_BOARD,
+        hint = "rename one of the folders, so that each board in ~/.config/board/config.json has a folder name of its own",
+        field(board = board.as_str()),
+    )]
+    AmbiguousBoard {
+        /// The name that more than one board has.
+        board: String,
+    },
+    /// The known board's folder holds no board.
+    #[failure(
+        code = NO_BOARD,
+        hint = "attach the drive that holds the board, or pick another board",
+        field(board = board.as_str()),
+    )]
+    NoBoard {
+        /// The board's name.
+        board: String,
+    },
     /// Neither the board nor the run's folder on this Mac holds the
     /// screenshot.
     #[failure(
@@ -195,6 +236,14 @@ impl fmt::Display for JourneysError {
             Self::ShotName => f.write_str(
                 "flightdeck serves only one file name that ends in .png, with no folder",
             ),
+            Self::UnknownBoard => {
+                f.write_str("no board in ~/.config/board/config.json has that name")
+            }
+            Self::AmbiguousBoard { board } => write!(
+                f,
+                "more than one board in ~/.config/board/config.json has a folder named {board}: rename one of the folders so that each name is unique"
+            ),
+            Self::NoBoard { board } => write!(f, "no board is at the folder of the {board} board"),
             Self::ShotNotFound { file } => write!(
                 f,
                 "neither the board nor this Mac's run folder holds the screenshot {file}"
@@ -206,6 +255,23 @@ impl fmt::Display for JourneysError {
 impl std::error::Error for JourneysError {}
 
 impl JourneysError {
+    /// Returns this failure of a call on the board `board`, which the page
+    /// picked: a call that failed because the board's folder holds no
+    /// board, or is missing, says so.
+    #[must_use]
+    pub fn on(self, board: &boards::BoardName) -> Self {
+        match self {
+            Self::BoardFailed { code, .. }
+                if board.missing() || code.as_deref() == Some(BOARD_NOT_AT) =>
+            {
+                Self::NoBoard {
+                    board: board.as_str().to_owned(),
+                }
+            }
+            other => other,
+        }
+    }
+
     /// Returns the error of `answer` to the Board command `command`.
     fn of(answer: Answer, board: &Board, command: &'static str, path: Option<&str>) -> Self {
         match answer {

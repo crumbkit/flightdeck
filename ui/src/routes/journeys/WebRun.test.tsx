@@ -85,7 +85,10 @@ function stubServer(
 function renderPage() {
   return render(
     <QueryClientProvider client={makeQueryClient()}>
-      <WebRun journey={journey} evidence={evidence} onSignedOut={() => {}} />
+      <WebRun
+        query={new URLSearchParams({ journey, evidence }).toString()}
+        onSignedOut={() => {}}
+      />
     </QueryClientProvider>,
   );
 }

@@ -2,18 +2,169 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "@/api/client";
 import { describeFailure, isSignedOut } from "@/api/failure";
-import { type AppTree, journeysQuery, type Node } from "@/api/journeys";
-import { hrefOf } from "@/lib/place";
+import {
+  type AppTree,
+  journeyBoardsQuery,
+  journeysQuery,
+  type Listed,
+  type Node,
+} from "@/api/journeys";
+import { type Address, addressOf, journeysHref, replaceWith, ShownBoard } from "./address";
 import "./journeys.css";
-import { findJourney, folded, rowsOf, statusOf, statusWords, type Tally, tally } from "./model";
+import {
+  findJourney,
+  folded,
+  journeysIn,
+  matchIn,
+  type Narrowing,
+  narrowed,
+  narrows,
+  rowsOf,
+  statusOf,
+  statusWords,
+  type Tally,
+  tally,
+} from "./model";
 import { Panel } from "./Panel";
 
-/** Returns whether `error` says that the board has no journeys plugin. */
-function noPlugin(error: unknown): boolean {
+/** Returns whether `error` is the server's failure with `code`. */
+function failedWith(error: unknown, code: string): boolean {
   return (
     error instanceof ApiError &&
     error.failure.kind === "status" &&
-    error.failure.problem?.code === "flightdeck::journeys::no_plugin"
+    error.failure.problem?.code === code
+  );
+}
+
+/** Returns whether `error` says that the board has no journeys plugin. */
+function noPlugin(error: unknown): boolean {
+  return failedWith(error, "flightdeck::journeys::no_plugin");
+}
+
+/** The known boards file, as the page names it. */
+const knownFile = "~/.config/board/config.json";
+
+/**
+ * The board picker under the page's heading: a button that names the
+ * board and opens the list of boards with their folders. With one board,
+ * or when the known boards file cannot be read, the page only names the
+ * board. Picking a board shows it at once; Enter or Escape closes the list
+ * and gives the button focus again, as a click outside the list closes it.
+ */
+function BoardPicker({
+  boards,
+  shown,
+  name,
+  config,
+  onPick,
+}: {
+  boards: Listed[];
+  shown: Listed | undefined;
+  name: string;
+  config: string | null;
+  onPick: (board: Listed) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const list = useId();
+  const group = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setOpen(false);
+    button.current?.focus();
+  };
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    group.current?.querySelector<HTMLInputElement>("input:checked")?.focus();
+    const away = (event: MouseEvent) => {
+      if (!(event.target instanceof globalThis.Node && group.current?.contains(event.target))) {
+        setOpen(false);
+      }
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        button.current?.focus();
+      }
+    };
+    document.addEventListener("click", away);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("click", away);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  const folder = shown?.folder ?? null;
+  if (boards.length <= 1 || config !== null) {
+    return (
+      <div className="jr-bp">
+        <span className="jr-bp-static">
+          <span className="jr-bp-k">Board</span> <b className="jr-bp-name">{name}</b>
+        </span>
+        {folder !== null && <span className="jr-bp-path">{folder}</span>}
+        <span className="jr-cap">
+          {config === null
+            ? `the only board in ${knownFile}`
+            : `Flightdeck cannot read ${knownFile}, so it shows only the board it started on.`}
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div className="jr-bp" ref={group}>
+      <button
+        ref={button}
+        type="button"
+        className="jr-bp-btn transition-tint"
+        aria-expanded={open}
+        aria-controls={list}
+        onClick={() => setOpen(!open)}
+      >
+        <span className="jr-bp-k">Board</span> <span className="jr-bp-name">{name}</span>
+        <span className="jr-bp-caret" aria-hidden="true">
+          ▼
+        </span>
+      </button>
+      {folder !== null && <span className="jr-bp-path">{folder}</span>}
+      <fieldset className="jr-bp-list" id={list} hidden={!open}>
+        <legend>Boards in {knownFile}</legend>
+        {boards.map((board, index) => (
+          <label className="jr-bp-opt" key={`${board.name} ${board.folder ?? index}`}>
+            <input
+              type="radio"
+              name={list}
+              value={index}
+              checked={board === shown}
+              onChange={() => onPick(board)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === "Escape") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  close();
+                }
+              }}
+            />
+            <span className="jr-bp-on">{board.name}</span>
+            {board.folder !== null && <span className="jr-bp-op">{board.folder}</span>}
+          </label>
+        ))}
+      </fieldset>
+    </div>
+  );
+}
+
+/** `text` with the first place that the filter's words match marked. */
+function Marked({ text, words }: { text: string; words: string }) {
+  const parts = matchIn(text, words);
+  return parts === null ? (
+    text
+  ) : (
+    <>
+      {parts[0]}
+      <mark>{parts[1]}</mark>
+      {parts[2]}
+    </>
   );
 }
 
@@ -51,6 +202,8 @@ type Tree = {
   open: (key: string) => boolean;
   toggle: (key: string) => void;
   selected: string | null;
+  /** The address a journey's link keeps: the board and the filter. */
+  address: Address;
 };
 
 /** A branch's row and, when it is open, the rows below it. */
@@ -102,7 +255,7 @@ function Leaf({ node, tree }: { node: Node; tree: Tree }) {
     <li className="jr-leaf">
       <a
         className="jr-node transition-tint"
-        href={hrefOf({ view: "journeys", selected: path })}
+        href={journeysHref({ ...tree.address, selected: path })}
         aria-current={current ? "true" : undefined}
       >
         <span className="jr-chev" aria-hidden="true" />
@@ -110,7 +263,9 @@ function Leaf({ node, tree }: { node: Node; tree: Tree }) {
         <span className={`jr-stword jr-${status.kind}`}>
           <span className="jr-w">{statusWords(status)}</span>
         </span>
-        <span className="jr-lbl">{node.title ?? node.name}</span>
+        <span className="jr-lbl">
+          <Marked text={node.title ?? node.name} words={tree.address.q} />
+        </span>
       </a>
     </li>
   );
@@ -239,19 +394,12 @@ function branchIds(apps: AppTree[]): string[] {
 }
 
 type Props = {
-  /** The selected journey's path, which the address keeps, or null. */
-  selected: string | null;
+  /** The page's query, which names the board, the filter and the selected journey. */
+  query: string;
   /** Called when the server refuses the page's token. */
   onSignedOut: () => void;
 };
 
-/**
- * The Journeys page: each app's journeys as the journeys plugin's tree,
- * from the app to where the user starts, then the steps they share, then
- * each journey with its last result. A side panel shows the selected
- * journey's steps and its last run. When flightdeck holds a tool, its
- * commands that no journey starts at show as gaps behind a toggle.
- */
 /**
  * The words that a screen reader says when a journey is picked: its title
  * and its last result. Only these are live, so the panel is not read aloud
@@ -261,9 +409,28 @@ function announced(node: Node): string {
   return `${node.title ?? node.name}, ${statusWords(statusOf(node.journey?.last ?? null))}`;
 }
 
-export default function Journeys({ selected, onSignedOut }: Props) {
-  const listed = useQuery(journeysQuery());
-  const refused = isSignedOut(listed.error);
+/**
+ * The Journeys page: each app's journeys as the journeys plugin's tree,
+ * from the app to where the user starts, then the steps they share, then
+ * each journey with its last result, on the board the address names or
+ * the board flightdeck started on. A side panel shows the selected
+ * journey's steps and its last run. When flightdeck holds a tool, its
+ * commands that no journey starts at show as gaps behind a toggle.
+ */
+export default function Journeys({ query, onSignedOut }: Props) {
+  const address = addressOf(query);
+  return (
+    <ShownBoard value={address.board}>
+      <Page address={address} onSignedOut={onSignedOut} />
+    </ShownBoard>
+  );
+}
+
+/** The Journeys page at `address`. */
+function Page({ address, onSignedOut }: { address: Address; onSignedOut: () => void }) {
+  const known = useQuery(journeyBoardsQuery());
+  const listed = useQuery(journeysQuery(address.board));
+  const refused = isSignedOut(listed.error) || isSignedOut(known.error);
   useEffect(() => {
     if (refused) {
       onSignedOut();
@@ -271,13 +438,43 @@ export default function Journeys({ selected, onSignedOut }: Props) {
   }, [refused, onSignedOut]);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [gaps, setGaps] = useState(true);
+  // The filter's words and the button's state live here as well as in the
+  // address, so typing never waits for the address to change.
+  const [narrowing, setNarrowing] = useState<Narrowing>({ q: address.q, only: address.only });
+  // Another board, as when the person goes back to the one before, brings
+  // its own filter from the address.
+  const [board, setBoard] = useState(address.board);
+  if (board !== address.board) {
+    setBoard(address.board);
+    setNarrowing({ q: address.q, only: address.only });
+    setClosed(new Set());
+  }
+  const filter = useId();
   const panel = useRef<HTMLElement>(null);
+  const selected = address.selected;
   useEffect(() => {
     if (selected !== null && window.matchMedia?.("(max-width: 1023px)").matches) {
       panel.current?.scrollIntoView({ block: "start" });
     }
   }, [selected]);
-  const apps = listed.data?.apps ?? [];
+  const narrow = (next: Narrowing) => {
+    setNarrowing(next);
+    // The branches that hold a match open again.
+    setClosed(new Set());
+    replaceWith(journeysHref({ ...address, ...next }));
+  };
+  const boards = known.data?.boards ?? [];
+  const shown = boards.find((board) =>
+    address.board === null ? board.start : board.name === address.board,
+  );
+  const name = shown?.name ?? address.board ?? "";
+  const pick = (picked: Listed) => {
+    window.location.hash = journeysHref({ board: picked.start ? null : picked.name });
+  };
+  const all = listed.data?.apps ?? [];
+  // The tool's app is listed even on a board that holds no journey.
+  const held = journeysIn(all) > 0;
+  const apps = narrowed(all, narrowing);
   const tree: Tree = {
     open: (key) => !closed.has(key),
     toggle: (key) => {
@@ -288,17 +485,32 @@ export default function Journeys({ selected, onSignedOut }: Props) {
       setClosed(next);
     },
     selected,
+    address: { ...address, ...narrowing },
   };
-  const hasGaps = apps.some((app) => app.gaps !== null && app.gaps.length > 0);
+  const hasGaps = all.some((app) => app.gaps !== null && app.gaps.length > 0);
   const found = selected === null ? null : findJourney(apps, selected);
+  const hidden = found === null && selected !== null && findJourney(all, selected) !== null;
+  const several = boards.length > 1 && known.data?.config === null;
+  const noBoard = failedWith(listed.error, "flightdeck::journeys::no_board");
   return (
     <div className="jr">
       <div className="jr-head">
-        <h1>Journeys</h1>
-        <div className="jr-sub">
-          Each app's journeys, grouped by where the user starts and then by the steps they share.
-          Pick a journey to read its steps and its last run.
+        <div>
+          <h1>Journeys</h1>
+          <div className="jr-sub">
+            Each app's journeys, grouped by where the user starts and then by the steps they share.
+            Pick a journey to read its steps and its last run.
+          </div>
         </div>
+        {known.data !== undefined && (
+          <BoardPicker
+            boards={boards}
+            shown={shown}
+            name={name}
+            config={known.data.config}
+            onPick={pick}
+          />
+        )}
       </div>
       {listed.isPending && (
         <p aria-busy="true" className="jr-cap">
@@ -311,7 +523,16 @@ export default function Journeys({ selected, onSignedOut }: Props) {
           that has the journeys plugin and enable it in the board.
         </div>
       )}
-      {listed.isError && !refused && !noPlugin(listed.error) && (
+      {listed.isError && !refused && noBoard && (
+        <div role="alert" className="jr-note">
+          <b className="jr-bad">Flightdeck cannot read the {name} board.</b>
+          <br />
+          Board says no board is at{" "}
+          {shown?.folder == null ? "its folder" : <span className="jr-mono">{shown.folder}</span>}.
+          Attach the drive that holds it, or pick another board.
+        </div>
+      )}
+      {listed.isError && !refused && !noPlugin(listed.error) && !noBoard && (
         <div role="alert" className="jr-row">
           <span className="jr-bad">{describeFailure(listed.error)}</span>
           <button
@@ -323,7 +544,14 @@ export default function Journeys({ selected, onSignedOut }: Props) {
           </button>
         </div>
       )}
-      {listed.data !== undefined && (
+      {listed.data !== undefined && !held && (
+        <div className="jr-note">
+          The {name} board has no journeys. A journey is a record under{" "}
+          <span className="jr-mono">/journeys/&lt;app&gt;/</span> in the board it tests
+          {several ? "; pick another board to see its journeys." : "."}
+        </div>
+      )}
+      {listed.data !== undefined && held && (
         <>
           <div className="jr-row" role="toolbar" aria-label="Tree controls">
             <button
@@ -350,6 +578,45 @@ export default function Journeys({ selected, onSignedOut }: Props) {
                 Show commands with no journey
               </button>
             )}
+            <div className="jr-fl">
+              <div className="jr-fl-box">
+                <label className="sr-only" htmlFor={filter}>
+                  Filter journeys by title, file name or entry
+                </label>
+                <input
+                  id={filter}
+                  type="search"
+                  placeholder="Filter by title, file name or entry"
+                  value={narrowing.q}
+                  autoComplete="off"
+                  onChange={(event) => narrow({ ...narrowing, q: event.target.value })}
+                />
+                {narrowing.q !== "" && (
+                  <button
+                    type="button"
+                    className="jr-fl-x"
+                    aria-label="Clear the filter"
+                    onClick={(event) => {
+                      narrow({ ...narrowing, q: "" });
+                      event.currentTarget.parentElement?.querySelector("input")?.focus();
+                    }}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                className="jr-btn transition-tint"
+                aria-pressed={narrowing.only}
+                onClick={() => narrow({ ...narrowing, only: !narrowing.only })}
+              >
+                Failed or not run
+              </button>
+              <span className="jr-fl-n" role="status">
+                {journeysIn(apps)} of {journeysIn(all)} journeys
+              </span>
+            </div>
             <span className="jr-legend jr-cap">
               <span>
                 <span className="jr-dot jr-st-passed" /> passed
@@ -368,25 +635,40 @@ export default function Journeys({ selected, onSignedOut }: Props) {
           <div className="jr-layout">
             <nav className="jr-tree" aria-label="Journeys">
               {apps.length === 0 ? (
-                <p className="jr-empty">
-                  The board holds no journey. A journey is a record at{" "}
-                  <code>/journeys/&lt;app&gt;/&lt;name&gt;.md</code>.
-                </p>
+                <div className="jr-nomatch">
+                  <p>
+                    {narrowing.q.trim() === ""
+                      ? "No journey on this board failed or has not run."
+                      : `No journey on this board matches “${narrowing.q.trim()}”${narrowing.only ? " among those that failed or have not run" : ""}.`}
+                  </p>
+                  <button
+                    type="button"
+                    className="jr-btn transition-tint"
+                    onClick={() => {
+                      narrow({ q: "", only: false });
+                      document.getElementById(filter)?.focus();
+                    }}
+                  >
+                    {narrowing.q.trim() === ""
+                      ? "Show every journey"
+                      : `Clear the filter${narrowing.only ? " and show every journey" : ""}`}
+                  </button>
+                </div>
               ) : (
                 <ul>
                   {apps.map((app) => (
-                    <App key={app.app} app={app} tree={tree} gaps={gaps} />
+                    <App key={app.app} app={app} tree={tree} gaps={gaps && !narrows(narrowing)} />
                   ))}
                 </ul>
               )}
             </nav>
-            <span role="status" aria-live="polite" className="sr-only">
+            <span aria-live="polite" className="sr-only">
               {found === null ? "" : `Selected: ${announced(found.node)}`}
             </span>
             <aside ref={panel} className="jr-panel" aria-label="Selected journey">
               {found === null ? (
                 <div className="jr-empty">
-                  {selected === null
+                  {selected === null || hidden
                     ? "Pick a journey in the tree to see its steps and its last run."
                     : `No journey is at ${selected} any more.`}
                 </div>

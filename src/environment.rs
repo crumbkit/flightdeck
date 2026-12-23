@@ -39,6 +39,9 @@ pub(crate) struct Environment {
     /// The directory of the person's data files, or `None`.
     #[starmap("XDG_DATA_HOME")]
     data_home: Option<OsString>,
+    /// The directory of the person's settings files, or `None`.
+    #[starmap("XDG_CONFIG_HOME")]
+    config_home: Option<OsString>,
     /// The person's home directory, or `None`.
     #[starmap("HOME")]
     home: Option<OsString>,
@@ -83,6 +86,11 @@ impl Environment {
     /// Returns the directory that `XDG_DATA_HOME` names, or `None`.
     pub(crate) fn data_home(&self) -> Option<&OsStr> {
         self.data_home.as_deref()
+    }
+
+    /// Returns the directory that `XDG_CONFIG_HOME` names, or `None`.
+    pub(crate) fn config_home(&self) -> Option<&OsStr> {
+        self.config_home.as_deref()
     }
 
     /// Returns the directory that `HOME` names, or `None`.
