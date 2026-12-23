@@ -69,7 +69,7 @@ note = "flightdeck writes no request log. The test searches everything flightdec
 
 [[binding]]
 rule = "SVC-2"
-owners = ["src/runner/runs.rs", "src/spawn/stream.rs", "src/server.rs", "src/server/stream.rs"]
+owners = ["src/runner/runs.rs", "src/spawn/stream.rs", "src/server.rs", "src/server/connections.rs", "src/server/stream.rs"]
 checks = [
   "the shutdown, closed and cancel-during-shutdown tests in tests/runner.rs",
   "stopping_the_server_cancels_a_run_that_outlasts_the_shutdown_grace_and_ends_its_stream in tests/routes.rs",

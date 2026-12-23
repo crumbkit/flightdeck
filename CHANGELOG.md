@@ -9,6 +9,12 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A client refused with 503 because the server already holds its limit of
+  connections reads that reply on Windows. The server closed the refused
+  connection before the client's request arrived, and the reset that the
+  late request drew discarded the reply on Windows. The server now reads
+  and drops what a refused client still sends, for at most 500 ms, on a
+  thread of its own, with at most 16 such refusals at once.
 - A command that prints a line longer than the line limit, or more output
   than the total limit, and then exits at once ends its run with
   `flightdeck::run::output_limit`. When the command exited before

@@ -921,9 +921,9 @@ fn a_busy_refusal_reads_a_request_that_arrives_after_its_reply() {
             .unwrap();
         late.shutdown(Shutdown::Write).unwrap();
 
-        // A server that closed the connection with the request unread would
-        // reset it, and a reset discards a reply that Windows has not
-        // handed to the client yet.
+        // A server that closed the connection before the request arrived
+        // resets it: Linux then refuses the shutdown above, and Windows
+        // discards a reply that the client had not read yet.
         let after = late.read(&mut [0; 64]).map_err(|error| error.kind());
         assert_eq!(after, Ok(0));
         assert_refused(&Reply::parse(&reply), 503, "flightdeck::request::busy");
