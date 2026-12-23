@@ -719,9 +719,12 @@ button.jr-frame:hover {
   white-space: nowrap;
 }
 
+/* The signed-off mockup's terminal: dark in both light and dark
+   appearance, with error text and notes light enough to read on it. */
 .jr-term {
   margin: 0;
-  background: var(--code);
+  background: #1d232b;
+  color: #dfe4ea;
   border-radius: var(--radius);
   padding: 8px 10px;
   font-family: var(--mono);
@@ -732,7 +735,7 @@ button.jr-frame:hover {
 }
 
 .jr-term .jr-err {
-  color: var(--destructive-ink);
+  color: #f0a39b;
 }
 
 .jr-fold {
@@ -740,6 +743,11 @@ button.jr-frame:hover {
   font-size: 12px;
   color: var(--muted-foreground);
   text-decoration: underline;
+}
+
+.jr-term .jr-cap,
+.jr-term .jr-fold {
+  color: #9fb3c8;
 }
 
 @media (max-width: 1023px) {

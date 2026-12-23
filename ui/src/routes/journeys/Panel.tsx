@@ -5,7 +5,7 @@ import { journeyRecordQuery, journeyRunQuery, type Last } from "@/api/journeys";
 import { hrefOf } from "@/lib/place";
 import { Filmstrip } from "./Filmstrip";
 import { type Found, parseRecord, type RecordStep, type Status, statusOf } from "./model";
-import { framesOf, summaryOf } from "./run";
+import { framesOf, paramsOf, positionsOf, runNumber, summaryOf } from "./run";
 import { Transcript } from "./Transcript";
 import { useTitles } from "./useTitles";
 
@@ -35,18 +35,31 @@ function when(time: string | null): string {
   return parsed === null ? time : `${parsed[1]} ${parsed[2]} UTC`;
 }
 
-/** Returns the number that the step `id` has in `steps`, or the id itself. */
-function stepName(steps: RecordStep[], id: string): string {
+/**
+ * Returns where the run stopped: ` at step 2`, by the step's position in
+ * the run as the filmstrip and transcript number it, or else ` at “See the
+ * letter”` by the journey's title of the step, or else its id.
+ */
+function placeOf(id: string, steps: RecordStep[], positions: Map<string, number>): string {
+  const position = positions.get(id);
+  if (position !== undefined) {
+    return ` at step ${position}`;
+  }
   const step = steps.find((each) => each.kind === "step" && each.id === id);
-  return step?.kind === "step" && step.number !== "" ? step.number : id;
+  return step?.kind === "step" ? ` at “${step.title}”` : ` at ${id}`;
 }
 
 /**
  * Returns the last run's sentence, such as `Failed at step 4; the product
  * was at fault`, or the outcome's word when this page does not know it.
  */
-function headingOf(status: Status, steps: RecordStep[], outcome: string): string {
-  const at = status.step === null ? "" : ` at step ${stepName(steps, status.step)}`;
+function headingOf(
+  status: Status,
+  steps: RecordStep[],
+  positions: Map<string, number>,
+  outcome: string,
+): string {
+  const at = status.step === null ? "" : placeOf(status.step, steps, positions);
   switch (status.kind) {
     case "failed":
       return `Failed${at}${status.fault === null ? "" : `; ${faults[status.fault]} was at fault`}`;
@@ -70,7 +83,17 @@ function StepBody({ step }: { step: Extract<RecordStep, { kind: "step" }> }) {
 }
 
 /** The last run's box: its result, why it did not pass, and where the run record is. */
-function LastRun({ found, status, steps }: { found: Found; status: Status; steps: RecordStep[] }) {
+function LastRun({
+  found,
+  status,
+  steps,
+  positions,
+}: {
+  found: Found;
+  status: Status;
+  steps: RecordStep[];
+  positions: Map<string, number>;
+}) {
   const last = found.node.journey?.last ?? null;
   if (last === null) {
     return (
@@ -85,7 +108,7 @@ function LastRun({ found, status, steps }: { found: Found; status: Status; steps
       </div>
     );
   }
-  const heading = headingOf(status, steps, last.outcome);
+  const heading = headingOf(status, steps, positions, last.outcome);
   return (
     <div className={status.kind === "failed" ? "jr-runbox jr-runbox-failed" : "jr-runbox"}>
       <div className="jr-big">
@@ -173,18 +196,26 @@ function RunEvidence({ path, surface, last }: { path: string; surface: string; l
 /** Where a step stands in the last run: the step that failed, a step the run never reached, or neither. */
 type Mark = (id: string) => "bad" | "unrun" | "";
 
-/** The steps of a record, with each shared steps record it uses listed inside it. */
-function Steps({ steps, mark }: { steps: RecordStep[]; mark: Mark }) {
+/** Where the panel's steps stand in the last run: their positions, and the values of the `use:` lines above them. */
+type Place = { positions: Map<string, number>; params: Record<string, string> };
+
+/**
+ * The steps of a record, with each shared steps record it uses listed
+ * inside it. Each step is numbered by its position in the last run, as the
+ * filmstrip and transcript number it; a step the run did not take once has
+ * no number.
+ */
+function Steps({ steps, mark, place }: { steps: RecordStep[]; mark: Mark; place: Place }) {
   return (
     <ol className="jr-steps">
       {steps.map((step) =>
         step.kind === "use" ? (
           <li key={`use ${step.path} ${step.params}`} className="jr-use">
-            <Shared path={step.path} params={step.params} mark={mark} />
+            <Shared path={step.path} params={step.params} mark={mark} place={place} />
           </li>
         ) : (
           <li key={`${step.number} ${step.id}`} className={mark(step.id)}>
-            <span className="jr-n">{step.number === "" ? "" : `${step.number}.`}</span>
+            <span className="jr-n">{numberOf(step, place)}</span>
             <span>
               <span className="jr-t">{step.title}</span>
               <StepBody step={step} />
@@ -197,7 +228,17 @@ function Steps({ steps, mark }: { steps: RecordStep[]; mark: Mark }) {
 }
 
 /** A shared steps record that a journey uses, read from Board, with its own steps. */
-function Shared({ path, params, mark }: { path: string; params: string; mark: Mark }) {
+function Shared({
+  path,
+  params,
+  mark,
+  place,
+}: {
+  path: string;
+  params: string;
+  mark: Mark;
+  place: Place;
+}) {
   const record = useQuery(journeyRecordQuery(path));
   const parsed = record.data === undefined ? null : parseRecord(record.data);
   return (
@@ -210,7 +251,13 @@ function Shared({ path, params, mark }: { path: string; params: string; mark: Ma
         <div className="jr-t">{parsed.fields.title}</div>
       )}
       {record.isError && <div className="jr-cap">{describeFailure(record.error)}</div>}
-      {parsed !== null && <Steps steps={parsed.steps} mark={mark} />}
+      {parsed !== null && (
+        <Steps
+          steps={parsed.steps}
+          mark={mark}
+          place={{ ...place, params: { ...place.params, ...paramsOf(params) } }}
+        />
+      )}
     </div>
   );
 }
@@ -225,6 +272,9 @@ export function Panel({ found }: { found: Found }) {
   const record = useQuery(journeyRecordQuery(path));
   const parsed = record.data === undefined ? null : parseRecord(record.data);
   const journey = found.node.journey;
+  const evidence = journey?.last?.evidence ?? null;
+  const run = useQuery({ ...journeyRunQuery(evidence ?? ""), enabled: evidence !== null });
+  const positions = run.data === undefined ? new Map<string, number>() : positionsOf(run.data);
   const status = statusOf(journey?.last ?? null);
   const steps = parsed?.steps ?? [];
   const ids = flatIds(steps);
@@ -265,7 +315,7 @@ export function Panel({ found }: { found: Found }) {
       </div>
       <section>
         <div className="jr-lab">Last run</div>
-        <LastRun found={found} status={status} steps={steps} />
+        <LastRun found={found} status={status} steps={steps} positions={positions} />
         {journey !== null && journey.last !== null && journey.last.evidence !== null && (
           <RunEvidence path={path} surface={journey.surface} last={journey.last} />
         )}
@@ -274,7 +324,7 @@ export function Panel({ found }: { found: Found }) {
         <div className="jr-lab">Steps</div>
         {record.isPending && <p className="jr-cap">Reading the journey…</p>}
         {record.isError && <p className="jr-cap">{describeFailure(record.error)}</p>}
-        {parsed !== null && <Steps steps={steps} mark={mark} />}
+        {parsed !== null && <Steps steps={steps} mark={mark} place={{ positions, params: {} }} />}
       </section>
     </>
   );
@@ -283,4 +333,10 @@ export function Panel({ found }: { found: Found }) {
 /** Returns the ids of a record's own steps, in order; a shared record's steps are not read here. */
 function flatIds(steps: RecordStep[]): string[] {
   return steps.flatMap((step) => (step.kind === "step" ? [step.id] : []));
+}
+
+/** Returns a step's position in the last run as `2.`, or nothing when the run did not take it once. */
+function numberOf(step: Extract<RecordStep, { kind: "step" }>, place: Place): string {
+  const number = runNumber(place.positions, step, place.params);
+  return number === null ? "" : `${number}.`;
 }

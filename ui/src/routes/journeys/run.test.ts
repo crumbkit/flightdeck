@@ -8,6 +8,8 @@ import {
   framesOf,
   goneWords,
   pngSize,
+  positionsOf,
+  runNumber,
   summaryOf,
   type Titles,
   titleOf,
@@ -185,5 +187,34 @@ use: /journeys/shelf/steps/sign-in.md reader=ada
     expect(pngSize(png)).toEqual({ width: 1280, height: 800 });
     expect(pngSize(`data:image/png;base64,${btoa("not a picture at all, just words")}`)).toBeNull();
     expect(pngSize("data:image/png;base64,")).toBeNull();
+  });
+
+  it("numbers each step by its position in the run, shared steps included, and leaves a repeated id unnumbered", () => {
+    const run = runOf([
+      ["before", "pass"],
+      ["sign-in-as-ada", "pass"],
+      ["see-the-letter", "fail"],
+      ["look-again", "pass"],
+      ["look-again", "pass"],
+      ["after", "pass"],
+    ]);
+    const positions = positionsOf(run);
+
+    expect(positions.get("sign-in-as-ada")).toBe(1);
+    expect(positions.get("see-the-letter")).toBe(2);
+    expect(positions.has("look-again")).toBe(false);
+    expect(positions.has("before")).toBe(false);
+    const shared = {
+      kind: "step",
+      number: "",
+      title: "Sign in as {clerk}",
+      id: "sign-in-as-clerk",
+      command: null,
+      action: null,
+    } as const;
+    expect(runNumber(positions, shared, { clerk: "ada" })).toBe(1);
+    const own = { ...shared, number: "1", title: "See the letter", id: "see-the-letter" };
+    expect(runNumber(positions, own, {})).toBe(2);
+    expect(runNumber(positions, { ...own, id: "gone", title: "Gone" }, {})).toBeNull();
   });
 });

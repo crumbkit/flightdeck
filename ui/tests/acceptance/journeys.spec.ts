@@ -42,6 +42,32 @@ test("the Journeys page draws the plugin's tree and the selected journey's last 
 });
 
 for (const colorScheme of ["light", "dark"] as const) {
+  test(`a command-line transcript keeps the dark terminal with readable output and errors in ${colorScheme}`, async ({
+    page,
+    served,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const model = page.waitForResponse((response) => response.url().endsWith("/api/model"));
+    await page.goto(served.opener);
+    await model;
+    await page.evaluate(() => {
+      window.location.hash = "#/journeys?selected=%2Fjourneys%2Fshelf%2Fa-missing-book-is-named.md";
+    });
+
+    const panel = page.getByRole("complementary", { name: "Selected journey" });
+    const transcript = panel.getByRole("list", { name: "Transcript" });
+    const terminal = transcript.locator("pre").first();
+    await expect(terminal).toHaveCSS("background-color", "rgb(29, 35, 43)");
+    await expect(terminal).toHaveCSS("color", "rgb(223, 228, 234)");
+    const error = transcript.getByText(/shelf::books::not_found/);
+    await error.scrollIntoViewIfNeeded();
+    await expect(error).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
+}
+
+for (const colorScheme of ["light", "dark"] as const) {
   test(`the Journeys page fits a phone in ${colorScheme} and keeps the rail behind Views`, async ({
     page,
     served,

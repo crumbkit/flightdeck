@@ -20,7 +20,7 @@ function fillIn(text: string, values: Record<string, string>): string {
 }
 
 /** Reads a `use:` line's values, such as `agent=ada`, by name. */
-function paramsOf(words: string): Record<string, string> {
+export function paramsOf(words: string): Record<string, string> {
   const params: Record<string, string> = {};
   for (const word of words.split(/\s+/)) {
     const pair = /^([^=\s]+)=(.*)$/.exec(word);
@@ -70,6 +70,39 @@ export function titleOf(titles: Titles, id: string, vars: Record<string, string>
 /** The steps a run took that are the journey's own, leaving out Before and After. */
 export function ownSteps(run: JourneyRun): RunStep[] {
   return run.steps.filter((step) => step.id !== "before" && step.id !== "after");
+}
+
+/**
+ * Returns each step's position in the run, counting from 1 and leaving out
+ * Before and After, by its id. A step id that the run took more than once
+ * has no single position and is left out.
+ */
+export function positionsOf(run: JourneyRun): Map<string, number> {
+  const positions = new Map<string, number>();
+  const repeated = new Set<string>();
+  ownSteps(run).forEach((step, index) => {
+    if (positions.has(step.id)) {
+      repeated.add(step.id);
+    }
+    positions.set(step.id, index + 1);
+  });
+  for (const id of repeated) {
+    positions.delete(id);
+  }
+  return positions;
+}
+
+/**
+ * Returns the position in the run of a journey's or shared record's step,
+ * whose heading takes `params` from its `use:` line, or null when the run
+ * did not take it once.
+ */
+export function runNumber(
+  positions: Map<string, number>,
+  step: Extract<RecordStep, { kind: "step" }>,
+  params: Record<string, string>,
+): number | null {
+  return positions.get(slug(fillIn(step.title, params))) ?? positions.get(step.id) ?? null;
 }
 
 /** Returns a number of bytes as `850 bytes`, `4.5 KB` or `1.2 MB`. */
