@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { JourneyRun, RunStep } from "@/api/journeys";
 import { useCountUp } from "@/clock";
 import { markClass } from "./Filmstrip";
-import { folding, markOf, ownSteps, type Titles, titleOf } from "./run";
+import { folding, goneWords, markOf, ownSteps, type Reading, type Titles, titleOf } from "./run";
 
 /** How long Play shows each step before the next, in milliseconds. */
 export const playPace = 700;
@@ -33,14 +33,17 @@ function Step({
   step,
   number,
   titles,
+  reading,
   vars,
 }: {
   step: RunStep;
   number: number;
   titles: Titles;
+  reading: Reading;
   vars: Record<string, string>;
 }) {
   const title = titleOf(titles, step.id, vars);
+  const gone = goneWords(step, title, reading);
   const exits = step.commands
     .map((command) => (command.status === null ? "no exit" : `exit ${command.status}`))
     .join(", ");
@@ -56,9 +59,7 @@ function Step({
         </span>
         {exits !== "" && <span className="jr-exit">{exits}</span>}
       </div>
-      {title === null && titles.size > 2 && (
-        <span className="jr-cap">This step is no longer in the journey.</span>
-      )}
+      {gone !== null && <span className="jr-cap">{gone}</span>}
       {step.reason !== null && <span className="jr-cap">{step.reason}</span>}
       {step.commands.map((command) => (
         // Output scrolls sideways rather than wrapping, so the keyboard must
@@ -103,10 +104,13 @@ function reducedMotion(): boolean {
 export function Transcript({
   run,
   titles,
+  reading,
   playing,
 }: {
   run: JourneyRun;
   titles: Titles;
+  /** Whether the records that name the steps are read. */
+  reading: Reading;
   playing: boolean;
 }) {
   const steps = ownSteps(run);
@@ -117,7 +121,14 @@ export function Transcript({
   return (
     <ol className="jr-transcript" aria-label="Transcript">
       {steps.slice(0, shown).map((step, index) => (
-        <Step key={step.id} step={step} number={index + 1} titles={titles} vars={run.vars} />
+        <Step
+          key={step.id}
+          step={step}
+          number={index + 1}
+          titles={titles}
+          reading={reading}
+          vars={run.vars}
+        />
       ))}
     </ol>
   );

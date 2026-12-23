@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { describeFailure, isSignedOut } from "@/api/failure";
-import { journeyRunQuery, journeysQuery } from "@/api/journeys";
+import { journeyRunQuery, journeyShotQuery, journeysQuery } from "@/api/journeys";
 import { hrefOf } from "@/lib/place";
 import "./journeys.css";
 import { Filmstrip, markClass, Picture } from "./Filmstrip";
 import { findJourney } from "./model";
-import { framesOf, markOf, summaryOf, titleOf } from "./run";
+import { emptyWords, framesOf, goneWords, markOf, pngSize, summaryOf, titleOf } from "./run";
 import { useTitles } from "./useTitles";
 
 type Props = {
@@ -40,7 +40,7 @@ function checkMark(ok: boolean | null): { mark: string; word: string; className:
 export default function WebRun({ journey, evidence, onSignedOut }: Props) {
   const run = useQuery(journeyRunQuery(evidence));
   const listed = useQuery(journeysQuery());
-  const titles = useTitles(journey);
+  const { titles, reading } = useTitles(journey);
   const [picked, setChosen] = useState<number | null>(null);
   const [actual, setActual] = useState(false);
   const refused = isSignedOut(run.error) || isSignedOut(listed.error);
@@ -67,8 +67,28 @@ export default function WebRun({ journey, evidence, onSignedOut }: Props) {
     frame === undefined || run.data === undefined
       ? null
       : titleOf(titles, frame.step.id, run.data.vars);
+  const gone = frame === undefined ? null : goneWords(frame.step, stepTitle, reading);
+  // The run records no address, window or browser of a screenshot, so the
+  // page gives only its size, read from the picture's own header.
+  const shot = frame?.shot ?? null;
+  const shown = useQuery({
+    ...journeyShotQuery(evidence, shot?.file ?? ""),
+    enabled: shot !== null && emptyWords(shot) === null,
+  });
+  const shownSize = shown.data === undefined ? null : pngSize(shown.data);
   const fromMac = run.data?.steps.some((step) =>
     step.shots.some((shot) => shot.from === "this-mac"),
+  );
+
+  const picture = frame !== undefined && (
+    <Picture
+      key={`${frame.step.id} ${frame.number}`}
+      evidence={evidence}
+      shot={frame.shot}
+      alt={`Step ${frame.number}, ${stepTitle ?? frame.step.id}, after the step`}
+      thumb={false}
+      actual={actual}
+    />
   );
 
   return (
@@ -129,6 +149,11 @@ export default function WebRun({ journey, evidence, onSignedOut }: Props) {
             <section className="jr-box jr-big-shot" aria-label={`Step ${frame.number}`}>
               <div className="jr-stage-hd">
                 <span className="jr-lab">Step {frame.number} after the step</span>
+                {shownSize !== null && (
+                  <span className="jr-cap jr-mono">
+                    {shownSize.width}×{shownSize.height}
+                  </span>
+                )}
                 <fieldset className="jr-seg">
                   <legend className="sr-only">Picture size</legend>
                   <button type="button" aria-pressed={!actual} onClick={() => setActual(false)}>
@@ -146,16 +171,20 @@ export default function WebRun({ journey, evidence, onSignedOut }: Props) {
                 {frame.number}. {stepTitle ?? frame.step.id}
                 {frame.shot !== null && <span className="jr-cap jr-mono"> {frame.shot.file}</span>}
               </div>
-              <div className={actual ? "jr-shot-frame jr-shot-scroll" : "jr-shot-frame"}>
-                <Picture
-                  key={`${frame.step.id} ${frame.number}`}
-                  evidence={evidence}
-                  shot={frame.shot}
-                  alt={`Step ${frame.number}, ${stepTitle ?? frame.step.id}, after the step`}
-                  thumb={false}
-                  actual={actual}
-                />
-              </div>
+              {actual ? (
+                // At actual size the picture scrolls in its box, so the
+                // keyboard must reach the box to scroll it (WCAG 2.1.1).
+                <section
+                  className="jr-shot-frame jr-shot-scroll"
+                  aria-label={`Step ${frame.number} at actual size`}
+                  // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region takes focus so a keyboard can scroll it
+                  tabIndex={0}
+                >
+                  {picture}
+                </section>
+              ) : (
+                <div className="jr-shot-frame">{picture}</div>
+              )}
             </section>
             <section className="jr-box" aria-label="Checks">
               <span className="jr-lab">Checks of step {frame.number}</span>
@@ -177,9 +206,7 @@ export default function WebRun({ journey, evidence, onSignedOut }: Props) {
               {frame.step.cause !== null && (
                 <p className="jr-cap">The run puts the fault with the {frame.step.cause}.</p>
               )}
-              {titles.size > 2 && stepTitle === null && (
-                <p className="jr-cap">This step is no longer in the journey.</p>
-              )}
+              {gone !== null && <p className="jr-cap">{gone}</p>}
             </section>
           </div>
         </>

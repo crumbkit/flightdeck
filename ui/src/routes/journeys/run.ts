@@ -126,7 +126,15 @@ const outcomes: Record<string, string> = {
   skipped: "skipped",
 };
 
-/** Returns the run's summary line, such as `passed · 22 Dec 03:04 UTC · 4 steps · 8 s · 4.5 KB kept`. */
+/** Returns the bytes the run keeps, as `290.0 KB kept on this Mac, 3.1 KB committed`, or only what it committed when its folder is not on this Mac. */
+function keptOf(run: JourneyRun): string {
+  const committed = `${sizeOf(run.committed)} committed`;
+  return run.kept_here === null
+    ? committed
+    : `${sizeOf(run.kept_here)} kept on this Mac, ${committed}`;
+}
+
+/** Returns the run's summary line, such as `passed · 22 Dec 03:04 UTC · 4 steps · 8 s · 4.5 KB committed`. */
 export function summaryOf(run: JourneyRun, outcome: string): string {
   const count = ownSteps(run).length;
   const seconds = secondsOf(run.started, run.finished);
@@ -135,10 +143,40 @@ export function summaryOf(run: JourneyRun, outcome: string): string {
     shortTime(run.finished),
     `${count} ${count === 1 ? "step" : "steps"}`,
     seconds === null ? null : `${seconds} s`,
-    `${sizeOf(run.bytes)} kept`,
+    keptOf(run),
   ]
     .filter((part) => part !== null)
     .join(" · ");
+}
+
+/**
+ * Whether the records that name a run's steps are read: the journey and
+ * each shared steps record it uses. Until all are read, a step without a
+ * title may only be waiting for its record.
+ */
+export type Reading =
+  | { kind: "reading" }
+  | { kind: "read" }
+  | { kind: "unread"; failures: { path: string; words: string }[] };
+
+/**
+ * Returns the note of a step that has no title, or null when it needs
+ * none: it has a title, or its records are still being read. Once every
+ * record is read, the step is no longer in the journey. When a record
+ * could not be read, the note names that record, the step's own shared
+ * record first, and says why.
+ */
+export function goneWords(step: RunStep, title: string | null, reading: Reading): string | null {
+  if (title !== null || reading.kind === "reading") {
+    return null;
+  }
+  if (reading.kind === "read") {
+    return "This step is no longer in the journey.";
+  }
+  const failure = reading.failures.find((each) => each.path === step.source) ?? reading.failures[0];
+  return failure === undefined
+    ? null
+    : `This step's title is not shown: ${failure.path} could not be read. ${failure.words}`;
 }
 
 /** One frame of the filmstrip: a step and its first screenshot, or none. */
@@ -201,4 +239,31 @@ export function markOf(verdict: string): string {
     default:
       return "?";
   }
+}
+
+/**
+ * Returns the width and height that a PNG's header gives, from the picture
+ * as a `data:` address, or null when it is not a PNG.
+ */
+export function pngSize(address: string): { width: number; height: number } | null {
+  const base64 = /^data:image\/png;base64,(.{32})/.exec(address)?.[1];
+  if (base64 === undefined) {
+    return null;
+  }
+  let head: string;
+  try {
+    head = atob(base64);
+  } catch {
+    return null;
+  }
+  if (!head.startsWith("\x89PNG\r\n\x1a\n") || head.slice(12, 16) !== "IHDR") {
+    return null;
+  }
+  const number = (at: number) =>
+    ((head.charCodeAt(at) << 24) |
+      (head.charCodeAt(at + 1) << 16) |
+      (head.charCodeAt(at + 2) << 8) |
+      head.charCodeAt(at + 3)) >>>
+    0;
+  return { width: number(16), height: number(20) };
 }

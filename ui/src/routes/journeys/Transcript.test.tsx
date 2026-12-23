@@ -21,7 +21,8 @@ function runOf(): JourneyRun {
     started: null,
     finished: null,
     folder: null,
-    bytes: 0,
+    committed: 0,
+    kept_here: null,
     vars: {},
     steps: [
       {
@@ -99,7 +100,7 @@ afterEach(() => {
 describe("a command-line run's transcript", () => {
   it("names each step by its title and shows each command's exit status and output", () => {
     motion(false);
-    render(<Transcript run={runOf()} titles={titles} playing={false} />);
+    render(<Transcript run={runOf()} titles={titles} reading={{ kind: "read" }} playing={false} />);
 
     const steps = within(screen.getByRole("list", { name: "Transcript" })).getAllByRole("listitem");
     expect(steps).toHaveLength(3);
@@ -111,7 +112,7 @@ describe("a command-line run's transcript", () => {
 
   it("folds output past twenty lines until the reader opens it", async () => {
     motion(false);
-    render(<Transcript run={runOf()} titles={titles} playing={false} />);
+    render(<Transcript run={runOf()} titles={titles} reading={{ kind: "read" }} playing={false} />);
 
     expect(screen.queryByText(/Chapter 23/)).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Show 3 more lines" }));
@@ -122,7 +123,7 @@ describe("a command-line run's transcript", () => {
   it("plays the steps one at a time at a fixed pace", () => {
     motion(false);
     vi.useFakeTimers();
-    render(<Transcript run={runOf()} titles={titles} playing />);
+    render(<Transcript run={runOf()} titles={titles} reading={{ kind: "read" }} playing />);
 
     const list = screen.getByRole("list", { name: "Transcript" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
@@ -138,7 +139,7 @@ describe("a command-line run's transcript", () => {
 
   it("shows every step at once when the reader asked for reduced motion", () => {
     motion(true);
-    render(<Transcript run={runOf()} titles={titles} playing />);
+    render(<Transcript run={runOf()} titles={titles} reading={{ kind: "read" }} playing />);
 
     expect(
       within(screen.getByRole("list", { name: "Transcript" })).getAllByRole("listitem"),

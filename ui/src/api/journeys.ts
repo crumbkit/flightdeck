@@ -151,7 +151,10 @@ const JourneyRun = z.object({
   finished: z.string().nullable(),
   /** The run folder on this Mac that passing steps' pictures come from, or null. */
   folder: z.string().nullable(),
-  bytes: Count,
+  /** The bytes the board holds of the run: its command output and failed steps' screenshots. */
+  committed: Count,
+  /** The bytes of the run's folder on this Mac, or null when the folder is not here. */
+  kept_here: Count.nullable(),
   /** The values the run kept, such as `subject`, which headings name as `{subject}`. */
   vars: z.record(z.string(), z.string()),
   steps: z.array(RunStep),

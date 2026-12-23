@@ -54,6 +54,20 @@ impl RunFolder {
         &self.0
     }
 
+    /// Returns the bytes of the regular files in the folder itself. A link
+    /// or a folder inside it adds nothing.
+    #[must_use]
+    pub fn bytes(&self) -> u64 {
+        fs::read_dir(&self.0)
+            .into_iter()
+            .flatten()
+            .filter_map(Result::ok)
+            .filter_map(|entry| fs::symlink_metadata(entry.path()).ok())
+            .filter(fs::Metadata::is_file)
+            .map(|metadata| metadata.len())
+            .sum()
+    }
+
     /// Returns whether the folder holds the picture `name`.
     #[must_use]
     pub fn has(&self, name: &ShotName) -> bool {

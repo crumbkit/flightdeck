@@ -6,6 +6,8 @@ import {
   foldAt,
   folding,
   framesOf,
+  goneWords,
+  pngSize,
   summaryOf,
   type Titles,
   titleOf,
@@ -13,14 +15,19 @@ import {
 } from "./run";
 
 /** A run of `steps`, each `[id, verdict]`, that started and finished eight seconds apart. */
-function runOf(steps: [string, string][], bytes = 4500): JourneyRun {
+function runOf(
+  steps: [string, string][],
+  committed = 4500,
+  keptHere: number | null = null,
+): JourneyRun {
   return {
     evidence: "/suites/journeys-reading/evidence/r1/open-todays-reading/steps",
     journey: "/journeys/reading/open-todays-reading.md",
     started: "2026-12-21T22:01:12Z",
     finished: "2026-12-21T22:01:20Z",
-    folder: null,
-    bytes,
+    folder: keptHere === null ? null : "/runs/home/reading/open-todays-reading/1",
+    committed,
+    kept_here: keptHere,
     vars: {},
     steps: steps.map(([id, verdict]) => ({
       id,
@@ -97,15 +104,25 @@ use: /journeys/shelf/steps/sign-in.md reader=ada
     expect(titleOf(titles, "gone", {})).toBeNull();
   });
 
-  it("sums a run up as its outcome, finish time, own steps, whole seconds and bytes kept", () => {
+  it("sums a run up as its outcome, finish time, own steps, whole seconds and bytes committed", () => {
     const run = runOf([
       ["before", "pass"],
       ["open-the-page", "pass"],
       ["read-the-first-entry", "pass"],
     ]);
 
-    expect(summaryOf(run, "pass")).toBe("passed · 21 Dec 22:01 UTC · 2 steps · 8 s · 4.5 KB kept");
+    expect(summaryOf(run, "pass")).toBe(
+      "passed · 21 Dec 22:01 UTC · 2 steps · 8 s · 4.5 KB committed",
+    );
     expect(framesOf(run).map((frame) => frame.number)).toEqual([1, 2]);
+  });
+
+  it("says how much the run keeps on this Mac beside what it committed, when its folder is here", () => {
+    const run = runOf([["open-the-page", "pass"]], 3100, 290_000);
+
+    expect(summaryOf(run, "pass")).toBe(
+      "passed · 21 Dec 22:01 UTC · 1 step · 8 s · 290.0 KB kept on this Mac, 3.1 KB committed",
+    );
   });
 
   it("folds output past twenty lines and keeps shorter output whole", () => {
@@ -128,5 +145,45 @@ use: /journeys/shelf/steps/sign-in.md reader=ada
       "No screenshot: the run found no today.png when the step ran.",
     );
     expect(emptyWords({ file: "today.png", from: "this-mac", why: null })).toBeNull();
+  });
+
+  it("says a step is no longer in the journey only once every record that names steps was read", () => {
+    const step = runOf([["gone", "pass"]]).steps[0];
+    if (step === undefined) {
+      throw new Error("the run has a step");
+    }
+
+    expect(goneWords(step, "A title", { kind: "read" })).toBeNull();
+    expect(goneWords(step, null, { kind: "reading" })).toBeNull();
+    expect(goneWords(step, null, { kind: "read" })).toBe("This step is no longer in the journey.");
+  });
+
+  it("names the record that could not be read in place of saying the step is gone", () => {
+    const taken = runOf([["sign-in-as-ada", "pass"]]).steps[0];
+    if (taken === undefined) {
+      throw new Error("the run has a step");
+    }
+    const step = { ...taken, source: "/journeys/shelf/steps/sign-in.md" };
+    const failures = [
+      { path: "/journeys/shelf/steps/other.md", words: "The server did not answer." },
+      { path: "/journeys/shelf/steps/sign-in.md", words: "Board refused the read." },
+    ];
+
+    expect(goneWords(step, null, { kind: "unread", failures })).toBe(
+      "This step's title is not shown: /journeys/shelf/steps/sign-in.md could not be read. Board refused the read.",
+    );
+    expect(goneWords({ ...step, source: null }, null, { kind: "unread", failures })).toBe(
+      "This step's title is not shown: /journeys/shelf/steps/other.md could not be read. The server did not answer.",
+    );
+  });
+
+  it("reads a screenshot's width and height from its PNG header, and nothing from other data", () => {
+    // The first 24 bytes of a 1280 by 800 PNG: its signature and its IHDR's width and height.
+    const head = "\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR\x00\x00\x05\x00\x00\x00\x03\x20";
+    const png = `data:image/png;base64,${btoa(`${head}\x08\x06\x00\x00\x00rest`)}`;
+
+    expect(pngSize(png)).toEqual({ width: 1280, height: 800 });
+    expect(pngSize(`data:image/png;base64,${btoa("not a picture at all, just words")}`)).toBeNull();
+    expect(pngSize("data:image/png;base64,")).toBeNull();
   });
 });

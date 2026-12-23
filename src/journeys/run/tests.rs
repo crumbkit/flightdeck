@@ -138,7 +138,71 @@ fn an_output_file_the_board_lacks_is_marked_missing_and_the_other_steps_still_re
     assert!(read.steps[0].commands[0].stdout.text.is_some());
     let empty = &read.steps[0].commands[0].stderr;
     assert_eq!((empty.text.as_deref(), empty.missing), (None, false));
-    assert!(read.bytes > 0);
+    assert!(read.committed > 0);
+}
+
+#[test]
+fn the_bytes_committed_count_every_output_file_and_each_failed_steps_screenshot_the_board_holds() {
+    let log = tempfile::NamedTempFile::new().unwrap();
+    let shot = std::fs::metadata(fixtures().join("board/fake/journeys/shots/today-after.png"))
+        .unwrap()
+        .len();
+
+    let read = run(&board(log.path()), &evidence(MARK), None, &Cancel::new()).unwrap();
+
+    assert_eq!(read.committed, shot);
+    let calls = std::fs::read_to_string(log.path()).unwrap();
+    let calls: Vec<&str> = calls.lines().collect();
+    assert_eq!(calls.len(), 2, "{calls:?}");
+    assert!(
+        calls[1].contains("/mark-an-entry-read/today-after.png"),
+        "{calls:?}"
+    );
+    assert_eq!(read.kept_here, None);
+}
+
+#[test]
+fn the_bytes_kept_on_this_mac_count_every_file_of_the_run_folder() {
+    let log = tempfile::NamedTempFile::new().unwrap();
+    let folder = runs().join("home/reading/open-todays-reading/20261221T220112Z");
+    let sizes: u64 = ["steps.json", "today.png", "entry.png"]
+        .iter()
+        .map(|file| std::fs::metadata(folder.join(file)).unwrap().len())
+        .sum();
+
+    let read = run(
+        &board(log.path()),
+        &evidence(OPEN),
+        Some(&runs()),
+        &Cancel::new(),
+    )
+    .unwrap();
+
+    assert_eq!(read.kept_here, Some(sizes));
+    assert_eq!(read.committed, 0);
+}
+
+#[test]
+fn a_link_in_the_run_folder_adds_nothing_to_the_bytes_kept_on_this_mac() {
+    let (root, folder) = copied_runs("home");
+    let before: u64 = ["steps.json", "today.png", "entry.png"]
+        .iter()
+        .map(|file| std::fs::metadata(folder.join(file)).unwrap().len())
+        .sum();
+    let outside = tempfile::tempdir().unwrap();
+    std::fs::write(outside.path().join("big.bin"), vec![0_u8; 4096]).unwrap();
+    symlink(outside.path().join("big.bin"), folder.join("big.png")).unwrap();
+    let log = tempfile::NamedTempFile::new().unwrap();
+
+    let read = run(
+        &board(log.path()),
+        &evidence(OPEN),
+        Some(root.path()),
+        &Cancel::new(),
+    )
+    .unwrap();
+
+    assert_eq!(read.kept_here, Some(before));
 }
 
 #[test]
@@ -216,6 +280,7 @@ fn with_no_run_folder_on_this_mac_the_run_still_reads_and_each_passing_frame_say
     .unwrap();
 
     assert_eq!(read.folder, None);
+    assert_eq!(read.kept_here, None);
     let shot = &read.steps[0].shots[0];
     assert_eq!(
         (shot.from.as_deref(), shot.why.as_deref()),

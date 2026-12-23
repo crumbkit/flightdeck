@@ -109,6 +109,38 @@ for (const width of [1280, 800, 390]) {
   });
 }
 
+test("at actual size the large screenshot scrolls in a box that the keyboard reaches and scrolls", async ({
+  page,
+  served,
+}) => {
+  await runFolders(served.data);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const model = page.waitForResponse((response) => response.url().endsWith("/api/model"));
+  await page.goto(served.opener);
+  await model;
+  await page.evaluate((hash) => {
+    window.location.hash = hash;
+  }, webRun);
+  const big = page.getByRole("region", { name: "Step 1" });
+  await expect(
+    big.getByRole("img", { name: "Step 1, Open the page, after the step" }),
+  ).toBeVisible();
+
+  const sizeButton = big.getByRole("button", { name: "Actual size" });
+  await sizeButton.click();
+  await expectNoAccessibilityViolations(page);
+
+  // The box comes next after the switch in the keyboard's order.
+  await page.keyboard.press("Tab");
+  const box = page.getByRole("region", { name: "Step 1 at actual size" });
+  await expect(box).toBeFocused();
+  const scrolls = await box.evaluate((element) => element.scrollWidth > element.clientWidth);
+  expect(scrolls).toBe(true);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => box.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+});
+
 test("a failed web run shows the board's picture of the failed step and says why the passing one is empty", async ({
   page,
   served,

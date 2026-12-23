@@ -118,7 +118,7 @@ function LastRun({ found, status, steps }: { found: Found; status: Status; steps
 function RunEvidence({ path, surface, last }: { path: string; surface: string; last: Last }) {
   const evidence = last.evidence ?? "";
   const run = useQuery(journeyRunQuery(evidence));
-  const titles = useTitles(path);
+  const { titles, reading } = useTitles(path);
   const [playing, setPlaying] = useState(false);
   const web = surface === "web";
   return (
@@ -146,6 +146,7 @@ function RunEvidence({ path, surface, last }: { path: string; surface: string; l
           key={playing ? "play" : "all"}
           run={run.data}
           titles={titles}
+          reading={reading}
           playing={playing}
         />
       )}

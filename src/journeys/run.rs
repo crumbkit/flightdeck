@@ -126,8 +126,12 @@ pub struct JourneyRun {
     /// The run folder on this Mac that the pictures of passing steps come
     /// from, or null when this Mac holds none.
     pub folder: Option<String>,
-    /// The bytes of every command's output that the board holds.
-    pub bytes: u64,
+    /// The bytes the board holds of the run: every command's output and
+    /// each failed step's screenshot.
+    pub committed: u64,
+    /// The bytes of the files in the run's folder on this Mac, or null
+    /// when this Mac holds no folder of the run.
+    pub kept_here: Option<u64>,
     /// The values the run kept, such as `subject`, by name, each as text.
     /// A step's heading names one as `{subject}`.
     pub vars: BTreeMap<String, String>,
@@ -274,6 +278,21 @@ pub fn run(
     stop: &Cancel,
 ) -> Result<JourneyRun, JourneysError> {
     let record = steps_record(board, evidence, stop)?;
+    let folder = folder_of(&record, runs);
+    let shots: Vec<Vec<Shot>> = record
+        .steps
+        .iter()
+        .map(|step| shots_of(step, folder.as_ref()))
+        .collect();
+    // The board holds a failed step's screenshot beside the steps record,
+    // so the same call reads it, to count its bytes.
+    let committed_shots: Vec<BoardPath> = shots
+        .iter()
+        .flatten()
+        .filter(|shot| shot.from.as_deref() == Some("board"))
+        .filter_map(|shot| ShotName::new(&shot.file))
+        .filter_map(|name| evidence.beside(&name))
+        .collect();
     let outputs: Vec<BoardPath> = record
         .steps
         .iter()
@@ -282,6 +301,7 @@ pub fn run(
         .filter_map(|path| path.as_deref())
         .filter(|path| path.starts_with(&format!("{}/", evidence.folder)))
         .filter_map(BoardPath::new)
+        .chain(committed_shots.iter().cloned())
         .collect();
     let files = if outputs.is_empty() {
         HashMap::new()
@@ -296,8 +316,13 @@ pub fn run(
         )?;
         reports.pop().map(wire::Files::by_path).unwrap_or_default()
     };
-    let folder = folder_of(&record, runs);
-    let mut bytes = 0;
+    let mut committed: u64 = committed_shots
+        .iter()
+        .filter_map(|path| files.get(path.as_str()))
+        .filter_map(|file| file.base64.as_deref())
+        .filter_map(decode_base64)
+        .map(|bytes| bytes.len() as u64)
+        .sum();
     let mut output = |path: &Option<String>| match path {
         None => Output {
             text: None,
@@ -305,7 +330,7 @@ pub fn run(
         },
         Some(path) => match files.get(path.as_str()).and_then(|file| file.text.as_ref()) {
             Some(text) => {
-                bytes += text.len() as u64;
+                committed += text.len() as u64;
                 Output {
                     text: Some(printable(text)),
                     missing: false,
@@ -317,10 +342,11 @@ pub fn run(
             },
         },
     };
-    let steps = record
+    let steps: Vec<RunStep> = record
         .steps
         .iter()
-        .map(|step| RunStep {
+        .zip(shots)
+        .map(|(step, shots)| RunStep {
             id: step.id.clone(),
             verdict: step.verdict.clone(),
             reason: step.reason.clone(),
@@ -345,7 +371,7 @@ pub fn run(
                     stderr: output(&command.stderr),
                 })
                 .collect(),
-            shots: shots_of(step, folder.as_ref()),
+            shots,
         })
         .collect();
     Ok(JourneyRun {
@@ -354,8 +380,9 @@ pub fn run(
         journey: record.journey.clone(),
         started: record.started.clone(),
         finished: record.finished.clone(),
+        kept_here: folder.as_ref().map(RunFolder::bytes),
         folder: folder.map(|folder| folder.path().display().to_string()),
-        bytes,
+        committed,
         vars: record
             .vars
             .iter()
