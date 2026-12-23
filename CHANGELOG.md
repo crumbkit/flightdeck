@@ -7,6 +7,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- A command that prints a line longer than the line limit, or more output
+  than the total limit, and then exits at once ends its run with
+  `flightdeck::run::output_limit`. When the command exited before
+  flightdeck read the long line, the run ended with
+  `flightdeck::run::no_document` instead.
+
 ## [0.10.0] - 2026-12-22
 
 ### Added

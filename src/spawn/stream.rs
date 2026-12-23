@@ -404,6 +404,12 @@ fn ended(finished: crumbkit_process::ChildFinished) -> Ended {
 /// Returns why flightdeck stopped a run whose child ended with `outcome`,
 /// when its standard output passed a limit (`over_limit`) and when a line
 /// passed the line limit (`long_line`).
+///
+/// A child can print a line over the limit and exit before the reader
+/// reads it. crumbkit-process then reaps the child first and reports that
+/// it ended by itself, and the reader passes the limit while it drains the
+/// pipe. The output still passed the limit, so the run ends with the limit
+/// whatever the child's exit timing, and only a cancel outranks it.
 fn stop_of(outcome: Outcome, over_limit: bool, long_line: bool) -> Option<Stop> {
     let limit = if long_line { Limit::Line } else { Limit::Total };
     match outcome {
@@ -412,6 +418,7 @@ fn stop_of(outcome: Outcome, over_limit: bool, long_line: bool) -> Option<Stop> 
         // stop than its cancel and its limits, so `Cancelled` and any other
         // reason read as a cancel.
         Outcome::Stopped(_) => Some(Stop::Cancel),
+        _ if over_limit || long_line => Some(Stop::Limit(limit)),
         _ => None,
     }
 }
