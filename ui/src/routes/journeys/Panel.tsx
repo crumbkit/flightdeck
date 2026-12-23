@@ -2,10 +2,20 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { describeFailure } from "@/api/failure";
 import { journeyRecordQuery, journeyRunQuery, type Last } from "@/api/journeys";
-import { hrefOf } from "@/lib/place";
+import { runHref, useBoard } from "./address";
 import { Filmstrip } from "./Filmstrip";
 import { type Found, parseRecord, type RecordStep, type Status, statusOf } from "./model";
-import { framesOf, paramsOf, positionsOf, runNumber, summaryOf } from "./run";
+import {
+  barOf,
+  barWords,
+  framesOf,
+  type Marker,
+  markerWords,
+  paramsOf,
+  positionsOf,
+  runNumber,
+  summaryOf,
+} from "./run";
 import { Transcript } from "./Transcript";
 import { useTitles } from "./useTitles";
 
@@ -133,14 +143,60 @@ function LastRun({
 }
 
 /**
- * The last run's evidence: its summary line, then a command-line run's
+ * The Steps bar: one marker for each step of the last run, green when it
+ * passed, red when it failed and dashed when it did not run, with a line
+ * that counts them.
+ */
+function StepsBar({ markers }: { markers: Marker[] }) {
+  const line = barWords(markers);
+  return (
+    <div className="jr-sb">
+      <div className="jr-sb-hd">
+        <span className="jr-lab">Steps</span>
+        <span className="jr-cap">{line}</span>
+      </div>
+      <ol className="jr-sb-bar" aria-label={`Steps, ${line}`}>
+        {markers.map((marker) => (
+          <li
+            key={marker.number}
+            className={`jr-sb-${marker.kind}`}
+            title={`${marker.number}. ${marker.title}: ${markerWords[marker.kind]}`}
+          >
+            <span className="jr-sb-seg" aria-hidden="true" />
+            <span className="jr-sb-num" aria-hidden="true">
+              {marker.number}
+            </span>
+            <span className="sr-only">
+              Step {marker.number}, {marker.title}: {markerWords[marker.kind]}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/**
+ * The last run's evidence: its summary line, the Steps bar, then a command-line run's
  * transcript with a Transcript/Play switch, or a web run's filmstrip with a
  * link to the run's own page. It reads the evidence only when the panel
  * shows the journey.
  */
-function RunEvidence({ path, surface, last }: { path: string; surface: string; last: Last }) {
+function RunEvidence({
+  path,
+  surface,
+  last,
+  unrun,
+}: {
+  path: string;
+  surface: string;
+  last: Last;
+  /** The titles of the journey's steps that the run never reached. */
+  unrun: string[];
+}) {
   const evidence = last.evidence ?? "";
-  const run = useQuery(journeyRunQuery(evidence));
+  const board = useBoard();
+  const run = useQuery(journeyRunQuery(board, evidence));
   const { titles, reading } = useTitles(path);
   const [playing, setPlaying] = useState(false);
   const web = surface === "web";
@@ -162,6 +218,7 @@ function RunEvidence({ path, surface, last }: { path: string; surface: string; l
           </fieldset>
         )}
       </div>
+      {run.data !== undefined && <StepsBar markers={barOf(run.data, titles, unrun)} />}
       {run.isPending && <p className="jr-cap">Reading the run's evidence…</p>}
       {run.isError && <p className="jr-cap">{describeFailure(run.error)}</p>}
       {run.data !== undefined && !web && (
@@ -181,10 +238,7 @@ function RunEvidence({ path, surface, last }: { path: string; surface: string; l
             titles={titles}
             vars={run.data.vars}
           />
-          <a
-            className="jr-btn jr-open transition-tint"
-            href={hrefOf({ view: "journey-run", journey: path, evidence })}
-          >
+          <a className="jr-btn jr-open transition-tint" href={runHref(board, path, evidence)}>
             Open the run
           </a>
         </>
@@ -239,7 +293,7 @@ function Shared({
   mark: Mark;
   place: Place;
 }) {
-  const record = useQuery(journeyRecordQuery(path));
+  const record = useQuery(journeyRecordQuery(useBoard(), path));
   const parsed = record.data === undefined ? null : parseRecord(record.data);
   return (
     <div className="jr-shared-steps">
@@ -269,11 +323,12 @@ function Shared({
  */
 export function Panel({ found }: { found: Found }) {
   const path = found.node.path ?? "";
-  const record = useQuery(journeyRecordQuery(path));
+  const board = useBoard();
+  const record = useQuery(journeyRecordQuery(board, path));
   const parsed = record.data === undefined ? null : parseRecord(record.data);
   const journey = found.node.journey;
   const evidence = journey?.last?.evidence ?? null;
-  const run = useQuery({ ...journeyRunQuery(evidence ?? ""), enabled: evidence !== null });
+  const run = useQuery({ ...journeyRunQuery(board, evidence ?? ""), enabled: evidence !== null });
   const positions = run.data === undefined ? new Map<string, number>() : positionsOf(run.data);
   const status = statusOf(journey?.last ?? null);
   const steps = parsed?.steps ?? [];
@@ -317,7 +372,14 @@ export function Panel({ found }: { found: Found }) {
         <div className="jr-lab">Last run</div>
         <LastRun found={found} status={status} steps={steps} positions={positions} />
         {journey !== null && journey.last !== null && journey.last.evidence !== null && (
-          <RunEvidence path={path} surface={journey.surface} last={journey.last} />
+          <RunEvidence
+            path={path}
+            surface={journey.surface}
+            last={journey.last}
+            unrun={steps.flatMap((step) =>
+              step.kind === "step" && mark(step.id) === "unrun" ? [step.title] : [],
+            )}
+          />
         )}
       </section>
       <section>

@@ -151,14 +151,45 @@ const lookalikes = {
   ],
 };
 
-/** Answers the journeys routes with `tree`, or with `failure` for the tree. */
-function stubServer(failure: object | null = null, tree: object = reply) {
+/** Three boards, the first of which flightdeck started on. */
+const threeBoards = {
+  schema: "flightdeck/journey-boards/v1",
+  boards: [
+    { name: "shelf-board", folder: "~/Code/shelf-board", start: true },
+    { name: "personal", folder: "~/Code/board", start: false },
+    { name: "notes-archive", folder: "/Volumes/Archive/notes-archive", start: false },
+  ],
+  config: null,
+};
+
+/** The one board, as when the known boards file names no other. */
+const oneBoard = { ...threeBoards, boards: threeBoards.boards.slice(0, 1) };
+
+/** Every request the stub answered, by its address. */
+let asked: string[] = [];
+
+/**
+ * Answers the journeys routes with `tree`, or with `failure` for the tree,
+ * and the boards route with `boards`.
+ */
+function stubServer(
+  failure: object | null = null,
+  tree: object = reply,
+  boards: object = threeBoards,
+  status = 502,
+) {
+  asked = [];
   vi.stubGlobal("fetch", async (path: string) => {
-    if (path === "/api/journeys") {
-      return failure === null ? Response.json(tree) : Response.json(failure, { status: 502 });
+    asked.push(path);
+    const route = path.split("?")[0];
+    if (route === "/api/journeys/boards") {
+      return Response.json(boards);
     }
-    const asked = new URLSearchParams(path.split("?")[1]).get("path") ?? "";
-    const text = records[asked];
+    if (route === "/api/journeys") {
+      return failure === null ? Response.json(tree) : Response.json(failure, { status });
+    }
+    const record = new URLSearchParams(path.split("?")[1]).get("path") ?? "";
+    const text = records[record];
     return text === undefined
       ? Response.json(
           {
@@ -168,7 +199,7 @@ function stubServer(failure: object | null = null, tree: object = reply) {
           },
           { status: 404 },
         )
-      : Response.json({ schema: "flightdeck/journey-record/v1", path: asked, text });
+      : Response.json({ schema: "flightdeck/journey-record/v1", path: record, text });
   });
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
@@ -177,16 +208,21 @@ function stubServer(failure: object | null = null, tree: object = reply) {
   }));
 }
 
-function renderPage(selected: string | null = null) {
+function renderPage(selected: string | null = null, query = "") {
+  const words = new URLSearchParams(query);
+  if (selected !== null) {
+    words.set("selected", selected);
+  }
   return render(
     <QueryClientProvider client={makeQueryClient()}>
-      <Journeys selected={selected} onSignedOut={() => {}} />
+      <Journeys query={words.toString()} onSignedOut={() => {}} />
     </QueryClientProvider>,
   );
 }
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  window.location.hash = "";
 });
 
 describe("the Journeys page", () => {
@@ -307,9 +343,11 @@ describe("the Journeys page", () => {
     const panel = await screen.findByRole("complementary", { name: "Selected journey" });
     expect(panel).not.toHaveAttribute("aria-live");
     expect(panel.closest("[aria-live]")).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Selected: A reader who asks for a book that is not there is told which id was missing, failed, product",
-    );
+    expect(
+      screen.getByText(
+        "Selected: A reader who asks for a book that is not there is told which id was missing, failed, product",
+      ),
+    ).toHaveAttribute("aria-live", "polite");
   });
 
   it("says that a board without the journeys plugin shows no journeys", async () => {
@@ -321,5 +359,175 @@ describe("the Journeys page", () => {
     renderPage();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("This board has no journeys plugin");
+  });
+
+  it("names the board under the heading and opens its picker from the keyboard", async () => {
+    stubServer();
+    renderPage();
+
+    const button = await screen.findByRole("button", { name: /^Board shelf-board/ });
+    expect(screen.getByText("~/Code/shelf-board", { selector: ".jr-bp-path" })).toBeVisible();
+    await userEvent.tab();
+    expect(button).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    const list = screen.getByRole("group", { name: "Boards in ~/.config/board/config.json" });
+    const first = within(list).getByRole("radio", { name: /shelf-board/ });
+    expect(first).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(within(list).getByRole("radio", { name: /personal/ })).toHaveFocus();
+    expect(window.location.hash).toBe("#/journeys?board=personal");
+    await userEvent.keyboard("{Enter}");
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(button).toHaveFocus();
+
+    await userEvent.click(button);
+    await userEvent.keyboard("{Escape}");
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(button).toHaveFocus();
+  });
+
+  it("asks for the tree of the board that the address names", async () => {
+    stubServer();
+    renderPage(null, "board=personal");
+
+    expect(await screen.findByRole("button", { name: /^Board personal/ })).toBeVisible();
+    expect(asked).toContain("/api/journeys?board=personal");
+  });
+
+  it("names the only board and offers no picker", async () => {
+    stubServer(null, reply, oneBoard);
+    renderPage();
+
+    expect(await screen.findByText("the only board in ~/.config/board/config.json")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Board/ })).toBeNull();
+  });
+
+  it("says when the known boards file cannot be read", async () => {
+    stubServer(null, reply, { ...oneBoard, config: "config.json is not a list of known boards" });
+    renderPage();
+
+    expect(
+      await screen.findByText(
+        "Flightdeck cannot read ~/.config/board/config.json, so it shows only the board it started on.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("narrows the tree to the journeys whose title matches, marks the words and counts them", async () => {
+    stubServer();
+    renderPage();
+
+    const filter = await screen.findByRole("searchbox", {
+      name: "Filter journeys by title, file name or entry",
+    });
+    await userEvent.type(filter, "details");
+
+    const tree = screen.getByRole("navigation", { name: "Journeys" });
+    expect(within(tree).getAllByRole("link")).toHaveLength(1);
+    expect(within(tree).getByText("details", { selector: "mark" })).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent("1 of 7 journeys");
+    expect(window.location.hash).toBe("#/journeys?q=details");
+  });
+
+  it("shows only the journeys that failed or have not run, and keeps the button in the address", async () => {
+    stubServer();
+    renderPage();
+
+    const only = await screen.findByRole("button", { name: "Failed or not run" });
+    expect(only).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(only);
+
+    expect(only).toHaveAttribute("aria-pressed", "true");
+    const tree = screen.getByRole("navigation", { name: "Journeys" });
+    expect(within(tree).queryByRole("link", { name: /reads its details/ })).toBeNull();
+    expect(within(tree).getByRole("link", { name: /an empty shelf/ })).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent("5 of 7 journeys");
+    expect(window.location.hash).toBe("#/journeys?only=failed-or-not-run");
+  });
+
+  it("keeps the board, the filter and the button from the address, as after a reload", async () => {
+    stubServer();
+    renderPage(null, "board=personal&q=shelf&only=failed-or-not-run");
+
+    const filter = await screen.findByRole("searchbox");
+    expect(filter).toHaveValue("shelf");
+    expect(screen.getByRole("button", { name: "Failed or not run" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: /^Board personal/ })).toBeVisible();
+    const leaf = within(screen.getByRole("navigation", { name: "Journeys" })).getAllByRole(
+      "link",
+    )[0];
+    expect(leaf?.getAttribute("href")).toMatch(
+      /^#\/journeys\?board=personal&q=shelf&only=failed-or-not-run&selected=/,
+    );
+  });
+
+  it("says when no journey matches and clears the filter and the button", async () => {
+    stubServer();
+    renderPage(null, "q=refund&only=failed-or-not-run");
+
+    expect(
+      await screen.findByText(
+        "No journey on this board matches “refund” among those that failed or have not run.",
+      ),
+    ).toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Clear the filter and show every journey" }),
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("7 of 7 journeys");
+    expect(screen.getByRole("searchbox")).toHaveFocus();
+  });
+
+  it("says that a board with no journeys has none, and that another board can be picked", async () => {
+    stubServer(null, { tool: null, apps: [] });
+    renderPage();
+
+    expect(await screen.findByText(/The shelf-board board has no journeys\./)).toHaveTextContent(
+      "in the board it tests; pick another board to see its journeys.",
+    );
+    expect(screen.queryByRole("toolbar")).toBeNull();
+  });
+
+  it("says that a board has no journeys when only the tool's app is listed, with none", async () => {
+    stubServer(null, {
+      tool: "shelf",
+      apps: [
+        {
+          app: "shelf",
+          folder: "/journeys/shelf",
+          journeys: 0,
+          tree: [],
+          gaps: ["shelf books list"],
+          problems: [],
+        },
+      ],
+    });
+    renderPage();
+
+    expect(await screen.findByText(/The shelf-board board has no journeys\./)).toBeVisible();
+    expect(screen.queryByRole("toolbar")).toBeNull();
+  });
+
+  it("says when the picked board's folder holds no board", async () => {
+    stubServer(
+      {
+        schema: "crumbkit/failure/v1",
+        code: "flightdeck::journeys::no_board",
+        message: "no board is at the folder of the notes-archive board",
+      },
+      reply,
+      threeBoards,
+      404,
+    );
+    renderPage(null, "board=notes-archive");
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Flightdeck cannot read the notes-archive board.");
+    expect(alert).toHaveTextContent(
+      "Board says no board is at /Volumes/Archive/notes-archive. Attach the drive that holds it, or pick another board.",
+    );
   });
 });

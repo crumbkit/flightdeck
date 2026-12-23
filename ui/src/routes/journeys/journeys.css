@@ -170,12 +170,11 @@
   transform: rotate(90deg);
 }
 
+/* A long title wraps rather than being cut off, at every width. */
 .jr-lbl {
   min-width: 0;
   flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .jr-app > .jr-node {
@@ -221,6 +220,11 @@
 .jr-gap .jr-node {
   color: var(--faint-foreground);
   cursor: default;
+}
+
+/* A wrapped title keeps its dot beside its first line. */
+.jr-leaf .jr-node {
+  align-items: flex-start;
 }
 
 .jr-gap .jr-node:hover {
@@ -380,6 +384,15 @@
   gap: 6px;
 }
 
+.jr-sb-bar li {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
 .jr-steps > li:not(.jr-use) {
   display: grid;
   grid-template-columns: 22px 1fr;
@@ -417,8 +430,11 @@
   font-weight: 600;
 }
 
-.jr-steps li.unrun {
-  opacity: 0.55;
+/* A step the run never reached is muted by its colour, which keeps its
+   contrast, rather than by opacity. */
+.jr-steps li.unrun .jr-t,
+.jr-steps li.unrun .jr-act {
+  color: var(--muted-foreground);
 }
 
 .jr-shared-steps {
@@ -750,6 +766,287 @@ button.jr-frame:hover {
   color: #9fb3c8;
 }
 
+.jr-leaf .jr-dot {
+  margin-top: 6px;
+}
+
+.jr-head {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* The board picker under the heading. */
+.jr-bp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  position: relative;
+}
+
+.jr-bp-btn {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  background: var(--card);
+  text-align: left;
+  font-size: 13px;
+}
+
+.jr-bp-btn:hover {
+  border-color: var(--ring);
+}
+
+.jr-bp-k {
+  color: var(--muted-foreground);
+  flex: none;
+}
+
+.jr-bp-name {
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.jr-bp-caret {
+  flex: none;
+  color: var(--faint-foreground);
+  font-size: 10px;
+  line-height: 20px;
+}
+
+.jr-bp-btn[aria-expanded="true"] .jr-bp-caret {
+  transform: rotate(180deg);
+}
+
+.jr-bp-static {
+  display: inline-flex;
+  gap: 8px;
+  font-size: 13px;
+  min-width: 0;
+}
+
+.jr-bp-path {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.jr-bp-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 5;
+  width: min(460px, 100%);
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: 0 4px 12px light-dark(oklch(0% 0 0 / 0.08), oklch(0% 0 0 / 0.5));
+}
+
+.jr-bp-list legend {
+  float: left;
+  width: 100%;
+  padding: 4px 8px 6px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.jr-bp-opt {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 2px 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.jr-bp-opt:hover {
+  background: var(--muted);
+}
+
+.jr-bp-opt:has(input:checked) {
+  background: var(--accent);
+}
+
+.jr-bp-opt input {
+  margin: 3px 0 0;
+  accent-color: var(--primary);
+}
+
+.jr-fl-box input {
+  border: 0;
+  background: none;
+  outline: none;
+  min-width: 0;
+  flex: 1;
+  font-size: 13px;
+  padding: 5px 0;
+}
+
+.jr-bp-opt input:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.jr-bp-on {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.jr-bp-op {
+  grid-column: 2;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+/* The filter box, the Failed or not run button and the count. */
+.jr-fl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.jr-fl-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  background: var(--card);
+  flex: 1 1 220px;
+  max-width: 340px;
+  min-width: 0;
+}
+
+.jr-fl-box:focus-within {
+  outline: 3px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.jr-fl-box input::placeholder {
+  color: var(--faint-foreground);
+}
+
+.jr-fl-x {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius);
+  color: var(--muted-foreground);
+  font-size: 15px;
+  line-height: 1;
+}
+
+.jr-fl-x:hover {
+  background: var(--muted);
+}
+
+.jr-fl-n {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.jr mark {
+  background: light-dark(oklch(90% 0.09 95), oklch(38% 0.08 95));
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+.jr-nomatch {
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+  color: var(--muted-foreground);
+}
+
+.jr-nomatch p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The Steps bar under the Last run row: one marker per step. */
+.jr-sb {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.jr-sb-hd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  align-items: baseline;
+}
+
+.jr-sb-hd .jr-lab {
+  margin: 0;
+}
+
+.jr-sb-bar {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 3px;
+}
+
+.jr-sb-seg {
+  display: block;
+  width: 100%;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.jr-sb-pass .jr-sb-seg {
+  background: var(--read-only);
+}
+
+.jr-sb-fail .jr-sb-seg {
+  background: var(--destructive);
+}
+
+.jr-sb-un .jr-sb-seg {
+  background: transparent;
+  outline: 1px dashed var(--input);
+  outline-offset: -1px;
+}
+
+.jr-sb-num {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--faint-foreground);
+}
+
+.jr-sb-fail .jr-sb-num {
+  color: var(--destructive-ink);
+  font-weight: 700;
+}
+
 @media (max-width: 1023px) {
   .jr-layout,
   .jr-stage {
@@ -784,23 +1081,20 @@ button.jr-frame:hover {
     padding-left: 6px;
   }
 
-  .jr-leaf .jr-lbl {
-    white-space: normal;
-  }
-
-  .jr-leaf .jr-node {
-    align-items: flex-start;
-  }
-
-  .jr-leaf .jr-dot {
-    margin-top: 6px;
-  }
-
   .jr-film {
     grid-auto-columns: 150px;
   }
 
   .jr-seg {
     margin-left: 0;
+  }
+
+  .jr-fl-box {
+    max-width: none;
+    flex-basis: 100%;
+  }
+
+  .jr-bp-list {
+    width: 100%;
   }
 }

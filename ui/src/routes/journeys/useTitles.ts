@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { describeFailure } from "@/api/failure";
 import { journeyRecordQuery } from "@/api/journeys";
+import { useBoard } from "./address";
 import { parseRecord, type RecordStep } from "./model";
 import { type Reading, type Titles, titlesOf } from "./run";
 
@@ -12,14 +13,15 @@ import { type Reading, type Titles, titlesOf } from "./run";
  */
 export function useTitles(path: string): { titles: Titles; reading: Reading } {
   const client = useQueryClient();
-  const record = useQuery(journeyRecordQuery(path));
+  const board = useBoard();
+  const record = useQuery(journeyRecordQuery(board, path));
   const steps = record.data === undefined ? [] : parseRecord(record.data).steps;
   const uses = steps.flatMap((step) => (step.kind === "use" ? [step.path] : []));
   // One query reads every shared record through the cache, rather than
   // `useQueries`, which would add its code to the page's first load. Each
   // record settles on its own, so one that fails leaves the others' titles.
   const shared = useQuery({
-    queryKey: ["journeys", "titles", path, uses],
+    queryKey: ["journeys", board, "titles", path, uses],
     queryFn: async () => {
       // A shared record may use others in turn, so each round reads the
       // records the last round named, as deep as `titlesOf` follows them.
@@ -27,7 +29,7 @@ export function useTitles(path: string): { titles: Titles; reading: Reading } {
       let round = uses;
       for (let depth = 0; depth < 8 && round.length > 0; depth += 1) {
         const settled = await Promise.allSettled(
-          round.map((each) => client.ensureQueryData(journeyRecordQuery(each))),
+          round.map((each) => client.ensureQueryData(journeyRecordQuery(board, each))),
         );
         results.push(...round.map((each, index) => ({ path: each, result: settled[index] })));
         const seen = new Set(results.map((each) => each.path));

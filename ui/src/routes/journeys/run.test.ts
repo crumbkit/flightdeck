@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { JourneyRun } from "@/api/journeys";
 import { parseRecord } from "./model";
 import {
+  barOf,
+  barWords,
   emptyWords,
   foldAt,
   folding,
@@ -216,5 +218,49 @@ use: /journeys/shelf/steps/sign-in.md reader=ada
     const own = { ...shared, number: "1", title: "See the letter", id: "see-the-letter" };
     expect(runNumber(positions, own, {})).toBe(2);
     expect(runNumber(positions, { ...own, id: "gone", title: "Gone" }, {})).toBeNull();
+  });
+});
+
+describe("the Steps bar", () => {
+  it("marks each step the run took, then each step it never reached as not run", () => {
+    const run = runOf([
+      ["before", "pass"],
+      ["open-the-page", "pass"],
+      ["mark-the-entry", "fail"],
+    ]);
+    const titles: Titles = new Map([["open-the-page", "Open the page"]]);
+
+    const markers = barOf(run, titles, ["Go back to the list"]);
+
+    expect(markers).toEqual([
+      { number: 1, title: "Open the page", kind: "pass" },
+      { number: 2, title: "mark-the-entry", kind: "fail" },
+      { number: 3, title: "Go back to the list", kind: "un" },
+    ]);
+    expect(barWords(markers)).toBe("1 of 3 passed, failed at step 2, 1 not run");
+  });
+
+  it("counts a blocked step as not run and says how many of a passing run passed", () => {
+    const blocked = barOf(
+      runOf([
+        ["a", "pass"],
+        ["b", "blocked"],
+      ]),
+      new Map(),
+      [],
+    );
+    expect(blocked.map((each) => each.kind)).toEqual(["pass", "un"]);
+    expect(
+      barWords(
+        barOf(
+          runOf([
+            ["a", "pass"],
+            ["b", "pass"],
+          ]),
+          new Map(),
+          [],
+        ),
+      ),
+    ).toBe("2 of 2 passed");
   });
 });

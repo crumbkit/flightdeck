@@ -65,8 +65,16 @@ effect = "When unset or relative, flightdeck uses .local/share under HOME, as Bo
 show = "shown"
 source = "inherited"
 
+[variables.XDG_CONFIG_HOME]
+purpose = "The directory under whose board/config.json, Board's list of known boards, the Journeys page finds the boards it lets a person pick."
+type = "path"
+unset = "optional"
+effect = "When unset or relative, flightdeck uses .config under HOME, as Board does."
+show = "shown"
+source = "inherited"
+
 [variables.HOME]
-purpose = "The home directory, under whose .local/share `flightdeck plugin install` writes the plugin, and the Journeys page finds journey run folders, when XDG_DATA_HOME is unset."
+purpose = "The home directory, under whose .local/share `flightdeck plugin install` writes the plugin, and the Journeys page finds journey run folders, when XDG_DATA_HOME is unset, and under whose .config the Journeys page finds Board's list of known boards when XDG_CONFIG_HOME is unset. The Journeys page shows a board's folder under it with ~."
 type = "path"
 unset = "optional"
 show = "shown"

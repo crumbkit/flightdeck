@@ -311,6 +311,20 @@ def runs():
                      [command("shelf books show 41", 0, DETAILS)]),
             ],
         }),
+        # The shelf's file was locked, so the run stopped at its first step
+        # and never reached the list.
+        ("shelf", SHELF_RUN, "remove-a-book-and-see-it-gone", {
+            "journey": "/journeys/shelf/remove-a-book-and-see-it-gone.md",
+            "changes": "writes", "started": shelf_started, "finished": SHELF_FINISHED,
+            "vars": {"book": 43},
+            "steps": [
+                step("remove-the-book", "fail",
+                     [check("1: ? 0", False, got=1)],
+                     [command("shelf books remove 43 --yes", 1, "",
+                              "error: the shelf's file is locked by another process\n")],
+                     cause="environment"),
+            ],
+        }),
         ("reading", "20261221T2200Z-0b9c", "open-todays-reading", {
             "journey": "/journeys/reading/open-todays-reading.md",
             "changes": "reads", "started": reading_started, "finished": "2026-12-21T22:01:30Z",

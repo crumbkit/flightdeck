@@ -135,6 +135,21 @@ impl Board {
         }
     }
 
+    /// Returns the same program and limits on the board `at`.
+    #[must_use]
+    pub(crate) fn on(&self, at: BoardAt) -> Self {
+        Self {
+            program: self.program.clone(),
+            at,
+            limits: self.limits,
+        }
+    }
+
+    /// Returns the board that the queries read.
+    pub(crate) const fn at(&self) -> &BoardAt {
+        &self.at
+    }
+
     /// Returns whether flightdeck found a Board program to run. It starts
     /// nothing, so a program that will not start still counts as found.
     #[must_use]

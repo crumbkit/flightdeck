@@ -14,18 +14,18 @@ export type ProjectPage = (typeof projectPages)[number];
  * Workflows page names a graph by
  * its slug, or the first graph when it names none, and may name what is
  * selected: a node's id, a group's id or a change's path, the last for a
- * change page's link. The Journeys page may name the selected journey's
- * path, and a journey run's page names the journey and the run's steps
- * record in its evidence. The address's fragment holds it, so the browser's
- * back button and a link work.
+ * change page's link. The Journeys page and a journey run's page keep
+ * their query whole, as routes/journeys/address.ts reads it: the board, the
+ * filter, the selected journey and a run's steps record. The address's
+ * fragment holds it, so the browser's back button and a link work.
  */
 export type Place =
   | { view: "start" }
   | { view: "workspaces" }
   | { view: "workspace"; name: string }
   | { view: "workflows"; slug: string | null; selected: string | null }
-  | { view: "journeys"; selected: string | null }
-  | { view: "journey-run"; journey: string; evidence: string }
+  | { view: "journeys"; query: string }
+  | { view: "journey-run"; query: string }
   | { view: "projects"; board: string | null; status: string | null }
   | {
       view: "project";
@@ -88,20 +88,11 @@ function workflowsOf(rest: string): Place {
 
 /** Returns the place that the fragment `hash` names. */
 export function placeOf(hash: string): Place {
-  const run = /^#\/journeys\/run(\?.*)?$/.exec(hash);
-  if (run !== null) {
-    const query = new URLSearchParams(run[1] ?? "");
-    const journey = param(query, "journey");
-    const evidence = param(query, "evidence");
-    return journey === null || evidence === null
-      ? { view: "journeys", selected: journey }
-      : { view: "journey-run", journey, evidence };
-  }
-  const journeys = /^#\/journeys(\?.*)?$/.exec(hash);
+  const journeys = /^#\/journeys(\/run)?(?:\?(.*))?$/.exec(hash);
   if (journeys !== null) {
     return {
-      view: "journeys",
-      selected: param(new URLSearchParams(journeys[1] ?? ""), "selected"),
+      view: journeys[1] === undefined ? "journeys" : "journey-run",
+      query: journeys[2] ?? "",
     };
   }
   const projects = /^#\/projects([/?].*)?$/.exec(hash);
@@ -142,11 +133,9 @@ export function hrefOf(place: Place): string {
       ? path
       : `${path}?${new URLSearchParams({ selected: place.selected }).toString()}`;
   }
-  if (place.view === "journeys") {
-    return withQuery("#/journeys", { selected: place.selected });
-  }
-  if (place.view === "journey-run") {
-    return withQuery("#/journeys/run", { journey: place.journey, evidence: place.evidence });
+  if (place.view === "journeys" || place.view === "journey-run") {
+    const path = place.view === "journeys" ? "#/journeys" : "#/journeys/run";
+    return place.query === "" ? path : `${path}?${place.query}`;
   }
   if (place.view === "workspace") {
     return `${prefix}/${encodeURIComponent(place.name)}`;

@@ -1,0 +1,9 @@
+{
+  "schema": "board/get-report/v2",
+  "data": [
+    {
+      "blob": "0000000000000000000000000000000000000000",
+      "text": "{\n  \"journey\": \"/journeys/shelf/remove-a-book-and-see-it-gone.md\",\n  \"changes\": \"writes\",\n  \"started\": \"2026-12-22T03:04:02Z\",\n  \"finished\": \"2026-12-22T03:04:10Z\",\n  \"vars\": {\n    \"book\": 43\n  },\n  \"steps\": [\n    {\n      \"id\": \"remove-the-book\",\n      \"verdict\": \"fail\",\n      \"checks\": [\n        {\n          \"line\": \"1: ? 0\",\n          \"ok\": false,\n          \"got\": 1\n        }\n      ],\n      \"cause\": \"environment\",\n      \"commands\": [\n        {\n          \"command\": \"shelf books remove 43 --yes\",\n          \"status\": 1,\n          \"truncated\": false,\n          \"stdout\": null,\n          \"stderr\": \"/suites/journeys-shelf/evidence/20261222T0300Z-5e1f/remove-a-book-and-see-it-gone/remove-the-book/1.stderr\"\n        }\n      ]\n    }\n  ]\n}\n"
+    }
+  ]
+}

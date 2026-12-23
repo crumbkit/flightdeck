@@ -276,3 +276,63 @@ export function parseRecord(text: string): ParsedRecord {
   }
   return { fields, steps };
 }
+
+/** What narrows the tree: the filter's words, and whether only journeys that did not pass show. */
+export type Narrowing = { q: string; only: boolean };
+
+/** Returns whether `narrowing` narrows the tree at all. */
+export function narrows(narrowing: Narrowing): boolean {
+  return narrowing.q.trim() !== "" || narrowing.only;
+}
+
+/**
+ * Returns `apps` with only the journeys that `narrowing` keeps, and the
+ * branches that hold one. The words match a journey's title, its file
+ * name or its entry, ignoring case; with `only`, a journey whose last run
+ * passed is left out, so one that failed, was blocked or never ran stays.
+ * Both must match. While the tree is narrowed it lists no gaps.
+ */
+export function narrowed(apps: AppTree[], narrowing: Narrowing): AppTree[] {
+  if (!narrows(narrowing)) {
+    return apps;
+  }
+  const words = narrowing.q.trim().toLowerCase();
+  const keep = (node: Node, entry: boolean): Node | null => {
+    if (node.kind === "journey") {
+      const passed = statusOf(node.journey?.last ?? null).kind === "passed";
+      const file = (node.path ?? node.name).split("/").pop() ?? "";
+      const said = [node.title ?? node.name, file].some((text) =>
+        text.toLowerCase().includes(words),
+      );
+      return (narrowing.only && passed) || !(entry || said) ? null : node;
+    }
+    const children = node.children.flatMap((child) => keep(child, entry) ?? []);
+    return children.length === 0 ? null : { ...node, children };
+  };
+  return apps.flatMap((app) => {
+    const tree = app.tree.flatMap(
+      (entry) => keep(entry, words === "" || entry.name.toLowerCase().includes(words)) ?? [],
+    );
+    return tree.length === 0 ? [] : [{ ...app, tree, gaps: app.gaps === null ? null : [] }];
+  });
+}
+
+/** Counts the journeys in `apps`. */
+export function journeysIn(apps: AppTree[]): number {
+  return apps.reduce(
+    (sum, app) => sum + app.tree.reduce((inner, entry) => inner + tally(entry).journeys, 0),
+    0,
+  );
+}
+
+/**
+ * Splits `text` around the first place that `words` match, ignoring case,
+ * so the page can mark it, or returns null when they do not match.
+ */
+export function matchIn(text: string, words: string): [string, string, string] | null {
+  const trimmed = words.trim();
+  const at = trimmed === "" ? -1 : text.toLowerCase().indexOf(trimmed.toLowerCase());
+  return at < 0
+    ? null
+    : [text.slice(0, at), text.slice(at, at + trimmed.length), text.slice(at + trimmed.length)];
+}

@@ -300,3 +300,52 @@ export function pngSize(address: string): { width: number; height: number } | nu
     0;
   return { width: number(16), height: number(20) };
 }
+
+/** One marker of the Steps bar: a step's number and title, and whether it passed, failed or did not run. */
+export type Marker = { number: number; title: string; kind: "pass" | "fail" | "un" };
+
+/** The words of a marker's kind. */
+export const markerWords: Record<Marker["kind"], string> = {
+  pass: "passed",
+  fail: "failed",
+  un: "not run",
+};
+
+/** Returns a step's marker kind: a step that did not pass or fail is not run. */
+function kindOf(verdict: string | null | undefined): Marker["kind"] {
+  if (verdict === "pass" || verdict === "fail") {
+    return verdict;
+  }
+  return "un";
+}
+
+/**
+ * Returns the Steps bar's markers: one for each of the run's own steps, in
+ * the order the run took them, then one for each of the journey's steps
+ * the run never reached, titled `unrun`. A step that was blocked, skipped
+ * or not judged did not run to a verdict, so it counts as not run.
+ */
+export function barOf(run: JourneyRun, titles: Titles, unrun: string[]): Marker[] {
+  const taken = ownSteps(run).map(
+    (step): Omit<Marker, "number"> => ({
+      title: titleOf(titles, step.id, run.vars) ?? step.id,
+      kind: kindOf(step.verdict),
+    }),
+  );
+  const rest = unrun.map((title): Omit<Marker, "number"> => ({ title, kind: "un" }));
+  return [...taken, ...rest].map((marker, index) => ({ ...marker, number: index + 1 }));
+}
+
+/** Returns the Steps bar's line, such as `4 of 6 passed, failed at step 5, 1 not run`. */
+export function barWords(markers: Marker[]): string {
+  const passed = markers.filter((each) => each.kind === "pass").length;
+  const failed = markers.find((each) => each.kind === "fail");
+  const unrun = markers.filter((each) => each.kind === "un").length;
+  return [
+    `${passed} of ${markers.length} passed`,
+    failed === undefined ? null : `failed at step ${failed.number}`,
+    unrun === 0 ? null : `${unrun} not run`,
+  ]
+    .filter((part) => part !== null)
+    .join(", ");
+}

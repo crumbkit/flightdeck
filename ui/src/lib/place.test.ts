@@ -123,11 +123,16 @@ describe("placeOf for the project pages", () => {
 });
 
 describe("placeOf for the Journeys page", () => {
-  it("reads the page and the selected journey's path, and writes them back", () => {
-    expect(placeOf("#/journeys")).toEqual({ view: "journeys", selected: null });
-    const selected = { view: "journeys", selected: "/journeys/shelf/a-b.md" } as const;
-    expect(placeOf("#/journeys?selected=%2Fjourneys%2Fshelf%2Fa-b.md")).toEqual(selected);
-    expect(placeOf(hrefOf(selected))).toEqual(selected);
-    expect(hrefOf({ view: "journeys", selected: null })).toBe("#/journeys");
+  it("keeps the Journeys pages' queries whole, for the Journeys page to read", () => {
+    const query = "board=harbour&q=reply&selected=%2Fjourneys%2Fshelf%2Fa-b.md";
+    expect(placeOf("#/journeys")).toEqual({ view: "journeys", query: "" });
+    expect(placeOf(`#/journeys?${query}`)).toEqual({ view: "journeys", query });
+    expect(placeOf("#/journeys/run?journey=a&evidence=b")).toEqual({
+      view: "journey-run",
+      query: "journey=a&evidence=b",
+    });
+    expect(hrefOf({ view: "journeys", query })).toBe(`#/journeys?${query}`);
+    expect(hrefOf({ view: "journeys", query: "" })).toBe("#/journeys");
+    expect(hrefOf({ view: "journey-run", query: "journey=a" })).toBe("#/journeys/run?journey=a");
   });
 });

@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { describeFailure, isSignedOut } from "@/api/failure";
 import { journeyRunQuery, journeyShotQuery, journeysQuery } from "@/api/journeys";
-import { hrefOf } from "@/lib/place";
+import { addressOf, journeysHref, ShownBoard } from "./address";
 import "./journeys.css";
 import { Filmstrip, markClass, Picture } from "./Filmstrip";
 import { findJourney } from "./model";
@@ -10,10 +10,8 @@ import { emptyWords, framesOf, goneWords, markOf, pngSize, summaryOf, titleOf } 
 import { useTitles } from "./useTitles";
 
 type Props = {
-  /** The journey's record path. */
-  journey: string;
-  /** The path of the run's steps record in its evidence. */
-  evidence: string;
+  /** The page's query, which names the board, the journey's record path and the path of the run's steps record in its evidence. */
+  query: string;
   /** Called when the server refuses the page's token. */
   onSignedOut: () => void;
 };
@@ -37,9 +35,34 @@ function checkMark(ok: boolean | null): { mark: string; word: string; className:
  * from the run's folder on this Mac, and the page says so; a frame with no
  * picture says why.
  */
-export default function WebRun({ journey, evidence, onSignedOut }: Props) {
-  const run = useQuery(journeyRunQuery(evidence));
-  const listed = useQuery(journeysQuery());
+export default function WebRun({ query, onSignedOut }: Props) {
+  const address = addressOf(query);
+  return (
+    <ShownBoard value={address.board}>
+      <RunPage
+        board={address.board}
+        journey={address.selected ?? ""}
+        evidence={address.evidence ?? ""}
+        onSignedOut={onSignedOut}
+      />
+    </ShownBoard>
+  );
+}
+
+/** The run page of the run `evidence` of the journey `journey` on `board`. */
+function RunPage({
+  board,
+  journey,
+  evidence,
+  onSignedOut,
+}: {
+  board: string | null;
+  journey: string;
+  evidence: string;
+  onSignedOut: () => void;
+}) {
+  const run = useQuery(journeyRunQuery(board, evidence));
+  const listed = useQuery(journeysQuery(board));
   const { titles, reading } = useTitles(journey);
   const [picked, setChosen] = useState<number | null>(null);
   const [actual, setActual] = useState(false);
@@ -72,7 +95,7 @@ export default function WebRun({ journey, evidence, onSignedOut }: Props) {
   // page gives only its size, read from the picture's own header.
   const shot = frame?.shot ?? null;
   const shown = useQuery({
-    ...journeyShotQuery(evidence, shot?.file ?? ""),
+    ...journeyShotQuery(board, evidence, shot?.file ?? ""),
     enabled: shot !== null && emptyWords(shot) === null,
   });
   const shownSize = shown.data === undefined ? null : pngSize(shown.data);
@@ -94,7 +117,7 @@ export default function WebRun({ journey, evidence, onSignedOut }: Props) {
   return (
     <div className="jr jr-run">
       <div className="jr-run-hd">
-        <a className="jr-cap" href={hrefOf({ view: "journeys", selected: journey })}>
+        <a className="jr-cap" href={journeysHref({ board, selected: journey })}>
           ← Journeys
         </a>
         <h1>{title}</h1>

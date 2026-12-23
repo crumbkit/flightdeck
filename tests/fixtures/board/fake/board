@@ -27,6 +27,10 @@
 #   of that code and exit code 1.
 # - FAKE_BOARD_NOW=1 moves every time in the projects documents so that
 #   2026-11-23T01:30:00Z, when the artboards were drawn, is now.
+# - FAKE_BOARD_FOLDERS=check refuses a -C folder that does not exist, as
+#   Board does, and answers the journeys query and journeys.tree of a -C
+#   folder that holds a .no-journeys file with no records and an empty
+#   tree, as a board with no journeys.
 # - FAKE_BOARD_STATE=<dir> answers the first show of a project that has a
 #   <name>_first.json with that document, and later shows with <name>.json,
 #   as a Board whose plans plugin answered once and then timed out. It
@@ -49,9 +53,13 @@ fi
 if [ -n "${FAKE_BOARD_SLEEP:-}" ]; then
   sleep "$FAKE_BOARD_SLEEP"
 fi
+folder=
 case "$1" in
 --personal) shift ;;
--C) shift 2 ;;
+-C)
+  folder=$2
+  shift 2
+  ;;
 esac
 if [ "${FAKE_BOARD_OPEN:-}" = refuse ]; then
   echo '{"schema":"board/failure/v1","code":"board::cli::usage","message":"cannot change to '"'"'/no/board'"'"': /no/board does not exist","recovery":{"kind":"hint","text":"give -C a directory that exists"}}'
@@ -59,6 +67,20 @@ if [ "${FAKE_BOARD_OPEN:-}" = refuse ]; then
 fi
 
 empty='{"schema":"board/query-report/v2","data":[],"truncated":false,"summary":{"columns":["logical","type","status","code","body"]}}'
+if [ "${FAKE_BOARD_FOLDERS:-}" = check ] && [ -n "$folder" ]; then
+  if [ ! -d "$folder" ]; then
+    echo '{"schema":"board/failure/v1","code":"board::cli::usage","message":"cannot change to the folder: it does not exist","recovery":{"kind":"hint","text":"give -C a directory that exists"}}'
+    exit 2
+  fi
+  if [ -e "$folder/.no-journeys" ] && [ "$1" = query ]; then
+    echo "$empty"
+    exit 0
+  fi
+  if [ -e "$folder/.no-journeys" ] && [ "$1" = call ] && [ "$2" = journeys.tree ]; then
+    printf '%s\n' '{"schema":"board/call-report/v2","data":{"capability":"tree","output":{"app":"'"$4"'","folder":"/journeys/'"$4"'","journeys":0,"tree":[],"gaps":null,"problems":[]},"plugin":"journeys","warnings":[]},"failures":[]}'
+    exit 0
+  fi
+fi
 case "$1" in
 query)
   case "$2" in

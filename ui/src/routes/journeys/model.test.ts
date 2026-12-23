@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { JourneysReply, type Last, type Node } from "@/api/journeys";
 import reply from "../../../tests/fixtures/journeys.json";
-import { findJourney, folded, parseRecord, rowsOf, statusOf, tally } from "./model";
+import {
+  findJourney,
+  folded,
+  journeysIn,
+  matchIn,
+  narrowed,
+  parseRecord,
+  rowsOf,
+  statusOf,
+  tally,
+} from "./model";
 
 /** Returns `value`, which the test knows is there. */
 function there<T>(value: T | undefined): T {
@@ -182,5 +192,54 @@ Open \`{url:web}\` and press "Books".
       { kind: "step", number: "1", title: "Sign in", id: "sign-in", command: null, action: null },
       { kind: "use", path: "/journeys/shelf/steps/a.md", params: "" },
     ]);
+  });
+});
+
+describe("narrowed", () => {
+  const apps = JourneysReply.parse(reply).apps;
+  const names = (kept: typeof apps) =>
+    kept.flatMap((app) =>
+      app.tree.flatMap((entry) => {
+        const walk = (node: Node): string[] =>
+          node.kind === "journey" ? [node.name] : node.children.flatMap(walk);
+        return walk(entry);
+      }),
+    );
+
+  it("keeps the journeys whose title, file name or entry holds the words, ignoring case", () => {
+    expect(names(narrowed(apps, { q: "DETAILS", only: false }))).toEqual(["read-a-books-details"]);
+    expect(names(narrowed(apps, { q: "empty-shelf-says-so.md", only: false }))).toEqual([
+      "an-empty-shelf-says-so",
+    ]);
+    expect(names(narrowed(apps, { q: "books remove", only: false }))).toEqual([
+      "remove-a-book-and-see-it-gone",
+    ]);
+    expect(narrowed(apps, { q: "refund", only: false })).toEqual([]);
+  });
+
+  it("with only, leaves out the journeys whose last run passed, and both must match", () => {
+    const kept = names(narrowed(apps, { q: "", only: true }));
+    expect(kept).not.toContain("open-todays-reading");
+    expect(kept).not.toContain("read-a-books-details");
+    expect(kept).toContain("an-empty-shelf-says-so");
+    expect(kept).toContain("page-through-a-long-shelf");
+    expect(names(narrowed(apps, { q: "reads its details", only: true }))).toEqual([]);
+  });
+
+  it("counts the journeys and lists no gaps while it narrows", () => {
+    expect(journeysIn(apps)).toBe(7);
+    const kept = narrowed(apps, { q: "shelf", only: false });
+    expect(kept.every((app) => app.gaps === null || app.gaps.length === 0)).toBe(true);
+    expect(narrowed(apps, { q: " ", only: false })).toBe(apps);
+  });
+
+  it("splits a title around the first place the words match", () => {
+    expect(matchIn("Read a ticket and Reply", "reply")).toEqual([
+      "Read a ticket and ",
+      "Reply",
+      "",
+    ]);
+    expect(matchIn("Read", "write")).toBeNull();
+    expect(matchIn("Read", "")).toBeNull();
   });
 });

@@ -18,9 +18,24 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   runs list` and `flightdeck self runs export` read the usage log back. The
   help of `flightdeck self usage` names the log's file and the variable
   that turns the log off.
+- The Journeys page names the board it shows under its heading. When
+  Board's list of known boards, `~/.config/board/config.json`, names more
+  than one board, a picker there shows another board's journeys, and the
+  page's address keeps the board. A board's name is its folder's last
+  component, and the file's personal board is named `personal`. The server
+  reads only folders that the file names, and refuses any other name.
+- The Journeys page has a filter that narrows the tree to the journeys
+  whose title, file name or entry holds its words, and a Failed or not run
+  button that leaves out the journeys whose last run passed. The address
+  keeps both.
+- The panel's Last run shows a Steps bar, with one marker for each step:
+  passed, failed or not run.
 
 ### Changed
 
+- A journey's title in the Journeys tree wraps at every width rather than
+  being cut off, and a step that the last run never reached is muted by its
+  colour rather than by opacity, so its text keeps its contrast.
 - `FLIGHTDECK_USAGE_LOG=off` turns flightdeck's usage log off.
   `CRUMBKIT_USAGE_LOG` no longer turns it off, so a person who set
   `CRUMBKIT_USAGE_LOG=off` sets `FLIGHTDECK_USAGE_LOG=off` instead.
