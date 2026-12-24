@@ -95,8 +95,8 @@ flightdeck workspaces list --json --full
 
 - `name`: The workspace's name.
 - `branch`: The branch that the workspace's checkouts were created on, or null when mxv cannot read the workspace's record.
-- `running`: The number of units that are running, or null when `mxv status` failed.
-- `declared`: The number of units that the workspace's manifest declares, or null when `mxv status` failed.
+- `running`: The number of units that are running, or null when `mxv status` failed or the manifest is broken and mxv lists no unit. A unit that is starting, stopping or restarting is not counted.
+- `declared`: The number of units that the workspace's manifest declares, or null when `mxv status` failed or the manifest is broken and mxv lists no unit.
 - `pinned`: Whether `mxv reclaim` leaves the workspace running, or null when `mxv status` failed.
 
 ### Columns that `--long` adds

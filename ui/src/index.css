@@ -120,6 +120,10 @@
   --destructive-soft: light-dark(oklch(94% 0.04 27), oklch(25% 0.07 25));
   --destructive-foreground: light-dark(oklch(99.5% 0.002 240), oklch(14% 0.02 230));
 
+  /* The dot of a workspace unit that mxv is starting, stopping or
+     restarting, always shown beside its word. */
+  --unit-changing: light-dark(oklch(72% 0.14 75), oklch(82% 0.14 80));
+
   /* What became of each run in the usage views and on the cost card's
      bars, each always shown beside its word in a legend or a row: it
      succeeded, printed a help page, was refused as a usage error, failed,
@@ -183,6 +187,7 @@
   --color-destructive: var(--destructive);
   --color-destructive-soft: var(--destructive-soft);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-unit-changing: var(--unit-changing);
   --color-popover: var(--popover);
   --color-primary-hover: var(--primary-hover);
   --color-k-ok: var(--k-ok);

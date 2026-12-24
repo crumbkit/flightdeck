@@ -74,7 +74,7 @@ describe("Workspaces", () => {
     expect(branch.nextElementSibling).toHaveTextContent("reading-list");
     expect(reading.getByText("Repos").tagName).toBe("DT");
     expect(reading.getByText("reading, shelf")).toBeVisible();
-    expect(reading.getByText("2 of 3 running")).toBeVisible();
+    expect(reading.getByText("2 of 3 running, 1 failed")).toBeVisible();
     expect(reading.getByText("web.reading-list.mxv.localhost")).toBeVisible();
     expect(reading.getByText("Pinned: no")).toBeVisible();
     const notes = within(await card("notes-scratch"));

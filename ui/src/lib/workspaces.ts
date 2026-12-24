@@ -1,20 +1,42 @@
 import type { UnitDetail, WorkspaceRow } from "@/api/workspaces";
 
-/** How a unit's dot draws: running, failed, or anything else. */
-export type Tone = "on" | "bad" | "off";
+/**
+ * How a unit's dot draws: running, starting, stopping or restarting,
+ * failed, or anything else, such as stopped or finished.
+ */
+export type Tone = "on" | "wait" | "bad" | "off";
 
-/** Returns the tone of a unit in `state`: running is on, exited is failed. */
-function toneOf(state: string): Tone {
-  if (state === "running") {
+/** A unit's state and exit code, as both pages have them. */
+type UnitLike = { state: string; code?: number | null | undefined };
+
+/** The states in which mxv is starting, stopping or restarting a unit, in the order a card names them. */
+const changing: readonly string[] = ["starting", "stopping", "restarting"];
+
+/** Returns whether `unit` exited with 0, which mxv counts as finished, not as a problem. */
+function finished(unit: UnitLike): boolean {
+  return unit.state === "exited" && unit.code === 0;
+}
+
+/**
+ * Returns the tone of `unit`: running is on, changing is amber, and an
+ * exit is failed unless its code is 0, as mxv counts problems.
+ */
+function toneOf(unit: UnitLike): Tone {
+  if (unit.state === "running") {
     return "on";
   }
-  return state === "exited" ? "bad" : "off";
+  if (changing.includes(unit.state)) {
+    return "wait";
+  }
+  return unit.state === "exited" && !finished(unit) ? "bad" : "off";
 }
 
 /**
  * Returns a card's Units line: how many units run out of those declared,
- * "stopped" when none of them runs, "none declared", or "units unknown"
- * with mxv's code when its status of the workspace failed.
+ * then how many finished, are starting, stopping or restarting, or failed;
+ * "stopped" when none runs or changes, "none declared", or "units unknown"
+ * with mxv's code when its status of the workspace failed or the manifest
+ * is broken.
  */
 export function unitsLine(row: WorkspaceRow): string {
   if (row.running === null || row.declared === null) {
@@ -24,12 +46,28 @@ export function unitsLine(row: WorkspaceRow): string {
   if (row.declared === 0) {
     return "none declared";
   }
-  return row.running === 0 ? "stopped" : `${row.running} of ${row.declared} running`;
+  const units = row.units ?? [];
+  const count = (test: (unit: UnitLike) => boolean) => units.filter(test).length;
+  const moving = changing.map((state) => [state, count((unit) => unit.state === state)] as const);
+  if (row.running === 0 && moving.every(([, n]) => n === 0)) {
+    return "stopped";
+  }
+  const parts = [
+    `${row.running} of ${row.declared} running`,
+    ...[
+      ["finished", count(finished)] as const,
+      ...moving,
+      ["failed", count((unit) => toneOf(unit) === "bad")] as const,
+    ]
+      .filter(([, n]) => n > 0)
+      .map(([word, n]) => `${n} ${word}`),
+  ];
+  return parts.join(", ");
 }
 
 /** Returns one dot per unit of a card, in mxv's order, or none when the units are unknown. */
 export function dotsOf(row: WorkspaceRow): Tone[] {
-  return (row.units ?? []).map((unit) => toneOf(unit.state));
+  return (row.units ?? []).map(toneOf);
 }
 
 /**
@@ -57,14 +95,18 @@ function hostOf(url: string): string {
 
 /**
  * Returns the State column's words for a unit: "ready" for a running unit
- * that passed its readiness check, its exit code or signal for an exited
- * one, and mxv's own word otherwise.
+ * that passed its readiness check, "finished" for one that exited with 0,
+ * its exit code or signal for another exited one, and mxv's own word
+ * otherwise.
  */
 export function unitWord(unit: UnitDetail): string {
   if (unit.state === "running") {
     return unit.ready === false ? "running, not ready" : "ready";
   }
   if (unit.state === "exited") {
+    if (finished(unit)) {
+      return "finished";
+    }
     if (unit.code !== null) {
       return `exited with ${unit.code}`;
     }
@@ -77,5 +119,5 @@ export function unitWord(unit: UnitDetail): string {
 
 /** Returns the tone of a unit's dot in the units table. */
 export function unitTone(unit: UnitDetail): Tone {
-  return toneOf(unit.state);
+  return toneOf(unit);
 }

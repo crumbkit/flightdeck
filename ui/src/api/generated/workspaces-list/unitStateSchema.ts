@@ -3,6 +3,7 @@
 import { z } from '@/api/zod'
 
 export const unitStateSchema = z.object({
+  code: z.int().nullish(),
   name: z.string(),
   state: z.string(),
 })

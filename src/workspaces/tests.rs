@@ -2,7 +2,10 @@ use std::path::{Path, PathBuf};
 
 use crumbkit_process::Cancel;
 
-use super::{Mxv, RouteLink, Routes, WorkspaceName, WorkspaceRow, WorkspacesError, list, show};
+use super::{
+    Mxv, RouteLink, Routes, UnitState, WorkspaceName, WorkspaceRow, WorkspacesError, list, show,
+    wire, workspace_counts, workspace_row,
+};
 use crate::spawn::Program;
 
 /// Returns the path of the fake mxv in `tests/fixtures/mxv`.
@@ -63,18 +66,110 @@ fn the_summary_counts_workspaces_with_a_unit_running_and_those_with_units_and_no
 }
 
 #[test]
-fn a_failed_status_marks_its_own_row_and_no_other() {
+fn a_status_that_reports_a_broken_manifest_marks_its_own_row_with_mxvs_code_and_no_units() {
     let listed = list(&Mxv::new(Program::new(fake_mxv())), &Cancel::new()).unwrap();
 
     let broken = row(&listed.rows, "broken-status");
     let failure = broken.status_error.as_ref().unwrap();
     assert_eq!(failure.code.as_deref(), Some("mxv::manifest::invalid"));
+    assert_eq!(
+        failure.message,
+        "the manifest of broken-status names no unit kind"
+    );
     assert_eq!(broken.declared, None);
+    assert_eq!(broken.running, None);
     assert_eq!(broken.units, None);
-    assert_eq!(broken.pinned, None);
     for other in ["notes-scratch", "reading-list", "shelf-import"] {
         assert!(row(&listed.rows, other).status_error.is_none(), "{other}");
     }
+}
+
+#[test]
+fn a_failed_status_marks_each_row_with_mxvs_code_and_still_lists() {
+    let listed = list(&mxv_with("FAKE_MXV_STATUS", "fail"), &Cancel::new()).unwrap();
+
+    for row in &listed.rows {
+        let failure = row.status_error.as_ref().unwrap();
+        assert_eq!(failure.code.as_deref(), Some("mxv::store::unreadable"));
+        assert_eq!(row.pinned, None);
+    }
+}
+
+/// Returns the row that `workspace_row` makes of a listed workspace named
+/// `name` whose `mxv status` reports `units`, a JSON array of mxv's rows.
+fn row_with_units(name: &str, units: &str) -> WorkspaceRow {
+    let listed: wire::ListRow = serde_json::from_str(&format!(r#"{{"name":"{name}"}}"#)).unwrap();
+    let status: wire::Status =
+        serde_json::from_str(&format!(r#"{{"data":{units},"summary":{{}}}}"#)).unwrap();
+    workspace_row(listed, Ok(status), &[])
+}
+
+#[test]
+fn a_broken_manifest_still_shows_the_units_that_mxv_lists_from_its_run_records() {
+    let listed: wire::ListRow = serde_json::from_str(r#"{"name":"triage"}"#).unwrap();
+    let status: wire::Status = serde_json::from_str(
+        r#"{"data":[{"name":"api","kind":"process","state":"running"}],
+            "summary":{"manifest_error":"mxv.toml does not parse",
+                       "manifest_error_code":"mxv::manifest::invalid"}}"#,
+    )
+    .unwrap();
+
+    let joined = workspace_row(listed, Ok(status), &[]);
+
+    assert_eq!(joined.status_error, None);
+    assert_eq!(joined.declared, Some(1));
+    assert_eq!(joined.running, Some(1));
+    assert_eq!(workspace_counts(&[joined]), (1, 0));
+}
+
+#[test]
+fn a_unit_that_exited_keeps_its_exit_code_even_when_it_is_0() {
+    let joined = row_with_units(
+        "provisioned",
+        r#"[{"name":"web","kind":"process","state":"running"},
+            {"name":"mxv-provision","kind":"process","state":"exited","code":0}]"#,
+    );
+
+    assert_eq!(
+        joined.units.unwrap(),
+        [
+            UnitState {
+                name: "web".to_owned(),
+                state: "running".to_owned(),
+                code: None,
+            },
+            UnitState {
+                name: "mxv-provision".to_owned(),
+                state: "exited".to_owned(),
+                code: Some(0),
+            },
+        ]
+    );
+    assert_eq!(joined.running, Some(1));
+}
+
+#[test]
+fn a_workspace_whose_units_are_starting_counts_as_running_and_never_as_stopped() {
+    let rows = [
+        row_with_units(
+            "starting",
+            r#"[{"name":"api","kind":"process","state":"starting"},
+                {"name":"web","kind":"process","state":"starting"}]"#,
+        ),
+        row_with_units(
+            "changing",
+            r#"[{"name":"db","kind":"container","state":"restarting"},
+                {"name":"web","kind":"process","state":"stopping"}]"#,
+        ),
+        row_with_units(
+            "stopped",
+            r#"[{"name":"api","kind":"process","state":"stopped"},
+                {"name":"once","kind":"process","state":"exited","code":0}]"#,
+        ),
+    ];
+
+    assert_eq!(rows[0].running, Some(0));
+    assert_eq!(workspace_counts(&rows), (2, 1));
 }
 
 #[test]

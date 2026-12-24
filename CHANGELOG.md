@@ -15,6 +15,15 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The Workspaces page shows the unit states that mxv reports. A unit that
+  exited with 0, such as `mxv-provision`, reads "finished" with a hollow
+  dot, and only a unit that exited with another code or on a signal is red.
+  A starting, stopping or restarting unit gets an amber dot, and its
+  workspace counts as running, not stopped. The card's Units line names
+  finished, changing and failed units, such as "3 of 4 running, 1
+  finished". A workspace whose mxv.toml is broken reads "units unknown ·
+  mxv::manifest::invalid" in place of "none declared". Each unit in
+  `flightdeck/workspaces-list/v1` gains an optional `code`.
 - The schema of `flightdeck/workflows-show/v1` no longer promises that a
   graph keeps the rules of its record. `flightdeck workflows show` prints a
   record that breaks them, with the problems beside it, so the published

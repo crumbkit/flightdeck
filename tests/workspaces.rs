@@ -183,3 +183,58 @@ fn an_mxv_without_proxy_status_still_lists_and_says_why_routes_are_missing() {
     let document: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(document["summary"]["routes"]["state"], "unavailable");
 }
+
+/// Returns the copy of mxv's schema that the fixture `file` of the fake mxv
+/// must match, or None for a file that is not one of mxv's documents.
+fn mxv_schema_of(file: &str) -> Option<&'static str> {
+    match file {
+        "list.json" => Some("mxv-list-v1.json"),
+        "proxy-status.json" => Some("mxv-proxy-status-v1.json"),
+        _ if file.starts_with("status-") && file.ends_with(".json") => Some("mxv-status-v1.json"),
+        _ => None,
+    }
+}
+
+#[test]
+fn every_document_of_the_fake_mxv_matches_its_copy_of_mxvs_schema() {
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mxv");
+    let schemas = fixtures.join("schemas");
+    let commit = std::fs::read_to_string(schemas.join("multiverse-commit")).unwrap();
+    let refresh = format!(
+        "the schemas in tests/fixtures/mxv/schemas are copies from crumbkit/multiverse {}; \
+         to compare with a newer mxv, run scripts/copy-mxv-schemas.sh <multiverse checkout> <commit>",
+        commit.trim()
+    );
+    let mut checked = Vec::new();
+    for entry in std::fs::read_dir(&fixtures).unwrap() {
+        let path = entry.unwrap().path();
+        let file = path.file_name().unwrap().to_str().unwrap().to_owned();
+        if path.extension().is_none_or(|extension| extension != "json") {
+            continue;
+        }
+        let schema_file =
+            mxv_schema_of(&file).unwrap_or_else(|| panic!("{file} has no mxv schema to match"));
+        let schema: Value =
+            serde_json::from_slice(&std::fs::read(schemas.join(schema_file)).unwrap()).unwrap();
+        let document: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let validator = jsonschema::validator_for(&schema).unwrap();
+        let problems: Vec<String> = validator
+            .iter_errors(&document)
+            .map(|error| format!("{error} at {}", error.instance_path()))
+            .collect();
+        assert!(problems.is_empty(), "{file}: {problems:#?}\n{refresh}");
+        checked.push(file);
+    }
+    checked.sort();
+    assert_eq!(
+        checked,
+        [
+            "list.json",
+            "proxy-status.json",
+            "status-broken-status.json",
+            "status-notes-scratch.json",
+            "status-reading-list.json",
+            "status-shelf-import.json",
+        ]
+    );
+}
