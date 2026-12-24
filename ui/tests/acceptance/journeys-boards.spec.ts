@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { expectNoAccessibilityViolations } from "./checks";
+import { expectNoAccessibilityViolations, watchRequests } from "./checks";
 import { test } from "./real";
 
 // The Journeys page's board picker, filter and Steps bar, in each state of
@@ -125,6 +125,7 @@ test("the Steps bar has one marker for each step of the last run and names their
   page,
   served,
 }) => {
+  const quiet = watchRequests(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await open(page, served.opener, "selected=%2Fjourneys%2Freading%2Fmark-an-entry-read.md");
 
@@ -137,6 +138,9 @@ test("the Steps bar has one marker for each step of the last run and names their
     window.location.hash = "#/journeys?selected=%2Fjourneys%2Fshelf%2Fread-a-books-details.md";
   });
   await expect(panel.getByRole("list", { name: "Steps, 3 of 3 passed" })).toBeVisible();
+  // The bar can show before the page has read the journey's records, and
+  // the server stops when the test ends.
+  await quiet();
 });
 
 test("a board whose folder is missing says so and offers the other boards", async ({
