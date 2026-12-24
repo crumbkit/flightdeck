@@ -1,6 +1,6 @@
 //! The operation that runs one Board command that a project page's button
 //! names, such as `board plans answer` or `board projects edit
-//! --remove-task`. Board writes and commits whatever the command changes;
+//! --tasks`. Board writes and commits whatever the command changes;
 //! flightdeck only starts it and reads the document it prints. It states
 //! the five items of PROC-2:
 //!
@@ -12,9 +12,11 @@
 //!   --no-input`. Every path in a write is a [`BoardPath`], which starts
 //!   with `/`, so Board never reads it as a flag. An option id is an
 //!   [`OptionId`] of letters, digits, `-` and `_` that starts with a letter
-//!   or digit. An answer's words are free text, a [`Words`], and are joined
-//!   to their flag with `=`, such as `--words=...`, so text that starts with
-//!   `-` is still the flag's value.
+//!   or digit. An answer's words are free text, a [`Words`], and a
+//!   claim's owner is a [`Person`]; each is joined to its flag with `=`,
+//!   such as `--words=...`, so text that starts with `-` is still the
+//!   flag's value. A project left with no root task gets `--tasks none`,
+//!   which no [`BoardPath`] can be.
 //! - Environment: the child inherits flightdeck's environment, plus the
 //!   variables that [`Program::env`] adds.
 //! - Streams and deadline: standard input is closed. Standard output keeps
@@ -49,6 +51,9 @@ pub const WRITE_STDOUT_LIMIT: usize = 1024 * 1024;
 
 /// The most characters of free text that a write passes.
 pub const WORDS_LIMIT: usize = 4000;
+
+/// The most characters of a person's name that a claim passes.
+pub const PERSON_LIMIT: usize = 64;
 
 /// The id of a question's option, such as `a` or `mac-only`: 1 to 64
 /// ASCII letters, digits, `-` and `_`, starting with a letter or digit, so
@@ -87,6 +92,24 @@ impl Words {
     }
 }
 
+/// The person a claim names as the task's owner, such as `ana`: 1 to
+/// [`PERSON_LIMIT`] characters with no control character and not only
+/// spaces.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Person(String);
+
+impl Person {
+    /// Returns the name `text`, or `None` when it is empty, too long or
+    /// holds a control character.
+    #[must_use]
+    pub fn new(text: &str) -> Option<Self> {
+        (!text.trim().is_empty()
+            && text.chars().count() <= PERSON_LIMIT
+            && !text.chars().any(char::is_control))
+        .then(|| Self(text.to_owned()))
+    }
+}
+
 /// One Board command that a project page's button runs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BoardWrite {
@@ -99,17 +122,20 @@ pub enum BoardWrite {
         /// The person's words, kept with the answer.
         words: Option<Words>,
     },
-    /// `board projects edit --path <project> --remove-task <task>`.
-    RemoveTask {
+    /// `board projects edit --path <project> --tasks <task>...`, or
+    /// `--tasks none` for no task, which replaces the project's root tasks.
+    SetTasks {
         /// The project record's path.
         project: BoardPath,
-        /// The task the project lists and no mount reaches.
-        task: BoardPath,
+        /// Every root task the project keeps, in its order.
+        tasks: Vec<BoardPath>,
     },
-    /// `board tasks claim --path <task>`.
+    /// `board tasks claim --path <task> --person=<person>`.
     Claim {
         /// The task's path.
         task: BoardPath,
+        /// The person who holds the task once it is claimed.
+        person: Person,
     },
 }
 
@@ -138,14 +164,20 @@ impl BoardWrite {
                 }
                 all
             }
-            Self::RemoveTask { project, task } => {
+            Self::SetTasks { project, tasks } => {
                 let mut all = fixed(&["projects", "edit", "--path"]);
-                all.extend([path(project), "--remove-task".to_owned(), path(task)]);
+                all.push(path(project));
+                if tasks.is_empty() {
+                    all.extend(fixed(&["--tasks", "none"]));
+                }
+                for task in tasks {
+                    all.extend(["--tasks".to_owned(), path(task)]);
+                }
                 all
             }
-            Self::Claim { task } => {
+            Self::Claim { task, person } => {
                 let mut all = fixed(&["tasks", "claim", "--path"]);
-                all.push(path(task));
+                all.extend([path(task), format!("--person={}", person.0)]);
                 all
             }
         }

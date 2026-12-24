@@ -172,7 +172,8 @@ fn open(
         environment.board(),
         launch.as_deref(),
         environment.path(),
-    );
+    )
+    .person(environment.person());
     let loaded = match &args.tool {
         Some(tool) => {
             let program = Program::at_launch(tool, launch.as_deref(), environment.path())

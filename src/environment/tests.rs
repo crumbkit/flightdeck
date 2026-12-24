@@ -3,6 +3,7 @@ use std::ffi::OsString;
 use starmap::Env as _;
 
 use super::Environment;
+use crate::spawn::Person;
 
 #[test]
 fn the_struct_reads_exactly_the_variables_that_starmap_toml_declares() {
@@ -91,4 +92,26 @@ fn a_home_or_data_home_that_is_not_unicode_is_read_as_it_is_and_refuses_nothing(
         environment.data_home().map(std::path::Path::new),
         Some(std::path::Path::new(&data))
     );
+}
+
+#[test]
+fn the_person_is_user_then_username_and_none_when_neither_names_one() {
+    let vars = |pairs: &[(&str, &str)]| {
+        Environment::from_vars(
+            pairs
+                .iter()
+                .map(|(name, value)| (OsString::from(name), OsString::from(value))),
+        )
+        .unwrap()
+        .person()
+    };
+
+    assert_eq!(
+        vars(&[("USER", "ana"), ("USERNAME", "bo")]),
+        Person::new("ana")
+    );
+    assert_eq!(vars(&[("USER", ""), ("USERNAME", "bo")]), Person::new("bo"));
+    assert_eq!(vars(&[("USERNAME", "bo")]), Person::new("bo"));
+    assert_eq!(vars(&[("USER", " ")]), None);
+    assert_eq!(vars(&[]), None);
 }

@@ -57,6 +57,8 @@ fn self_environment_list_prints_flightdecks_variables_with_their_rules_as_json()
             "XDG_DATA_HOME",
             "XDG_CONFIG_HOME",
             "HOME",
+            "USER",
+            "USERNAME",
         ]
     );
     assert!(

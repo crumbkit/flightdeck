@@ -7,7 +7,7 @@ use tempfile::TempDir;
 use super::{
     AppName, BoardAt, BoardLimits, BoardPath, BoardQuery, Commit, EntryPoint, RecordType, run_all,
 };
-use crate::spawn::{BoardWrite, Exit, OptionId, Program, Stdout, Words};
+use crate::spawn::{BoardWrite, Exit, OptionId, Person, Program, Stdout, Words};
 
 /// Writes a shell script named `board` that runs `body`, and returns its
 /// directory and path.
@@ -218,19 +218,18 @@ fn every_write() -> Vec<BoardWrite> {
             option: OptionId::new("a").unwrap(),
             words: Words::new("Mac only"),
         },
-        BoardWrite::RemoveTask {
+        BoardWrite::SetTasks {
             project: path("/projects/board.md"),
-            task: path("/tasks/gone.md"),
+            tasks: vec![path("/tasks/release.md")],
         },
         BoardWrite::Claim {
             task: path("/tasks/release.md"),
+            person: Person::new("ana").unwrap(),
         },
     ];
     for write in &all {
         match write {
-            BoardWrite::Answer { .. }
-            | BoardWrite::RemoveTask { .. }
-            | BoardWrite::Claim { .. } => {}
+            BoardWrite::Answer { .. } | BoardWrite::SetTasks { .. } | BoardWrite::Claim { .. } => {}
         }
     }
     all

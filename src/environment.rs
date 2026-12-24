@@ -6,6 +6,8 @@
 
 use std::ffi::{OsStr, OsString};
 
+use crate::spawn::Person;
+
 #[cfg(test)]
 mod tests;
 
@@ -45,6 +47,12 @@ pub(crate) struct Environment {
     /// The person's home directory, or `None`.
     #[starmap("HOME")]
     home: Option<OsString>,
+    /// The login name, or `None`.
+    #[starmap("USER")]
+    user: Option<OsString>,
+    /// The login name on Windows, or `None`.
+    #[starmap("USERNAME")]
+    user_name: Option<OsString>,
 }
 
 impl Environment {
@@ -96,5 +104,15 @@ impl Environment {
     /// Returns the directory that `HOME` names, or `None`.
     pub(crate) fn home(&self) -> Option<&OsStr> {
         self.home.as_deref()
+    }
+
+    /// Returns the person that a claim names: the login name in `USER`, or
+    /// else in `USERNAME`, or `None` when neither holds a name a claim
+    /// takes.
+    pub(crate) fn person(&self) -> Option<Person> {
+        [&self.user, &self.user_name]
+            .into_iter()
+            .flatten()
+            .find_map(|name| name.to_str().and_then(Person::new))
     }
 }

@@ -160,6 +160,9 @@ board_show = {
         "realm": "/projects/crumbverse.md",
         "ancestors": [{"path": "/projects/crumbverse.md", "name": "crumbverse", "title": "Crumbverse tools"}],
         "body": "Board keeps typed records in git and answers within an agent's session budget.\n\n## Steps\n\n- Release 0.1.0 to colleagues.\n- Keep every call within the session budget.\n",
+
+        # The project record's root tasks, which Remove from project reads.
+        "tasks": [row["path"] for row in board_tasks if row["depth"] == 0],
     },
     "repositories": [
         repo("board"),

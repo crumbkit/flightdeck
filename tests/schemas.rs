@@ -466,13 +466,20 @@ fn the_pinned_board_accepts_the_installed_plugin_and_its_type_takes_an_example_g
         "{}",
         String::from_utf8_lossy(&enabled.stderr)
     );
-    let written: Value = serde_json::from_str(
+    let mut written: Value = serde_json::from_str(
         &std::fs::read_to_string(
             board.join(".board/types/flightdeck/workflow-graph/v1.schema.json"),
         )
         .unwrap(),
     )
     .unwrap();
+    // Board stamps the release that wrote the type, which the plugin's copy
+    // does not name.
+    let release = written.as_object_mut().unwrap().remove("x-board-release");
+    assert!(
+        release.is_some_and(|release| release.is_string()),
+        "{written}"
+    );
     assert_eq!(
         written,
         checked_in("plugin/types/flightdeck/workflow-graph/v1.schema.json")

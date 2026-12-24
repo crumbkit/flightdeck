@@ -79,3 +79,18 @@ type = "path"
 unset = "optional"
 show = "shown"
 source = "inherited"
+
+[variables.USER]
+purpose = "The login name, which the Claim it button of a project page names as the task's owner, as `board tasks claim --person=<name>`."
+effect = "When it is unset or empty, flightdeck reads USERNAME; when neither names a person, Claim it is refused and Board does not start."
+type = "string"
+unset = "optional"
+show = "shown"
+source = "inherited"
+
+[variables.USERNAME]
+purpose = "The login name on Windows, which the Claim it button names as the task's owner when USER is unset or empty."
+type = "string"
+unset = "optional"
+show = "shown"
+source = "inherited"

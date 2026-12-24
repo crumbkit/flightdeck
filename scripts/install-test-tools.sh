@@ -19,10 +19,10 @@ set -eu
 
 # The commit that the tag v0.6.0 names.
 CRUMBKIT_REV=de1bc6b8aa94fddf3aca6a30783f1ff002e5cfdc
-# The commit of crumbkit/board that both tests run. It is the one that
-# replaces Board's changes and github plugins, whose commands flightdeck does
-# not send.
-BOARD_REV=36dadca4a25bd4d203568fceca8290c27658610b
+# The commit of crumbkit/board that both tests run: the one that the tag
+# v0.4.2 names, Board's latest release, so the buttons that write are
+# tested against the Board that people install.
+BOARD_REV=2bab7243b92162c1db78d75a53c11fb3ec846924
 
 cd "$(dirname "$0")/.."
 cargo install --locked \

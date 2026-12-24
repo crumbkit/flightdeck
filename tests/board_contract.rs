@@ -2,8 +2,8 @@
 //! `scripts/install-test-tools.sh` installs, or the one that `BOARD_BIN`
 //! names, on a scratch board with its own home. One test compares the fake
 //! board's documents with what the build prints; the others read the board
-//! with flightdeck's commands and answer its questions through the page's
-//! route.
+//! with flightdeck's commands and press each button that writes, as the
+//! page's route does.
 
 #![cfg(test)]
 #![cfg(unix)]
@@ -12,7 +12,7 @@ use std::path::Path;
 use std::process::Output;
 
 use crumbkit_flightdeck::projects::{Action, ActionReply, act};
-use crumbkit_flightdeck::spawn::{BoardAt, Program};
+use crumbkit_flightdeck::spawn::{BoardAt, Person, Program};
 use crumbkit_flightdeck::workflows::Board;
 use crumbkit_process::Cancel;
 use serde_json::{Value, json};
@@ -46,13 +46,13 @@ fn flightdeck(scratch: &contract::Scratch, args: &[&str]) -> Value {
 }
 
 /// Runs the button `action` on the scratch board, as the page's action
-/// route does.
+/// route does for a flightdeck whose `USER` is bo.
 fn press(scratch: &contract::Scratch, action: &Value) -> ActionReply {
     let mut program = Program::new(scratch.bin());
     for (name, value) in scratch.vars() {
         program = program.env(name, value);
     }
-    let board = Board::new(program, BoardAt::Directory(scratch.board()));
+    let board = Board::new(program, BoardAt::Directory(scratch.board())).person(Person::new("bo"));
     let action: Action = serde_json::from_value(action.clone()).unwrap();
     act(&board, &action, &Cancel::new()).unwrap()
 }
@@ -240,4 +240,85 @@ fn flightdeck_answers_a_real_boards_question_whose_option_approves_a_plan() {
         .unwrap();
     assert_eq!(answer["question"], "Approve the plan?");
     assert_eq!(answer["option"], "yes");
+}
+
+/// Presses Remove from project for `task` of the project tool and returns
+/// its one step, which must have succeeded.
+fn remove(scratch: &contract::Scratch, task: &str) -> Value {
+    let reply = press(
+        scratch,
+        &json!({"action": "remove_task", "project": "/projects/tool.md", "task": task}),
+    );
+    let [step] = reply.steps.as_slice() else {
+        panic!("{:?}", reply.steps);
+    };
+    assert!(step.ok, "{step:?}");
+    serde_json::to_value(step).unwrap()
+}
+
+/// Returns the root tasks that the project tool's record lists.
+fn root_tasks(scratch: &contract::Scratch) -> Value {
+    let shown = scratch.board_json(&[
+        "projects",
+        "show",
+        "--path",
+        "/projects/tool.md",
+        "--json",
+        "--no-input",
+    ]);
+    shown["data"]["output"]["project"]["tasks"].clone()
+}
+
+#[test]
+fn flightdeck_removes_a_root_task_from_a_real_boards_project_and_keeps_the_others() {
+    let scratch = contract::Scratch::new(contract::board_bin());
+
+    let step = remove(&scratch, "/tasks/gone.md");
+
+    assert_eq!(
+        step["argv"],
+        json!([
+            "board",
+            "projects",
+            "edit",
+            "--path",
+            "/projects/tool.md",
+            "--tasks",
+            "/tasks/release.md"
+        ])
+    );
+    assert_eq!(root_tasks(&scratch), json!(["/tasks/release.md"]));
+}
+
+#[test]
+fn flightdeck_removes_a_projects_last_root_task_with_tasks_none() {
+    let scratch = contract::Scratch::new(contract::board_bin());
+
+    remove(&scratch, "/tasks/gone.md");
+    let step = remove(&scratch, "/tasks/release.md");
+
+    assert_eq!(
+        step["argv"].as_array().unwrap()[5..],
+        [json!("--tasks"), json!("none")]
+    );
+    assert_eq!(root_tasks(&scratch), json!([]));
+}
+
+#[test]
+fn flightdeck_claims_a_real_boards_task_for_the_login_name() {
+    let scratch = contract::Scratch::new(contract::board_bin());
+
+    let reply = press(
+        &scratch,
+        &json!({"action": "claim", "task": "/tasks/spare.md"}),
+    );
+
+    let [step] = reply.steps.as_slice() else {
+        panic!("{:?}", reply.steps);
+    };
+    assert!(step.ok, "{step:?}");
+    let output = step.output.as_ref().unwrap();
+    assert_eq!(output["owner"], json!({"person": "bo"}));
+    let text = std::fs::read_to_string(scratch.board().join("tasks/spare.md")).unwrap();
+    assert!(text.contains("bo"), "{text}");
 }

@@ -115,7 +115,10 @@ export const statusTone: Record<Status, "blue" | "grey" | "green" | "red"> = {
 /**
  * Returns the command that `action` runs, as a person would type it, which
  * a button's title and its confirmation show. The server runs the same
- * words after the board's own and before `--json --no-input`.
+ * words after the board's own and before `--json --no-input`, with two
+ * parts filled in that only it knows: Remove from project names each root
+ * task the project keeps, which it reads from Board when it runs, and Claim
+ * it names the login name of the person who started flightdeck.
  */
 export function commandOf(action: Action): string[] {
   switch (action.action) {
@@ -133,9 +136,17 @@ export function commandOf(action: Action): string[] {
       ];
     }
     case "remove_task":
-      return ["board", "projects", "edit", "--path", action.project, "--remove-task", action.task];
+      return [
+        "board",
+        "projects",
+        "edit",
+        "--path",
+        action.project,
+        "--tasks",
+        `<every root task but ${action.task}>`,
+      ];
     case "claim":
-      return ["board", "tasks", "claim", "--path", action.task];
+      return ["board", "tasks", "claim", "--path", action.task, "--person=<your login name>"];
   }
 }
 

@@ -3,11 +3,19 @@
 //! runs it, and answers with what Board printed. Board writes and commits
 //! whatever the command changes; flightdeck writes nothing.
 //!
+//! Remove from project reads the project's root tasks with `board projects
+//! show` and runs `board projects edit --tasks` with every root task but the
+//! removed one, because Board's projects edit replaces the whole list. Claim
+//! it names the person that flightdeck runs as, because Board refuses a claim
+//! that names no owner.
+//!
 //! Remove from project runs only with a confirmation id. The server's
-//! preview route issues one for the action's argv, which
+//! preview route issues one for the action's words, which
 //! [`Action::guarded`] returns, and the action route runs the action only
 //! when its `confirmation` names that id, as the runner's preview and
-//! confirmation do for a destructive command.
+//! confirmation do for a destructive command. The words name the kept root
+//! tasks as `<every root task but <task>>`, because the action reads them
+//! only when it runs.
 
 use crumbkit_process::Cancel;
 use schemars::JsonSchema;
@@ -16,9 +24,14 @@ use serde_json::Value;
 
 use super::ProjectsError;
 use crate::spawn::{
-    self, BoardPath, BoardWrite, Exit, Finished, OptionId, SpawnError, Stdout, Words,
+    self, BoardPath, BoardQuery, BoardWrite, Exit, Finished, OptionId, Person, SpawnError, Stdout,
+    Words,
 };
 use crate::workflows::Board;
+
+#[cfg(unix)]
+#[cfg(test)]
+mod tests;
 
 /// One button's request, as the page sends it to `POST
 /// /api/projects/actions`.
@@ -57,8 +70,8 @@ pub enum Action {
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 pub struct Step {
     /// The command, as a person would type it, such as `board tasks claim
-    /// --path /tasks/x.md`. Board's words for the board and `--json
-    /// --no-input` follow it when it runs.
+    /// --path /tasks/x.md --person=ana`. Board's words for the board and
+    /// `--json --no-input` follow it when it runs.
     pub argv: Vec<String>,
     /// Whether the command succeeded.
     pub ok: bool,
@@ -84,7 +97,8 @@ pub struct ActionReply {
 /// action runs and the id that confirms it.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 pub struct Preview {
-    /// The command, as [`Step::argv`] will name it.
+    /// The command, with `<every root task but <task>>` where
+    /// [`Step::argv`] will name each root task the project keeps.
     pub argv: Vec<String>,
     /// The confirmation id, 32 lowercase hex digits, which works once, for
     /// this argv alone, within 10 minutes.
@@ -102,10 +116,10 @@ impl Preview {
 }
 
 /// What a confirmation binds for an action that runs only with one: the
-/// argv that the action runs, and the id that the request carries.
+/// command that the action runs, and the id that the request carries.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Guarded<'a> {
-    /// The command, as [`Step::argv`] names it.
+    /// The command, as [`Preview::argv`] names it.
     pub argv: Vec<String>,
     /// The confirmation id as the page sent it, or `None`.
     pub confirmation: Option<&'a str>,
@@ -141,32 +155,46 @@ impl Action {
         }
     }
 
-    /// Returns the argv and the confirmation id of Remove from project,
-    /// which runs only with an id that a preview of the same argv issued, or
-    /// `None` for every other action.
+    /// Returns the command and the confirmation id of Remove from project,
+    /// which runs only with an id that a preview of the same command
+    /// issued, or `None` for every other action.
     ///
     /// # Errors
     ///
     /// Returns [`ProjectsError::Action`] when the action names a path that
     /// no Board command takes.
     pub fn guarded(&self) -> Result<Option<Guarded<'_>>, ProjectsError> {
-        let Self::RemoveTask { confirmation, .. } = self else {
+        let Self::RemoveTask {
+            project,
+            task,
+            confirmation,
+        } = self
+        else {
             return Ok(None);
         };
+        let project = board_path(project, "the project is no board path")?;
+        let task = board_path(task, "the task is no board path")?;
+        let mut argv = argv_of(&BoardWrite::SetTasks {
+            project,
+            tasks: Vec::new(),
+        });
+        argv.pop();
+        argv.push(format!("<every root task but {}>", task.as_str()));
         Ok(Some(Guarded {
-            argv: argv_of(&self.write()?),
+            argv,
             confirmation: confirmation.as_deref(),
         }))
     }
 
-    /// Returns the command that the action runs, or why it is refused.
-    fn write(&self) -> Result<BoardWrite, ProjectsError> {
+    /// Returns what the action runs, before Board starts, or why it is
+    /// refused. `person` is the owner a claim names.
+    fn planned(&self, person: Option<&Person>) -> Result<Planned, ProjectsError> {
         Ok(match self {
             Self::Answer {
                 question,
                 option,
                 words,
-            } => BoardWrite::Answer {
+            } => Planned::Write(BoardWrite::Answer {
                 question: board_path(question, "the question is no board path")?,
                 option: OptionId::new(option).ok_or(ProjectsError::Action {
                     reason: "the option is no option id",
@@ -177,16 +205,76 @@ impl Action {
                         reason: "the words are too long or hold a NUL",
                     })?),
                 },
-            },
-            Self::RemoveTask { project, task, .. } => BoardWrite::RemoveTask {
+            }),
+            Self::RemoveTask { project, task, .. } => Planned::Remove {
                 project: board_path(project, "the project is no board path")?,
                 task: board_path(task, "the task is no board path")?,
             },
-            Self::Claim { task } => BoardWrite::Claim {
+            Self::Claim { task } => Planned::Write(BoardWrite::Claim {
                 task: board_path(task, "the task is no board path")?,
-            },
+                person: person.cloned().ok_or(ProjectsError::Action {
+                    reason: "flightdeck knows no person to claim the task for; set USER to your name",
+                })?,
+            }),
         })
     }
+}
+
+/// What an action runs: one write, or a removal that reads the project's
+/// root tasks first.
+enum Planned {
+    /// The write alone.
+    Write(BoardWrite),
+    /// `board projects show` of `project`, then `board projects edit
+    /// --tasks` with its root tasks but `task`.
+    Remove { project: BoardPath, task: BoardPath },
+}
+
+/// The part of `board projects show` that Remove from project reads.
+#[derive(Deserialize)]
+struct Shown {
+    project: RootTasks,
+}
+
+/// The project record's root tasks, in its order.
+#[derive(Deserialize)]
+struct RootTasks {
+    #[serde(default)]
+    tasks: Vec<String>,
+}
+
+/// Returns the write that removes `task` from the root tasks of `project`,
+/// which it reads from `board`, or why it does not run.
+fn removal(
+    board: &Board,
+    project: BoardPath,
+    task: &BoardPath,
+    stop: &Cancel,
+) -> Result<BoardWrite, ProjectsError> {
+    let shown: Shown = super::call(
+        board,
+        BoardQuery::Project(project.clone()),
+        "projects show",
+        Some(project.as_str()),
+        stop,
+    )?;
+    if !shown.project.tasks.iter().any(|root| root == task.as_str()) {
+        return Err(ProjectsError::Action {
+            reason: "the project lists no such root task",
+        });
+    }
+    let tasks = shown
+        .project
+        .tasks
+        .iter()
+        .filter(|root| root.as_str() != task.as_str())
+        .map(|root| {
+            BoardPath::new(root).ok_or(ProjectsError::Action {
+                reason: "the project lists a root task that is no board path",
+            })
+        })
+        .collect::<Result<_, _>>()?;
+    Ok(BoardWrite::SetTasks { project, tasks })
 }
 
 /// Returns the command of `write` as a person would type it, such as
@@ -265,17 +353,25 @@ fn step_of(write: &BoardWrite, result: Option<Result<Finished, SpawnError>>) -> 
 }
 
 /// Runs the command of `action` on `board`, unless `stop` is already
-/// cancelled, until it ends or `stop` cancels it.
+/// cancelled, until it ends or `stop` cancels it. A claim names the
+/// board's person as the task's owner.
 ///
 /// # Errors
 ///
-/// Returns [`ProjectsError::Action`] before the command runs when the
-/// action names a path, an option or text that no Board command takes.
+/// Returns [`ProjectsError::Action`] before Board starts when the action
+/// names a path, an option or text that no Board command takes, or a claim
+/// when the board names no person, and after Remove from project's read when the project
+/// lists no such root task. Returns the read's error when Remove from
+/// project cannot read the project.
 pub fn act(board: &Board, action: &Action, stop: &Cancel) -> Result<ActionReply, ProjectsError> {
-    let write = action.write()?;
+    let planned = action.planned(board.claimant())?;
     if stop.is_cancelled() {
         return Ok(ActionReply { steps: Vec::new() });
     }
+    let write = match planned {
+        Planned::Write(write) => write,
+        Planned::Remove { project, task } => removal(board, project, &task, stop)?,
+    };
     Ok(ActionReply {
         steps: vec![step_of(&write, board.write(&write, stop))],
     })

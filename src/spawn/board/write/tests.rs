@@ -4,7 +4,7 @@ use std::time::Duration;
 use crumbkit_process::Cancel;
 use tempfile::TempDir;
 
-use super::{BoardWrite, OptionId, Words, run_write};
+use super::{BoardWrite, OptionId, Person, Words, run_write};
 use crate::spawn::{BoardAt, BoardPath, Exit, Program, Stdout};
 
 /// Writes a shell script named `board` that runs `body`, and returns its
@@ -66,18 +66,42 @@ fn every_write_names_its_paths_after_the_flags_the_page_shows() {
     let words = |write: BoardWrite| write.words().join(" ");
 
     assert_eq!(
-        words(BoardWrite::RemoveTask {
+        words(BoardWrite::SetTasks {
             project: path("/projects/board.md"),
-            task: path("/repos/notes-shared/tasks/tidy.md"),
+            tasks: vec![path("/tasks/a.md"), path("/repos/notes-shared/tasks/b.md")],
         }),
-        "projects edit --path /projects/board.md --remove-task /repos/notes-shared/tasks/tidy.md"
+        "projects edit --path /projects/board.md --tasks /tasks/a.md --tasks /repos/notes-shared/tasks/b.md"
     );
     assert_eq!(
         words(BoardWrite::Claim {
             task: path("/tasks/release.md"),
+            person: Person::new("--ana").unwrap(),
         }),
-        "tasks claim --path /tasks/release.md"
+        "tasks claim --path /tasks/release.md --person=--ana"
     );
+}
+
+#[test]
+fn a_project_left_with_no_root_task_gets_tasks_none_which_no_path_can_be() {
+    let write = BoardWrite::SetTasks {
+        project: path("/projects/board.md"),
+        tasks: Vec::new(),
+    };
+
+    assert_eq!(
+        write.words().join(" "),
+        "projects edit --path /projects/board.md --tasks none"
+    );
+}
+
+#[test]
+fn a_person_refuses_what_no_owner_name_should_hold() {
+    assert_eq!(Person::new(""), None);
+    assert_eq!(Person::new(" "), None);
+    assert_eq!(Person::new("a\0b"), None);
+    assert_eq!(Person::new("a\nb"), None);
+    assert_eq!(Person::new(&"a".repeat(65)), None);
+    assert!(Person::new("ana").is_some());
 }
 
 #[test]
@@ -90,6 +114,7 @@ fn the_write_operation_cancels_a_write_that_passes_its_time() {
         &BoardAt::Personal,
         &BoardWrite::Claim {
             task: path("/tasks/release.md"),
+            person: Person::new("ana").unwrap(),
         },
         Duration::from_millis(300),
         &Cancel::new(),

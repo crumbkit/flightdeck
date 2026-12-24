@@ -7,7 +7,9 @@
 # projects.py and journeys.py write them. Every project,
 # change, commit and title in them is invented. It answers each command
 # that a project page's button runs with a plugin call's report, and refuses
-# any other as a usage failure.
+# any other as a usage failure. As Board does, it refuses `projects edit
+# --remove-task` as a usage failure and a `tasks claim` that names no owner
+# with tasks::claim::no_owner.
 #
 # These variables change what it does:
 #
@@ -147,13 +149,33 @@ projects)
       exit 1
     fi
     ;;
-  edit) write=1 ;;
+  edit)
+    # Board's projects edit takes --tasks, the whole list, and no
+    # --remove-task.
+    case " $* " in
+    *" --remove-task "*)
+      echo '{"schema":"board/failure/v1","code":"board::cli::usage","message":"unexpected argument '"'"'--remove-task'"'"' found","fields":{"argument":"--remove-task"},"recovery":{"kind":"run","call":"board call projects.edit -h"}}'
+      exit 2
+      ;;
+    esac
+    write=1
+    ;;
   *) unknown=1 ;;
   esac
   ;;
 *)
   case "$1 $2" in
-  "plans answer" | "tasks claim") write=1 ;;
+  "plans answer") write=1 ;;
+  "tasks claim")
+    # Board's tasks claim needs an owner, such as --person.
+    case " $* " in
+    *" --person="* | *" --person "* | *" --session"* | *" --agent"* | *" --program"*) write=1 ;;
+    *)
+      echo '{"schema":"board/failure/v1","code":"tasks::claim::no_owner","message":"claiming '"$4"' names nobody","recovery":{"kind":"hint","text":"give --session, --program, --person or --agent"}}'
+      exit 1
+      ;;
+    esac
+    ;;
   *) unknown=1 ;;
   esac
   ;;
