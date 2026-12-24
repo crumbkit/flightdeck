@@ -1,7 +1,10 @@
 #!/bin/sh
 # A fake mxv for the workspaces tests. It answers `list`, `status` and
 # `proxy status` with the documents beside it, as mxv prints them with
-# `--json --full`. Every name and path in them is invented.
+# `--json --full`. Every name and path in them is invented. Each document
+# matches its copy of mxv's schema in schemas/, which tests/workspaces.rs
+# checks. broken-status's manifest does not parse, which mxv reports in its
+# status summary.
 #
 # These variables change what it does:
 #
@@ -11,6 +14,8 @@
 #   command does: a usage failure and exit code 2.
 # - FAKE_MXV_LIST=fail answers `list` with a failure document and exit
 #   code 1.
+# - FAKE_MXV_STATUS=fail answers `status` of every listed workspace with a
+#   failure document and exit code 1.
 # - FAKE_MXV_SLEEP=<seconds> waits that long before it answers, and then
 #   appends `woke <arguments>` to FAKE_MXV_LOG, so a test can tell that a
 #   run slept to its end.
@@ -49,12 +54,12 @@ case "$1 $2" in
 "status --workspace="*)
   name=${2#--workspace=}
   case "$name" in
-  reading-list | shelf-import | notes-scratch)
+  reading-list | shelf-import | notes-scratch | broken-status)
+    if [ "${FAKE_MXV_STATUS:-}" = fail ]; then
+      echo '{"schema":"mxv/failure/v1","code":"mxv::store::unreadable","message":"cannot read the workspace records","fields":{},"recovery":{"kind":"retry"}}'
+      exit 1
+    fi
     cat "$here/status-$name.json"
-    ;;
-  broken-status)
-    echo '{"schema":"mxv/failure/v1","code":"mxv::manifest::invalid","message":"the manifest of broken-status names no unit kind","fields":{},"recovery":{"kind":"hint","text":"fix mxv.toml"}}'
-    exit 1
     ;;
   *)
     echo "{\"schema\":\"mxv/failure/v1\",\"code\":\"mxv::workspace::not_found\",\"message\":\"no workspace is named $name\",\"fields\":{\"name\":\"$name\"},\"recovery\":{\"kind\":\"run\",\"call\":\"mxv list\"}}"

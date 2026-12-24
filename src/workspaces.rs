@@ -235,14 +235,22 @@ pub struct RouteLink {
     pub unit: Option<String>,
 }
 
-/// One unit's name and state.
+/// One unit's name, state and exit code.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct UnitState {
     /// The unit's name in the manifest.
     pub name: String,
     /// The unit's state as `mxv status` reports it, such as `running`.
     pub state: String,
+    /// The exit code of an exited unit, left out when mxv reports none. A
+    /// unit that exited with 0 finished; mxv counts any other exit as a
+    /// problem.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<i64>,
 }
+
+/// The states in which mxv is starting, stopping or restarting a unit.
+const CHANGING: [&str; 3] = ["starting", "stopping", "restarting"];
 
 /// Whether the proxy's routes could be read.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
@@ -274,18 +282,20 @@ pub struct WorkspaceRow {
     /// Each route that the proxy serves for the workspace.
     pub routes: Vec<RouteLink>,
     /// The number of units that the workspace's manifest declares, or null
-    /// when `mxv status` failed.
+    /// when `mxv status` failed or the manifest is broken.
     pub declared: Option<usize>,
     /// The number of units that are running, or null when `mxv status`
-    /// failed.
+    /// failed or the manifest is broken. A unit that is starting, stopping
+    /// or restarting is not counted.
     pub running: Option<usize>,
     /// Whether `mxv reclaim` leaves the workspace running, or null when
     /// `mxv status` failed.
     pub pinned: Option<bool>,
-    /// Each unit with its state, or null when `mxv status` failed.
+    /// Each unit with its state, or null when `mxv status` failed or the
+    /// manifest is broken.
     pub units: Option<Vec<UnitState>>,
-    /// Why `mxv status` failed for this workspace, or null when it
-    /// answered.
+    /// Why `mxv status` failed for this workspace, or why mxv cannot use
+    /// its manifest, or null when it answered with the units.
     pub status_error: Option<MxvError>,
 }
 
@@ -303,9 +313,11 @@ pub struct ListSummary {
     pub target: &'static str,
     /// The number of workspaces.
     pub workspaces: usize,
-    /// The number of workspaces with at least one unit running.
+    /// The number of workspaces with at least one unit running, starting,
+    /// stopping or restarting.
     pub running: usize,
-    /// The number of workspaces that declare units and have none running.
+    /// The number of workspaces that declare units and have none running,
+    /// starting, stopping or restarting.
     pub stopped: usize,
     /// Whether the proxy's routes could be read.
     pub routes: Routes,
@@ -549,14 +561,7 @@ pub fn list(mxv: &Mxv, stop: &Cancel) -> Result<WorkspacesList, WorkspacesError>
             workspace_row(row, status, &proxy)
         })
         .collect();
-    let running = rows
-        .iter()
-        .filter(|row| row.running.is_some_and(|count| count > 0))
-        .count();
-    let stopped = rows
-        .iter()
-        .filter(|row| row.running == Some(0) && row.declared.is_some_and(|count| count > 0))
-        .count();
+    let (running, stopped) = workspace_counts(&rows);
     Ok(WorkspacesList {
         summary: ListSummary {
             target: TARGET,
@@ -687,6 +692,20 @@ fn workspace_row(
         name: row.name,
     };
     match status {
+        Ok(wire::Status {
+            summary:
+                wire::StatusSummary {
+                    manifest_error_code: Some(code),
+                    manifest_error,
+                    ..
+                },
+            ..
+        }) => {
+            joined.status_error = Some(MxvError {
+                message: manifest_error.unwrap_or_else(|| code.clone()),
+                code: Some(code),
+            });
+        }
         Ok(status) => {
             joined.declared = Some(status.data.len());
             joined.running = Some(
@@ -704,6 +723,7 @@ fn workspace_row(
                     .map(|unit| UnitState {
                         name: unit.name,
                         state: unit.state,
+                        code: unit.code,
                     })
                     .collect(),
             );
@@ -711,6 +731,25 @@ fn workspace_row(
         Err(error) => joined.status_error = Some(error),
     }
     joined
+}
+
+/// Returns how many of `rows` have a unit running, starting, stopping or
+/// restarting, and how many have units and none of them in those states.
+/// A row whose units are unknown counts in neither.
+fn workspace_counts(rows: &[WorkspaceRow]) -> (usize, usize) {
+    let mut running = 0;
+    let mut stopped = 0;
+    for units in rows.iter().filter_map(|row| row.units.as_deref()) {
+        if units
+            .iter()
+            .any(|unit| unit.state == "running" || CHANGING.contains(&unit.state.as_str()))
+        {
+            running += 1;
+        } else if !units.is_empty() {
+            stopped += 1;
+        }
+    }
+    (running, stopped)
 }
 
 /// Returns whether the routes could be read and the routes of the answer

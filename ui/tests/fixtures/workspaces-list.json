@@ -34,34 +34,18 @@
       "name": "reading-list",
       "branch": "reading-list",
       "checkouts": ["reading", "shelf"],
-      "ports": {
-        "api": 41002,
-        "web": 41001
-      },
+      "ports": { "api": 41002, "web": 41001 },
       "problem": null,
       "routes": [
-        {
-          "route": "web",
-          "url": "https://web.reading-list.mxv.localhost",
-          "unit": "web"
-        }
+        { "route": "web", "url": "https://web.reading-list.mxv.localhost", "unit": "web" }
       ],
       "declared": 3,
       "running": 2,
       "pinned": false,
       "units": [
-        {
-          "name": "api",
-          "state": "running"
-        },
-        {
-          "name": "web",
-          "state": "running"
-        },
-        {
-          "name": "cache",
-          "state": "exited"
-        }
+        { "name": "api", "state": "running" },
+        { "name": "web", "state": "running" },
+        { "name": "cache", "state": "exited", "code": 137 }
       ],
       "status_error": null
     },
@@ -69,20 +53,13 @@
       "name": "shelf-import",
       "branch": "shelf-import",
       "checkouts": ["shelf"],
-      "ports": {
-        "api": 41010
-      },
+      "ports": { "api": 41010 },
       "problem": null,
       "routes": [],
       "declared": 1,
       "running": 0,
       "pinned": false,
-      "units": [
-        {
-          "name": "api",
-          "state": "stopped"
-        }
-      ],
+      "units": [{ "name": "api", "state": "stopped" }],
       "status_error": null
     }
   ],
@@ -93,8 +70,6 @@
     "workspaces": 4,
     "running": 1,
     "stopped": 1,
-    "routes": {
-      "state": "available"
-    }
+    "routes": { "state": "available" }
   }
 }

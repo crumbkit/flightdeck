@@ -23,7 +23,7 @@ test.describe("flightdeck without a tool", () => {
     ).toBeVisible();
     await expect(page.getByText("1 running")).toBeVisible();
     const reading = page.getByRole("link", { name: /^reading-list/ });
-    await expect(reading.getByText("2 of 3 running")).toBeVisible();
+    await expect(reading.getByText("2 of 3 running, 1 failed")).toBeVisible();
     await expect(reading.getByText("web.reading-list.mxv.localhost")).toBeVisible();
     const broken = page.getByRole("link", { name: /^broken-status/ });
     await expect(broken.getByText("units unknown · mxv::manifest::invalid")).toBeVisible();

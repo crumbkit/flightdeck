@@ -16,10 +16,16 @@ const row: WorkspaceRow = {
   units: [
     { name: "api", state: "running" },
     { name: "web", state: "running" },
-    { name: "cache", state: "exited" },
+    { name: "cache", state: "stopped" },
   ],
   status_error: null,
 };
+
+/** Returns `row` with `units`, counting the running ones as the server does. */
+function withUnits(units: NonNullable<WorkspaceRow["units"]>): WorkspaceRow {
+  const running = units.filter((one) => one.state === "running").length;
+  return { ...row, units, declared: units.length, running };
+}
 
 /** A running, ready unit, to change one field at a time. */
 const unit: UnitDetail = {
@@ -40,7 +46,46 @@ describe("unitsLine", () => {
   });
 
   it("says stopped when units are declared and none runs", () => {
-    expect(unitsLine({ ...row, running: 0, declared: 1 })).toBe("stopped");
+    expect(unitsLine(withUnits([{ name: "api", state: "stopped" }]))).toBe("stopped");
+  });
+
+  it("names the units that finished beside the running ones", () => {
+    const units = [
+      { name: "api", state: "running" },
+      { name: "web", state: "running" },
+      { name: "worker", state: "running" },
+      { name: "mxv-provision", state: "exited", code: 0 },
+    ];
+
+    expect(unitsLine(withUnits(units))).toBe("3 of 4 running, 1 finished");
+  });
+
+  it("names starting units and never calls their workspace stopped", () => {
+    const units = [
+      { name: "api", state: "starting" },
+      { name: "web", state: "starting" },
+    ];
+
+    expect(unitsLine(withUnits(units))).toBe("0 of 2 running, 2 starting");
+  });
+
+  it("names a restarting unit and a failed one", () => {
+    const units = [
+      { name: "api", state: "running" },
+      { name: "db", state: "restarting" },
+      { name: "cache", state: "exited", code: 1 },
+    ];
+
+    expect(unitsLine(withUnits(units))).toBe("1 of 3 running, 1 restarting, 1 failed");
+  });
+
+  it("names a stopping unit", () => {
+    const units = [
+      { name: "api", state: "running" },
+      { name: "web", state: "stopping" },
+    ];
+
+    expect(unitsLine(withUnits(units))).toBe("1 of 2 running, 1 stopping");
   });
 
   it("says none declared for a workspace without units", () => {
@@ -64,10 +109,28 @@ describe("unitsLine", () => {
 });
 
 describe("dotsOf", () => {
-  it("draws a running unit filled, an exited one as failed and any other as empty", () => {
-    const units = [...(row.units ?? []), { name: "db", state: "stopped" }];
+  it("draws a running unit filled, a failed one red, a changing one amber and any other hollow", () => {
+    const units = [
+      { name: "api", state: "running" },
+      { name: "cache", state: "exited", code: 137 },
+      { name: "lost", state: "exited", code: null },
+      { name: "db", state: "starting" },
+      { name: "queue", state: "stopping" },
+      { name: "proxy", state: "restarting" },
+      { name: "mxv-provision", state: "exited", code: 0 },
+      { name: "web", state: "stopped" },
+    ];
 
-    expect(dotsOf({ ...row, units })).toEqual(["on", "on", "bad", "off"]);
+    expect(dotsOf({ ...row, units })).toEqual([
+      "on",
+      "bad",
+      "bad",
+      "wait",
+      "wait",
+      "wait",
+      "off",
+      "off",
+    ]);
   });
 
   it("draws no dot for a workspace whose units are unknown", () => {
@@ -105,6 +168,26 @@ describe("unitWord and unitTone", () => {
     expect(unitWord(exited)).toBe("exited with 137");
     expect(unitWord({ ...exited, code: null, signal: 15 })).toBe("exited on signal 15");
     expect(unitTone(exited)).toBe("bad");
+  });
+
+  it("call a unit that exited with 0 finished and draw it hollow", () => {
+    const finished = { ...unit, state: "exited", ready: null, code: 0 };
+
+    expect(unitWord(finished)).toBe("finished");
+    expect(unitTone(finished)).toBe("off");
+  });
+
+  it("draw a unit that exited on a signal as failed", () => {
+    expect(unitTone({ ...unit, state: "exited", ready: null, signal: 9 })).toBe("bad");
+  });
+
+  it("give a changing unit mxv's word and an amber dot", () => {
+    for (const state of ["starting", "stopping", "restarting"]) {
+      const changing = { ...unit, state, ready: null };
+
+      expect(unitWord(changing)).toBe(state);
+      expect(unitTone(changing)).toBe("wait");
+    }
   });
 
   it("give any other state as mxv words it", () => {

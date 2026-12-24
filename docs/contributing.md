@@ -57,6 +57,16 @@ that tests and tools generate.
 - `KNOWN_GAPS` in that test names each field the fake board prints that
   Board does not. The test fails when Board starts to print one.
 
+## The mxv that flightdeck reads
+
+- `tests/fixtures/mxv/` holds a fake mxv and the documents it prints. Each
+  document matches a copy of mxv's own schema in
+  `tests/fixtures/mxv/schemas/`, which `tests/workspaces.rs` checks.
+- The copies come from the golden schemas of a crumbkit/multiverse commit,
+  which `tests/fixtures/mxv/schemas/multiverse-commit` names. After an mxv
+  release, run `scripts/copy-mxv-schemas.sh <multiverse checkout> <commit>`
+  to copy that commit's schemas, then fix each fixture that the test names.
+
 ## The page in ui/
 
 - kubb writes the zod schemas in `ui/src/api/generated/` from the JSON

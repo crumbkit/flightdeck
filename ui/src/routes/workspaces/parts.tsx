@@ -3,9 +3,13 @@ import type { ReactNode } from "react";
 import type { Routes } from "@/api/workspaces";
 import type { Tone } from "@/lib/workspaces";
 
-/** The fill of each tone's dot: green for running, red for exited, hollow otherwise. */
+/**
+ * The fill of each tone's dot: green for running, amber for starting,
+ * stopping or restarting, red for failed, hollow otherwise.
+ */
 const fills: Record<Tone, string> = {
   on: "bg-read-only",
+  wait: "bg-additive",
   bad: "bg-destructive",
   off: "bg-card border-input border",
 };
