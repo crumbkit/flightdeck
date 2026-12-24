@@ -278,7 +278,7 @@
           }
         },
         "declared": {
-          "description": "The number of units that the workspace's manifest declares, or null\nwhen `mxv status` failed or the manifest is broken.",
+          "description": "The number of units that the workspace's manifest declares, or null\nwhen `mxv status` failed or the manifest is broken and mxv lists no\nunit.",
           "type": [
             "integer",
             "null"
@@ -322,7 +322,7 @@
           }
         },
         "running": {
-          "description": "The number of units that are running, or null when `mxv status`\nfailed or the manifest is broken. A unit that is starting, stopping\nor restarting is not counted.",
+          "description": "The number of units that are running, or null when `mxv status`\nfailed or the manifest is broken and mxv lists no unit. A unit that is starting, stopping\nor restarting is not counted.",
           "type": [
             "integer",
             "null"
@@ -331,7 +331,7 @@
           "minimum": 0
         },
         "status_error": {
-          "description": "Why `mxv status` failed for this workspace, or why mxv cannot use\nits manifest, or null when it answered with the units.",
+          "description": "Why `mxv status` failed for this workspace, or why mxv cannot use\nits manifest when it lists no unit, or null when it answered with\nthe units.",
           "anyOf": [
             {
               "$ref": "#/$defs/MxvError"
@@ -342,7 +342,7 @@
           ]
         },
         "units": {
-          "description": "Each unit with its state, or null when `mxv status` failed or the\nmanifest is broken.",
+          "description": "Each unit with its state, or null when `mxv status` failed or the\nmanifest is broken and mxv lists no unit.",
           "type": [
             "array",
             "null"

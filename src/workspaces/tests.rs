@@ -105,6 +105,24 @@ fn row_with_units(name: &str, units: &str) -> WorkspaceRow {
 }
 
 #[test]
+fn a_broken_manifest_still_shows_the_units_that_mxv_lists_from_its_run_records() {
+    let listed: wire::ListRow = serde_json::from_str(r#"{"name":"triage"}"#).unwrap();
+    let status: wire::Status = serde_json::from_str(
+        r#"{"data":[{"name":"api","kind":"process","state":"running"}],
+            "summary":{"manifest_error":"mxv.toml does not parse",
+                       "manifest_error_code":"mxv::manifest::invalid"}}"#,
+    )
+    .unwrap();
+
+    let joined = workspace_row(listed, Ok(status), &[]);
+
+    assert_eq!(joined.status_error, None);
+    assert_eq!(joined.declared, Some(1));
+    assert_eq!(joined.running, Some(1));
+    assert_eq!(workspace_counts(&[joined]), (1, 0));
+}
+
+#[test]
 fn a_unit_that_exited_keeps_its_exit_code_even_when_it_is_0() {
     let joined = row_with_units(
         "provisioned",

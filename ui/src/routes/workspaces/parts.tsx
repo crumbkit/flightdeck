@@ -9,7 +9,7 @@ import type { Tone } from "@/lib/workspaces";
  */
 const fills: Record<Tone, string> = {
   on: "bg-read-only",
-  wait: "bg-additive",
+  wait: "bg-unit-changing",
   bad: "bg-destructive",
   off: "bg-card border-input border",
 };

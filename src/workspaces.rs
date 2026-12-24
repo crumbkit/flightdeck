@@ -282,20 +282,22 @@ pub struct WorkspaceRow {
     /// Each route that the proxy serves for the workspace.
     pub routes: Vec<RouteLink>,
     /// The number of units that the workspace's manifest declares, or null
-    /// when `mxv status` failed or the manifest is broken.
+    /// when `mxv status` failed or the manifest is broken and mxv lists no
+    /// unit.
     pub declared: Option<usize>,
     /// The number of units that are running, or null when `mxv status`
-    /// failed or the manifest is broken. A unit that is starting, stopping
+    /// failed or the manifest is broken and mxv lists no unit. A unit that is starting, stopping
     /// or restarting is not counted.
     pub running: Option<usize>,
     /// Whether `mxv reclaim` leaves the workspace running, or null when
     /// `mxv status` failed.
     pub pinned: Option<bool>,
     /// Each unit with its state, or null when `mxv status` failed or the
-    /// manifest is broken.
+    /// manifest is broken and mxv lists no unit.
     pub units: Option<Vec<UnitState>>,
     /// Why `mxv status` failed for this workspace, or why mxv cannot use
-    /// its manifest, or null when it answered with the units.
+    /// its manifest when it lists no unit, or null when it answered with
+    /// the units.
     pub status_error: Option<MxvError>,
 }
 
@@ -692,15 +694,17 @@ fn workspace_row(
         name: row.name,
     };
     match status {
+        // mxv still lists the units of its run records when the manifest
+        // does not parse, so the units are unknown only when it lists none.
         Ok(wire::Status {
+            data,
             summary:
                 wire::StatusSummary {
                     manifest_error_code: Some(code),
                     manifest_error,
                     ..
                 },
-            ..
-        }) => {
+        }) if data.is_empty() => {
             joined.status_error = Some(MxvError {
                 message: manifest_error.unwrap_or_else(|| code.clone()),
                 code: Some(code),
