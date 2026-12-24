@@ -29,7 +29,7 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.11",
-    "@crumbkit/ui": "github:crumbkit/crumbkit-ui#v0.1.0",
+    "@crumbkit/ui": "github:crumbkit/crumbkit-ui#v0.2.1",
     "@kubb/adapter-oas": "5.37.0",
     "@kubb/parser-ts": "5.37.0",
     "@kubb/plugin-zod": "5.13.11",
