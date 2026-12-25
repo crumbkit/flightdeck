@@ -40,29 +40,83 @@ impl fmt::Display for Break {
     }
 }
 
+/// The JSON type of each field that a recording holds as `null`, which the
+/// recorded reply cannot show. Each entry is a JSON Pointer, in which `*`
+/// stands for any array index, with the type's name: `string`, `number`,
+/// `boolean`, `array` or `object`.
+#[derive(Debug, Default)]
+pub(crate) struct Nullable(Vec<(String, String)>);
+
+impl Nullable {
+    /// Reads the `nullable` object of a recording, which may be absent.
+    pub(crate) fn of(declared: &Value) -> Self {
+        let entries = declared.as_object().map_or_else(Vec::new, |fields| {
+            fields
+                .iter()
+                .map(|(pointer, kind)| {
+                    (
+                        pointer.clone(),
+                        kind.as_str().unwrap_or_default().to_owned(),
+                    )
+                })
+                .collect()
+        });
+        Self(entries)
+    }
+
+    /// Returns the type that the entry for `pointer` declares, as `kind`
+    /// names it, such as `a string`, or `None` when no entry matches.
+    fn kind_at(&self, pointer: &str) -> Option<String> {
+        let segments: Vec<&str> = pointer.split('/').collect();
+        self.0.iter().find_map(|(declared, kind)| {
+            let pattern: Vec<&str> = declared.split('/').collect();
+            let matches = pattern.len() == segments.len()
+                && pattern.iter().zip(&segments).all(|(want, have)| {
+                    *want == *have || (*want == "*" && have.parse::<usize>().is_ok())
+                });
+            matches.then(|| match kind.as_str() {
+                "array" | "object" => format!("an {kind}"),
+                other => format!("a {other}"),
+            })
+        })
+    }
+}
+
 /// Returns where `now` breaks the shape of `recorded`: each field that is
 /// missing or has another type. An empty list means `now` keeps the shape.
 ///
-/// A recorded `null` admits any value, because the field may be absent from
-/// the page's point of view; a recorded value that is now `null` breaks the
-/// shape. Two arrays are compared item by item for as many items as both
-/// hold, and a recorded array with items breaks when the new one is empty,
-/// because nothing is left to compare.
-pub(crate) fn breaks(recorded: &Value, now: &Value) -> Vec<Break> {
+/// A field that the recording holds as `null` takes its type from
+/// `nullable`, and admits `null` or a value of that type. A recorded `null`
+/// that `nullable` gives no type breaks, so that no field goes unchecked;
+/// a recorded value that is now `null` breaks too. Two arrays are compared
+/// item by item for as many items as both hold, and a recorded array with
+/// items breaks when the new one is empty, because nothing is left to
+/// compare.
+pub(crate) fn breaks(recorded: &Value, now: &Value, nullable: &Nullable) -> Vec<Break> {
     let mut found = Vec::new();
-    walk(recorded, now, "", &mut found);
+    walk(recorded, now, "", nullable, &mut found);
     found
 }
 
 /// Appends to `found` each break of `recorded` by `now` at `pointer`.
-fn walk(recorded: &Value, now: &Value, pointer: &str, found: &mut Vec<Break>) {
+fn walk(recorded: &Value, now: &Value, pointer: &str, nullable: &Nullable, found: &mut Vec<Break>) {
     match (recorded, now) {
-        (Value::Null, _) => {}
+        (Value::Null, _) => match nullable.kind_at(pointer) {
+            None => found.push(Break::at(
+                pointer,
+                "is null in the recording, and its `nullable` names no type for it".to_owned(),
+            )),
+            Some(declared) if !now.is_null() && kind(now) != declared => found.push(Break::at(
+                pointer,
+                format!("is {} and the recording declares {declared}", kind(now)),
+            )),
+            Some(_) => {}
+        },
         (Value::Object(fields), Value::Object(now_fields)) => {
             for (name, value) in fields {
                 let at = format!("{pointer}/{}", escaped(name));
                 match now_fields.get(name) {
-                    Some(now_value) => walk(value, now_value, &at, found),
+                    Some(now_value) => walk(value, now_value, &at, nullable, found),
                     None => found.push(Break::at(&at, "is missing".to_owned())),
                 }
             }
@@ -75,7 +129,13 @@ fn walk(recorded: &Value, now: &Value, pointer: &str, found: &mut Vec<Break>) {
                 ));
             }
             for (index, (item, now_item)) in items.iter().zip(now_items).enumerate() {
-                walk(item, now_item, &format!("{pointer}/{index}"), found);
+                walk(
+                    item,
+                    now_item,
+                    &format!("{pointer}/{index}"),
+                    nullable,
+                    found,
+                );
             }
         }
         _ if kind(recorded) == kind(now) => {}

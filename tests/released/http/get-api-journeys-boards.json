@@ -1,4 +1,8 @@
 {
+  "nullable": {
+    "/body/boards/*/folder": "string",
+    "/body/config": "string"
+  },
   "reply": {
     "body": {
       "boards": [

@@ -1,4 +1,10 @@
 {
+  "nullable": {
+    "/body/steps/*/cause": "string",
+    "/body/steps/*/reason": "string",
+    "/body/steps/*/shots/*/why": "string",
+    "/body/steps/*/source": "string"
+  },
   "reply": {
     "body": {
       "committed": 0,

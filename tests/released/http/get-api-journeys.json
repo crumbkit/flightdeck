@@ -1,4 +1,31 @@
 {
+  "nullable": {
+    "/body/apps/*/gaps": "array",
+    "/body/apps/*/tree/*/children/*/children/*/children/*/journey": "object",
+    "/body/apps/*/tree/*/children/*/children/*/children/*/journey/last": "object",
+    "/body/apps/*/tree/*/children/*/children/*/children/*/journey/last/finished": "string",
+    "/body/apps/*/tree/*/children/*/children/*/children/*/journey/last/note": "string",
+    "/body/apps/*/tree/*/children/*/children/*/children/*/path": "string",
+    "/body/apps/*/tree/*/children/*/children/*/children/*/title": "string",
+    "/body/apps/*/tree/*/children/*/children/*/journey": "object",
+    "/body/apps/*/tree/*/children/*/children/*/journey/last": "object",
+    "/body/apps/*/tree/*/children/*/children/*/journey/last/finished": "string",
+    "/body/apps/*/tree/*/children/*/children/*/journey/last/note": "string",
+    "/body/apps/*/tree/*/children/*/children/*/path": "string",
+    "/body/apps/*/tree/*/children/*/children/*/title": "string",
+    "/body/apps/*/tree/*/children/*/journey": "object",
+    "/body/apps/*/tree/*/children/*/journey/last": "object",
+    "/body/apps/*/tree/*/children/*/journey/last/finished": "string",
+    "/body/apps/*/tree/*/children/*/journey/last/note": "string",
+    "/body/apps/*/tree/*/children/*/path": "string",
+    "/body/apps/*/tree/*/children/*/title": "string",
+    "/body/apps/*/tree/*/journey": "object",
+    "/body/apps/*/tree/*/journey/last": "object",
+    "/body/apps/*/tree/*/journey/last/finished": "string",
+    "/body/apps/*/tree/*/journey/last/note": "string",
+    "/body/apps/*/tree/*/path": "string",
+    "/body/apps/*/tree/*/title": "string"
+  },
   "reply": {
     "body": {
       "apps": [

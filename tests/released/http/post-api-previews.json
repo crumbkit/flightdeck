@@ -1,4 +1,7 @@
 {
+  "nullable": {
+    "/lines/*/confirmation": "string"
+  },
   "reply": {
     "content_type": "application/x-ndjson",
     "lines": [

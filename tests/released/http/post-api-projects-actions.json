@@ -1,4 +1,8 @@
 {
+  "nullable": {
+    "/body/steps/*/code": "string",
+    "/body/steps/*/message": "string"
+  },
   "reply": {
     "body": {
       "steps": [

@@ -59,6 +59,11 @@ that tests and tools generate.
   a recorded field is missing or has another JSON type. A new field passes.
   It also fails when a route documented in `src/server/route.rs` has
   neither a published schema nor a recording.
+- A recorded reply cannot show the type of a field it holds as `null`, so
+  the recording's `nullable` names it, such as
+  `"/body/pages/*/exit": "number"`, where `*` stands for any array index.
+  The field then admits `null` or that type, and a recorded `null` with no
+  entry fails.
 - A new route needs a recording: add a file with its `route`, its `tool`
   (`shelf`, or `unruly` for a run that must still be running) and its
   `request`, with `"reply": null`, and record it.

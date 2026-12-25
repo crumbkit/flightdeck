@@ -1,4 +1,9 @@
 {
+  "nullable": {
+    "/body/pages/*/exit": "number",
+    "/body/pages/*/failure": "string",
+    "/body/problem": "string"
+  },
   "reply": {
     "body": {
       "left_out": 0,

@@ -1,4 +1,15 @@
 {
+  "nullable": {
+    "/body/directory": "string",
+    "/body/tool/commands/*/arguments/*/crumbkit_flag": "string",
+    "/body/tool/commands/*/arguments/*/help/long": "string",
+    "/body/tool/commands/*/arguments/*/short": "string",
+    "/body/tool/commands/*/cost": "object",
+    "/body/tool/commands/*/long_about": "string",
+    "/body/tool/commands/*/writes": "object",
+    "/body/tool/environment": "array",
+    "/body/tool/figures_since": "string"
+  },
   "reply": {
     "body": {
       "directory": null,

@@ -46,7 +46,7 @@ use std::path::{Path, PathBuf};
 use http::{Call, Reply};
 use serde_json::{Map, Value, json};
 use serving::{Running, Setup, Then, serving, unruly};
-use shape::{Break, breaks, holds_a_secret};
+use shape::{Break, Nullable, breaks, holds_a_secret};
 
 /// The folder of the recordings, under the repository root.
 const FOLDER: &str = "tests/released/http";
@@ -100,6 +100,10 @@ fn recordings() -> Vec<(PathBuf, Value)> {
     let mut paths: Vec<PathBuf> = std::fs::read_dir(folder())
         .unwrap()
         .map(|entry| entry.unwrap().path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "json")
+        })
         .collect();
     paths.sort();
     paths
@@ -180,7 +184,7 @@ impl Live {
                             .iter()
                             .find(|(volatile, _)| volatile == name)
                             .map(|(_, fixed)| serde_json::from_str::<Value>(fixed).unwrap())
-                            .filter(|fixed| shape::breaks(fixed, item).is_empty());
+                            .filter(|fixed| breaks(fixed, item, &Nullable::default()).is_empty());
                         (name.clone(), fixed.unwrap_or_else(|| self.hide(item)))
                     })
                     .collect(),
@@ -229,7 +233,11 @@ fn recorded_form(reply: &Reply) -> Value {
             .collect();
         form.insert("lines".to_owned(), Value::Array(lines));
     } else if content_type.ends_with("json") {
-        form.insert("body".to_owned(), reply.json());
+        // A body that does not parse is not printed, because the session
+        // route's body holds the token.
+        let body = serde_json::from_slice(&reply.body)
+            .unwrap_or_else(|_| panic!("the {content_type} reply is not JSON"));
+        form.insert("body".to_owned(), body);
     }
     Value::Object(form)
 }
@@ -317,8 +325,8 @@ fn hidden(live: &Live, form: &Value) -> Value {
 
 /// Returns why `now` breaks the recorded reply `recorded`: a status or
 /// content type that differs, and each field that is missing or has
-/// another type.
-fn reply_breaks(recorded: &Value, now: &Value) -> Vec<Break> {
+/// another type than the recording or its `nullable` gives.
+fn reply_breaks(recorded: &Value, now: &Value, nullable: &Nullable) -> Vec<Break> {
     let mut found = Vec::new();
     for fixed in ["status", "content_type"] {
         if recorded[fixed] != now[fixed] {
@@ -328,7 +336,7 @@ fn reply_breaks(recorded: &Value, now: &Value) -> Vec<Break> {
             ));
         }
     }
-    found.extend(breaks(recorded, now));
+    found.extend(breaks(recorded, now, nullable));
     found
 }
 
@@ -387,6 +395,7 @@ fn each_recorded_request_gets_a_reply_with_every_recorded_field_and_type() {
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
         let (now, secrets) = exchange(&recording);
         let recorded = &recording["reply"];
+        let nullable = Nullable::of(&recording["nullable"]);
         if recorded.is_null() {
             if !record {
                 failures.push(format!(
@@ -395,9 +404,17 @@ fn each_recorded_request_gets_a_reply_with_every_recorded_field_and_type() {
             }
         } else {
             failures.extend(
-                unadmitted(&recording, reply_breaks(recorded, &now))
+                unadmitted(&recording, reply_breaks(recorded, &now, &nullable))
                     .into_iter()
                     .map(|problem| format!("{name}: {problem}")),
+            );
+        }
+        // A reply to be written gives each of its own nulls a type too.
+        if record {
+            failures.extend(
+                breaks(&now, &now, &nullable)
+                    .into_iter()
+                    .map(|found| format!("{name}: {found}")),
             );
         }
         let text = format!("{}\n", serde_json::to_string_pretty(&now).unwrap());
@@ -424,7 +441,8 @@ fn each_recorded_request_gets_a_reply_with_every_recorded_field_and_type() {
         "a reply breaks the shape that a released flightdeck sent, which the page reads; \
          keep the field and its type, or add a new field. For a break that the owner agrees \
          to, add to the recording's `breaks` an entry with the date, the reason and the \
-         field's pointer:\n{}",
+         field's pointer. Give a field that the recording holds as null its type in the \
+         recording's `nullable`:\n{}",
         failures.join("\n")
     );
     if record {
@@ -437,8 +455,10 @@ fn each_recorded_request_gets_a_reply_with_every_recorded_field_and_type() {
 
 #[test]
 fn no_recording_holds_a_token_or_a_launch_code() {
-    for (path, _) in recordings() {
-        let text = std::fs::read_to_string(&path).unwrap();
+    for (path, recording) in recordings() {
+        // The parsed and rewritten text undoes any JSON escape that would
+        // split a secret's digits in the file.
+        let text = format!("{}{recording}", std::fs::read_to_string(&path).unwrap());
         assert!(
             !holds_a_secret(&text),
             "{} holds a run of {} hex digits, the form of the token and the launch code",
@@ -458,8 +478,14 @@ fn the_secret_search_finds_a_live_token_and_launch_code_in_a_recording() {
     });
 
     for secret in secrets {
-        let planted = json!({"status": 200, "body": {"token": secret}}).to_string();
-        assert!(holds_a_secret(&planted), "{planted}");
+        let planted = json!({"status": 200, "body": {"token": &secret}}).to_string();
+        // The message names no secret, because a failure is printed to the
+        // CI log.
+        assert!(
+            holds_a_secret(&planted),
+            "the search misses a secret of {} characters",
+            secret.len()
+        );
     }
     assert!(!holds_a_secret(
         &json!({"token": TOKEN, "code": LAUNCH_CODE}).to_string()
@@ -478,9 +504,12 @@ fn a_removed_field_or_item_breaks_a_recorded_reply() {
     let removed = json!({"tool": {"links": [{"column": "id"}]}});
     let emptied = json!({"tool": {"name": "shelf", "links": []}});
 
-    assert_eq!(said(breaks(&recorded, &removed)), ["/tool/name is missing"]);
     assert_eq!(
-        said(breaks(&recorded, &emptied)),
+        said(breaks(&recorded, &removed, &Nullable::default())),
+        ["/tool/name is missing"]
+    );
+    assert_eq!(
+        said(breaks(&recorded, &emptied, &Nullable::default())),
         ["/tool/links is empty, and the recording holds items"]
     );
 }
@@ -492,7 +521,7 @@ fn a_field_of_another_type_breaks_a_recorded_reply() {
     let retyped = json!({"run": 1, "exit": null, "ended": [true]});
 
     assert_eq!(
-        said(breaks(&recorded, &retyped)),
+        said(breaks(&recorded, &retyped, &Nullable::default())),
         [
             "/ended is an array and was an object",
             "/exit is null and was a number",
@@ -502,12 +531,29 @@ fn a_field_of_another_type_breaks_a_recorded_reply() {
 }
 
 #[test]
-fn an_added_field_or_a_value_for_a_recorded_null_keeps_a_recorded_reply() {
-    let recorded = json!({"problem": null, "pages": [{"path": [], "bytes": 10}]});
+fn an_added_field_or_a_value_of_a_recorded_nulls_declared_type_keeps_a_recorded_reply() {
+    let recorded = json!({"problem": null, "pages": [{"path": [], "exit": null}]});
+    let nullable = Nullable::of(&json!({"/problem": "string", "/pages/*/exit": "number"}));
 
-    let grown = json!({"problem": "slow", "left_out": 0, "pages": [{"path": [], "bytes": 12, "kind": "help"}]});
+    let grown = json!({"problem": "slow", "left_out": 0, "pages": [{"path": [], "exit": 3, "kind": "help"}]});
 
-    assert!(breaks(&recorded, &grown).is_empty());
+    assert!(breaks(&recorded, &grown, &nullable).is_empty());
+}
+
+#[test]
+fn a_recorded_null_breaks_with_a_value_of_another_type_or_with_no_declared_type() {
+    let recorded = json!({"problem": null, "pages": [{"exit": null, "failure": null}]});
+    let nullable = Nullable::of(&json!({"/problem": "string", "/pages/*/exit": "number"}));
+
+    let now = json!({"problem": 4, "pages": [{"exit": null, "failure": "signal"}]});
+
+    assert_eq!(
+        said(breaks(&recorded, &now, &nullable)),
+        [
+            "/pages/0/failure is null in the recording, and its `nullable` names no type for it",
+            "/problem is a number and the recording declares a string",
+        ]
+    );
 }
 
 #[test]
@@ -517,7 +563,7 @@ fn a_status_or_content_type_that_differs_breaks_a_recorded_reply() {
     let now = json!({"status": 200, "content_type": "application/json", "body": {}});
 
     assert_eq!(
-        said(reply_breaks(&recorded, &now)),
+        said(reply_breaks(&recorded, &now, &Nullable::default())),
         [
             "/status is 200 and was 204",
             r#"/content_type is "application/json" and was """#,
@@ -533,7 +579,10 @@ fn a_dated_break_entry_admits_the_breaks_of_its_field_and_no_other() {
         {"date": "2027-01-04", "reason": "The owner agreed to retype the tool.", "pointer": "/body/tool"}
     ]});
 
-    let problems = unadmitted(&recording, reply_breaks(&recorded, &now));
+    let problems = unadmitted(
+        &recording,
+        reply_breaks(&recorded, &now, &Nullable::default()),
+    );
 
     assert_eq!(problems, ["/body/board is missing"]);
 }
@@ -548,7 +597,10 @@ fn a_break_entry_without_a_date_or_a_reason_or_that_admits_nothing_fails() {
         {"date": "2027-01-04", "reason": "No field."}
     ]});
 
-    let problems = unadmitted(&recording, reply_breaks(&recorded, &now));
+    let problems = unadmitted(
+        &recording,
+        reply_breaks(&recorded, &now, &Nullable::default()),
+    );
 
     assert_eq!(
         problems,
