@@ -51,6 +51,34 @@ that tests and tools generate.
   each released or unreleased document and empties `breaks` and
   `unreleased`, and it writes nothing while the check fails.
 
+## Recorded replies
+
+- `tests/released/http/` holds one recorded request and reply for each
+  route of the page's server whose reply has no published JSON Schema.
+  `tests/replies.rs` sends each request to the built server and fails when
+  a recorded field is missing or has another JSON type. A new field passes.
+  It also fails when a route documented in `src/server/route.rs` has
+  neither a published schema nor a recording.
+- A recorded reply cannot show the type of a field it holds as `null`, so
+  the recording's `nullable` names it, such as
+  `"/body/pages/*/exit": "number"`, where `*` stands for any array index.
+  The field then admits `null` or that type, and a recorded `null` with no
+  entry fails.
+- A new route needs a recording: add a file with its `route`, its `tool`
+  (`shelf`, or `unruly` for a run that must still be running) and its
+  `request`, with `"reply": null`, and record it.
+- The owner may agree to break a recorded reply. Add to the recording's
+  `breaks` an entry with the `date` (YYYY-MM-DD), the `reason` and the JSON
+  Pointer of the field, such as `/body/board`. The entry admits the breaks
+  of that field and of the fields inside it.
+- Before the pull request that moves the version in `Cargo.toml` merges,
+  also run
+  `RELEASED_REPLIES=record cargo nextest run --ignore-default-filter --test replies`
+  on its branch and commit what it changes. It writes each reply with
+  placeholders in place of the token, the launch code and the other values
+  of one run, empties `breaks`, and writes nothing while a reply breaks its
+  recording.
+
 ## The Board that flightdeck reads
 
 - `scripts/install-test-tools.sh` builds the Board commit that it pins.

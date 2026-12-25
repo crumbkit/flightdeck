@@ -1,0 +1,46 @@
+{
+  "nullable": {
+    "/body/pages/*/exit": "number",
+    "/body/pages/*/failure": "string",
+    "/body/problem": "string"
+  },
+  "reply": {
+    "body": {
+      "left_out": 0,
+      "pages": [
+        {
+          "bytes": 548,
+          "exit": null,
+          "failure": null,
+          "path": []
+        },
+        {
+          "bytes": 594,
+          "exit": null,
+          "failure": null,
+          "path": [
+            "books"
+          ]
+        },
+        {
+          "bytes": 504,
+          "exit": null,
+          "failure": null,
+          "path": [
+            "books",
+            "list"
+          ]
+        }
+      ],
+      "problem": null
+    },
+    "content_type": "application/json",
+    "status": 200
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/weight"
+  },
+  "route": "GET /api/weight",
+  "tool": "shelf"
+}

@@ -1,0 +1,1521 @@
+{
+  "nullable": {
+    "/body/directory": "string",
+    "/body/tool/commands/*/arguments/*/crumbkit_flag": "string",
+    "/body/tool/commands/*/arguments/*/help/long": "string",
+    "/body/tool/commands/*/arguments/*/short": "string",
+    "/body/tool/commands/*/cost": "object",
+    "/body/tool/commands/*/long_about": "string",
+    "/body/tool/commands/*/writes": "object",
+    "/body/tool/environment": "array",
+    "/body/tool/figures_since": "object"
+  },
+  "reply": {
+    "body": {
+      "directory": null,
+      "read_only": false,
+      "tool": {
+        "about": "Browse a small catalogue of public-domain books",
+        "commands": [
+          {
+            "about": "List the books in the catalogue, in id order",
+            "arguments": [
+              {
+                "after_double_dash": false,
+                "arity": {
+                  "kind": "one",
+                  "value_names": [
+                    "N"
+                  ]
+                },
+                "crumbkit_flag": "--limit",
+                "defaults": [
+                  "4"
+                ],
+                "global": false,
+                "help": {
+                  "line": "Print at most this many rows, up to 100",
+                  "long": null
+                },
+                "kind": "named",
+                "name": "--limit",
+                "one_of": [],
+                "possible_values": [],
+                "required": false,
+                "short": null
+              },
+              {
+                "after_double_dash": false,
+                "arity": {
+                  "kind": "flag"
+                },
+                "crumbkit_flag": "--all",
+                "defaults": [],
+                "global": false,
+                "help": {
+                  "line": "Print every row",
+                  "long": null
+                },
+                "kind": "named",
+                "name": "--all",
+                "one_of": [],
+                "possible_values": [],
+                "required": false,
+                "short": null
+              },
+              {
+                "after_double_dash": false,
+                "arity": {
+                  "kind": "flag"
+                },
+                "crumbkit_flag": "--json",
+                "defaults": [],
+                "global": true,
+                "help": {
+                  "line": "Print the result as a JSON document. The default prints text.",
+                  "long": null
+                },
+                "kind": "named",
+                "name": "--json",
+                "one_of": [],
+                "possible_values": [],
+                "required": false,
+                "short": null
+              }
+            ],
+            "built_in": false,
+            "class": "read_only",
+            "cost": null,
+            "counted": true,
+            "effects": {
+              "destructive": false,
+              "idempotent": true,
+              "open_world": false,
+              "read_only": true,
+              "runs_program": false
+            },
+            "examples": [
+              {
+                "about": "Print the first page of books",
+                "command": "shelf books list"
+              },
+              {
+                "about": "Print every book",
+                "command": "shelf books list --all"
+              }
+            ],
+            "exits": [],
+            "long_about": null,
+            "path": [
+              "books",
+              "list"
+            ],
+            "prints_no_result": false,
+            "result": {
+              "columns": [
+                {
+                  "description": "The book's id, unique within the catalogue.",
+                  "long": false,
+                  "name": "id"
+                },
+                {
+                  "description": "The book's title.",
+                  "long": false,
+                  "name": "title"
+                },
+                {
+                  "description": "The book's author.",
+                  "long": false,
+                  "name": "author"
+                }
+              ],
+              "document": "shelf/books-list/v1",
+              "form": "document"
+            },
+            "runs": 0,
+            "writes": null
+          },
+          {
+            "about": "Show the books with the given ids, in the order given",
+            "arguments": [
+              {
+                "after_double_dash": false,
+                "arity": {
+                  "kind": "many",
+                  "value_names": [
+                    "ID"
+                  ]
+                },
+                "crumbkit_flag": null,
+                "defaults": [],
+                "global": false,
+                "help": {
+                  "line": "The ids of the books to show, separated by spaces",
+                  "long": null
+                },
+                "kind": "positional",
+                "name": "<ID>",
+                "one_of": [
+                  "--from"
+                ],
+                "possible_values": [],
+                "required": true,
+                "short": null
+              },
+              {
+                "after_double_dash": false,
+                "arity": {
+                  "kind": "one",
+                  "value_names": [
+                    "FILE"
+                  ]
+                },
+                "crumbkit_flag": null,
+                "defaults": [],
+                "global": false,
+                "help": {
+                  "line": "Read the ids from this file, one id per line",
+                  "long": null
+                },
+                "kind": "named",
+                "name": "--from",
+                "one_of": [],
+                "possible_values": [],
+                "required": false,
+                "short": null
+              },
+              {
+                "after_double_dash": false,
+                "arity": {
+                  "kind": "flag"
+                },
+                "crumbkit_flag": "--json",
+                "defaults": [],
+                "global": true,
+                "help": {
+                  "line": "Print the result as a JSON document. The default prints text.",
+                  "long": null
+                },
+                "kind": "named",
+                "name": "--json",
+                "one_of": [],
+                "possible_values": [],
+                "required": false,
+                "short": null
+              }
+            ],
+            "built_in": false,
+            "class": "read_only",
+            "cost": null,
+            "counted": true,
+            "effects": {
+              "destructive": false,
+              "idempotent": true,
+              "open_world": false,
+              "read_only": true,
+              "runs_program": false
+            },
+            "examples": [
+              {
+                "about": "Show books 2 and 5",
+                "command": "shelf books show 2 5"
+              }
+            ],
+            "exits": [],
+            "long_about": null,
+            "path": [
+              "books",
+              "show"
+            ],
+            "prints_no_result": false,
+            "result": {
+              "columns": [
+                {
+                  "description": "The book's id, unique within the catalogue.",
+                  "long": false,
+                  "name": "id"
+                },
+                {
+                  "description": "The book's title.",
+                  "long": false,
+                  "name": "title"
+                },
+                {
+                  "description": "The book's author.",
+                  "long": false,
+                  "name": "author"
+                }
+              ],
+              "document": "shelf/books-show/v1",
+              "form": "document"
+            },
+            "runs": 0,
+            "writes": null
+          },
+          {
+            "about": "Describe the books with the given ids, or the whole catalogue, in one sentence",
+            "arguments": [
+              {
+                "after_double_dash": false,
+                "arity": {
+                  "kind": "many",
+                  "value_names": [
+                    "ID"
+                  ]
+                },
+                "crumbkit_flag": null,
+                "defaults": [],
+                "global": false,
+                "help": {
+                  "line": "The ids of the books to describe, separated by spaces; without ids, the whole catalogue",
+                  "long": null
+                },
+                "kind": "positional",
+                "name": "<ID>",
+                "one_of": [],
+                "possible_values": [],
+                "required": false,
+                "short": null
+              },
+              {
+                "after_double_dash": false,
+                "arity": {
+                  "kind": "flag"
+                },
+                "crumbkit_flag": "--json",
+                "defaults": [],
+                "global": true,
+                "help": {
+                  "line": "Print the result as a JSON document. The default prints text.",
+                  "long": null
+                },
+                "kind": "named",
+                "name": "--json",
+                "one_of": [],
+                "possible_values": [],
+                "required": false,
+                "short": null
+              },
+              {
+                "after_double_dash": false,
+                "arity": {
+                  "kind": "many",
+                  "value_names": [
+                    "FIELD"
+                  ]
+                },
+                "crumbkit_flag": "--fields",
+                "defaults": [],
+                "global": true,
+                "help": {
+                  "line": "Print only these comma-separated fields, in this order. The default prints the compact columns.",
+                  "long": null
+                },
+                "kind": "named",
+                "name": "--fields",
+                "one_of": [],
+                "possible_values": [],
+                "required": false,
+                "short": null
+              }
+            ],
+            "built_in": false,
+            "class": "read_only",
+            "cost": null,
+            "counted": true,
+            "effects": {
+              "destructive": false,
+              "idempotent": true,
+              "open_world": false,
+              "read_only": true,
+              "runs_program": false
+            },
+            "examples": [
+              {
+                "about": "Summarize the whole catalogue",
+                "command": "shelf books summarize"
+              },
+              {
+                "about": "Summarize books 2 and 5",
+                "command": "shelf books summarize 2 5"
+              }
+            ],
+            "exits": [],
+            "long_about": null,
+            "path": [
+              "books",
+              "summarize"
+            ],
+            "prints_no_result": false,
+            "result": {
+              "columns": [],
+              "document": "shelf/books-summarize/v1",
+              "form": "document"
+            },
+            "runs": 0,
+            "writes": null
+          }
+        ],
+        "documents": [
+          {
+            "commands": [],
+            "description": "The document that a command prints on standard output when it fails with --json.",
+            "form": "document",
+            "id": "shelf/failure/v1",
+            "kind": "output",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The document that a command prints on standard output when it fails with --json.",
+              "properties": {
+                "alternatives": {
+                  "description": "Other repairs the caller can try, in order of preference, each in the shape of recovery. It is present only when the failure offers at least one.",
+                  "items": {
+                    "description": "A repair the caller can try instead, tagged by kind.",
+                    "oneOf": [
+                      {
+                        "description": "Run this command. With `all`, run it once with every value of the failure's field that `all` names in place of the argument's placeholder, such as `<ID>...`.",
+                        "properties": {
+                          "all": {
+                            "type": "string"
+                          },
+                          "call": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "const": "run"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "call"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "description": "A person must run this command in a terminal, so a program should hand the step to a person.",
+                        "properties": {
+                          "call": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "const": "terminal"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "call"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "description": "Run this command of another program. `run` is the quoted command line that the text output prints.",
+                        "properties": {
+                          "args": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "kind": {
+                            "const": "program"
+                          },
+                          "program": {
+                            "type": "string"
+                          },
+                          "run": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "program",
+                          "args"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                },
+                "cause": {
+                  "description": "The errors that led to the failure, joined with \": \". It is present only when the failure has a cause.",
+                  "type": "string"
+                },
+                "causes": {
+                  "description": "The reasons the failure lists side by side, in order, one sentence each. It is present only when the failure lists at least one.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "code": {
+                  "description": "The failure's stable code, such as shelf::books::not_found. It is one or more printable ASCII characters without spaces, from ! to ~.",
+                  "pattern": "^[!-~]+$",
+                  "type": "string"
+                },
+                "fields": {
+                  "additionalProperties": {
+                    "$anchor": "field_value",
+                    "additionalProperties": {
+                      "$ref": "#field_value"
+                    },
+                    "items": {
+                      "$ref": "#field_value"
+                    },
+                    "type": [
+                      "string",
+                      "integer",
+                      "boolean"
+                    ]
+                  },
+                  "description": "The values at fault, in the order the failure gives them, each under a name of one or more lowercase ASCII letters, digits and underscores. A value is a string, an integer, a boolean, null, or an array or object of such values, and an object holds each key once. It is present only when the failure names at least one.",
+                  "propertyNames": {
+                    "pattern": "^[a-z0-9_]+$"
+                  },
+                  "type": "object"
+                },
+                "index": {
+                  "description": "The position of key among the keys that the caller gave, counted from 0, so two failures of the same key differ. It is present only with key.",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "key": {
+                  "description": "The key that the caller gave for the answer that failed, when the failure is one answer of a batch.",
+                  "type": "string"
+                },
+                "labels": {
+                  "description": "The places in a source, such as a file, that the failure points at, in the order the failure gives them. It is present only when the failure has at least one label.",
+                  "items": {
+                    "properties": {
+                      "column": {
+                        "description": "The 1-based column of the start of the span, counted in characters of its line. It is present only when the span could be read.",
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "excerpt": {
+                        "description": "The lines of the source that the span covers, with one line before and one after where the source has them. It is present only when the span could be read.",
+                        "properties": {
+                          "line": {
+                            "description": "The 1-based number of the first line of the excerpt.",
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "text": {
+                            "description": "The lines, joined by the line breaks of the source, without a line break at the end.",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "line",
+                          "text"
+                        ],
+                        "type": "object"
+                      },
+                      "length": {
+                        "description": "The length of the span in bytes.",
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "line": {
+                        "description": "The 1-based line that holds the start of the span. It is present only when the span could be read.",
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "name": {
+                        "description": "The name of the source, such as a file name. It is present only when the span could be read and the source has a name.",
+                        "type": "string"
+                      },
+                      "offset": {
+                        "description": "The byte offset of the start of the span from the start of the source.",
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "text": {
+                        "description": "What the label says about the span. It is present only when the label has text.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "offset",
+                      "length"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "message": {
+                  "description": "What went wrong.",
+                  "type": "string"
+                },
+                "recovery": {
+                  "description": "What the caller can do next, tagged by kind.",
+                  "oneOf": [
+                    {
+                      "description": "Run this command. With `all`, run it once with every value of the failure's field that `all` names in place of the argument's placeholder, such as `<ID>...`.",
+                      "properties": {
+                        "all": {
+                          "type": "string"
+                        },
+                        "call": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "run"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "call"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A person must run this command in a terminal, so a program should hand the step to a person.",
+                      "properties": {
+                        "call": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "terminal"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "call"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Run this command of another program. `run` is the quoted command line that the text output prints.",
+                      "properties": {
+                        "args": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "kind": {
+                          "const": "program"
+                        },
+                        "program": {
+                          "type": "string"
+                        },
+                        "run": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "program",
+                        "args"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "related": {
+                  "description": "The diagnostics that the failure's diagnostic relates to it, in the order it gives them. It is present only when there is at least one.",
+                  "items": {
+                    "$anchor": "related",
+                    "properties": {
+                      "cause": {
+                        "description": "The errors below the related diagnostic, joined with \": \". It is present only when there is one.",
+                        "type": "string"
+                      },
+                      "code": {
+                        "description": "The related diagnostic's own code, which is free text. It is present only when the diagnostic has one.",
+                        "type": "string"
+                      },
+                      "help": {
+                        "description": "The related diagnostic's advice. It is present only when it gives some.",
+                        "type": "string"
+                      },
+                      "labels": {
+                        "description": "The places in a source, such as a file, that the failure points at, in the order the failure gives them. It is present only when the failure has at least one label.",
+                        "items": {
+                          "properties": {
+                            "column": {
+                              "description": "The 1-based column of the start of the span, counted in characters of its line. It is present only when the span could be read.",
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "excerpt": {
+                              "description": "The lines of the source that the span covers, with one line before and one after where the source has them. It is present only when the span could be read.",
+                              "properties": {
+                                "line": {
+                                  "description": "The 1-based number of the first line of the excerpt.",
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                "text": {
+                                  "description": "The lines, joined by the line breaks of the source, without a line break at the end.",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "line",
+                                "text"
+                              ],
+                              "type": "object"
+                            },
+                            "length": {
+                              "description": "The length of the span in bytes.",
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "line": {
+                              "description": "The 1-based line that holds the start of the span. It is present only when the span could be read.",
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "name": {
+                              "description": "The name of the source, such as a file name. It is present only when the span could be read and the source has a name.",
+                              "type": "string"
+                            },
+                            "offset": {
+                              "description": "The byte offset of the start of the span from the start of the source.",
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "text": {
+                              "description": "What the label says about the span. It is present only when the label has text.",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "offset",
+                            "length"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "message": {
+                        "description": "What the related diagnostic says.",
+                        "type": "string"
+                      },
+                      "related": {
+                        "description": "The diagnostics related to this one, in the same shape, to at most eight levels below the failure.",
+                        "items": {
+                          "$ref": "#related"
+                        },
+                        "type": "array"
+                      },
+                      "severity": {
+                        "description": "How severe the related diagnostic is. A diagnostic that gives no severity is an error.",
+                        "enum": [
+                          "error",
+                          "warning",
+                          "advice"
+                        ]
+                      },
+                      "url": {
+                        "description": "A page that explains the related diagnostic. It is present only when it has one.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "message",
+                      "severity"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "schema": {
+                  "const": "shelf/failure/v1",
+                  "description": "The id of this document."
+                },
+                "sentence": {
+                  "description": "A fixed sentence that a person reviewed, safe to show to anyone. It is present only when the failure has one.",
+                  "type": "string"
+                },
+                "url": {
+                  "description": "A page that explains the failure. It is present only when the failure has one.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema",
+                "code",
+                "message"
+              ],
+              "title": "shelf/failure/v1",
+              "type": "object"
+            }
+          },
+          {
+            "commands": [
+              [
+                "books",
+                "list"
+              ]
+            ],
+            "description": "One page of the catalogue and the number of books in it.",
+            "form": "document",
+            "id": "shelf/books-list/v1",
+            "kind": "output",
+            "schema": {
+              "$defs": {
+                "Book": {
+                  "description": "One book in the catalogue. `show` clones a book for each id it is given.",
+                  "properties": {
+                    "author": {
+                      "description": "The book's author.",
+                      "type": "string"
+                    },
+                    "form": {
+                      "$ref": "#/$defs/Form",
+                      "description": "The book's literary form."
+                    },
+                    "id": {
+                      "description": "The book's id, unique within the catalogue.",
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "pages": {
+                      "description": "The number of pages in a common edition.",
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "reading": {
+                      "description": "The time it takes to read the book at two minutes a page.",
+                      "pattern": "^PT(?:[1-9][0-9]*H(?:[1-5]?[0-9]M(?:(?:[1-5][0-9]|[1-9])(?:\\.[0-9]{0,8}[1-9])?|0\\.[0-9]{0,8}[1-9])S|(?:[1-5][0-9]|[1-9])M)?|(?:[1-5][0-9]|[1-9])M(?:(?:(?:[1-5][0-9]|[1-9])(?:\\.[0-9]{0,8}[1-9])?|0\\.[0-9]{0,8}[1-9])S)?|[1-5]?[0-9](?:\\.[0-9]{0,8}[1-9])?S)$",
+                      "type": "string"
+                    },
+                    "title": {
+                      "description": "The book's title.",
+                      "type": "string"
+                    },
+                    "year": {
+                      "description": "The year the book was first published.",
+                      "format": "uint16",
+                      "maximum": 65535,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "author"
+                  ],
+                  "type": "object"
+                },
+                "Form": {
+                  "description": "The literary form of a book, which serializes in lower case.",
+                  "oneOf": [
+                    {
+                      "const": "novel",
+                      "description": "One long work of prose fiction.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "short stories",
+                      "description": "A collection of short stories.",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "One page of the catalogue and the number of books in it.",
+              "properties": {
+                "cut": {
+                  "additionalProperties": false,
+                  "description": "Present when the output budget cut the result short, so data holds only its first rows.",
+                  "properties": {
+                    "budget": {
+                      "description": "The most bytes that the run printed on standard output.",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "code": {
+                      "description": "The over-budget code.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "budget"
+                  ],
+                  "type": "object"
+                },
+                "data": {
+                  "description": "The rows of the page, up to the limit.",
+                  "items": {
+                    "$ref": "#/$defs/Book"
+                  },
+                  "type": "array"
+                },
+                "dry_run": {
+                  "const": true,
+                  "description": "Present, and true, when the run was a dry run that changed nothing."
+                },
+                "next": {
+                  "description": "The next steps, in the order the text prints them. It is absent when there are none.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "commands": {
+                        "description": "The commands that carry out the step, in order.",
+                        "items": {
+                          "oneOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "call": {
+                                  "description": "A command line of this tool.",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "call"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "run": {
+                                  "description": "A command line of another program.",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "run"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        },
+                        "type": "array"
+                      },
+                      "text": {
+                        "description": "The sentence or phrase that the text prints for the step.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "commands"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "schema": {
+                  "const": "shelf/books-list/v1",
+                  "description": "The id of this document."
+                },
+                "total": {
+                  "description": "The number of rows that matched, of which data holds one page. It is absent when the tool did not count the rows.",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "truncated": {
+                  "description": "True when the document leaves out rows that matched, because of the limit or the output budget, and false when data holds every row.",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "schema",
+                "data",
+                "truncated"
+              ],
+              "title": "shelf/books-list/v1",
+              "type": "object"
+            }
+          },
+          {
+            "commands": [
+              [
+                "books",
+                "show"
+              ]
+            ],
+            "description": "The books for the given ids that the catalogue holds, and a failure for each id it lacks.",
+            "form": "document",
+            "id": "shelf/books-show/v1",
+            "kind": "output",
+            "schema": {
+              "$defs": {
+                "Book": {
+                  "description": "One book in the catalogue. `show` clones a book for each id it is given.",
+                  "properties": {
+                    "author": {
+                      "description": "The book's author.",
+                      "type": "string"
+                    },
+                    "form": {
+                      "$ref": "#/$defs/Form",
+                      "description": "The book's literary form."
+                    },
+                    "id": {
+                      "description": "The book's id, unique within the catalogue.",
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "pages": {
+                      "description": "The number of pages in a common edition.",
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "reading": {
+                      "description": "The time it takes to read the book at two minutes a page.",
+                      "pattern": "^PT(?:[1-9][0-9]*H(?:[1-5]?[0-9]M(?:(?:[1-5][0-9]|[1-9])(?:\\.[0-9]{0,8}[1-9])?|0\\.[0-9]{0,8}[1-9])S|(?:[1-5][0-9]|[1-9])M)?|(?:[1-5][0-9]|[1-9])M(?:(?:(?:[1-5][0-9]|[1-9])(?:\\.[0-9]{0,8}[1-9])?|0\\.[0-9]{0,8}[1-9])S)?|[1-5]?[0-9](?:\\.[0-9]{0,8}[1-9])?S)$",
+                      "type": "string"
+                    },
+                    "title": {
+                      "description": "The book's title.",
+                      "type": "string"
+                    },
+                    "year": {
+                      "description": "The year the book was first published.",
+                      "format": "uint16",
+                      "maximum": 65535,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "author"
+                  ],
+                  "type": "object"
+                },
+                "Form": {
+                  "description": "The literary form of a book, which serializes in lower case.",
+                  "oneOf": [
+                    {
+                      "const": "novel",
+                      "description": "One long work of prose fiction.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "short stories",
+                      "description": "A collection of short stories.",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The books for the given ids that the catalogue holds, and a failure for each id it lacks.",
+              "properties": {
+                "data": {
+                  "description": "The rows for the ids that worked, in the order the caller gave the ids.",
+                  "items": {
+                    "$ref": "#/$defs/Book"
+                  },
+                  "type": "array"
+                },
+                "dry_run": {
+                  "const": true,
+                  "description": "Present, and true, when the run was a dry run that changed nothing."
+                },
+                "failures": {
+                  "description": "The failures of the ids that did not work. It is empty when every id worked.",
+                  "items": {
+                    "description": "A failure of some of the ids: the fields of the failure document without schema.",
+                    "properties": {
+                      "alternatives": {
+                        "description": "Other repairs the caller can try, in order of preference, each in the shape of recovery. It is present only when the failure offers at least one.",
+                        "items": {
+                          "description": "A repair the caller can try instead, tagged by kind.",
+                          "oneOf": [
+                            {
+                              "description": "Run this command. With `all`, run it once with every value of the failure's field that `all` names in place of the argument's placeholder, such as `<ID>...`.",
+                              "properties": {
+                                "all": {
+                                  "type": "string"
+                                },
+                                "call": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "const": "run"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "call"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "description": "A person must run this command in a terminal, so a program should hand the step to a person.",
+                              "properties": {
+                                "call": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "const": "terminal"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "call"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "description": "Run this command of another program. `run` is the quoted command line that the text output prints.",
+                              "properties": {
+                                "args": {
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "type": "array"
+                                },
+                                "kind": {
+                                  "const": "program"
+                                },
+                                "program": {
+                                  "type": "string"
+                                },
+                                "run": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "program",
+                                "args"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        },
+                        "type": "array"
+                      },
+                      "cause": {
+                        "description": "The errors that led to the failure, joined with \": \". It is present only when the failure has a cause.",
+                        "type": "string"
+                      },
+                      "causes": {
+                        "description": "The reasons the failure lists side by side, in order, one sentence each. It is present only when the failure lists at least one.",
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "code": {
+                        "description": "The failure's stable code, such as shelf::books::not_found. It is one or more printable ASCII characters without spaces, from ! to ~.",
+                        "pattern": "^[!-~]+$",
+                        "type": "string"
+                      },
+                      "fields": {
+                        "additionalProperties": {
+                          "$anchor": "field_value",
+                          "additionalProperties": {
+                            "$ref": "#field_value"
+                          },
+                          "items": {
+                            "$ref": "#field_value"
+                          },
+                          "type": [
+                            "string",
+                            "integer",
+                            "boolean"
+                          ]
+                        },
+                        "description": "The values at fault, in the order the failure gives them, each under a name of one or more lowercase ASCII letters, digits and underscores. A value is a string, an integer, a boolean, null, or an array or object of such values, and an object holds each key once. It is present only when the failure names at least one.",
+                        "propertyNames": {
+                          "pattern": "^[a-z0-9_]+$"
+                        },
+                        "type": "object"
+                      },
+                      "index": {
+                        "description": "The position of key among the keys that the caller gave, counted from 0, so two failures of the same key differ. It is present only with key.",
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "key": {
+                        "description": "The key that the caller gave for the answer that failed, when the failure is one answer of a batch.",
+                        "type": "string"
+                      },
+                      "labels": {
+                        "description": "The places in a source, such as a file, that the failure points at, in the order the failure gives them. It is present only when the failure has at least one label.",
+                        "items": {
+                          "properties": {
+                            "column": {
+                              "description": "The 1-based column of the start of the span, counted in characters of its line. It is present only when the span could be read.",
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "excerpt": {
+                              "description": "The lines of the source that the span covers, with one line before and one after where the source has them. It is present only when the span could be read.",
+                              "properties": {
+                                "line": {
+                                  "description": "The 1-based number of the first line of the excerpt.",
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                "text": {
+                                  "description": "The lines, joined by the line breaks of the source, without a line break at the end.",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "line",
+                                "text"
+                              ],
+                              "type": "object"
+                            },
+                            "length": {
+                              "description": "The length of the span in bytes.",
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "line": {
+                              "description": "The 1-based line that holds the start of the span. It is present only when the span could be read.",
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "name": {
+                              "description": "The name of the source, such as a file name. It is present only when the span could be read and the source has a name.",
+                              "type": "string"
+                            },
+                            "offset": {
+                              "description": "The byte offset of the start of the span from the start of the source.",
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "text": {
+                              "description": "What the label says about the span. It is present only when the label has text.",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "offset",
+                            "length"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "message": {
+                        "description": "What went wrong.",
+                        "type": "string"
+                      },
+                      "recovery": {
+                        "description": "What the caller can do next, tagged by kind.",
+                        "oneOf": [
+                          {
+                            "description": "Run this command. With `all`, run it once with every value of the failure's field that `all` names in place of the argument's placeholder, such as `<ID>...`.",
+                            "properties": {
+                              "all": {
+                                "type": "string"
+                              },
+                              "call": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "run"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "call"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "description": "A person must run this command in a terminal, so a program should hand the step to a person.",
+                            "properties": {
+                              "call": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "terminal"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "call"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "description": "Run this command of another program. `run` is the quoted command line that the text output prints.",
+                            "properties": {
+                              "args": {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
+                              "kind": {
+                                "const": "program"
+                              },
+                              "program": {
+                                "type": "string"
+                              },
+                              "run": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "program",
+                              "args"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "related": {
+                        "description": "The diagnostics that the failure's diagnostic relates to it, in the order it gives them. It is present only when there is at least one.",
+                        "items": {
+                          "$anchor": "related",
+                          "properties": {
+                            "cause": {
+                              "description": "The errors below the related diagnostic, joined with \": \". It is present only when there is one.",
+                              "type": "string"
+                            },
+                            "code": {
+                              "description": "The related diagnostic's own code, which is free text. It is present only when the diagnostic has one.",
+                              "type": "string"
+                            },
+                            "help": {
+                              "description": "The related diagnostic's advice. It is present only when it gives some.",
+                              "type": "string"
+                            },
+                            "labels": {
+                              "description": "The places in a source, such as a file, that the failure points at, in the order the failure gives them. It is present only when the failure has at least one label.",
+                              "items": {
+                                "properties": {
+                                  "column": {
+                                    "description": "The 1-based column of the start of the span, counted in characters of its line. It is present only when the span could be read.",
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "excerpt": {
+                                    "description": "The lines of the source that the span covers, with one line before and one after where the source has them. It is present only when the span could be read.",
+                                    "properties": {
+                                      "line": {
+                                        "description": "The 1-based number of the first line of the excerpt.",
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "text": {
+                                        "description": "The lines, joined by the line breaks of the source, without a line break at the end.",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "line",
+                                      "text"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "length": {
+                                    "description": "The length of the span in bytes.",
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "line": {
+                                    "description": "The 1-based line that holds the start of the span. It is present only when the span could be read.",
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "name": {
+                                    "description": "The name of the source, such as a file name. It is present only when the span could be read and the source has a name.",
+                                    "type": "string"
+                                  },
+                                  "offset": {
+                                    "description": "The byte offset of the start of the span from the start of the source.",
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "text": {
+                                    "description": "What the label says about the span. It is present only when the label has text.",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "offset",
+                                  "length"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "message": {
+                              "description": "What the related diagnostic says.",
+                              "type": "string"
+                            },
+                            "related": {
+                              "description": "The diagnostics related to this one, in the same shape, to at most eight levels below the failure.",
+                              "items": {
+                                "$ref": "#related"
+                              },
+                              "type": "array"
+                            },
+                            "severity": {
+                              "description": "How severe the related diagnostic is. A diagnostic that gives no severity is an error.",
+                              "enum": [
+                                "error",
+                                "warning",
+                                "advice"
+                              ]
+                            },
+                            "url": {
+                              "description": "A page that explains the related diagnostic. It is present only when it has one.",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "message",
+                            "severity"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "sentence": {
+                        "description": "A fixed sentence that a person reviewed, safe to show to anyone. It is present only when the failure has one.",
+                        "type": "string"
+                      },
+                      "url": {
+                        "description": "A page that explains the failure. It is present only when the failure has one.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "message",
+                      "recovery"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "schema": {
+                  "const": "shelf/books-show/v1",
+                  "description": "The id of this document."
+                }
+              },
+              "required": [
+                "schema",
+                "data",
+                "failures"
+              ],
+              "title": "shelf/books-show/v1",
+              "type": "object"
+            }
+          }
+        ],
+        "environment": null,
+        "figures_since": null,
+        "headings": [
+          {
+            "commands": [
+              [
+                "books",
+                "list"
+              ],
+              [
+                "books",
+                "show"
+              ],
+              [
+                "books",
+                "summarize"
+              ]
+            ],
+            "title": "Browse the catalogue"
+          },
+          {
+            "commands": [
+              [
+                "commands",
+                "list"
+              ],
+              [
+                "schemas",
+                "list"
+              ],
+              [
+                "schemas",
+                "show"
+              ]
+            ],
+            "title": "Explore the commands"
+          },
+          {
+            "commands": [
+              [
+                "self",
+                "usage"
+              ],
+              [
+                "self",
+                "figures",
+                "list"
+              ],
+              [
+                "self",
+                "runs",
+                "list"
+              ]
+            ],
+            "title": "Review how shelf is used"
+          }
+        ],
+        "history": [],
+        "links": [
+          {
+            "argument": "<ID>",
+            "source": [
+              "books",
+              "list"
+            ],
+            "target": [
+              "books",
+              "show"
+            ]
+          },
+          {
+            "argument": "<ID>",
+            "source": [
+              "books",
+              "list"
+            ],
+            "target": [
+              "books",
+              "summarize"
+            ]
+          },
+          {
+            "argument": "<ID>",
+            "source": [
+              "books",
+              "list"
+            ],
+            "target": [
+              "books",
+              "remove"
+            ]
+          }
+        ],
+        "name": "shelf",
+        "version": "0.6.0+git-de1bc6b8aa94"
+      }
+    },
+    "content_type": "application/json",
+    "status": 200
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/model"
+  },
+  "route": "GET /api/model",
+  "tool": "shelf"
+}

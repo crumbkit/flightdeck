@@ -1,0 +1,18 @@
+{
+  "reply": {
+    "body": {
+      "token": "TOKEN"
+    },
+    "content_type": "application/json",
+    "status": 200
+  },
+  "request": {
+    "body": {
+      "code": "LAUNCH-CODE"
+    },
+    "method": "POST",
+    "path": "/api/session"
+  },
+  "route": "POST /api/session",
+  "tool": "shelf"
+}
