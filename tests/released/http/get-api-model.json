@@ -8,7 +8,7 @@
     "/body/tool/commands/*/long_about": "string",
     "/body/tool/commands/*/writes": "object",
     "/body/tool/environment": "array",
-    "/body/tool/figures_since": "string"
+    "/body/tool/figures_since": "object"
   },
   "reply": {
     "body": {
