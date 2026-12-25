@@ -441,6 +441,9 @@ pub(crate) fn stream(
     let (queue, lines) = crumbkit_process::line_queue(QUEUE);
     let cancel = Cancel::new();
     let slot = Arc::new(Slot::default());
+    // no limit: a person runs the command from the page and stops it there,
+    // through Running::stop or by dropping its Events, and the Limits on
+    // its output end a run that never stops printing.
     let settings = RunOptions::new()
         .stdout(Capture::lines(queue, limits.total).line(limits.line))
         .stderr(Capture::tail(STDERR_LIMIT))

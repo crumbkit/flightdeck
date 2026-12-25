@@ -261,14 +261,14 @@ impl Replies {
     ///
     /// Returns the error of a write, as when the client has closed the
     /// connection.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "BASE-24: the token reply writes the token to the page"
-    )]
     pub(super) fn write(&self, connection: &mut TcpStream, reply: &Reply) -> io::Result<()> {
         let document: SecretString;
         let (status, content_type, body): (u16, &str, &[u8]) = match reply {
             Reply::Json(body) => (200, JSON, body),
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "BASE-24: the token reply writes the token to the page"
+            )]
             Reply::Token(token) => {
                 // The token is hex digits, which JSON needs no escape for.
                 document = format!(r#"{{"token":"{}"}}"#, token.expose_secret()).into();
