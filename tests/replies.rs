@@ -46,7 +46,7 @@ use std::path::{Path, PathBuf};
 use http::{Call, Reply};
 use serde_json::{Map, Value, json};
 use serving::{Running, Setup, Then, serving, unruly};
-use shape::{breaks, holds_a_secret};
+use shape::{Break, breaks, holds_a_secret};
 
 /// The folder of the recordings, under the repository root.
 const FOLDER: &str = "tests/released/http";
@@ -315,15 +315,62 @@ fn hidden(live: &Live, form: &Value) -> Value {
 /// Returns why `now` breaks the recorded reply `recorded`: a status or
 /// content type that differs, and each field that is missing or has
 /// another type.
-fn reply_breaks(recorded: &Value, now: &Value) -> Vec<String> {
+fn reply_breaks(recorded: &Value, now: &Value) -> Vec<Break> {
     let mut found = Vec::new();
     for fixed in ["status", "content_type"] {
         if recorded[fixed] != now[fixed] {
-            found.push(format!("the {fixed} is {} and was {}", now[fixed], recorded[fixed]));
+            found.push(Break::at(
+                &format!("/{fixed}"),
+                format!("is {} and was {}", now[fixed], recorded[fixed]),
+            ));
         }
     }
     found.extend(breaks(recorded, now));
     found
+}
+
+/// Returns the problems of the `breaks` entries of `recording` and each of
+/// `found` that no entry admits. An entry admits the breaks of the field at
+/// its `pointer` and of the fields inside it, and needs a `date` of the
+/// form YYYY-MM-DD and a `reason`. An entry that admits nothing is a
+/// problem too, because it would admit a later break unseen.
+fn unadmitted(recording: &Value, found: Vec<Break>) -> Vec<String> {
+    let entries = recording["breaks"].as_array().cloned().unwrap_or_default();
+    let mut problems = Vec::new();
+    let mut used = vec![false; entries.len()];
+    for entry in &entries {
+        let date = entry["date"].as_str().unwrap_or_default();
+        let dated = date.len() == 10
+            && date
+                .char_indices()
+                .all(|(index, character)| match index {
+                    4 | 7 => character == '-',
+                    _ => character.is_ascii_digit(),
+                });
+        let reasoned = entry["reason"].as_str().is_some_and(|reason| !reason.trim().is_empty());
+        if !dated || !reasoned || !entry["pointer"].is_string() {
+            problems.push(format!(
+                "the break entry {entry} needs a date as YYYY-MM-DD, a reason and a pointer"
+            ));
+        }
+    }
+    for found in found {
+        let admitted = entries.iter().position(|entry| {
+            entry["pointer"].as_str().is_some_and(|pointer| {
+                found.pointer == pointer || found.pointer.starts_with(&format!("{pointer}/"))
+            })
+        });
+        match admitted {
+            Some(index) => used[index] = true,
+            None => problems.push(found.to_string()),
+        }
+    }
+    for (entry, used) in entries.iter().zip(used) {
+        if !used {
+            problems.push(format!("the break entry {entry} admits no break; remove it"));
+        }
+    }
+    problems
 }
 
 #[test]
@@ -341,9 +388,9 @@ fn each_recorded_request_gets_a_reply_with_every_recorded_field_and_type() {
             }
         } else {
             failures.extend(
-                reply_breaks(recorded, &now)
+                unadmitted(&recording, reply_breaks(recorded, &now))
                     .into_iter()
-                    .map(|found| format!("{name}: {found}")),
+                    .map(|problem| format!("{name}: {problem}")),
             );
         }
         let text = format!("{}\n", serde_json::to_string_pretty(&now).unwrap());
@@ -352,12 +399,19 @@ fn each_recorded_request_gets_a_reply_with_every_recorded_field_and_type() {
         }
         assert!(!holds_a_secret(&text), "{name}: the reply holds a value of a secret's form");
         recording["reply"] = now;
+        // Recording empties the break entries, because the new reply is
+        // the shape that later replies keep.
+        if let Some(fields) = recording.as_object_mut() {
+            fields.remove("breaks");
+        }
         written.push((path, recording));
     }
     assert!(
         failures.is_empty(),
         "a reply breaks the shape that a released flightdeck sent, which the page reads; \
-         keep the field and its type, or add a new field:\n{}",
+         keep the field and its type, or add a new field. For a break that the owner agrees \
+         to, add to the recording's `breaks` an entry with the date, the reason and the \
+         field's pointer:\n{}",
         failures.join("\n")
     );
     if record {
@@ -397,6 +451,11 @@ fn the_secret_search_finds_a_live_token_and_launch_code_in_a_recording() {
     assert!(!holds_a_secret(&json!({"token": TOKEN, "code": LAUNCH_CODE}).to_string()));
 }
 
+/// Returns each of `found` as the test failure prints it.
+fn said(found: Vec<Break>) -> Vec<String> {
+    found.iter().map(ToString::to_string).collect()
+}
+
 #[test]
 fn a_removed_field_or_item_breaks_a_recorded_reply() {
     let recorded = json!({"tool": {"name": "shelf", "links": [{"column": "id"}]}});
@@ -404,9 +463,9 @@ fn a_removed_field_or_item_breaks_a_recorded_reply() {
     let removed = json!({"tool": {"links": [{"column": "id"}]}});
     let emptied = json!({"tool": {"name": "shelf", "links": []}});
 
-    assert_eq!(breaks(&recorded, &removed), ["/tool/name is missing"]);
+    assert_eq!(said(breaks(&recorded, &removed)), ["/tool/name is missing"]);
     assert_eq!(
-        breaks(&recorded, &emptied),
+        said(breaks(&recorded, &emptied)),
         ["/tool/links is empty, and the recording holds items"]
     );
 }
@@ -418,7 +477,7 @@ fn a_field_of_another_type_breaks_a_recorded_reply() {
     let retyped = json!({"run": 1, "exit": null, "ended": [true]});
 
     assert_eq!(
-        breaks(&recorded, &retyped),
+        said(breaks(&recorded, &retyped)),
         [
             "/ended is an array and was an object",
             "/exit is null and was a number",
@@ -443,10 +502,43 @@ fn a_status_or_content_type_that_differs_breaks_a_recorded_reply() {
     let now = json!({"status": 200, "content_type": "application/json", "body": {}});
 
     assert_eq!(
-        reply_breaks(&recorded, &now),
+        said(reply_breaks(&recorded, &now)),
         [
-            "the status is 200 and was 204",
-            r#"the content_type is "application/json" and was """#,
+            "/status is 200 and was 204",
+            r#"/content_type is "application/json" and was """#,
+        ]
+    );
+}
+
+#[test]
+fn a_dated_break_entry_admits_the_breaks_of_its_field_and_no_other() {
+    let recorded = json!({"status": 200, "body": {"tool": {"name": "shelf"}, "board": true}});
+    let now = json!({"status": 200, "body": {"tool": 1}});
+    let recording = json!({"breaks": [
+        {"date": "2027-01-04", "reason": "The owner agreed to retype the tool.", "pointer": "/body/tool"}
+    ]});
+
+    let problems = unadmitted(&recording, reply_breaks(&recorded, &now));
+
+    assert_eq!(problems, ["/body/board is missing"]);
+}
+
+#[test]
+fn a_break_entry_without_a_date_or_a_reason_or_that_admits_nothing_fails() {
+    let recorded = json!({"status": 200, "body": {"board": true}});
+    let now = json!({"status": 200, "body": {}});
+    let recording = json!({"breaks": [
+        {"date": "4 January", "reason": "", "pointer": "/body/board"},
+        {"date": "2027-01-04", "reason": "Stale.", "pointer": "/body/tool"}
+    ]});
+
+    let problems = unadmitted(&recording, reply_breaks(&recorded, &now));
+
+    assert_eq!(
+        problems,
+        [
+            r#"the break entry {"date":"4 January","pointer":"/body/board","reason":""} needs a date as YYYY-MM-DD, a reason and a pointer"#,
+            r#"the break entry {"date":"2027-01-04","pointer":"/body/tool","reason":"Stale."} admits no break; remove it"#,
         ]
     );
 }
