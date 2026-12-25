@@ -14,7 +14,9 @@
 # the `page` job's Biome lint, vitest tests and check of the generated
 # schemas judge the rules in `page_rules`, so each rule takes its job's result. Both `lane` and `app`
 # check the rules in `lane_and_app_rules`, so each of those passes only when
-# both jobs did.
+# both jobs did. SVC-3 is one of them: the lane's tests run the released
+# shape check of tests/conventions.rs, and the `app` job runs the recorded
+# replies of tests/replies.rs.
 # KIT-1, KIT-3 and KIT-USE-1 have no lane check in full, so a review in
 # standards.toml judges them. Each job in `gates`, which the required check
 # `gate` needs, is the case `gates/<job>` of standards.toml's suite `gates`,
@@ -38,7 +40,7 @@ lane_rules="crumbkit/KIT-2 crumbkit/KIT-4 crumbkit/KIT-5 crumbkit/KIT-6
   rust-standards/SVC-12"
 skill_rules="crumbkit/KIT-SKILL-1"
 lane_and_app_rules="rust-standards/BASE-5 rust-standards/BASE-24 rust-standards/BASE-50
-  rust-standards/PROC-1 rust-standards/SVC-1"
+  rust-standards/PROC-1 rust-standards/SVC-1 rust-standards/SVC-3"
 app_rules="rust-standards/SVC-2 rust-standards/SVC-4 rust-standards/SVC-5
   typescript-standards/EMB-5"
 page_rules="typescript-standards/BASE-7 typescript-standards/BASE-21"

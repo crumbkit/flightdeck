@@ -34,7 +34,7 @@ const JOBS: [&str; 4] = ["lane", "skill", "app", "page"];
 /// takes both jobs' results. `page` runs the Biome lint and the vitest owners
 /// test that the TypeScript standards' BASE-7 binding names, and the check
 /// of the generated schemas that their BASE-21 binding names.
-const JOB_RULES: [(&str, &[&str]); 25] = [
+const JOB_RULES: [(&str, &[&str]); 26] = [
     ("crumbkit/KIT-2", &["lane"]),
     ("crumbkit/KIT-4", &["lane"]),
     ("crumbkit/KIT-5", &["lane"]),
@@ -54,6 +54,7 @@ const JOB_RULES: [(&str, &[&str]); 25] = [
     ("rust-standards/BASE-50", &["lane", "app"]),
     ("rust-standards/PROC-1", &["lane", "app"]),
     ("rust-standards/SVC-1", &["lane", "app"]),
+    ("rust-standards/SVC-3", &["lane", "app"]),
     ("rust-standards/SVC-2", &["app"]),
     ("rust-standards/SVC-4", &["app"]),
     ("rust-standards/SVC-5", &["app"]),
@@ -1021,5 +1022,41 @@ fn the_svc_12_binding_lists_exactly_the_files_that_build_a_board_or_mxv_command(
         svc_12_owners(),
         "SVC-12: only the owners of Board and mxv build their SQL and argument vectors; \
          call a typed operation of spawn::board, spawn::board::write or spawn::mxv instead"
+    );
+}
+
+/// The test of tests/replies.rs that compares each recorded reply.
+const RECORDED_REPLY_TEST: &str =
+    "each_recorded_request_gets_a_reply_with_every_recorded_field_and_type";
+
+#[test]
+fn the_svc_3_binding_names_both_shape_checks_and_no_check_is_skipped() {
+    let map = document("rust-standards.toml");
+    let binding = tables(&map, "binding")
+        .into_iter()
+        .find(|binding| string(binding, "rule") == "SVC-3")
+        .expect("rust-standards.toml binds SVC-3");
+    let checks = strings(binding, "checks");
+    let names = |needle: &str| checks.iter().any(|check| check.contains(needle));
+    assert!(
+        names("check_released_shapes") && names("tests/conventions.rs"),
+        "SVC-3 names crumbkit-test's released shape check, which tests/conventions.rs runs: {checks:?}"
+    );
+    assert!(
+        names(&format!("{RECORDED_REPLY_TEST} in tests/replies.rs")),
+        "SVC-3 names the recorded reply test of tests/replies.rs: {checks:?}"
+    );
+    assert!(
+        text("tests/replies.rs").contains(&format!("fn {RECORDED_REPLY_TEST}()")),
+        "tests/replies.rs holds the test that SVC-3 names"
+    );
+    let conventions = text("tests/conventions.rs");
+    assert!(
+        conventions.contains("crumbkit_test::conventions!(SUITE);"),
+        "tests/conventions.rs runs crumbkit's checks, the released shape check among them"
+    );
+    assert!(
+        !conventions.contains("ReleasedShapes"),
+        "tests/conventions.rs skips no released shape check, which SVC-3 relies on"
     );
 }

@@ -241,7 +241,10 @@ fn exchange(recording: &Value) -> (Value, [String; 2]) {
     let request = &recording["request"];
     let method = request["method"].as_str().unwrap();
     let path = request["path"].as_str().unwrap();
-    let body = request.get("body").map(Value::to_string).unwrap_or_default();
+    let body = request
+        .get("body")
+        .map(Value::to_string)
+        .unwrap_or_default();
     // The body of the preview or the run that a placeholder needs, which is
     // the request's own body unless the recording names another.
     let start = recording
@@ -341,13 +344,13 @@ fn unadmitted(recording: &Value, found: Vec<Break>) -> Vec<String> {
     for entry in &entries {
         let date = entry["date"].as_str().unwrap_or_default();
         let dated = date.len() == 10
-            && date
-                .char_indices()
-                .all(|(index, character)| match index {
-                    4 | 7 => character == '-',
-                    _ => character.is_ascii_digit(),
-                });
-        let reasoned = entry["reason"].as_str().is_some_and(|reason| !reason.trim().is_empty());
+            && date.char_indices().all(|(index, character)| match index {
+                4 | 7 => character == '-',
+                _ => character.is_ascii_digit(),
+            });
+        let reasoned = entry["reason"]
+            .as_str()
+            .is_some_and(|reason| !reason.trim().is_empty());
         if !dated || !reasoned || !entry["pointer"].is_string() {
             problems.push(format!(
                 "the break entry {entry} needs a date as YYYY-MM-DD, a reason and a pointer"
@@ -367,7 +370,9 @@ fn unadmitted(recording: &Value, found: Vec<Break>) -> Vec<String> {
     }
     for (entry, used) in entries.iter().zip(used) {
         if !used {
-            problems.push(format!("the break entry {entry} admits no break; remove it"));
+            problems.push(format!(
+                "the break entry {entry} admits no break; remove it"
+            ));
         }
     }
     problems
@@ -384,7 +389,9 @@ fn each_recorded_request_gets_a_reply_with_every_recorded_field_and_type() {
         let recorded = &recording["reply"];
         if recorded.is_null() {
             if !record {
-                failures.push(format!("{name} holds no reply; record it with RELEASED_REPLIES=record"));
+                failures.push(format!(
+                    "{name} holds no reply; record it with RELEASED_REPLIES=record"
+                ));
             }
         } else {
             failures.extend(
@@ -395,9 +402,15 @@ fn each_recorded_request_gets_a_reply_with_every_recorded_field_and_type() {
         }
         let text = format!("{}\n", serde_json::to_string_pretty(&now).unwrap());
         for secret in secrets.iter().filter(|secret| !secret.is_empty()) {
-            assert!(!text.contains(secret.as_str()), "{name}: the reply holds a secret of the run");
+            assert!(
+                !text.contains(secret.as_str()),
+                "{name}: the reply holds a secret of the run"
+            );
         }
-        assert!(!holds_a_secret(&text), "{name}: the reply holds a value of a secret's form");
+        assert!(
+            !holds_a_secret(&text),
+            "{name}: the reply holds a value of a secret's form"
+        );
         recording["reply"] = now;
         // Recording empties the break entries, because the new reply is
         // the shape that later replies keep.
@@ -448,7 +461,9 @@ fn the_secret_search_finds_a_live_token_and_launch_code_in_a_recording() {
         let planted = json!({"status": 200, "body": {"token": secret}}).to_string();
         assert!(holds_a_secret(&planted), "{planted}");
     }
-    assert!(!holds_a_secret(&json!({"token": TOKEN, "code": LAUNCH_CODE}).to_string()));
+    assert!(!holds_a_secret(
+        &json!({"token": TOKEN, "code": LAUNCH_CODE}).to_string()
+    ));
 }
 
 /// Returns each of `found` as the test failure prints it.
@@ -546,10 +561,9 @@ fn a_break_entry_without_a_date_or_a_reason_or_that_admits_nothing_fails() {
 /// Returns each route that src/server/route.rs documents on a variant of
 /// `Route`, such as `POST /api/runs/<id>/cancel`, without its query.
 fn documented_routes() -> BTreeSet<String> {
-    let source = std::fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("src/server/route.rs"),
-    )
-    .unwrap();
+    let source =
+        std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/server/route.rs"))
+            .unwrap();
     source
         .lines()
         .filter_map(|line| line.trim().strip_prefix("/// `"))

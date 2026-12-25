@@ -82,6 +82,16 @@ checks = [
 note = "On Ctrl-C, SIGTERM or the idle limit, Server::run stops accepting and calls runner::Runner::shutdown before its scope joins the connection threads. runner::Runner::shutdown marks the runner closed, so every new run is refused with flightdeck::run::closed, and a run that was starting is stopped. spawn::wait_ended then lets the runs end by themselves until the shutdown grace of the settings passes, while each stays where a cancel finds it. The shutdown then cancels the runs that are left and joins every run. A cancelled run ends within the graces of its escalation and spawn::DRAIN_GRACE, because once it is stopped the reader of a full queue drops lines instead of waiting for the caller."
 
 [[binding]]
+rule = "SVC-3"
+owners = ["src/server.rs", "src/server/route.rs", "tests/released/", "tests/released-breaks.json"]
+checks = [
+  "crumbkit-test's check_released_shapes, which `conventions!` runs as every_released_document_keeps_its_shape in tests/conventions.rs, in the `lane` job's tests. It holds each document that flightdeck prints, which includes the replies of GET /api/projects, /api/workflows and /api/workspaces and of one project, workflow and workspace, to its frozen copy in tests/released/, and admits a break that a dated entry in tests/released-breaks.json names",
+  "each_recorded_request_gets_a_reply_with_every_recorded_field_and_type in tests/replies.rs, which the `app` job runs. It sends the request of each recording in tests/released/http/ to the built server and fails when a recorded field of the reply is missing or has another JSON type, unless a dated entry in the recording's `breaks` names the field. every_route_without_a_published_schema_has_one_recording in the same file fails when a route that src/server/route.rs documents has neither a published schema nor a recording",
+  "the_svc_3_binding_names_both_shape_checks_and_no_check_is_skipped in tests/standards.rs, which fails when this binding stops naming either check or when tests/conventions.rs skips the released shape check",
+]
+note = "flightdeck's page server publishes no OpenAPI document, so SVC-3 asks for recorded requests and responses, which the Rust standards allow since their commit 8bdb48c. The routes whose replies are documents with a published JSON Schema keep their shape through the released shape check. Every other route has one recording in tests/released/http/, taken from the v0.12.1 release against the fake tools of the route tests: shelf, `unruly`, the fake board and the fake mxv. A recording holds placeholders for the token, the launch code, a confirmation id, a run id, the repository's folder, a run's start time and its duration, and keeps the first three items of each array. A recording's comparison checks only those items, and a reply of another content type, such as a picture, only by its status and content type. The test runs on Unix alone, because the fake tools are shell scripts. `RELEASED_REPLIES=record` writes the recordings anew and empties their `breaks`."
+
+[[binding]]
 rule = "SVC-12"
 owners = ["src/spawn/board.rs", "src/spawn/board/write.rs", "src/spawn/mxv.rs"]
 checks = [
