@@ -8,7 +8,8 @@
 #
 # The shared lane's clippy and tests, in the `lane` job, judge the rules in
 # `lane_rules`, with BASE-21 judged by the line-limit test and SVC-12 by the
-# owners test in tests/standards.rs, the `skill` job's skill check judges the rule in
+# owners test in tests/standards.rs, and BASE-59 and BASE-60 by the lane's
+# `debug profile` and `rebuild` steps, the `skill` job's skill check judges the rule in
 # `skill_rules`, the `app` job's tests judge the rules in `app_rules`, and
 # the `page` job's Biome lint, vitest tests and check of the generated
 # schemas judge the rules in `page_rules`, so each rule takes its job's result. Both `lane` and `app`
@@ -32,8 +33,9 @@ jobs="lane skill app page"
 # and `app` runs every test, with the ones that `lane` leaves out. A rule
 # whose checks are clippy and those tests takes both jobs' results.
 lane_rules="crumbkit/KIT-2 crumbkit/KIT-4 crumbkit/KIT-5 crumbkit/KIT-6
-  crumbkit/KIT-7 crumbkit/KIT-8 crumbkit/KIT-PROC-1 crumbkit/KIT-USE-2
-  rust-standards/BASE-21 rust-standards/SVC-12"
+  crumbkit/KIT-7 crumbkit/KIT-8 crumbkit/KIT-9 crumbkit/KIT-PROC-1 crumbkit/KIT-USE-2
+  rust-standards/BASE-21 rust-standards/BASE-59 rust-standards/BASE-60
+  rust-standards/SVC-12"
 skill_rules="crumbkit/KIT-SKILL-1"
 lane_and_app_rules="rust-standards/BASE-5 rust-standards/BASE-24 rust-standards/BASE-50
   rust-standards/PROC-1 rust-standards/SVC-1"

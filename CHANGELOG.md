@@ -7,6 +7,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- flightdeck builds on crumbkit 0.9.0. Its help, documents and failures are
+  the same.
+
 ## [0.12.1] - 2026-12-25
 
 ### Changed
