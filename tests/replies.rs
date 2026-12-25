@@ -544,7 +544,8 @@ fn a_break_entry_without_a_date_or_a_reason_or_that_admits_nothing_fails() {
     let now = json!({"status": 200, "body": {}});
     let recording = json!({"breaks": [
         {"date": "4 January", "reason": "", "pointer": "/body/board"},
-        {"date": "2027-01-04", "reason": "Stale.", "pointer": "/body/tool"}
+        {"date": "2027-01-04", "reason": "Stale.", "pointer": "/body/tool"},
+        {"date": "2027-01-04", "reason": "No field."}
     ]});
 
     let problems = unadmitted(&recording, reply_breaks(&recorded, &now));
@@ -553,7 +554,9 @@ fn a_break_entry_without_a_date_or_a_reason_or_that_admits_nothing_fails() {
         problems,
         [
             r#"the break entry {"date":"4 January","pointer":"/body/board","reason":""} needs a date as YYYY-MM-DD, a reason and a pointer"#,
+            r#"the break entry {"date":"2027-01-04","reason":"No field."} needs a date as YYYY-MM-DD, a reason and a pointer"#,
             r#"the break entry {"date":"2027-01-04","pointer":"/body/tool","reason":"Stale."} admits no break; remove it"#,
+            r#"the break entry {"date":"2027-01-04","reason":"No field."} admits no break; remove it"#,
         ]
     );
 }
