@@ -53,7 +53,7 @@ pub const WRITE_STDOUT_LIMIT: usize = 1024 * 1024;
 pub const WORDS_LIMIT: usize = 4000;
 
 /// The most characters of a person's name that a claim passes.
-pub const PERSON_LIMIT: usize = 64;
+const PERSON_LIMIT: usize = 64;
 
 /// The id of a question's option, such as `a` or `mac-only`: 1 to 64
 /// ASCII letters, digits, `-` and `_`, starting with a letter or digit, so
@@ -93,7 +93,7 @@ impl Words {
 }
 
 /// The person a claim names as the task's owner, such as `ana`: 1 to
-/// [`PERSON_LIMIT`] characters with no control character and not only
+/// 64 characters with no control character and not only
 /// spaces.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Person(String);

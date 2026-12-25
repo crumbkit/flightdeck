@@ -74,8 +74,7 @@ mod tests;
 pub(crate) use self::board::run_all as run_board;
 pub(crate) use self::board::write::run_write as run_board_write;
 pub use self::board::write::{
-    BoardWrite, OptionId, PERSON_LIMIT, Person, WORDS_LIMIT, WRITE_STDOUT_LIMIT, WRITE_TIME_LIMIT,
-    Words,
+    BoardWrite, OptionId, Person, WORDS_LIMIT, WRITE_STDOUT_LIMIT, WRITE_TIME_LIMIT, Words,
 };
 pub use self::board::{
     AppName, BOARD_AT_ONCE, BOARD_STDOUT_LIMIT, BOARD_TIME_LIMIT, BoardAt, BoardBudget,

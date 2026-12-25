@@ -1,8 +1,10 @@
 use std::path::Path;
 
 use crumbkit_process::Cancel;
+use starmap::Env as _;
 
 use super::{Action, ActionReply, act};
+use crate::environment::Environment;
 use crate::projects::ProjectsError;
 use crate::spawn::{BoardAt, Person, Program};
 use crate::workflows::Board;
@@ -12,15 +14,14 @@ use crate::workflows::Board;
 /// one per run.
 fn pressed(
     action: &str,
-    person: Option<&str>,
+    person: Option<Person>,
 ) -> (Result<ActionReply, ProjectsError>, Vec<String>) {
     let directory = tempfile::tempdir().unwrap();
     let log = directory.path().join("runs");
     let program =
         Program::new(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/board/fake/board"))
             .env("FAKE_BOARD_LOG", log.as_os_str());
-    let board = Board::new(program, BoardAt::Personal)
-        .person(person.map(|name| Person::new(name).unwrap()));
+    let board = Board::new(program, BoardAt::Personal).person(person);
     let action: Action = serde_json::from_str(action).unwrap();
     let result = act(&board, &action, &Cancel::new());
     let lines = std::fs::read_to_string(&log)
@@ -70,7 +71,7 @@ fn remove_from_project_refuses_a_task_the_project_does_not_list_and_writes_nothi
 fn claim_it_names_the_person_flightdeck_runs_as() {
     let (result, lines) = pressed(
         r#"{"action":"claim","task":"/tasks/board-010-plan.md"}"#,
-        Some("ana"),
+        Person::new("ana"),
     );
 
     let reply = result.unwrap();
@@ -93,4 +94,20 @@ fn claim_it_with_no_person_is_refused_before_board_starts() {
         "{result:?}"
     );
     assert!(lines.is_empty(), "{lines:?}");
+}
+
+#[test]
+fn claim_it_names_the_person_in_username_when_user_is_unset() {
+    let environment = Environment::from_vars([("USERNAME".into(), "bo".into())]).unwrap();
+
+    let (result, lines) = pressed(
+        r#"{"action":"claim","task":"/tasks/board-010-plan.md"}"#,
+        environment.person(),
+    );
+
+    assert!(result.unwrap().steps[0].ok);
+    assert_eq!(
+        lines,
+        ["--personal tasks claim --path /tasks/board-010-plan.md --person=bo --json --no-input"]
+    );
 }

@@ -213,7 +213,7 @@ impl Action {
             Self::Claim { task } => Planned::Write(BoardWrite::Claim {
                 task: board_path(task, "the task is no board path")?,
                 person: person.cloned().ok_or(ProjectsError::Action {
-                    reason: "flightdeck knows no person to claim the task for; set USER to your name",
+                    reason: "flightdeck knows no person to claim the task for; set USER (or USERNAME on Windows) to your name",
                 })?,
             }),
         })

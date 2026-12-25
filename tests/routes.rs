@@ -1828,6 +1828,13 @@ fn a_confirmation_id_issued_for_another_argv_is_refused_and_starts_no_board() {
         assert_eq!(reply.status, 422, "{}", reply.json());
         assert_eq!(reply.code(), "flightdeck::projects::confirmation");
         assert_eq!(reply.json()["fields"]["reason"], "mismatch");
+        // The same task in another project: the id binds the project too.
+        let mut elsewhere = remove_task(GONE);
+        elsewhere["project"] = json!("/projects/other.md");
+        let id = issued(running, &token, &remove_task(GONE));
+        let reply = act(running, &token, &confirmed(&elsewhere, &id));
+        assert_eq!(reply.status, 422, "{}", reply.json());
+        assert_eq!(reply.json()["fields"]["reason"], "mismatch");
         let not_an_id = act(running, &token, &confirmed(&other, "not-an-id"));
         assert_eq!(not_an_id.status, 422, "{}", not_an_id.json());
         assert_eq!(not_an_id.json()["fields"]["reason"], "unknown");
