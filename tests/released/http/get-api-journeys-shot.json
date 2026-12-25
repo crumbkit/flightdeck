@@ -1,0 +1,12 @@
+{
+  "reply": {
+    "content_type": "image/png",
+    "status": 200
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/journeys/shot?evidence=%2Fsuites%2Fjourneys-reading%2Fevidence%2F20261221T2200Z-0b9c%2Fopen-todays-reading%2Fsteps&file=today.png"
+  },
+  "route": "GET /api/journeys/shot",
+  "tool": "shelf"
+}

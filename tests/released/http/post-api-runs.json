@@ -1,0 +1,41 @@
+{
+  "reply": {
+    "content_type": "application/x-ndjson",
+    "lines": [
+      {
+        "event": "started",
+        "line": "shelf books list --all",
+        "run": "1",
+        "started_at": "TIME"
+      },
+      {
+        "event": "line",
+        "text": "{\"schema\":\"shelf/books-list/v1\",\"data\":[{\"id\":1,\"title\":\"Pride and Prejudice\",\"author\":\"Jane Austen\",\"year\":1813,\"form\":\"novel\",\"pages\":432,\"reading\":\"PT14H24M\"},{\"id\":2,\"title\":\"Frankenstein\",\"author\":\"Mary Shelley\",\"year\":1818,\"form\":\"novel\",\"pages\":280,\"reading\":\"PT9H20M\"},{\"id\":3,\"title\":\"Moby-Dick\",\"author\":\"Herman Melville\",\"year\":1851,\"form\":\"novel\",\"pages\":635,\"reading\":\"PT21H10M\"},{\"id\":4,\"title\":\"Great Expectations\",\"author\":\"Charles Dickens\",\"year\":1861,\"form\":\"novel\",\"pages\":544,\"reading\":\"PT18H8M\"},{\"id\":5,\"title\":\"Middlemarch\",\"author\":\"George Eliot\",\"year\":1871,\"form\":\"novel\",\"pages\":880,\"reading\":\"PT29H20M\"},{\"id\":6,\"title\":\"The Adventures of Sherlock Holmes\",\"author\":\"Arthur Conan Doyle\",\"year\":1892,\"form\":\"short stories\",\"pages\":307,\"reading\":\"PT10H14M\"}],\"total\":6,\"truncated\":false,\"next\":[{\"text\":\"Show books by id, up to 100 in one call.\",\"commands\":[{\"call\":\"shelf books show <ID>...\"}]}]}"
+      },
+      {
+        "duration_ms": 0,
+        "event": "ended",
+        "exit": 0,
+        "outcome": {
+          "kind": "result"
+        }
+      }
+    ],
+    "status": 200
+  },
+  "request": {
+    "body": {
+      "path": [
+        "books",
+        "list"
+      ],
+      "values": {
+        "--all": true
+      }
+    },
+    "method": "POST",
+    "path": "/api/runs"
+  },
+  "route": "POST /api/runs",
+  "tool": "shelf"
+}

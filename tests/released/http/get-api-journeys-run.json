@@ -1,0 +1,90 @@
+{
+  "reply": {
+    "body": {
+      "committed": 0,
+      "evidence": "/suites/journeys-reading/evidence/20261221T2200Z-0b9c/open-todays-reading/steps",
+      "finished": "2026-12-21T22:01:30Z",
+      "folder": "REPOSITORY/tests/fixtures/data/journeys/home/reading/open-todays-reading/20261221T220112Z",
+      "journey": "/journeys/reading/open-todays-reading.md",
+      "kept_here": 61901,
+      "schema": "flightdeck/journey-run/v1",
+      "started": "2026-12-21T22:01:12Z",
+      "steps": [
+        {
+          "cause": null,
+          "checks": [
+            {
+              "line": "see: heading \"Today\"",
+              "ok": true
+            },
+            {
+              "line": "shot: today",
+              "ok": true
+            }
+          ],
+          "commands": [],
+          "id": "open-the-page",
+          "reason": null,
+          "shots": [
+            {
+              "file": "today.png",
+              "from": "this-mac",
+              "why": null
+            }
+          ],
+          "source": null,
+          "verdict": "pass"
+        },
+        {
+          "cause": null,
+          "checks": [
+            {
+              "line": "see: heading \"Entry\"",
+              "ok": true
+            },
+            {
+              "line": "shot: entry",
+              "ok": true
+            }
+          ],
+          "commands": [],
+          "id": "read-the-first-entry",
+          "reason": null,
+          "shots": [
+            {
+              "file": "entry.png",
+              "from": "this-mac",
+              "why": null
+            }
+          ],
+          "source": null,
+          "verdict": "pass"
+        },
+        {
+          "cause": null,
+          "checks": [
+            {
+              "line": "see: heading \"Today\"",
+              "ok": true
+            }
+          ],
+          "commands": [],
+          "id": "go-back-to-today-s-list",
+          "reason": null,
+          "shots": [],
+          "source": null,
+          "verdict": "pass"
+        }
+      ],
+      "vars": {}
+    },
+    "content_type": "application/json",
+    "status": 200
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/journeys/run?evidence=%2Fsuites%2Fjourneys-reading%2Fevidence%2F20261221T2200Z-0b9c%2Fopen-todays-reading%2Fsteps"
+  },
+  "route": "GET /api/journeys/run",
+  "tool": "shelf"
+}

@@ -1,0 +1,23 @@
+{
+  "reply": {
+    "body": {
+      "boards": [
+        {
+          "folder": null,
+          "name": "personal",
+          "start": true
+        }
+      ],
+      "config": null,
+      "schema": "flightdeck/journey-boards/v1"
+    },
+    "content_type": "application/json",
+    "status": 200
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/journeys/boards"
+  },
+  "route": "GET /api/journeys/boards",
+  "tool": "shelf"
+}

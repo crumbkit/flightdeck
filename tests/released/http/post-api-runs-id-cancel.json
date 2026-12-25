@@ -1,0 +1,19 @@
+{
+  "reply": {
+    "content_type": "",
+    "status": 204
+  },
+  "request": {
+    "body": {},
+    "method": "POST",
+    "path": "/api/runs/RUN/cancel"
+  },
+  "route": "POST /api/runs/<id>/cancel",
+  "start": {
+    "path": [
+      "child",
+      "wait"
+    ]
+  },
+  "tool": "unruly"
+}

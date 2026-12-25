@@ -1,0 +1,225 @@
+{
+  "reply": {
+    "body": {
+      "apps": [
+        {
+          "app": "reading",
+          "folder": "/journeys/reading",
+          "gaps": null,
+          "journeys": 2,
+          "problems": [],
+          "tree": [
+            {
+              "children": [
+                {
+                  "children": [
+                    {
+                      "children": [],
+                      "journey": {
+                        "changes": "writes",
+                        "last": {
+                          "evidence": "/suites/journeys-reading/evidence/20261221T2200Z-0b9c/mark-an-entry-read/steps",
+                          "finished": "2026-12-21T22:01:30Z",
+                          "note": "journey defect at step mark-the-first-entry-read: see: text \"1 entry left\": the page says \"1 entry to read\"",
+                          "outcome": "fail",
+                          "run": "/suites/journeys-reading/runs/20261221T2200Z-0b9c"
+                        },
+                        "surface": "web"
+                      },
+                      "journeys": 1,
+                      "kind": "journey",
+                      "name": "mark-an-entry-read",
+                      "path": "/journeys/reading/mark-an-entry-read.md",
+                      "title": "A reader marks an entry read and it leaves today's list"
+                    },
+                    {
+                      "children": [],
+                      "journey": {
+                        "changes": "reads",
+                        "last": {
+                          "evidence": "/suites/journeys-reading/evidence/20261221T2200Z-0b9c/open-todays-reading/steps",
+                          "finished": "2026-12-21T22:01:30Z",
+                          "note": null,
+                          "outcome": "pass",
+                          "run": "/suites/journeys-reading/runs/20261221T2200Z-0b9c"
+                        },
+                        "surface": "web"
+                      },
+                      "journeys": 1,
+                      "kind": "journey",
+                      "name": "open-todays-reading",
+                      "path": "/journeys/reading/open-todays-reading.md",
+                      "title": "A reader opens the page and sees today's entries"
+                    }
+                  ],
+                  "journey": null,
+                  "journeys": 2,
+                  "kind": "step",
+                  "name": "open-the-page",
+                  "path": null,
+                  "title": "Open the page"
+                }
+              ],
+              "journey": null,
+              "journeys": 2,
+              "kind": "entry",
+              "name": "/",
+              "path": null,
+              "title": null
+            }
+          ]
+        },
+        {
+          "app": "shelf",
+          "folder": "/journeys/shelf",
+          "gaps": [
+            "shelf books summarize"
+          ],
+          "journeys": 5,
+          "problems": [],
+          "tree": [
+            {
+              "children": [
+                {
+                  "children": [
+                    {
+                      "children": [
+                        {
+                          "children": [],
+                          "journey": {
+                            "changes": "reads",
+                            "last": {
+                              "evidence": "/suites/journeys-shelf/evidence/20261222T0300Z-5e1f/a-missing-book-is-named/steps",
+                              "finished": "2026-12-22T03:04:10Z",
+                              "note": "product defect at step show-a-book-that-does-not-exist: expect: The failure names the id 999999 and says how to list the books.",
+                              "outcome": "fail",
+                              "run": "/suites/journeys-shelf/runs/20261222T0300Z-5e1f"
+                            },
+                            "surface": "cli"
+                          },
+                          "journeys": 1,
+                          "kind": "journey",
+                          "name": "a-missing-book-is-named",
+                          "path": "/journeys/shelf/a-missing-book-is-named.md",
+                          "title": "A reader who asks for a book that is not there is told which id was missing"
+                        },
+                        {
+                          "children": [],
+                          "journey": {
+                            "changes": "reads",
+                            "last": {
+                              "evidence": "/suites/journeys-shelf/evidence/20261222T0300Z-5e1f/read-a-books-details/steps",
+                              "finished": "2026-12-22T03:04:10Z",
+                              "note": null,
+                              "outcome": "pass",
+                              "run": "/suites/journeys-shelf/runs/20261222T0300Z-5e1f"
+                            },
+                            "surface": "cli"
+                          },
+                          "journeys": 1,
+                          "kind": "journey",
+                          "name": "read-a-books-details",
+                          "path": "/journeys/shelf/read-a-books-details.md",
+                          "title": "A reader finds a book and reads its details"
+                        }
+                      ],
+                      "journey": null,
+                      "journeys": 2,
+                      "kind": "step",
+                      "name": "show-the-book",
+                      "path": null,
+                      "title": "Show the book"
+                    },
+                    {
+                      "children": [],
+                      "journey": {
+                        "changes": "reads",
+                        "last": {
+                          "evidence": "/suites/journeys-shelf/evidence/20261222T0300Z-5e1f/page-through-a-long-shelf/steps",
+                          "finished": "2026-12-22T03:04:10Z",
+                          "note": "blocked: at step read-the-next-page: the runner's shelf holds one page of books",
+                          "outcome": "skipped",
+                          "run": "/suites/journeys-shelf/runs/20261222T0300Z-5e1f"
+                        },
+                        "surface": "cli"
+                      },
+                      "journeys": 1,
+                      "kind": "journey",
+                      "name": "page-through-a-long-shelf",
+                      "path": "/journeys/shelf/page-through-a-long-shelf.md",
+                      "title": "A reader pages through a shelf of more books than one page holds"
+                    }
+                  ],
+                  "journey": null,
+                  "journeys": 3,
+                  "kind": "steps",
+                  "name": "find-a-book",
+                  "path": "/journeys/shelf/steps/find-a-book.md",
+                  "title": "A reader finds a book on the shelf by a word of its title"
+                },
+                {
+                  "children": [],
+                  "journey": {
+                    "changes": "reads",
+                    "last": null,
+                    "surface": "cli"
+                  },
+                  "journeys": 1,
+                  "kind": "journey",
+                  "name": "an-empty-shelf-says-so",
+                  "path": "/journeys/shelf/an-empty-shelf-says-so.md",
+                  "title": "A reader with an empty shelf is told that it holds no book"
+                }
+              ],
+              "journey": null,
+              "journeys": 4,
+              "kind": "entry",
+              "name": "shelf books list",
+              "path": null,
+              "title": null
+            },
+            {
+              "children": [
+                {
+                  "children": [],
+                  "journey": {
+                    "changes": "writes",
+                    "last": {
+                      "evidence": "/suites/journeys-shelf/evidence/20261222T0300Z-5e1f/remove-a-book-and-see-it-gone/steps",
+                      "finished": "2026-12-22T03:04:10Z",
+                      "note": "environment defect at step remove-the-book: ? 0: the scratch shelf's file was locked by another process",
+                      "outcome": "fail",
+                      "run": "/suites/journeys-shelf/runs/20261222T0300Z-5e1f"
+                    },
+                    "surface": "cli"
+                  },
+                  "journeys": 1,
+                  "kind": "journey",
+                  "name": "remove-a-book-and-see-it-gone",
+                  "path": "/journeys/shelf/remove-a-book-and-see-it-gone.md",
+                  "title": "A reader removes a book and no longer sees it in the list"
+                }
+              ],
+              "journey": null,
+              "journeys": 1,
+              "kind": "entry",
+              "name": "shelf books remove",
+              "path": null,
+              "title": null
+            }
+          ]
+        }
+      ],
+      "schema": "flightdeck/journeys/v1",
+      "tool": "shelf"
+    },
+    "content_type": "application/json",
+    "status": 200
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/journeys"
+  },
+  "route": "GET /api/journeys",
+  "tool": "shelf"
+}

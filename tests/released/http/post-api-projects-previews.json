@@ -1,0 +1,25 @@
+{
+  "reply": {
+    "body": {
+      "argv": [
+        "board",
+        "projects",
+        "edit"
+      ],
+      "confirmation": "CONFIRMATION"
+    },
+    "content_type": "application/json",
+    "status": 200
+  },
+  "request": {
+    "body": {
+      "action": "remove_task",
+      "project": "/projects/board.md",
+      "task": "/repos/notes-shared/tasks/tidy-the-plugin-index.md"
+    },
+    "method": "POST",
+    "path": "/api/projects/previews"
+  },
+  "route": "POST /api/projects/previews",
+  "tool": "shelf"
+}

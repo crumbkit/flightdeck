@@ -1,0 +1,62 @@
+{
+  "reply": {
+    "body": {
+      "choices": [
+        {
+          "label": [
+            "Pride and Prejudice",
+            "Jane Austen",
+            1813
+          ],
+          "value": "1"
+        },
+        {
+          "label": [
+            "Frankenstein",
+            "Mary Shelley",
+            1818
+          ],
+          "value": "2"
+        },
+        {
+          "label": [
+            "Moby-Dick",
+            "Herman Melville",
+            1851
+          ],
+          "value": "3"
+        }
+      ],
+      "column": "id",
+      "labels": [
+        "title",
+        "author",
+        "year"
+      ],
+      "source": [
+        "books",
+        "list"
+      ],
+      "truncated": false
+    },
+    "content_type": "application/json",
+    "status": 200
+  },
+  "request": {
+    "body": {
+      "argument": "<ID>",
+      "source": [
+        "books",
+        "list"
+      ],
+      "target": [
+        "books",
+        "show"
+      ]
+    },
+    "method": "POST",
+    "path": "/api/choices"
+  },
+  "route": "POST /api/choices",
+  "tool": "shelf"
+}

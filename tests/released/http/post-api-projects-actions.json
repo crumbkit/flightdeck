@@ -1,0 +1,34 @@
+{
+  "reply": {
+    "body": {
+      "steps": [
+        {
+          "argv": [
+            "board",
+            "plans",
+            "answer"
+          ],
+          "code": null,
+          "message": null,
+          "ok": true,
+          "output": {
+            "done": true
+          }
+        }
+      ]
+    },
+    "content_type": "application/json",
+    "status": 200
+  },
+  "request": {
+    "body": {
+      "action": "answer",
+      "option": "a",
+      "question": "/projects/board/questions/typed-refs-plan"
+    },
+    "method": "POST",
+    "path": "/api/projects/actions"
+  },
+  "route": "POST /api/projects/actions",
+  "tool": "shelf"
+}

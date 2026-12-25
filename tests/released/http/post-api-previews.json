@@ -1,0 +1,47 @@
+{
+  "reply": {
+    "content_type": "application/x-ndjson",
+    "lines": [
+      {
+        "confirmation": null,
+        "confirmed_line": "shelf books remove --yes 2",
+        "event": "started",
+        "line": "shelf books remove 2",
+        "preview": true,
+        "run": "1",
+        "started_at": "TIME"
+      },
+      {
+        "event": "line",
+        "text": "{\"schema\":\"shelf/books-remove/v1\",\"dry_run\":true,\"data\":[{\"id\":2,\"title\":\"Frankenstein\",\"author\":\"Mary Shelley\",\"year\":1818,\"form\":\"novel\",\"pages\":280,\"reading\":\"PT9H20M\"}]}"
+      },
+      {
+        "confirmation": "CONFIRMATION",
+        "duration_ms": 0,
+        "event": "ended",
+        "exit": 0,
+        "outcome": {
+          "kind": "result"
+        }
+      }
+    ],
+    "status": 200
+  },
+  "request": {
+    "body": {
+      "path": [
+        "books",
+        "remove"
+      ],
+      "values": {
+        "<ID>": [
+          "2"
+        ]
+      }
+    },
+    "method": "POST",
+    "path": "/api/previews"
+  },
+  "route": "POST /api/previews",
+  "tool": "shelf"
+}

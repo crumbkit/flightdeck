@@ -1,0 +1,16 @@
+{
+  "reply": {
+    "body": {
+      "board": true,
+      "tool": true
+    },
+    "content_type": "application/json",
+    "status": 200
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/deck"
+  },
+  "route": "GET /api/deck",
+  "tool": "shelf"
+}

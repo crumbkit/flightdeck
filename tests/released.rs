@@ -86,9 +86,10 @@ fn a_frozen_copy_of_an_id_that_flightdeck_does_not_print_fails() {
     let mut printed: Vec<String> = printed_ids().iter().map(|id| file(id)).collect();
     printed.sort();
     // The folder `full`, which a freeze writes, holds the frozen copies of the
-    // full forms, each named as the copy of its document is.
+    // full forms, each named as the copy of its document is. The folder
+    // `http` holds the recorded replies that tests/replies.rs checks.
     let mut names = printed.clone();
-    names.extend([file(STRICT_TYPE), "full".to_owned()]);
+    names.extend([file(STRICT_TYPE), "full".to_owned(), "http".to_owned()]);
     names.sort();
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/released");
     let mut stale = names_not_in(&folder, &names, "");
