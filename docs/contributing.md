@@ -31,7 +31,8 @@ that tests and tools generate.
   document and of the plugin's type. crumbkit-test's released shape check,
   which `tests/conventions.rs` runs, fails when a document that flightdeck
   prints breaks its copy. `tests/released.rs` fails when the plugin's type
-  differs from its copy in any way.
+  differs from its copy in any way, and when a copy's id is one that
+  flightdeck no longer prints. Remove the copy when its document is removed.
 - A released document may gain an optional field, and its descriptions may
   change. Any other change to its shape needs a new version id, such as
   `flightdeck/projects-list/v2`. `flightdeck/workflow-graph/v1` may not

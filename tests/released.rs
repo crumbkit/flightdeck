@@ -2,7 +2,8 @@
 //! shape check, which `conventions!` runs in tests/conventions.rs, holds each
 //! document that flightdeck prints to its frozen copy in `tests/released/`.
 //! It lets a description change and a new optional field pass, and it reads
-//! only the documents that `flightdeck schemas list` prints.
+//! only the documents that `flightdeck schemas list` prints, so this test
+//! also fails on a frozen copy of an id that flightdeck no longer prints.
 //!
 //! `flightdeck/workflow-graph/v1` is the type that the plugin in `plugin/`
 //! gives a board, and no command prints it. A board refuses a type whose
@@ -13,6 +14,7 @@
 #![cfg(test)]
 
 use std::path::Path;
+use std::process::{Command, Stdio};
 
 use serde_json::Value;
 
@@ -39,5 +41,50 @@ fn the_plugins_workflow_graph_type_equals_its_frozen_copy() {
         frozen == published,
         "{STRICT_TYPE} in plugin/ differs from its frozen copy in tests/released/, and a board \
          compares the whole type; a changed shape needs a new version id"
+    );
+}
+
+/// Returns the ids that the built `flightdeck schemas list --all` prints.
+fn printed_ids() -> Vec<String> {
+    let state = tempfile::tempdir().unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_flightdeck"))
+        .args(["schemas", "list", "--all", "--json", "--no-input"])
+        .env_clear()
+        .env("XDG_STATE_HOME", state.path())
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let list: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(list["truncated"], false, "{list}");
+    list["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["id"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn a_frozen_copy_of_an_id_that_flightdeck_does_not_print_fails() {
+    let mut names: Vec<String> = printed_ids()
+        .iter()
+        .map(String::as_str)
+        .chain([STRICT_TYPE])
+        .map(|id| format!("{}.json", id.replace('/', "-")))
+        .collect();
+    names.sort();
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/released");
+    let mut stale: Vec<String> = std::fs::read_dir(&folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|name| names.binary_search(name).is_err())
+        .collect();
+    stale.sort();
+
+    assert!(
+        stale.is_empty(),
+        "tests/released/ holds the frozen copy of an id that flightdeck does not print: {stale:?}; \
+         remove the copy when its document is removed"
     );
 }
