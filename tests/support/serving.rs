@@ -16,7 +16,7 @@ use crumbkit_flightdeck::model;
 use crumbkit_flightdeck::opener::Opener;
 use crumbkit_flightdeck::runner::{self, Mode, Runner};
 use crumbkit_flightdeck::server::{Ended, Listener, Server, Session, Settings};
-use crumbkit_flightdeck::spawn::BoardAt;
+use crumbkit_flightdeck::spawn::{BoardAt, Person};
 use crumbkit_flightdeck::spawn::{Program, TIME_LIMIT};
 use crumbkit_flightdeck::workflows::Board;
 use crumbkit_flightdeck::workspaces::Mxv;
@@ -301,7 +301,11 @@ pub(crate) fn serving(setup: Setup, test: impl FnOnce(&Running<'_>) -> Then) -> 
     let server = server
         .workspaces(Mxv::new(mxv))
         .journey_runs(Some(runs))
-        .workflows(Board::new(board, BoardAt::Personal), setup.mode);
+        // The board's claims name the person ana, as a USER of ana does.
+        .workflows(
+            Board::new(board, BoardAt::Personal).person(Person::new("ana")),
+            setup.mode,
+        );
     let stop = AtomicBool::new(false);
     std::thread::scope(|scope| {
         let handle = scope.spawn(|| server.run(&*clock, &stop));

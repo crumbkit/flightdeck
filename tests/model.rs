@@ -1208,6 +1208,8 @@ fn flightdeck_loads_itself_with_the_environment_its_starmap_toml_declares() {
             "XDG_DATA_HOME",
             "XDG_CONFIG_HOME",
             "HOME",
+            "USER",
+            "USERNAME",
         ]
     );
 }

@@ -1791,7 +1791,9 @@ fn a_remove_runs_once_with_the_id_that_its_preview_issued() {
             .collect();
         assert_eq!(
             argv.join(" "),
-            format!("board projects edit --path /projects/board.md --remove-task {GONE}")
+            format!(
+                "board projects edit --path /projects/board.md --tasks <every root task but {GONE}>"
+            )
         );
         assert!(!log.exists(), "the preview started Board");
         let id = document["confirmation"].as_str().unwrap();
@@ -1808,7 +1810,7 @@ fn a_remove_runs_once_with_the_id_that_its_preview_issued() {
         Then::Stop
     });
     let runs = std::fs::read_to_string(&log).unwrap();
-    assert_eq!(runs.lines().count(), 1, "{runs}");
+    assert_eq!(runs.lines().count(), 2, "{runs}");
 }
 
 #[cfg(unix)]
@@ -1817,7 +1819,7 @@ fn a_confirmation_id_issued_for_another_argv_is_refused_and_starts_no_board() {
     let directory = tempfile::tempdir().unwrap();
     let log = directory.path().join("runs");
     let setup = Setup::without_tool().board_env("FAKE_BOARD_LOG", log.as_os_str());
-    let other = remove_task("/tasks/another.md");
+    let other = remove_task("/tasks/autosync.md");
     serving(setup, |running| {
         let token = running.token();
 
@@ -1825,6 +1827,13 @@ fn a_confirmation_id_issued_for_another_argv_is_refused_and_starts_no_board() {
         let reply = act(running, &token, &confirmed(&other, &id));
         assert_eq!(reply.status, 422, "{}", reply.json());
         assert_eq!(reply.code(), "flightdeck::projects::confirmation");
+        assert_eq!(reply.json()["fields"]["reason"], "mismatch");
+        // The same task in another project: the id binds the project too.
+        let mut elsewhere = remove_task(GONE);
+        elsewhere["project"] = json!("/projects/other.md");
+        let id = issued(running, &token, &remove_task(GONE));
+        let reply = act(running, &token, &confirmed(&elsewhere, &id));
+        assert_eq!(reply.status, 422, "{}", reply.json());
         assert_eq!(reply.json()["fields"]["reason"], "mismatch");
         let not_an_id = act(running, &token, &confirmed(&other, "not-an-id"));
         assert_eq!(not_an_id.status, 422, "{}", not_an_id.json());
@@ -1838,7 +1847,11 @@ fn a_confirmation_id_issued_for_another_argv_is_refused_and_starts_no_board() {
         Then::Stop
     });
     let runs = std::fs::read_to_string(&log).unwrap();
-    assert!(runs.contains("--remove-task /tasks/another.md"), "{runs}");
+    assert!(
+        runs.lines()
+            .any(|run| run.contains("projects edit") && !run.contains("/tasks/autosync.md")),
+        "{runs}"
+    );
 }
 
 #[cfg(unix)]
@@ -1922,7 +1935,8 @@ fn a_full_server_runs_each_board_write_that_a_read_only_one_refuses() {
             Then::Stop
         });
         let runs = std::fs::read_to_string(&log).unwrap();
-        assert_eq!(runs.lines().count(), 1, "{name}: {runs}");
+        let reads = usize::from(name == "remove_task");
+        assert_eq!(runs.lines().count(), 1 + reads, "{name}: {runs}");
     }
 }
 

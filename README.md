@@ -114,8 +114,10 @@ What works today:
   the questions each have a page of their own. A section that Board returns
   as `{"unavailable": "<code>"}` stays on the page as a card that names the
   code. Each button runs one Board command, `board plans answer`,
-  `board tasks claim` or `board projects edit --remove-task`, and its title
-  shows the command; Remove from project asks first. Flightdeck stores
+  `board tasks claim --person=<your login name>` or `board projects edit
+  --tasks` with every root task but the one removed, which flightdeck reads
+  with `board projects show` first, and its title shows the command;
+  Remove from project asks first. Flightdeck stores
   nothing about a project.
   `flightdeck projects list` and `flightdeck projects show NAME [--mount
   MOUNT]` print the same documents, and `GET /api/projects`,

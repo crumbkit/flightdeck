@@ -10,7 +10,8 @@
 //! it, and one that no file holds. Its folder holds a waiting question with
 //! two options, a typed question whose option approves a plan, a decision
 //! by a person and one by an agent, an answer whose question no file
-//! holds, a withdrawn question, and a Markdown file that is no record.
+//! holds, a withdrawn question, and a Markdown file that is no record. A
+//! task that no project names and nobody holds waits to be claimed.
 
 #![expect(
     clippy::disallowed_methods,
@@ -73,6 +74,10 @@ const RECORDS: &[(&str, &str)] = &[
     (
         "tasks/release.md",
         "---\n$type: tasks/task/v3\ntitle: Release the tool\nstatus: open\nowner: {\"person\": \"ana\"}\ndue: 2026-12-24\n---\nShip it.\n",
+    ),
+    (
+        "tasks/spare.md",
+        "---\n$type: tasks/task/v3\ntitle: Tidy the docs\nstatus: open\n---\n",
     ),
     (
         "tasks/installer.md",

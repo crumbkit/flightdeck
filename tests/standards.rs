@@ -981,7 +981,7 @@ const STORE_TEXTS: [&str; 10] = [
     "\"--personal\"",
     "\"--at\"",
     "\"plans\"",
-    "\"--remove-task\"",
+    "\"--tasks\"",
     "\"--option\"",
     "\"--words=",
     "\"--workspace=",

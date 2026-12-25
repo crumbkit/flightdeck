@@ -166,13 +166,15 @@ describe("One project", () => {
     expect(screen.queryByRole("region", { name: "Changes" })).toBeNull();
   });
 
-  it("removes a task that cannot be read with --remove-task, after asking", async () => {
+  it("removes a task that cannot be read with every other root task, after asking", async () => {
     const acted = stubServer();
     renderPage(project("board", "show"));
 
     const tree = await screen.findByRole("region", { name: "Task tree" });
     const remove = within(tree).getByRole("button", { name: "Remove from project" });
-    expect(remove.getAttribute("title")).toContain("--remove-task");
+    expect(remove.getAttribute("title")).toContain(
+      "--tasks '<every root task but /repos/notes-shared/tasks/tidy-the-plugin-index.md>'",
+    );
     await userEvent.click(remove);
     await userEvent.click(await within(tree).findByRole("button", { name: "Run it" }));
     await vi.waitFor(() =>
@@ -243,7 +245,7 @@ describe("Project section pages", () => {
     expect(within(selected).getByText("Release Board 0.1.0 to colleagues")).toBeVisible();
     expect(within(selected).getByRole("button", { name: "Claim it" })).toHaveAttribute(
       "title",
-      "argv: board tasks claim --path /tasks/board-010-release.md",
+      "argv: board tasks claim --path /tasks/board-010-release.md '--person=<your login name>'",
     );
     const tree = screen.getByRole("region", { name: "Task tree" });
     expect(within(tree).getByText("Plan the release change")).toBeVisible();

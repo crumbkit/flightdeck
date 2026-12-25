@@ -377,20 +377,6 @@ fn a_refused_answer_names_boards_code() {
 }
 
 #[test]
-fn the_remove_button_runs_projects_edit_with_remove_task_and_the_tasks_path() {
-    let (reply, lines) = acted(
-        r#"{"action":"remove_task","project":"/projects/board.md","task":"/repos/notes-shared/tasks/tidy-the-plugin-index.md"}"#,
-        &[],
-    );
-
-    assert_eq!(
-        reply.steps[0].argv.join(" "),
-        "board projects edit --path /projects/board.md --remove-task /repos/notes-shared/tasks/tidy-the-plugin-index.md"
-    );
-    assert_eq!(lines.len(), 1);
-}
-
-#[test]
 fn an_action_with_a_path_that_could_read_as_a_flag_is_refused_before_board_runs() {
     let directory = tempfile::tempdir().unwrap();
     let log = directory.path().join("runs");

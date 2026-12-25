@@ -15,6 +15,16 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Remove from project removes the task. It ran `board projects edit
+  --remove-task`, which Board does not take, so every click failed; it now
+  reads the project's root tasks and runs `board projects edit --tasks`
+  with every root task but the removed one, or `--tasks none` for the last.
+- Claim it claims the task for the person who started flightdeck, named by
+  `USER` (or `USERNAME` on Windows), as `board tasks claim
+  --person=<name>`. Board refused the old claim because it named no owner.
+  With no login name, the button is refused before Board starts.
+- The contract tests run Board 0.4.2, its latest release, and press Remove
+  from project and Claim it against it.
 - The Workspaces page shows the unit states that mxv reports. A unit that
   exited with 0, such as `mxv-provision`, reads "finished" with a hollow
   dot, and only a unit that exited with another code or on a signal is red.

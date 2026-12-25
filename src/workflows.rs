@@ -14,9 +14,7 @@
 //! Everything is derived on each read, and nothing is stored.
 
 use std::collections::BTreeMap;
-use std::ffi::OsStr;
 use std::fmt;
-use std::path::{Path, PathBuf};
 
 use crumbkit::{Call, Code, Document, Failure, FieldValue, Listing, Prose, Recovery, Row, escaped};
 use crumbkit_process::Cancel;
@@ -25,19 +23,20 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::spawn::{
-    self, BoardAt, BoardLimits, BoardPath, BoardQuery, Exit, Finished, GRAPHS_UNDER, Program,
-    RecordType, SpawnError, Stdout,
+    self, BoardPath, BoardQuery, Exit, Finished, GRAPHS_UNDER, RecordType, SpawnError, Stdout,
 };
 use crate::workflow_graph::{
     self, MAX_BINDINGS, MAX_EDGES, MAX_GROUPS, MAX_LANES, MAX_NODES, MAX_SOURCES, Problem,
     WorkflowGraph,
 };
 
+mod board;
 mod place;
 mod printed;
 mod slug;
 mod wire;
 
+pub use self::board::Board;
 use self::place::{freshness, freshness_queries, place};
 pub use self::slug::{Slug, SlugError};
 
@@ -85,141 +84,6 @@ pub(crate) const WORKFLOWS_SHOW: Document<Prose<WorkflowShow>> = Document::new(
     1,
     "One workflow graph with its problems, the live records each binding places on it, its earlier readings and whether its subject changed since.",
 );
-
-/// The Board program that the queries run and the board they read, or no
-/// program when `board` cannot be looked up the same way from every
-/// directory.
-#[derive(Clone, Debug)]
-pub struct Board {
-    program: Option<Program>,
-    at: BoardAt,
-    limits: BoardLimits,
-}
-
-impl Board {
-    /// Returns the queries of `program` on the board `at`, with the
-    /// default limits.
-    #[must_use]
-    pub const fn new(program: Program, at: BoardAt) -> Self {
-        Self {
-            program: Some(program),
-            at,
-            limits: BoardLimits::new(),
-        }
-    }
-
-    /// Returns the Board that `configured`, the value of
-    /// `FLIGHTDECK_BOARD_PROGRAM`, names, or `board` when it is unset, on
-    /// the board in the directory that `board`, the value of
-    /// `FLIGHTDECK_BOARD`, names, or the personal board when it is unset,
-    /// for a flightdeck that started in `launch` with the search path
-    /// `search`.
-    #[must_use]
-    pub fn at_launch(
-        configured: Option<&OsStr>,
-        board: Option<&OsStr>,
-        launch: Option<&Path>,
-        search: Option<&OsStr>,
-    ) -> Self {
-        let name = configured.unwrap_or_else(|| OsStr::new(BOARD));
-        let at = board.map_or(BoardAt::Personal, |directory| {
-            let directory = PathBuf::from(directory);
-            BoardAt::Directory(match launch {
-                Some(launch) if directory.is_relative() => launch.join(directory),
-                _ => directory,
-            })
-        });
-        Self {
-            program: Program::at_launch(name, launch, search),
-            at,
-            limits: BoardLimits::new(),
-        }
-    }
-
-    /// Returns the same program and limits on the board `at`.
-    #[must_use]
-    pub(crate) fn on(&self, at: BoardAt) -> Self {
-        Self {
-            program: self.program.clone(),
-            at,
-            limits: self.limits,
-        }
-    }
-
-    /// Returns the board that the queries read.
-    pub(crate) const fn at(&self) -> &BoardAt {
-        &self.at
-    }
-
-    /// Returns whether flightdeck found a Board program to run. It starts
-    /// nothing, so a program that will not start still counts as found.
-    #[must_use]
-    pub const fn found(&self) -> bool {
-        self.program.is_some()
-    }
-
-    /// Returns the queries with `limits` in place of the default ones.
-    #[must_use]
-    pub const fn limits(mut self, limits: BoardLimits) -> Self {
-        self.limits = limits;
-        self
-    }
-
-    /// Returns the file name of the program, for a failure that names it,
-    /// so a reply never holds a directory of the person's machine.
-    pub(crate) fn shown(&self) -> String {
-        self.program.as_ref().map_or_else(
-            || BOARD.to_owned(),
-            |program| {
-                let name = program.name();
-                Path::new(name)
-                    .file_name()
-                    .unwrap_or(name)
-                    .to_string_lossy()
-                    .into_owned()
-            },
-        )
-    }
-
-    /// Returns the budget of a call that starts now.
-    pub(crate) fn budget(&self) -> spawn::BoardBudget {
-        self.limits.start()
-    }
-
-    /// Runs `write` within [`spawn::WRITE_TIME_LIMIT`] until `stop`, or
-    /// returns `None` when Board cannot be looked up.
-    pub(crate) fn write(
-        &self,
-        write: &spawn::BoardWrite,
-        stop: &Cancel,
-    ) -> Option<Result<Finished, SpawnError>> {
-        let program = self.program.as_ref()?;
-        Some(spawn::run_board_write(
-            program,
-            &self.at,
-            write,
-            spawn::WRITE_TIME_LIMIT,
-            stop,
-        ))
-    }
-
-    /// Runs `queries` within `budget` and returns each one's result in
-    /// order, or the error of a Board that cannot be looked up.
-    pub(crate) fn run(
-        &self,
-        queries: &[BoardQuery],
-        budget: spawn::BoardBudget,
-        stop: &Cancel,
-    ) -> Result<Vec<Result<Finished, SpawnError>>, WorkflowsError> {
-        let program = self
-            .program
-            .as_ref()
-            .ok_or_else(|| WorkflowsError::BoardMissing {
-                program: self.shown(),
-            })?;
-        Ok(spawn::run_board(program, &self.at, queries, budget, stop))
-    }
-}
 
 /// Why a workflows query gave no document.
 #[derive(Debug, Failure)]
@@ -660,7 +524,7 @@ fn read_row(row: &wire::Row) -> Option<Read> {
 
 /// Reads every graph record of the board.
 fn read_graphs(board: &Board, stop: &Cancel) -> Result<Vec<Read>, WorkflowsError> {
-    let budget = board.limits.start();
+    let budget = board.budget();
     let mut answers = board.run(&[BoardQuery::Graphs], budget, stop)?.into_iter();
     let query: wire::Query =
         read(answers.next(), wire::QUERY).map_err(|answer| answer.into_error(board, "query"))?;
@@ -787,7 +651,7 @@ pub fn show(board: &Board, slug: &Slug, stop: &Cancel) -> Result<WorkflowShow, W
     let logs_readings = graph_log.is_some();
     queries.extend(graph_log);
     queries.extend(freshness_queries.iter().cloned());
-    let mut answers = board.run(&queries, board.limits.start(), stop)?.into_iter();
+    let mut answers = board.run(&queries, board.budget(), stop)?.into_iter();
 
     let mut by_type: BTreeMap<String, Result<Vec<wire::Row>, BoardError>> = BTreeMap::new();
     for record_type in &types {

@@ -75,8 +75,8 @@ describe("words", () => {
       "edit",
       "--path",
       "/projects/board.md",
-      "--remove-task",
-      "/tasks/a.md",
+      "--tasks",
+      "<every root task but /tasks/a.md>",
     ]);
     expect(
       commandOf({
@@ -100,6 +100,7 @@ describe("words", () => {
       "claim",
       "--path",
       "/tasks/a.md",
+      "--person=<your login name>",
     ]);
   });
 
@@ -166,8 +167,8 @@ describe("the lines of a button's command", () => {
         "edit",
         "--path",
         "/projects/home.md",
-        "--remove-task",
-        `/tasks/${value}`,
+        "--tasks",
+        `<every root task but /tasks/${value}>`,
       ],
     ]);
 
@@ -179,7 +180,7 @@ describe("the lines of a button's command", () => {
         task: "/tasks/Jane's notes.md",
       }),
     ).toBe(
-      "board projects edit --path /projects/home.md --remove-task '/tasks/Jane'\\''s notes.md'",
+      "board projects edit --path /projects/home.md --tasks '<every root task but /tasks/Jane'\\''s notes.md>'",
     );
   });
 
@@ -202,7 +203,10 @@ describe("a button's line with a task path", () => {
 
     expect(
       shellDifferences([
-        [lineOf({ action: "claim", task }), ["board", "tasks", "claim", "--path", task]],
+        [
+          lineOf({ action: "claim", task }),
+          ["board", "tasks", "claim", "--path", task, "--person=<your login name>"],
+        ],
       ]),
     ).toEqual([]);
   });
