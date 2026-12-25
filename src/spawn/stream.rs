@@ -42,12 +42,11 @@ use std::time::{Duration, Instant};
 
 use crumbkit_process::{Cancel, Capture, Lines, Outcome, RunOptions, Signal, StopReason};
 
-use std::ffi::OsStr;
-
 use super::{Exit, Program, STDERR_LIMIT, SpawnError};
 use crate::lock::{lock, wait, wait_for};
 use crate::runner::Argv;
 
+mod runnable;
 #[cfg(test)]
 mod tests;
 
@@ -437,10 +436,13 @@ pub(crate) fn stream(
     limits: Limits,
     escalation: Escalation,
 ) -> Result<(Running, Events), SpawnError> {
-    runnable(program.name()).map_err(SpawnError::Start)?;
+    runnable::runnable(program.name()).map_err(SpawnError::Start)?;
     let (queue, lines) = crumbkit_process::line_queue(QUEUE);
     let cancel = Cancel::new();
     let slot = Arc::new(Slot::default());
+    // no limit: a person runs the command from the page and stops it there,
+    // through Running::stop or by dropping its Events, and the Limits on
+    // its output end a run that never stops printing.
     let settings = RunOptions::new()
         .stdout(Capture::lines(queue, limits.total).line(limits.line))
         .stderr(Capture::tail(STDERR_LIMIT))
@@ -478,37 +480,4 @@ pub(crate) fn stream(
             cancel,
         },
     ))
-}
-
-/// Refuses a program given as a path that is not a file that may be run,
-/// so a run of it is refused as it starts.
-///
-/// RUST-10: crumbkit-process starts the child on the thread that follows
-/// it, so `stream` cannot learn that the start failed before it returns.
-/// The check handles a program given as a path, which is how flightdeck's
-/// person names a tool that is not on `PATH`. It misses a name that `PATH`
-/// does not find and a file that the system cannot run; those end the run
-/// with [`SpawnError::Start`] instead. A start notice from crumbkit-process
-/// replaces it once the crate has one.
-fn runnable(program: &OsStr) -> std::io::Result<()> {
-    let path = std::path::Path::new(program);
-    if path.components().count() < 2 {
-        return Ok(());
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt as _;
-
-        let metadata = std::fs::metadata(path)?;
-        if !metadata.is_file() || metadata.permissions().mode() & 0o111 == 0 {
-            return Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
-        }
-    }
-    // Windows has no bit that marks a file to run, and it starts a path
-    // without an extension as that path with `.exe`.
-    #[cfg(not(unix))]
-    if !path.is_file() && (path.extension().is_some() || !path.with_extension("exe").is_file()) {
-        return Err(std::io::Error::from(std::io::ErrorKind::NotFound));
-    }
-    Ok(())
 }

@@ -28,8 +28,11 @@ that tests and tools generate.
 ## Released shapes
 
 - `tests/released/` holds a frozen copy of the JSON Schema of each released
-  document and of the plugin's type. `tests/released.rs` fails when a
-  published schema breaks its copy, and no command writes the copies.
+  document and of the plugin's type. crumbkit-test's released shape check,
+  which `tests/conventions.rs` runs, fails when a document that flightdeck
+  prints breaks its copy. `tests/released.rs` fails when the plugin's type
+  differs from its copy in any way, and when a copy's id is one that
+  flightdeck no longer prints. Remove the copy when its document is removed.
 - A released document may gain an optional field, and its descriptions may
   change. Any other change to its shape needs a new version id, such as
   `flightdeck/projects-list/v2`. `flightdeck/workflow-graph/v1` may not
@@ -37,12 +40,16 @@ that tests and tools generate.
   differs from the one it holds.
 - The owner may agree to correct a released shape under its id. Add a dated
   entry with the reason to `tests/released-breaks.json`, and list each edit
-  to the frozen copy as a JSON Patch `remove` or `replace`. The test then
-  admits those edits and no other. Leave the frozen copy as it is.
-- List a new id in `UNFROZEN` in `tests/released.rs` until it is released.
-  When it is released, copy its golden file from `tests/golden/schemas/`
-  into `tests/released/` and remove the entry. Add each copy once and never
-  edit it.
+  to the frozen copy as a JSON Patch operation. The check then admits those
+  edits and no other, and the failure prints the entry to add. Leave the
+  frozen copy as it is.
+- List a new id under `unreleased` in `tests/released-breaks.json` until it
+  is released.
+- Before the pull request that moves the version in `Cargo.toml` merges,
+  run `RELEASED_SHAPES=freeze cargo test --test conventions released` on its
+  branch and commit what it changes under `tests/`. It writes the copy of
+  each released or unreleased document and empties `breaks` and
+  `unreleased`, and it writes nothing while the check fails.
 
 ## The Board that flightdeck reads
 

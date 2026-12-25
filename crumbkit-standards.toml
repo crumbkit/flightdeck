@@ -7,7 +7,7 @@
 # checks.
 
 schema = "crumbkit/adoption/v1"
-standards = { version = "0.6.18", commit = "a8805469d3b04596084f0478aad01bf0c551c407" }
+standards = { version = "0.9.0", commit = "1227473298dc32eeee2e0d7819ff1fe0c5f4279c" }
 
 # Cargo.toml names crumbkit, crumbkit-process, crumbkit-skills and
 # crumbkit-usage as dependencies, and crumbkit-test as a dev-dependency,
@@ -47,9 +47,12 @@ note = "Each failure of a command derives crumbkit's Failure, and each code's ar
 
 [[binding]]
 rule = "KIT-4"
-owners = ["tests/golden/schemas"]
-checks = ["check_schema_goldens, through crumbkit_test::conventions! in tests/conventions.rs"]
-note = "Each document's schema is pinned in a golden file under tests/golden/schemas."
+owners = ["tests/golden/schemas", "tests/released"]
+checks = [
+  "check_schema_goldens and check_released_shapes, through crumbkit_test::conventions! in tests/conventions.rs",
+  "the_plugins_workflow_graph_type_equals_its_frozen_copy in tests/released.rs",
+]
+note = "Each document's schema is pinned in a golden file under tests/golden/schemas, and tests/released holds the schema of each released document as its last release published it, with the agreed breaks in tests/released-breaks.json. The Board plugin's type, flightdeck/workflow-graph/v1, which no command prints, has a frozen copy there too, and tests/released.rs holds the type in plugin/ to it whole."
 
 [[binding]]
 rule = "KIT-5"
@@ -74,6 +77,12 @@ rule = "KIT-8"
 owners = ["src/main.rs"]
 checks = ["one_run_appends_exactly_one_line in tests/usage.rs runs the built `flightdeck` once with XDG_STATE_HOME set to a temporary folder and reads exactly one line from <folder>/flightdeck/usage.jsonl, and no_value_that_the_caller_typed_reaches_the_log, no_value_that_a_request_to_the_page_carries_reaches_the_log and flightdeck_usage_log_off_creates_no_directory there check what the lines hold and the off switch"]
 note = "flightdeck is the one binary that the repository releases. main.rs starts the usage log before it parses, and FLIGHTDECK_USAGE_LOG=off turns the log off."
+
+[[binding]]
+rule = "KIT-9"
+owners = ["src/spawn.rs", "src/spawn/board.rs", "src/spawn/board/write.rs", "src/spawn/browser.rs", "src/spawn/help.rs", "src/spawn/mxv.rs", "src/spawn/stream.rs"]
+checks = ["check_process_starts, through crumbkit_test::conventions! in tests/conventions.rs, which reads the source under src"]
+note = "Each operation of src/spawn/ gives its run a deadline, except the streamed run of src/spawn/stream.rs, whose `no limit:` comment says why it has none: a person runs the command from the page and stops it there, and its output limits end a run that never stops printing. No `expect` of clippy::disallowed_methods outside the tests of src covers a process start."
 
 [[binding]]
 rule = "KIT-PROC-1"

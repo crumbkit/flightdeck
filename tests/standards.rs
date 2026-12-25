@@ -25,23 +25,28 @@ const JOBS: [&str; 4] = ["lane", "skill", "app", "page"];
 /// Each rule that CI judges, with every job that runs one of its checks, in
 /// the order the script prints them. The shared lane's clippy and tests in
 /// `lane` judge every adopted rule of crumbkit's standard but KIT-1, KIT-3,
-/// KIT-SKILL-1 and KIT-USE-1, and its tests judge the Rust standards' BASE-21 and SVC-12, the `skill` job judges KIT-SKILL-1, and a review in
+/// KIT-SKILL-1 and KIT-USE-1, its tests judge the Rust standards' BASE-21
+/// and SVC-12, and its `debug profile` and `rebuild` steps judge their
+/// BASE-59 and BASE-60, the `skill` job judges KIT-SKILL-1, and a review in
 /// standards.toml judges KIT-1, KIT-3 and KIT-USE-1. `lane` runs the clippy checks of
 /// the Rust standards' rules, and `app` runs the tests that their bindings
 /// name, most of which `lane` leaves out, so a rule with both kinds of check
 /// takes both jobs' results. `page` runs the Biome lint and the vitest owners
 /// test that the TypeScript standards' BASE-7 binding names, and the check
 /// of the generated schemas that their BASE-21 binding names.
-const JOB_RULES: [(&str, &[&str]); 22] = [
+const JOB_RULES: [(&str, &[&str]); 25] = [
     ("crumbkit/KIT-2", &["lane"]),
     ("crumbkit/KIT-4", &["lane"]),
     ("crumbkit/KIT-5", &["lane"]),
     ("crumbkit/KIT-6", &["lane"]),
     ("crumbkit/KIT-7", &["lane"]),
     ("crumbkit/KIT-8", &["lane"]),
+    ("crumbkit/KIT-9", &["lane"]),
     ("crumbkit/KIT-PROC-1", &["lane"]),
     ("crumbkit/KIT-USE-2", &["lane"]),
     ("rust-standards/BASE-21", &["lane"]),
+    ("rust-standards/BASE-59", &["lane"]),
+    ("rust-standards/BASE-60", &["lane"]),
     ("rust-standards/SVC-12", &["lane"]),
     ("crumbkit/KIT-SKILL-1", &["skill"]),
     ("rust-standards/BASE-5", &["lane", "app"]),
@@ -65,7 +70,7 @@ const PINNED_RULES: [&str; 2] = ["rust-standards/BASE-58", "typescript-standards
 /// jobs that `gate`, the check the ruleset requires, needs.
 const GATES: [&str; 3] = ["lane", "app", "page"];
 
-/// Each profile of crumbkit 0.6.18 with the prefix of its rule ids. The
+/// Each profile of crumbkit 0.9.0 with the prefix of its rule ids. The
 /// `crumbkit` profile's ids are `KIT-<number>`, so it comes last.
 const PROFILES: [(&str, &str); 5] = [
     ("crumbkit-durable", "KIT-DUR-"),
@@ -77,16 +82,18 @@ const PROFILES: [(&str, &str); 5] = [
 
 /// The crates that crumbkit/crumbkit publishes, which share one version.
 /// crumbkit-starmap is starmap's crate, not crumbkit's, so it is not here.
-const CRUMBKIT_CRATES: [&str; 12] = [
+const CRUMBKIT_CRATES: [&str; 14] = [
     "cargo-crumbkit",
     "crumbkit",
     "crumbkit-aliases",
     "crumbkit-child",
     "crumbkit-client",
+    "crumbkit-codes",
     "crumbkit-derive",
     "crumbkit-durable",
     "crumbkit-markdown",
     "crumbkit-process",
+    "crumbkit-signal",
     "crumbkit-skills",
     "crumbkit-test",
     "crumbkit-usage",
@@ -158,7 +165,7 @@ fn profile_of(rule: &str) -> &'static str {
                 .is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit()))
         })
         .map(|(profile, _)| *profile)
-        .unwrap_or_else(|| panic!("{rule} belongs to no profile of crumbkit 0.6.18"))
+        .unwrap_or_else(|| panic!("{rule} belongs to no profile of crumbkit 0.9.0"))
 }
 
 /// Returns the ids of the rules that the index standards/crumbkit.toml
@@ -217,7 +224,7 @@ fn standards_toml_adopts_the_rust_typescript_and_crumbkit_standards_with_their_i
     let map = document("crumbkit-standards.toml");
     assert_eq!(string(&map, "schema"), "crumbkit/adoption/v1");
     let version = map_standards(&map);
-    assert_eq!(string(version, "version"), "0.6.18");
+    assert_eq!(string(version, "version"), "0.9.0");
     assert_eq!(
         string(version, "commit"),
         string(&document("standards/crumbkit.toml"), "commit"),
