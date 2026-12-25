@@ -505,9 +505,9 @@ fn the_results_job_passes_each_jobs_result_to_the_script() {
     let compliance = job(&ci, "compliance");
     assert!(
         compliance.contains(
-            "uses: crumbkit/trew/.github/workflows/compliance.yml@03800685e73fb68bf59fb8deb357393ef63d42aa"
+            "uses: crumbkit/trew/.github/workflows/compliance.yml@16e6aa0a8a2824a3da36bc54a9dad624fff3eac2"
         ),
-        "the `compliance` job calls trew's compliance.yml at v0.6.1: {compliance}"
+        "the `compliance` job calls trew's compliance.yml at v0.9.0: {compliance}"
     );
     assert!(
         compliance.contains("results-artifact: compliance-results"),
@@ -516,7 +516,7 @@ fn the_results_job_passes_each_jobs_result_to_the_script() {
 }
 
 #[test]
-fn the_standards_job_gates_each_pull_request_with_trew_v0_6_1() {
+fn the_standards_job_gates_each_pull_request_with_trew_v0_9_0() {
     let ci = text(".github/workflows/ci.yml");
     let standards = job(&ci, "standards");
     assert!(
@@ -525,9 +525,9 @@ fn the_standards_job_gates_each_pull_request_with_trew_v0_6_1() {
     );
     assert!(
         standards.contains(
-            "uses: crumbkit/trew/.github/workflows/compliance.yml@03800685e73fb68bf59fb8deb357393ef63d42aa"
+            "uses: crumbkit/trew/.github/workflows/compliance.yml@16e6aa0a8a2824a3da36bc54a9dad624fff3eac2"
         ),
-        "the `standards` job calls trew's compliance.yml at v0.6.1: {standards}"
+        "the `standards` job calls trew's compliance.yml at v0.9.0: {standards}"
     );
     assert!(
         standards.contains("      gate: true"),
