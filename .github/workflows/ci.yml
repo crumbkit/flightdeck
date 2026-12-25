@@ -38,15 +38,14 @@ env:
 
 jobs:
   # The shared pull-request lane (BASE-25) from crumbkit/rust-standards, at
-  # the commit that rust-standards.toml's `standards.commit` names. Its
-  # check is `lane / lane`. Its tests leave out the binaries that need shelf
-  # and reading, through `default-filter` in .config/nextest.toml, because the
+  # the commit that rust-standards.toml's `standards.commit` names. Its check
+  # is `lane / lane`. Its tests leave out the binaries that need shelf and
+  # reading, through `default-filter` in .config/nextest.toml, because the
   # shared lane cannot install them. flightdeck is not a library, so the lane
   # leaves out `rustdoc` and `features`. Its `debug profile` and `rebuild`
-  # steps judge BASE-59 and BASE-60. The lane also runs on the
-  # schedules, so a scheduled run, whose report the compliance page reads
-  # until the next push to main, judges the rules that
-  # scripts/compliance-results.sh maps onto this job's result.
+  # steps judge BASE-59 and BASE-60. A scheduled run of the lane, whose report
+  # the compliance page reads until the next push to main, judges the rules
+  # that scripts/compliance-results.sh maps onto this job's result.
   lane:
     permissions:
       contents: read # The lane's actions/checkout reads the repository.
