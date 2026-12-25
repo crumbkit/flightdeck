@@ -69,21 +69,32 @@ fn printed_ids() -> Vec<String> {
         .collect()
 }
 
-#[test]
-fn a_frozen_copy_of_an_id_that_flightdeck_does_not_print_fails() {
-    let mut names: Vec<String> = printed_ids()
-        .iter()
-        .map(String::as_str)
-        .chain([STRICT_TYPE])
-        .map(|id| format!("{}.json", id.replace('/', "-")))
-        .collect();
-    names.sort();
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/released");
-    let mut stale: Vec<String> = std::fs::read_dir(&folder)
+/// Returns the names in `folder` that are not in the sorted `names`, each
+/// with `prefix` in front.
+fn names_not_in(folder: &Path, names: &[String], prefix: &str) -> Vec<String> {
+    std::fs::read_dir(folder)
         .unwrap()
         .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
         .filter(|name| names.binary_search(name).is_err())
-        .collect();
+        .map(|name| format!("{prefix}{name}"))
+        .collect()
+}
+
+#[test]
+fn a_frozen_copy_of_an_id_that_flightdeck_does_not_print_fails() {
+    let file = |id: &str| format!("{}.json", id.replace('/', "-"));
+    let mut printed: Vec<String> = printed_ids().iter().map(|id| file(id)).collect();
+    printed.sort();
+    // The folder `full`, which a freeze writes, holds the frozen copies of the
+    // full forms, each named as the copy of its document is.
+    let mut names = printed.clone();
+    names.extend([file(STRICT_TYPE), "full".to_owned()]);
+    names.sort();
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/released");
+    let mut stale = names_not_in(&folder, &names, "");
+    if folder.join("full").exists() {
+        stale.extend(names_not_in(&folder.join("full"), &printed, "full/"));
+    }
     stale.sort();
 
     assert!(
