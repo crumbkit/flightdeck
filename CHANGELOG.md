@@ -7,40 +7,25 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-25
+
 ### Changed
 
-- kubb generates the page's zod schemas of the projects, workflows and
-  workspaces documents from the JSON Schemas that flightdeck publishes, so
-  the page reads what the published schemas state. The pages look the same.
+- The page checks the projects, workflows and workspaces documents against
+  the JSON Schemas that flightdeck publishes. The pages look the same.
 
 ### Fixed
 
-- Remove from project removes the task. It ran `board projects edit
-  --remove-task`, which Board does not take, so every click failed; it now
-  reads the project's root tasks and runs `board projects edit --tasks`
-  with every root task but the removed one, or `--tasks none` for the last.
-- Claim it claims the task for the person who started flightdeck, named by
-  `USER` (or `USERNAME` on Windows), as `board tasks claim
-  --person=<name>`. Board refused the old claim because it named no owner.
-  With no login name, the button is refused before Board starts.
-- The contract tests run Board 0.4.2, its latest release, and press Remove
-  from project and Claim it against it.
-- The Workspaces page shows the unit states that mxv reports. A unit that
-  exited with 0, such as `mxv-provision`, reads "finished" with a hollow
-  dot, and only a unit that exited with another code or on a signal is red.
-  A starting, stopping or restarting unit gets an amber dot, and its
-  workspace counts as running, not stopped. The card's Units line names
-  finished, changing and failed units, such as "3 of 4 running, 1
-  finished". A workspace whose mxv.toml is broken reads "units unknown ·
-  mxv::manifest::invalid" in place of "none declared". Each unit in
+- Remove from project removes a task from a project with the released Board.
+- Claim it claims a task for the person in `USER` (or `USERNAME` on Windows)
+  with the released Board.
+- The contract tests press Remove from project and Claim it against Board
+  0.4.2, its latest release.
+- The Workspaces page shows units as mxv reports them: a unit that exited
+  with 0 reads "finished", and only a unit that failed is red. Each unit in
   `flightdeck/workspaces-list/v1` gains an optional `code`.
-- The schema of `flightdeck/workflows-show/v1` no longer promises that a
-  graph keeps the rules of its record. `flightdeck workflows show` prints a
-  record that breaks them, with the problems beside it, so the published
-  schema drops the lengths, counts, patterns and text formats that such a
-  graph can break, and a line range's first and last line may be 0. The
-  documents that the command prints are the same, and so is the plugin's
-  `flightdeck/workflow-graph/v1` type.
+- The schema of `flightdeck/workflows-show/v1` no longer promises limits
+  that a graph can break. The documents that flightdeck prints are the same.
 
 ## [0.12.0] - 2026-12-23
 
@@ -962,7 +947,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `flightdeck::choices::time_limit` when the source gives no listing within
   eight seconds.
 
-[Unreleased]: https://github.com/crumbkit/flightdeck/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/crumbkit/flightdeck/compare/v0.12.1...HEAD
+[0.12.1]: https://github.com/crumbkit/flightdeck/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/crumbkit/flightdeck/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/crumbkit/flightdeck/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/crumbkit/flightdeck/compare/v0.9.0...v0.10.0
