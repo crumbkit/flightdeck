@@ -9,6 +9,7 @@
 # `compliance` uploads trew's report of standards.toml from every run on
 # main that is not a pull request, with the results of `lane`, `skill`,
 # `app` and `page`, so those four jobs also run on both schedules.
+# `file-size` checks REPO-12 on each pull request.
 name: CI
 
 on:
