@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { forgetToken, readTheme, readToken, writeTheme, writeToken } from "./storage";
+import * as storage from "./storage";
 
 /** A stand-in for one of the browser's storage areas, holding `entries`. */
 function area(entries: Record<string, string> = {}): Storage {
@@ -37,8 +37,14 @@ function refusing(): Storage {
   };
 }
 
+// @crumbkit/web/storage keeps a refused write in memory until the page
+// reloads, and a write the browser keeps clears it, so each case ends with
+// one such write of each value.
 afterEach(() => {
-  forgetToken();
+  vi.stubGlobal("sessionStorage", area());
+  vi.stubGlobal("localStorage", area());
+  storage.writeToken("cleared");
+  storage.writeTheme("system");
   vi.unstubAllGlobals();
 });
 
@@ -49,36 +55,38 @@ describe("the session's token", () => {
     vi.stubGlobal("sessionStorage", session);
     vi.stubGlobal("localStorage", local);
 
-    writeToken("token-for-test");
+    storage.writeToken("token-for-test");
 
-    expect(readToken()).toBe("token-for-test");
+    expect(storage.readToken()).toBe("token-for-test");
     expect(session.getItem("flightdeck.token")).toContain("token-for-test");
     expect(local.length).toBe(0);
 
-    forgetToken();
+    storage.forgetToken();
 
-    expect(readToken()).toBeNull();
+    expect(storage.readToken()).toBeNull();
     expect(session.getItem("flightdeck.token")).toBeNull();
   });
 
   it("reads a token that an earlier page kept as bare text", () => {
     vi.stubGlobal("sessionStorage", area({ "flightdeck.token": "token-from-before" }));
 
-    expect(readToken()).toBe("token-from-before");
+    expect(storage.readToken()).toBe("token-from-before");
   });
 
   it("is absent when the page holds none", () => {
     vi.stubGlobal("sessionStorage", area());
 
-    expect(readToken()).toBeNull();
+    expect(storage.readToken()).toBeNull();
   });
 
-  it("is absent, and its write throws nothing, when the browser refuses storage", () => {
+  it("lasts only in memory, and is forgotten on request, when the browser refuses storage", () => {
     vi.stubGlobal("sessionStorage", refusing());
 
-    expect(readToken()).toBeNull();
-    expect(() => writeToken("token-for-test")).not.toThrow();
-    expect(() => forgetToken()).not.toThrow();
+    expect(storage.readToken()).toBeNull();
+    expect(() => storage.writeToken("token-for-test")).not.toThrow();
+    expect(storage.readToken()).toBe("token-for-test");
+    expect(() => storage.forgetToken()).not.toThrow();
+    expect(storage.readToken()).toBeNull();
   });
 });
 
@@ -87,30 +95,31 @@ describe("the theme choice", () => {
     const local = area();
     vi.stubGlobal("localStorage", local);
 
-    writeTheme("dark");
+    storage.writeTheme("dark");
 
-    expect(readTheme()).toBe("dark");
+    expect(storage.readTheme()).toBe("dark");
     expect(local.getItem("flightdeck.theme")).toContain("dark");
   });
 
   it("reads a choice that an earlier page kept as bare text", () => {
     vi.stubGlobal("localStorage", area({ "flightdeck.theme": "light" }));
 
-    expect(readTheme()).toBe("light");
+    expect(storage.readTheme()).toBe("light");
   });
 
   it("is the system's when none is kept or the kept one is unknown", () => {
     vi.stubGlobal("localStorage", area());
-    expect(readTheme()).toBe("system");
+    expect(storage.readTheme()).toBe("system");
 
-    vi.stubGlobal("localStorage", area({ "flightdeck.theme": "sepia" }));
-    expect(readTheme()).toBe("system");
+    vi.stubGlobal("localStorage", area({ "flightdeck.theme": "solarised" }));
+    expect(storage.readTheme()).toBe("system");
   });
 
-  it("is the system's, and its write throws nothing, when the browser refuses storage", () => {
+  it("lasts only in memory when the browser refuses storage", () => {
     vi.stubGlobal("localStorage", refusing());
 
-    expect(readTheme()).toBe("system");
-    expect(() => writeTheme("dark")).not.toThrow();
+    expect(storage.readTheme()).toBe("system");
+    expect(() => storage.writeTheme("dark")).not.toThrow();
+    expect(storage.readTheme()).toBe("dark");
   });
 });
