@@ -4,6 +4,9 @@ import { listSummarySchema } from './listSummarySchema.ts'
 import { workspaceRowSchema } from './workspaceRowSchema.ts'
 import { z } from '@/api/zod'
 
+/**
+ * flightdeck/workspaces-list/v1
+ */
 export const workspacesListSchema = z.object({
   cut: z.object({
     budget: z.int().min(0),

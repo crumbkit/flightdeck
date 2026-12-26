@@ -5,6 +5,9 @@ import { projectShowSchema } from './projectShowSchema.ts'
 import { relatedSchema } from './relatedSchema.ts'
 import { z } from '@/api/zod'
 
+/**
+ * flightdeck/projects-show/v1
+ */
 export const projectsShowSchema = z.object({
   data: projectShowSchema,
   dry_run: z.literal(true).optional(),

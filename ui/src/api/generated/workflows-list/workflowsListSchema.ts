@@ -4,6 +4,9 @@ import { graphRowSchema } from './graphRowSchema.ts'
 import { listSummarySchema } from './listSummarySchema.ts'
 import { z } from '@/api/zod'
 
+/**
+ * flightdeck/workflows-list/v1
+ */
 export const workflowsListSchema = z.object({
   cut: z.object({
     budget: z.int().min(0),

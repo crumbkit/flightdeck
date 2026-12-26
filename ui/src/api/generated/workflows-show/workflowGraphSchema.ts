@@ -9,6 +9,9 @@ import { nodeSchema } from './nodeSchema.ts'
 import { sourceSchema } from './sourceSchema.ts'
 import { z } from '@/api/zod'
 
+/**
+ * flightdeck/workflow-graph/v1
+ */
 export const workflowGraphSchema = z.object({
   $type: z.enum(['flightdeck/workflow-graph/v1']),
   bindings: z.array(bindingSchema),

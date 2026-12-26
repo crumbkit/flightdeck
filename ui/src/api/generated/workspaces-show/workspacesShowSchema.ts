@@ -5,6 +5,9 @@ import { relatedSchema } from './relatedSchema.ts'
 import { workspaceShowSchema } from './workspaceShowSchema.ts'
 import { z } from '@/api/zod'
 
+/**
+ * flightdeck/workspaces-show/v1
+ */
 export const workspacesShowSchema = z.object({
   data: workspaceShowSchema,
   dry_run: z.literal(true).optional(),

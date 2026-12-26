@@ -11,6 +11,9 @@ export const workflowShowSchema = z.object({
   bindings: z.array(bindingStateSchema),
   code: z.string().nullable(),
   freshness: freshnessSchema,
+  /**
+   * flightdeck/workflow-graph/v1
+   */
   graph: workflowGraphSchema.nullable(),
   limit: z.string().nullable(),
   path: z.string(),
