@@ -5,6 +5,10 @@
 
 #![cfg(test)]
 #![cfg(unix)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "the tests run the scripts with sh, as CI does"
+)]
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
