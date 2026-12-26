@@ -102,6 +102,25 @@ that tests and tools generate.
   release, run `scripts/copy-mxv-schemas.sh <multiverse checkout> <commit>`
   to copy that commit's schemas, then fix each fixture that the test names.
 
+## The canary
+
+- `.github/workflows/canary.yml` runs once a week and by hand. It runs
+  `tests/board_contract.rs` against Board, and `tests/workspaces.rs`
+  against mxv's schemas, each at the producer's newest release tag and at
+  its main branch. `scripts/canary-revision.sh` finds the commit of each.
+  The Board jobs build Board through `BOARD_REV` in
+  `scripts/install-test-tools.sh`, and the mxv jobs copy the schemas with
+  `scripts/copy-mxv-schemas.sh` and commit nothing.
+- No ruleset requires the canary's checks, and the compliance report does
+  not read them. On main, a failed run opens or comments on the issue
+  "Canary: flightdeck against the newest Board" or "... mxv". It says
+  which revision failed and why: no commit was found, the test tools or
+  Board did not build, the schemas could not be copied, gitleaks or
+  flightdeck did not install or build, the job left no result, or the
+  tests failed. A test failure includes the failing fields.
+- A pull request that changes the workflow or one of its scripts runs it
+  too, without the issue.
+
 ## The page in ui/
 
 - kubb writes the zod schemas in `ui/src/api/generated/` from the JSON

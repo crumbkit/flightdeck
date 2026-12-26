@@ -1,0 +1,265 @@
+# The canary: flightdeck's contract tests against the newest release and the
+# main branch of Board and mxv, whose documents flightdeck reads. It runs
+# once a week and by hand. CI pins both producers, so a change that a newer
+# Board or mxv makes to a document shows here first.
+#
+# It is a workflow of its own, so no canary result reaches the compliance
+# report, which reads ci.yml's runs, and no ruleset requires its checks. A
+# pull request that changes this file or a script it runs runs it too, so
+# that a planted change can be seen to fail it.
+#
+# Each test job writes its result as a Markdown fragment, uploaded as an
+# artifact. On main, `report` opens or updates one issue for each producer
+# whose release or main failed, and says which of the two failed and where.
+name: Canary
+
+on:
+  schedule:
+    - cron: "37 4 * * 3"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/canary.yml
+      - scripts/canary-revision.sh
+      - scripts/copy-mxv-schemas.sh
+      - scripts/install-gitleaks.sh
+      - scripts/install-test-tools.sh
+
+# Each job grants only the permissions it needs.
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_BUILD_WARNINGS: deny
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # tests/board_contract.rs against the Board that the revision names, which
+  # scripts/install-test-tools.sh builds from source. A Board that does not
+  # build gives no contract result.
+  board:
+    name: board (${{ matrix.revision }})
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: [release, main]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read # actions/checkout reads the repository.
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: revision
+        env:
+          REVISION: ${{ matrix.revision }}
+        run: scripts/canary-revision.sh https://github.com/crumbkit/board "$REVISION" >> "$GITHUB_OUTPUT"
+      - run: rustup toolchain install
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: cargo-nextest@0.9.140
+          fallback: none
+      - id: install
+        name: board
+        env:
+          BOARD_REV: ${{ steps.revision.outputs.commit }}
+        run: scripts/install-test-tools.sh
+      # Board runs gitleaks from a set path before each write. This is the
+      # gitleaks that the pinned Board names, so a newer Board that needs
+      # another gitleaks fails here as a contract failure.
+      - id: gitleaks
+        run: scripts/install-gitleaks.sh
+      - id: build
+        name: flightdeck
+        run: cargo test --locked --no-run --test board_contract
+      - id: test
+        name: contract
+        env:
+          BOARD_BIN: ${{ github.workspace }}/target/test-tools/bin/board
+        run: |
+          cargo nextest run --locked --color never --ignore-default-filter --test board_contract 2>&1 |
+            tee "$RUNNER_TEMP/test.log"
+      - if: ${{ !cancelled() }}
+        name: result
+        env:
+          REVISION: ${{ matrix.revision }}
+          VERSION: ${{ steps.revision.outputs.version }}
+          COMMIT: ${{ steps.revision.outputs.commit }}
+          FOUND: ${{ steps.revision.outcome }}
+          BUILT: ${{ steps.install.outcome }}
+          READY: ${{ steps.gitleaks.outcome == 'success' && steps.build.outcome == 'success' }}
+          TESTED: ${{ steps.test.outcome }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/canary"
+          out="$RUNNER_TEMP/canary/board-$REVISION.md"
+          label="$REVISION $VERSION"
+          if [ "$VERSION" = "$REVISION" ]; then label=$REVISION; fi
+          if [ "$TESTED" = success ]; then
+            printf 'passed\n- %s (%s): the contract tests passed.\n' "$label" "$COMMIT" > "$out"
+          elif [ "$FOUND" != success ]; then
+            printf 'failed\n- %s: the job found no commit for this revision.\n' "$REVISION" > "$out"
+          elif [ "$BUILT" != success ]; then
+            printf 'failed\n- %s (%s): the test tools (shelf and reading from crumbkit, then Board) did not build, so there is no contract result.\n' "$label" "$COMMIT" > "$out"
+          elif [ "$READY" != true ]; then
+            printf 'failed\n- %s (%s): gitleaks or flightdeck failed to install or build, so there is no contract result.\n' "$label" "$COMMIT" > "$out"
+          else
+            {
+              printf 'failed\n- %s (%s): the contract tests failed:\n\n  ````text\n' "$label" "$COMMIT"
+              awk '/panicked at/ { on = 1 } /RUST_BACKTRACE/ { on = 0 } on && n++ < 60' "$RUNNER_TEMP/test.log" |
+                sed -e 's/^ *//' -e 's/^/  /'
+              printf '  ````\n'
+            } > "$out"
+          fi
+          tail -n +2 "$out" >> "$GITHUB_STEP_SUMMARY"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: canary-board-${{ matrix.revision }}
+          path: ${{ runner.temp }}/canary/board-${{ matrix.revision }}.md
+          if-no-files-found: error
+
+  # tests/workspaces.rs against the schemas of the mxv that the revision
+  # names, which scripts/copy-mxv-schemas.sh copies over the pinned copies
+  # in the job's checkout. Nothing is committed.
+  mxv:
+    name: mxv (${{ matrix.revision }})
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: [release, main]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read # actions/checkout reads the repository.
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: revision
+        env:
+          REVISION: ${{ matrix.revision }}
+        run: scripts/canary-revision.sh https://github.com/crumbkit/multiverse "$REVISION" >> "$GITHUB_OUTPUT"
+      - id: copy
+        name: schemas
+        env:
+          COMMIT: ${{ steps.revision.outputs.commit }}
+        run: |
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/crumbkit/multiverse "$RUNNER_TEMP/multiverse"
+          scripts/copy-mxv-schemas.sh "$RUNNER_TEMP/multiverse" "$COMMIT"
+          git diff --stat
+      - run: rustup toolchain install
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: cargo-nextest@0.9.140
+          fallback: none
+      - id: build
+        name: flightdeck
+        run: cargo test --locked --no-run --test workspaces
+      - id: test
+        name: contract
+        run: |
+          cargo nextest run --locked --color never --test workspaces 2>&1 |
+            tee "$RUNNER_TEMP/test.log"
+      - if: ${{ !cancelled() }}
+        name: result
+        env:
+          REVISION: ${{ matrix.revision }}
+          VERSION: ${{ steps.revision.outputs.version }}
+          COMMIT: ${{ steps.revision.outputs.commit }}
+          FOUND: ${{ steps.revision.outcome }}
+          COPIED: ${{ steps.copy.outcome }}
+          READY: ${{ steps.build.outcome }}
+          TESTED: ${{ steps.test.outcome }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/canary"
+          out="$RUNNER_TEMP/canary/mxv-$REVISION.md"
+          label="$REVISION $VERSION"
+          if [ "$VERSION" = "$REVISION" ]; then label=$REVISION; fi
+          if [ "$TESTED" = success ]; then
+            printf 'passed\n- %s (%s): the contract tests passed.\n' "$label" "$COMMIT" > "$out"
+          elif [ "$FOUND" != success ]; then
+            printf 'failed\n- %s: the job found no commit for this revision.\n' "$REVISION" > "$out"
+          elif [ "$COPIED" != success ]; then
+            printf 'failed\n- %s (%s): the schemas could not be copied, so there is no contract result.\n' "$label" "$COMMIT" > "$out"
+          elif [ "$READY" != success ]; then
+            printf 'failed\n- %s (%s): flightdeck did not build, so there is no contract result.\n' "$label" "$COMMIT" > "$out"
+          else
+            {
+              printf 'failed\n- %s (%s): the contract tests failed:\n\n  ````text\n' "$label" "$COMMIT"
+              awk '/panicked at/ { on = 1 } /RUST_BACKTRACE/ { on = 0 } on && n++ < 60' "$RUNNER_TEMP/test.log" |
+                sed -e 's/^ *//' -e 's/^/  /'
+              printf '  ````\n'
+            } > "$out"
+          fi
+          tail -n +2 "$out" >> "$GITHUB_STEP_SUMMARY"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: canary-mxv-${{ matrix.revision }}
+          path: ${{ runner.temp }}/canary/mxv-${{ matrix.revision }}.md
+          if-no-files-found: error
+
+  # One issue for each producer, titled "Canary: flightdeck against the
+  # newest <producer>". A failed run opens it, or comments on it while it is
+  # open. The job checks out nothing and runs no producer code; it alone may
+  # write issues. A missing result counts as a failure.
+  report:
+    needs: [board, mxv]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write # gh opens or comments on the producer's issue.
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: canary-*
+          path: ${{ runner.temp }}/canary
+          merge-multiple: true
+      - name: issues
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RESULTS: ${{ runner.temp }}/canary
+        run: |
+          for producer in board:Board mxv:mxv; do
+            id=${producer%%:*}
+            name=${producer#*:}
+            body="$RUNNER_TEMP/$id-body.md"
+            failed=false
+            printf 'The canary run %s tested flightdeck against %s:\n\n' "$RUN" "$name" > "$body"
+            for revision in release main; do
+              file="$RESULTS/$id-$revision.md"
+              if [ ! -f "$file" ]; then
+                failed=true
+                printf -- '- %s: the job left no result; it may have timed out or been cancelled.\n' "$revision" >> "$body"
+              else
+                [ "$(head -n 1 "$file")" = passed ] || failed=true
+                tail -n +2 "$file" >> "$body"
+              fi
+            done
+            if [ "$failed" = false ]; then
+              echo "$name: both revisions passed"
+              continue
+            fi
+            title="Canary: flightdeck against the newest $name"
+            number=$(gh issue list --state open --limit 500 --json number,title \
+              --jq ".[] | select(.title == \"$title\") | .number" | head -n 1)
+            if [ -n "$number" ]; then
+              gh issue comment "$number" --body-file "$body"
+            else
+              gh issue create --title "$title" --body-file "$body"
+            fi
+          done
