@@ -11,6 +11,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - flightdeck builds on crumbkit 0.9.0. Its help, documents and failures are
   the same.
+- The page builds with `@crumbkit/ui` 0.3.0 and kubb 5.41.7. The pages look
+  the same.
 
 ## [0.12.1] - 2026-12-25
 
