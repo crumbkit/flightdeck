@@ -5,7 +5,7 @@ import { freshnessSchema } from './freshnessSchema.ts'
 import { graphStatusSchema } from './graphStatusSchema.ts'
 import { problemSchema } from './problemSchema.ts'
 import { workflowGraphSchema } from './workflowGraphSchema.ts'
-import { z } from '@/api/zod'
+import { z } from '@crumbkit/web/zod'
 
 export const workflowShowSchema = z.object({
   bindings: z.array(bindingStateSchema),

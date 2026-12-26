@@ -2,7 +2,7 @@
 
 import { boardErrorSchema } from './boardErrorSchema.ts'
 import { placedSchema } from './placedSchema.ts'
-import { z } from '@/api/zod'
+import { z } from '@crumbkit/web/zod'
 
 export const bindingStateSchema = z.object({
   error: boardErrorSchema.nullable(),

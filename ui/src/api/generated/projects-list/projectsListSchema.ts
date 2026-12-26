@@ -2,7 +2,7 @@
 
 import { listSummarySchema } from './listSummarySchema.ts'
 import { projectRowSchema } from './projectRowSchema.ts'
-import { z } from '@/api/zod'
+import { z } from '@crumbkit/web/zod'
 
 /**
  * flightdeck/projects-list/v1

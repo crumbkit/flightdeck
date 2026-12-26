@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { z } from "@crumbkit/web/zod";
 import { describe, expect, it } from "vitest";
-import { z } from "@/api/zod";
 import { environmentShelf } from "../../tests/fixtures/shelf";
 import { ModelReply, sourceKinds, typeNames } from "./model";
 

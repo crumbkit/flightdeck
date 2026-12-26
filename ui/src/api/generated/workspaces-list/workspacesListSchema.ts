@@ -2,7 +2,7 @@
 
 import { listSummarySchema } from './listSummarySchema.ts'
 import { workspaceRowSchema } from './workspaceRowSchema.ts'
-import { z } from '@/api/zod'
+import { z } from '@crumbkit/web/zod'
 
 /**
  * flightdeck/workspaces-list/v1

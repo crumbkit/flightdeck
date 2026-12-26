@@ -1,5 +1,5 @@
+import { z } from "@crumbkit/web/zod";
 import { queryOptions } from "@tanstack/react-query";
-import { z } from "@/api/zod";
 import { postJson } from "./client";
 import { CommandPath, type Link } from "./model";
 

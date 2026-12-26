@@ -2,7 +2,7 @@
 
 import { citeSchema } from './citeSchema.ts'
 import { groupKindSchema } from './groupKindSchema.ts'
-import { z } from '@/api/zod'
+import { z } from '@crumbkit/web/zod'
 
 export const groupSchema = z.object({
   cite: citeSchema.nullish(),

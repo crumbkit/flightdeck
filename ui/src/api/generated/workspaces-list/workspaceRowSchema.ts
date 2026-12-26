@@ -3,7 +3,7 @@
 import { mxvErrorSchema } from './mxvErrorSchema.ts'
 import { routeLinkSchema } from './routeLinkSchema.ts'
 import { unitStateSchema } from './unitStateSchema.ts'
-import { z } from '@/api/zod'
+import { z } from '@crumbkit/web/zod'
 
 export const workspaceRowSchema = z.object({
   branch: z.string().nullable(),

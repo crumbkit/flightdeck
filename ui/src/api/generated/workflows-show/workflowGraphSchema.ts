@@ -7,7 +7,7 @@ import { groupSchema } from './groupSchema.ts'
 import { laneSchema } from './laneSchema.ts'
 import { nodeSchema } from './nodeSchema.ts'
 import { sourceSchema } from './sourceSchema.ts'
-import { z } from '@/api/zod'
+import { z } from '@crumbkit/web/zod'
 
 /**
  * flightdeck/workflow-graph/v1
