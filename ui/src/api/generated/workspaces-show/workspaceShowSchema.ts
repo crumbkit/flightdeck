@@ -3,7 +3,7 @@
 import { checkoutStateSchema } from './checkoutStateSchema.ts'
 import { routesSchema } from './routesSchema.ts'
 import { unitDetailSchema } from './unitDetailSchema.ts'
-import { z } from '@/api/zod'
+import { z } from '@crumbkit/web/zod'
 
 export const workspaceShowSchema = z.object({
   checkouts: z.array(checkoutStateSchema),

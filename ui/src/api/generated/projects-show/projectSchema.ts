@@ -2,7 +2,7 @@
 
 import { namedSchema } from './namedSchema.ts'
 import { statusSchema } from './statusSchema.ts'
-import { z } from '@/api/zod'
+import { z } from '@crumbkit/web/zod'
 
 export const projectSchema = z.object({
   ancestors: z.array(namedSchema),

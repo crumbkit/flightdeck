@@ -1,5 +1,5 @@
+import { z } from "@crumbkit/web/zod";
 import { queryOptions } from "@tanstack/react-query";
-import { z } from "@/api/zod";
 import { getJson, getPicture } from "./client";
 
 // The replies of `GET /api/journeys`, which carries the journeys plugin's

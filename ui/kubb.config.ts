@@ -13,8 +13,9 @@ function document(folder: string, root: string, file: string): ReturnType<typeof
     root,
     // Kubb deletes every other file in this folder.
     output: `src/api/generated/${folder}`,
-    // The one module that may import zod itself (EMB-6).
-    importPath: "@/api/zod",
+    // The package module that sets zod up to run jitless before any schema
+    // is built (EMB-6).
+    importPath: "@crumbkit/web/zod",
     // The page drops a field that it does not know, so an open tab outlives
     // an upgrade of the server that adds one.
     looseObjects: true,

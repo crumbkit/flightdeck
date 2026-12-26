@@ -3,7 +3,7 @@
 import { fieldValueSchema } from './fieldValueSchema.ts'
 import { projectShowSchema } from './projectShowSchema.ts'
 import { relatedSchema } from './relatedSchema.ts'
-import { z } from '@/api/zod'
+import { z } from '@crumbkit/web/zod'
 
 /**
  * flightdeck/projects-show/v1

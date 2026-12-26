@@ -1,3 +1,4 @@
+import { copyText } from "@crumbkit/web/clipboard";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { ApiError } from "@/api/client";
@@ -10,7 +11,6 @@ import {
   workflowQuery,
   workflowsQuery,
 } from "@/api/workflows";
-import { copyText } from "@/clipboard";
 import { Failure } from "@/components/Failure";
 import { go, hrefOf } from "@/lib/place";
 import { layout } from "@/lib/workflowLayout";

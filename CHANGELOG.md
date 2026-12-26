@@ -13,6 +13,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the same.
 - The page builds with `@crumbkit/ui` 0.3.0 and kubb 5.41.7. The pages look
   the same.
+- The page takes its zod setup, clipboard and storage from `@crumbkit/web`
+  0.1.1. The page, its stored token and its theme choice are the same.
 
 ## [0.12.1] - 2026-12-25
 

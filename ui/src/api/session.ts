@@ -1,5 +1,5 @@
+import { z } from "@crumbkit/web/zod";
 import { queryOptions } from "@tanstack/react-query";
-import { z } from "@/api/zod";
 import { ApiError, hasToken, keepToken, postJson } from "./client";
 
 const Exchanged = z.object({ token: z.string().min(1) });

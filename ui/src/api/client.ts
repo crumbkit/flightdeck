@@ -1,4 +1,4 @@
-import { z } from "@/api/zod";
+import { z } from "@crumbkit/web/zod";
 import { forgetToken, readToken, writeToken } from "@/storage";
 
 const RunStep = z.object({ kind: z.literal("run"), call: z.string(), all: z.string().optional() });

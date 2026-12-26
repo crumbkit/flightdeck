@@ -1,5 +1,5 @@
+import type { z } from "@crumbkit/web/zod";
 import { queryOptions } from "@tanstack/react-query";
-import type { z } from "@/api/zod";
 import { getJson } from "./client";
 import type { graphRowSchema } from "./generated/workflows-list/graphRowSchema";
 import { workflowsListSchema } from "./generated/workflows-list/workflowsListSchema";

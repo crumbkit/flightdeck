@@ -1,5 +1,5 @@
+import type { z } from "@crumbkit/web/zod";
 import { queryOptions } from "@tanstack/react-query";
-import type { z } from "@/api/zod";
 import { getJson } from "./client";
 import type { routesSchema } from "./generated/workspaces-list/routesSchema";
 import type { workspaceRowSchema } from "./generated/workspaces-list/workspaceRowSchema";

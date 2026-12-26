@@ -2,7 +2,7 @@
 
 import { citeSchema } from './citeSchema.ts'
 import { nodeKindSchema } from './nodeKindSchema.ts'
-import { z } from '@/api/zod'
+import { z } from '@crumbkit/web/zod'
 
 export const nodeSchema = z.object({
   blocks: z.boolean().optional(),

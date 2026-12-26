@@ -11,7 +11,7 @@ import { section8Schema } from './section8Schema.ts'
 import { section9Schema } from './section9Schema.ts'
 import { sectionSchema } from './sectionSchema.ts'
 import { showCountsSchema } from './showCountsSchema.ts'
-import { z } from '@/api/zod'
+import { z } from '@crumbkit/web/zod'
 
 export const projectShowSchema = z.object({
   answers: section6Schema,

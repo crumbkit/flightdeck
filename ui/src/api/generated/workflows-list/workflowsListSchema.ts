@@ -2,7 +2,7 @@
 
 import { graphRowSchema } from './graphRowSchema.ts'
 import { listSummarySchema } from './listSummarySchema.ts'
-import { z } from '@/api/zod'
+import { z } from '@crumbkit/web/zod'
 
 /**
  * flightdeck/workflows-list/v1

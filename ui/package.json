@@ -17,6 +17,7 @@
     "acceptance": "playwright test"
   },
   "dependencies": {
+    "@crumbkit/web": "github:crumbkit/crumbkit-web#v0.1.1",
     "@tanstack/react-query": "5.108.7",
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",

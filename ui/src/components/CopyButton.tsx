@@ -1,6 +1,6 @@
+import { copyText } from "@crumbkit/web/clipboard";
 import { Check, Copy } from "lucide-react";
 import { useState } from "react";
-import { copyText } from "@/clipboard";
 
 /** Copies `text` to the clipboard, and says so once it has. */
 export function CopyButton({ text, label }: { text: string; label: string }) {

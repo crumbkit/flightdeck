@@ -172,6 +172,9 @@ importers:
 
   .:
     dependencies:
+      '@crumbkit/web':
+        specifier: github:crumbkit/crumbkit-web#v0.1.1
+        version: https://codeload.github.com/crumbkit/crumbkit-web/tar.gz/e80034711a84a679b0231710400fda0e20194936(@tanstack/react-query@5.108.7(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)
       '@tanstack/react-query':
         specifier: 5.108.7
         version: 5.108.7(@types/react@19.3.4)(react@19.3.1)
@@ -401,6 +404,16 @@ packages:
       kubb:
         optional: true
       react:
+        optional: true
+
+  '@crumbkit/web@https://codeload.github.com/crumbkit/crumbkit-web/tar.gz/e80034711a84a679b0231710400fda0e20194936':
+    resolution: {gitHosted: true, integrity: sha512-KfrYaS9HAmWo53PkY4vv50QOe22KnqR9pCZlUG8h66sjNSyyhMKP0h3HcX0uz9zYI8CuGgB4DoATmth6TC1BKg==, tarball: https://codeload.github.com/crumbkit/crumbkit-web/tar.gz/e80034711a84a679b0231710400fda0e20194936}
+    version: 0.1.1
+    peerDependencies:
+      '@tanstack/react-query': '>=5.108.7 <6'
+      zod: '>=4.6.7 <5'
+    peerDependenciesMeta:
+      '@tanstack/react-query':
         optional: true
 
   '@emnapi/core@2.0.0-beta.3':
@@ -2957,6 +2970,12 @@ snapshots:
       '@kubb/plugin-zod': 5.14.2(zod@4.6.7)
       kubb: 5.41.7(@scalar/openapi-types@0.9.10)(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
       react: 19.3.1
+
+  '@crumbkit/web@https://codeload.github.com/crumbkit/crumbkit-web/tar.gz/e80034711a84a679b0231710400fda0e20194936(@tanstack/react-query@5.108.7(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)':
+    dependencies:
+      zod: 4.6.7
+    optionalDependencies:
+      '@tanstack/react-query': 5.108.7(@types/react@19.3.4)(react@19.3.1)
 
   '@emnapi/core@2.0.0-beta.3':
     dependencies:
