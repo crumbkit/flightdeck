@@ -216,11 +216,13 @@ fn standards_toml_adopts_the_rust_typescript_and_crumbkit_standards_with_their_i
         ]
     );
     // Each index names each rule's profile, which trew/index/v3 and newer
-    // do. The repo-standards index is v5, as trew's write-index writes it
-    // at the crumbkit/standards commit whose bin/file-size the `file-size`
-    // job runs.
+    // do. The repo-standards and rust-standards indexes are v5, as trew's
+    // write-index writes them at the commits their maps name.
     for (_, index) in &adopted {
-        let expected = if *index == "standards/repo-standards.toml" {
+        let expected = if matches!(
+            *index,
+            "standards/repo-standards.toml" | "standards/rust-standards.toml"
+        ) {
             "trew/index/v5"
         } else {
             "trew/index/v3"

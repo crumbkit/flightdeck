@@ -3,7 +3,7 @@
 # of the standard's profiles names its concern group and its profile,
 # [groups] gives each group's title, and each [[pin]] is read from the
 # standard's profiles/pins.toml. Do not edit; run the script.
-schema = "trew/index/v3"
+schema = "trew/index/v5"
 standard = "rust-standards"
 source = "crumbkit/rust-standards"
 commit = "393d069a372cf7735df6097178d7e702aada17ae"
