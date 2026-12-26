@@ -13,7 +13,7 @@
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Output};
 
 /// The Board commit that the script pins.
 const PINNED_BOARD_REV: &str = "2bab7243b92162c1db78d75a53c11fb3ec846924";
@@ -83,13 +83,12 @@ const TAGS: &str = "\
 const MAIN: &str = "6666666666666666666666666666666666666666\trefs/heads/main\n";
 
 /// Runs scripts/canary-revision.sh for `revision` of an example producer,
-/// with a stand-in `git` that prints `TAGS` or `MAIN`, and returns what the
-/// script printed.
-fn canary_revision(revision: &str) -> String {
+/// with a stand-in `git` that prints `tags` or `MAIN`.
+fn run_canary_revision(revision: &str, tags: &str) -> Output {
     let scratch = tempfile::tempdir().unwrap();
     let bin = scratch.path().join("bin");
     std::fs::create_dir(&bin).unwrap();
-    std::fs::write(scratch.path().join("tags"), TAGS).unwrap();
+    std::fs::write(scratch.path().join("tags"), tags).unwrap();
     std::fs::write(scratch.path().join("main"), MAIN).unwrap();
     let git = bin.join("git");
     std::fs::write(
@@ -102,13 +101,19 @@ fn canary_revision(revision: &str) -> String {
     .unwrap();
     std::fs::set_permissions(&git, std::fs::Permissions::from_mode(0o755)).unwrap();
 
-    let output = Command::new("sh")
+    Command::new("sh")
         .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts/canary-revision.sh"))
         .args(["https://example.invalid/owner/repo", revision])
         .env_clear()
         .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
         .output()
-        .unwrap();
+        .unwrap()
+}
+
+/// Returns what scripts/canary-revision.sh printed for `revision` with
+/// `TAGS`, which must exit 0.
+fn canary_revision(revision: &str) -> String {
+    let output = run_canary_revision(revision, TAGS);
     assert!(output.status.success(), "{output:?}");
     String::from_utf8(output.stdout).unwrap()
 }
@@ -126,5 +131,19 @@ fn the_main_revision_is_the_commit_that_main_names() {
     assert_eq!(
         canary_revision("main"),
         "version=main\ncommit=6666666666666666666666666666666666666666\n"
+    );
+}
+
+#[test]
+fn the_release_revision_fails_when_the_producer_has_only_pre_release_tags() {
+    let output = run_canary_revision(
+        "release",
+        "5555555555555555555555555555555555555555\trefs/tags/v0.11.0-rc.1\n",
+    );
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert!(output.stdout.is_empty(), "{output:?}");
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("found no release commit"),
+        "{output:?}"
     );
 }

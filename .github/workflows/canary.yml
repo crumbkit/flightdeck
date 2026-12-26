@@ -71,7 +71,9 @@ jobs:
         env:
           BOARD_REV: ${{ steps.revision.outputs.commit }}
         run: scripts/install-test-tools.sh
-      # Board runs gitleaks from a fixed path before each write.
+      # Board runs gitleaks from a set path before each write. This is the
+      # gitleaks that the pinned Board names, so a newer Board that needs
+      # another gitleaks fails here as a contract failure.
       - id: gitleaks
         run: scripts/install-gitleaks.sh
       - id: build
@@ -104,14 +106,14 @@ jobs:
           elif [ "$FOUND" != success ]; then
             printf 'failed\n- %s: the job found no commit for this revision.\n' "$REVISION" > "$out"
           elif [ "$BUILT" != success ]; then
-            printf 'failed\n- %s (%s): Board did not build, so there is no contract result.\n' "$label" "$COMMIT" > "$out"
+            printf 'failed\n- %s (%s): the test tools (shelf and reading from crumbkit, then Board) did not build, so there is no contract result.\n' "$label" "$COMMIT" > "$out"
           elif [ "$READY" != true ]; then
             printf 'failed\n- %s (%s): gitleaks or flightdeck failed to install or build, so there is no contract result.\n' "$label" "$COMMIT" > "$out"
           else
             {
               printf 'failed\n- %s (%s): the contract tests failed:\n\n  ````text\n' "$label" "$COMMIT"
-              awk '/panicked at/ { on = 1 } /RUST_BACKTRACE/ { on = 0 } on' "$RUNNER_TEMP/test.log" |
-                sed -e 's/^ *//' -e 's/^/  /' | head -n 60
+              awk '/panicked at/ { on = 1 } /RUST_BACKTRACE/ { on = 0 } on && n++ < 60' "$RUNNER_TEMP/test.log" |
+                sed -e 's/^ *//' -e 's/^/  /'
               printf '  ````\n'
             } > "$out"
           fi
@@ -194,8 +196,8 @@ jobs:
           else
             {
               printf 'failed\n- %s (%s): the contract tests failed:\n\n  ````text\n' "$label" "$COMMIT"
-              awk '/panicked at/ { on = 1 } /RUST_BACKTRACE/ { on = 0 } on' "$RUNNER_TEMP/test.log" |
-                sed -e 's/^ *//' -e 's/^/  /' | head -n 60
+              awk '/panicked at/ { on = 1 } /RUST_BACKTRACE/ { on = 0 } on && n++ < 60' "$RUNNER_TEMP/test.log" |
+                sed -e 's/^ *//' -e 's/^/  /'
               printf '  ````\n'
             } > "$out"
           fi
@@ -225,6 +227,7 @@ jobs:
           path: ${{ runner.temp }}/canary
           merge-multiple: true
       - name: issues
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -241,7 +244,7 @@ jobs:
               file="$RESULTS/$id-$revision.md"
               if [ ! -f "$file" ]; then
                 failed=true
-                printf -- '- %s: the job left no result.\n' "$revision" >> "$body"
+                printf -- '- %s: the job left no result; it may have timed out or been cancelled.\n' "$revision" >> "$body"
               else
                 [ "$(head -n 1 "$file")" = passed ] || failed=true
                 tail -n +2 "$file" >> "$body"
@@ -252,7 +255,7 @@ jobs:
               continue
             fi
             title="Canary: flightdeck against the newest $name"
-            number=$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
+            number=$(gh issue list --state open --limit 500 --json number,title \
               --jq ".[] | select(.title == \"$title\") | .number" | head -n 1)
             if [ -n "$number" ]; then
               gh issue comment "$number" --body-file "$body"
