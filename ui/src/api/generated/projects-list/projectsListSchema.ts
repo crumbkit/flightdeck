@@ -4,6 +4,9 @@ import { listSummarySchema } from './listSummarySchema.ts'
 import { projectRowSchema } from './projectRowSchema.ts'
 import { z } from '@/api/zod'
 
+/**
+ * flightdeck/projects-list/v1
+ */
 export const projectsListSchema = z.object({
   cut: z.object({
     budget: z.int().min(0),
