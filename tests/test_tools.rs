@@ -1,7 +1,8 @@
 //! scripts/install-test-tools.sh, run with a stand-in `cargo` first on
-//! PATH that records its arguments, so no tool is built. The canary
-//! workflow sets `BOARD_REV` to test flightdeck against Board's newest
-//! release and its main branch.
+//! PATH that records its arguments, so no tool is built, and
+//! scripts/canary-revision.sh, run with a stand-in `git` that prints fixed
+//! refs. The canary workflow uses both to test flightdeck against the
+//! newest release and the main branch of Board and mxv.
 
 #![cfg(test)]
 #![cfg(unix)]

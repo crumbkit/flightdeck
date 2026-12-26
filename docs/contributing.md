@@ -114,8 +114,9 @@ that tests and tools generate.
 - No ruleset requires the canary's checks, and the compliance report does
   not read them. On main, a failed run opens or comments on the issue
   "Canary: flightdeck against the newest Board" or "... mxv". It says
-  which revision failed and why: the producer did not build, or the tests
-  failed, with the failing fields.
+  which revision failed and why: no commit was found, Board did not build,
+  the schemas could not be copied, flightdeck did not build, or the tests
+  failed. A test failure includes the failing fields.
 - A pull request that changes the workflow or one of its scripts runs it
   too, without the issue.
 
