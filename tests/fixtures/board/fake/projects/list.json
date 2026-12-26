@@ -10,7 +10,7 @@
      "reason": null,
      "board": "/",
      "counts": {
-      "tasks_open": 0,
+      "tasks_open": "0",
       "tasks_done": 0,
       "questions": 0
      },
