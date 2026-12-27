@@ -69,7 +69,7 @@ pub fn open_browser(page: &Path) -> Result<Exit, SpawnError> {
 fn open_with(opener: &OsStr, page: &Path, time_limit: Duration) -> Result<Exit, SpawnError> {
     let settings = RunOptions::new()
         .scope(Scope::Child)
-        .deadline(crate::clock::instant() + time_limit);
+        .deadline(crumbkit_clock::now() + time_limit);
     let finished = crumbkit_process::run(Program::new(opener).command(&[page]), &settings)?;
     Ok(match finished.outcome() {
         Outcome::TimedOut => Exit::TimedOut,

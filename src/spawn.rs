@@ -510,7 +510,7 @@ pub(crate) fn describe(
     let settings = RunOptions::new()
         .stdout(Capture::whole(STDOUT_LIMIT).over(OverLimit::Sink))
         .stderr(Capture::tail(STDERR_LIMIT))
-        .deadline(crate::clock::instant() + time_limit);
+        .deadline(crumbkit_clock::now() + time_limit);
     let words = cargo::words(program.name(), query.words());
     let finished = crumbkit_process::run(program.command(&words), &settings)?;
     let exit = match finished.outcome() {

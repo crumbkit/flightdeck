@@ -126,14 +126,14 @@ pub(crate) fn measure_help(
     limits: HelpLimits,
     stop: &Cancel,
 ) -> io::Result<Vec<HelpPage>> {
-    let started = crate::clock::instant();
+    let started = crumbkit_clock::now();
     let state = FreshState::new()?;
     let program = state.keep_out(program);
     let results = at_most(
         AT_ONCE,
         pages,
         || HelpPage::NotRun,
-        || crate::clock::elapsed(started) < limits.total && !stop.is_cancelled(),
+        || crumbkit_clock::since(started) < limits.total && !stop.is_cancelled(),
         |words| run_help(&program, words, limits.run, stop),
     );
     // The state directory is removed here, after every run has ended.
@@ -148,7 +148,7 @@ fn run_help(program: &Program, words: &[String], time_limit: Duration, stop: &Ca
     command.arg("-h");
     let settings = RunOptions::new()
         .stdout(Capture::whole(HELP_LIMIT))
-        .deadline(crate::clock::instant() + time_limit)
+        .deadline(crumbkit_clock::now() + time_limit)
         .cancel(stop);
     let Ok(finished) = crumbkit_process::run(command, &settings) else {
         return HelpPage::NotStarted;

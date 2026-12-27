@@ -17,13 +17,12 @@ mod signals;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{Duration, Instant, SystemTime};
+use std::time::Duration;
 
 #[cfg(unix)]
 use crumbkit::Failure as _;
 use crumbkit::FieldValue;
-use crumbkit_flightdeck::clock::{Clock, Moment};
+use crumbkit_clock::ManualClock;
 use crumbkit_flightdeck::model::{self, Tool};
 #[cfg(unix)]
 use crumbkit_flightdeck::runner::{
@@ -82,39 +81,6 @@ fn isolated(program: impl Into<std::ffi::OsString>) -> (TempDir, Program) {
     (dirs, program)
 }
 
-/// A clock that stands still until a test moves it forward.
-#[derive(Debug)]
-struct TestClock {
-    start: Instant,
-    start_wall: SystemTime,
-    /// The nanoseconds the test moved the clock forward, kept in an atomic
-    /// so the test clock takes no lock (BASE-50).
-    passed: AtomicU64,
-}
-
-impl TestClock {
-    fn new() -> Arc<Self> {
-        Arc::new(Self {
-            start: crumbkit_flightdeck::clock::instant(),
-            start_wall: crumbkit_flightdeck::clock::wall(),
-            passed: AtomicU64::new(0),
-        })
-    }
-
-    fn advance(&self, by: Duration) {
-        let nanos =
-            u64::try_from(by.as_nanos()).expect("a test moves the clock by less than 584 years");
-        self.passed.fetch_add(nanos, Ordering::SeqCst);
-    }
-}
-
-impl Clock for TestClock {
-    fn now(&self) -> Moment {
-        let passed = Duration::from_nanos(self.passed.load(Ordering::SeqCst));
-        Moment::new(self.start + passed, self.start_wall + passed)
-    }
-}
-
 /// The settings of every test: a short grace after each signal, so a test
 /// of cancel waits a fraction of a second instead of seven.
 fn settings() -> Settings {
@@ -127,7 +93,7 @@ fn settings() -> Settings {
 /// A runner of one tool, and the directories and clock it uses.
 struct Session {
     _dirs: TempDir,
-    clock: Arc<TestClock>,
+    clock: ManualClock,
     runner: Runner,
 }
 
@@ -137,8 +103,8 @@ struct Session {
 fn session_of(dirs: TempDir, program: Program, mode: Mode, settings: Settings) -> Session {
     signals::interrupt_reaches_children();
     let tool = model::load(&program, TIME_LIMIT).unwrap();
-    let clock = TestClock::new();
-    let runner = Runner::new(tool, program, mode, clock.clone(), settings).unwrap();
+    let clock = ManualClock::new();
+    let runner = Runner::new(tool, program, mode, Arc::new(clock.clone()), settings).unwrap();
     Session {
         _dirs: dirs,
         clock,
@@ -690,7 +656,8 @@ fn a_program_that_does_not_exist_is_refused_with_spawn() {
     let (dirs, program) = isolated(test_tool("shelf"));
     let tool: Tool = model::load(&program, TIME_LIMIT).unwrap();
     let missing = Program::new(dirs.path().join("no-such-tool"));
-    let runner = Runner::new(tool, missing, Mode::Full, TestClock::new(), settings()).unwrap();
+    let clock = Arc::new(ManualClock::new());
+    let runner = Runner::new(tool, missing, Mode::Full, clock, settings()).unwrap();
 
     let failure = runner.run(&request(&["books", "list"])).unwrap_err();
 
@@ -702,7 +669,8 @@ fn a_program_named_without_a_path_that_does_not_start_ends_its_run_with_spawn() 
     let (_dirs, program) = isolated(test_tool("shelf"));
     let tool: Tool = model::load(&program, TIME_LIMIT).unwrap();
     let missing = Program::new("flightdeck-test-no-such-tool");
-    let runner = Runner::new(tool, missing, Mode::Full, TestClock::new(), settings()).unwrap();
+    let clock = Arc::new(ManualClock::new());
+    let runner = Runner::new(tool, missing, Mode::Full, clock, settings()).unwrap();
 
     let (lines, outcome) = finish(runner.run(&request(&["books", "list"])).unwrap());
 
@@ -849,15 +817,15 @@ fn a_command_that_declares_itself_read_only_and_destructive_needs_a_confirmation
 #[test]
 fn a_run_ends_soon_after_its_child_exits_while_a_process_in_another_session_holds_its_output() {
     let unruly = unruly_session(settings());
-    let started = crumbkit_flightdeck::clock::instant();
+    let started = crumbkit_clock::now();
 
     let (lines, outcome) = finish(unruly.runner.run(&request(&["child", "orphan"])).unwrap());
 
     // The process in the other session sleeps for ten seconds.
     assert!(
-        crumbkit_flightdeck::clock::elapsed(started) < Duration::from_secs(5),
+        crumbkit_clock::since(started) < Duration::from_secs(5),
         "{:?}",
-        crumbkit_flightdeck::clock::elapsed(started)
+        crumbkit_clock::since(started)
     );
     assert!(matches!(outcome, Outcome::Result), "{outcome:?}");
     assert_eq!(lines.len(), 1);
@@ -892,16 +860,16 @@ fn a_run_ends_when_its_child_exits_while_nobody_reads_its_full_queue_and_keeps_i
     // The child prints more lines than the queue holds and exits, and the
     // test reads none of them. The run ends by itself once half of the
     // drain grace has passed, so the runner has room for another run.
-    let started = crumbkit_flightdeck::clock::instant();
+    let started = crumbkit_clock::now();
     let next = loop {
         match unruly.runner.run(&request(&["child", "pick"])) {
             Ok(next) => break next,
             Err(failure) => assert_eq!(code(&failure), RUN_BUSY),
         }
         assert!(
-            crumbkit_flightdeck::clock::elapsed(started) < Duration::from_secs(5),
+            crumbkit_clock::since(started) < Duration::from_secs(5),
             "the run has not ended after {:?}",
-            crumbkit_flightdeck::clock::elapsed(started)
+            crumbkit_clock::since(started)
         );
         #[expect(
             clippy::disallowed_methods,
@@ -923,7 +891,7 @@ fn shutdown_lets_a_run_finish_within_its_grace_and_cancels_a_run_that_outlasts_i
     let unruly = unruly_session(settings().shutdown_grace(Duration::from_secs(1)));
     let nap = unruly.runner.run(&request(&["child", "nap"])).unwrap();
     let hang = unruly.runner.run(&request(&["child", "hang"])).unwrap();
-    let started = crumbkit_flightdeck::clock::instant();
+    let started = crumbkit_clock::now();
 
     unruly.runner.shutdown();
 
@@ -931,9 +899,9 @@ fn shutdown_lets_a_run_finish_within_its_grace_and_cancels_a_run_that_outlasts_i
     // readers drain the pipes come to under three seconds, and the child
     // that outlasts the grace sleeps for thirty.
     assert!(
-        crumbkit_flightdeck::clock::elapsed(started) < Duration::from_secs(15),
+        crumbkit_clock::since(started) < Duration::from_secs(15),
         "{:?}",
-        crumbkit_flightdeck::clock::elapsed(started)
+        crumbkit_clock::since(started)
     );
     let (_, napped) = finish(nap);
     let (_, hung) = finish(hang);
@@ -966,13 +934,13 @@ fn a_run_id_is_read_only_from_decimal_digits() {
 /// the test when no place frees within ten seconds.
 #[cfg(unix)]
 fn run_when_free(runner: &Runner, request: &RunRequest) -> crumbkit_flightdeck::runner::Run {
-    let started = crumbkit_flightdeck::clock::instant();
+    let started = crumbkit_clock::now();
     loop {
         match runner.run(request) {
             Ok(run) => return run,
             Err(failure) if code(&failure) == RUN_BUSY => {
                 assert!(
-                    crumbkit_flightdeck::clock::elapsed(started) < Duration::from_secs(10),
+                    crumbkit_clock::since(started) < Duration::from_secs(10),
                     "no place freed"
                 );
             }
@@ -989,7 +957,7 @@ fn cancel_ends_a_child_that_moved_into_flightdecks_own_process_group() {
     let Some(RunEvent::Line(_)) = run.next() else {
         panic!("the run's first event is not a line");
     };
-    let started = crumbkit_flightdeck::clock::instant();
+    let started = crumbkit_clock::now();
 
     unruly.runner.cancel(run.id()).unwrap();
     let (_, outcome) = finish(run);
@@ -997,9 +965,9 @@ fn cancel_ends_a_child_that_moved_into_flightdecks_own_process_group() {
     // The child ignores SIGINT and SIGTERM and sleeps for thirty seconds, so
     // only a SIGKILL sent to the child itself ends it this soon.
     assert!(
-        crumbkit_flightdeck::clock::elapsed(started) < Duration::from_secs(10),
+        crumbkit_clock::since(started) < Duration::from_secs(10),
         "{:?}",
-        crumbkit_flightdeck::clock::elapsed(started)
+        crumbkit_clock::since(started)
     );
     assert!(matches!(outcome, Outcome::Cancelled), "{outcome:?}");
 }
@@ -1065,7 +1033,7 @@ fn dropping_a_runner_cancels_its_runs_and_waits_for_them() {
     let Session { _dirs, runner, .. } =
         unruly_session(settings().shutdown_grace(Duration::from_millis(100)));
     let hang = runner.run(&request(&["child", "hang"])).unwrap();
-    let started = crumbkit_flightdeck::clock::instant();
+    let started = crumbkit_clock::now();
 
     drop(runner);
     let (_, outcome) = finish(hang);
@@ -1074,9 +1042,9 @@ fn dropping_a_runner_cancels_its_runs_and_waits_for_them() {
     // only the shutdown of the dropped runner ends it this soon. The grace
     // and the cancel's graces come to under a second and a half.
     assert!(
-        crumbkit_flightdeck::clock::elapsed(started) < Duration::from_secs(10),
+        crumbkit_clock::since(started) < Duration::from_secs(10),
         "{:?}",
-        crumbkit_flightdeck::clock::elapsed(started)
+        crumbkit_clock::since(started)
     );
     assert!(matches!(outcome, Outcome::Cancelled), "{outcome:?}");
 }
@@ -1090,7 +1058,7 @@ fn a_run_can_be_cancelled_while_a_shutdown_waits_for_it() {
             .shutdown_grace(Duration::from_secs(30)),
     );
     let hang = unruly.runner.run(&request(&["child", "hang"])).unwrap();
-    let started = crumbkit_flightdeck::clock::instant();
+    let started = crumbkit_clock::now();
 
     std::thread::scope(|scope| {
         scope.spawn(|| unruly.runner.shutdown());
@@ -1107,9 +1075,9 @@ fn a_run_can_be_cancelled_while_a_shutdown_waits_for_it() {
 
     // The shutdown's grace is thirty seconds, and the cancel ends it sooner.
     assert!(
-        crumbkit_flightdeck::clock::elapsed(started) < Duration::from_secs(10),
+        crumbkit_clock::since(started) < Duration::from_secs(10),
         "{:?}",
-        crumbkit_flightdeck::clock::elapsed(started)
+        crumbkit_clock::since(started)
     );
     let (_, outcome) = finish(hang);
     assert!(matches!(outcome, Outcome::Cancelled), "{outcome:?}");

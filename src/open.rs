@@ -18,14 +18,15 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use crumbkit::{Code, Failure, Recovery, Run, Sink};
+use crumbkit_clock::SystemClock;
 use crumbkit_process::Status;
 use signal_hook::consts::{SIGINT, SIGTERM};
 use starmap::Env as _;
 
 use crate::cli::OpenArgs;
-use crate::clock::{Clock as _, SystemClock};
 use crate::environment::Environment;
 use crate::model::{self, LoadError};
+use crate::moment::Moment;
 use crate::opener::Opener;
 use crate::runner::{self, Mode, Runner};
 use crate::server::{Ended, IDLE_LIMIT, Listener, Server, Session, Settings, StartError};
@@ -188,7 +189,7 @@ fn open(
     let clock = SystemClock;
     let listener = Listener::bind(environment.port()).map_err(OpenError::Start)?;
     let origin = listener.origin();
-    let session = Session::new(clock.now()).map_err(OpenError::Random)?;
+    let session = Session::new(Moment::read(&clock)).map_err(OpenError::Random)?;
     // A new session always holds its launch code.
     let code = session
         .launch_code()

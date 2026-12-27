@@ -67,6 +67,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 use std::time::Duration;
 
+use crumbkit_clock::Clock;
 use crumbkit_process::Cancel;
 
 pub use self::choices::{CHOICES_OUTPUT, Choice, Choices, ChoicesRequest, MOST_CHOICES};
@@ -87,7 +88,6 @@ use self::trace::Trace;
 pub(crate) use self::vector::Argv;
 use self::vector::{Extra, Vector};
 use self::weight::{Ask, WeightCell};
-use crate::clock::Clock;
 use crate::model::weight::Weight;
 use crate::model::{Class, Command, Tool};
 use crate::spawn::{self, Event, Events, Exit, HelpLimits, Program, Silent};
@@ -365,7 +365,7 @@ impl Runner {
         }
         let confirmation = self
             .confirmations
-            .issue(vector, self.clock.now().instant())
+            .issue(vector, self.clock.now())
             .map_err(|source| RunFailure::Random { source })?;
         Ok(Preview {
             line,
@@ -398,7 +398,7 @@ impl Runner {
         let (command, vector) = self.check(request)?;
         self.start(command, &vector, Extra::Yes, self.settings.limits, || {
             self.confirmations
-                .take(confirmation, &vector, self.clock.now().instant())
+                .take(confirmation, &vector, self.clock.now())
                 .map_err(|problem| RunFailure::Confirmation { problem })
         })
     }
@@ -448,10 +448,10 @@ impl Runner {
         let mut run = self.start(command, &vector, Extra::None, limits, || Ok(()))?;
         let path = command.path().words();
         let tool = self.tool.name();
-        let deadline = self.clock.now().instant() + self.settings.choices_time;
+        let deadline = self.clock.now() + self.settings.choices_time;
         let mut document = String::new();
         loop {
-            let remaining = deadline.saturating_duration_since(self.clock.now().instant());
+            let remaining = deadline.saturating_duration_since(self.clock.now());
             if remaining.is_zero() {
                 // Dropping the run stops the source.
                 return Err(RunFailure::choices_time(tool, path));
@@ -773,7 +773,7 @@ impl Preview {
         let RunEvent::Outcome(Outcome::Result) = event else {
             return event;
         };
-        let now = dry_run.clock.now().instant();
+        let now = dry_run.clock.now();
         RunEvent::Outcome(
             match dry_run.confirmations.issue(dry_run.vector.clone(), now) {
                 Ok(confirmation) => {

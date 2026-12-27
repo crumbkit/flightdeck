@@ -102,7 +102,7 @@ pub(super) fn read_request(
     connection: &mut TcpStream,
     time: Duration,
 ) -> Result<Option<Request>, Refusal> {
-    let deadline = crate::clock::instant() + time;
+    let deadline = crumbkit_clock::now() + time;
     let mut buffer = Vec::new();
     let mut chunk = [0; 4096];
     loop {
@@ -184,7 +184,7 @@ fn parse_head(bytes: &[u8]) -> Result<(Head, usize), Refusal> {
 
 /// Reads into `chunk` from `connection`, waiting no later than `deadline`.
 fn read_by(connection: &mut TcpStream, deadline: Instant, chunk: &mut [u8]) -> io::Result<usize> {
-    let remaining = deadline.saturating_duration_since(crate::clock::instant());
+    let remaining = crumbkit_clock::left(deadline);
     if remaining.is_zero() {
         return Err(io::ErrorKind::TimedOut.into());
     }
@@ -196,7 +196,7 @@ fn read_by(connection: &mut TcpStream, deadline: Instant, chunk: &mut [u8]) -> i
 /// [`DRAIN_LIMIT`] bytes for [`DRAIN_TIME`], so that closing a connection
 /// with unread bytes does not reset it before the client reads the reply.
 pub(super) fn drain(connection: &mut TcpStream) {
-    let deadline = crate::clock::instant() + DRAIN_TIME;
+    let deadline = crumbkit_clock::now() + DRAIN_TIME;
     let mut left = DRAIN_LIMIT;
     let mut chunk = [0; 4096];
     while left > 0 {
@@ -248,7 +248,7 @@ impl<'w> Body<'w> {
     pub(super) fn whole(connection: &'w mut TcpStream, time: Duration) -> Self {
         Self {
             connection,
-            pace: Pace::Whole(crate::clock::instant() + time),
+            pace: Pace::Whole(crumbkit_clock::now() + time),
         }
     }
 
@@ -287,7 +287,7 @@ impl<'w> Body<'w> {
     pub(super) fn send(&mut self, bytes: &[u8]) -> io::Result<()> {
         let deadline = match self.pace {
             Pace::Whole(deadline) => deadline,
-            Pace::Line(time) => crate::clock::instant() + time,
+            Pace::Line(time) => crumbkit_clock::now() + time,
         };
         write_by(self.connection, bytes, deadline)
     }
@@ -297,7 +297,7 @@ impl<'w> Body<'w> {
 /// until the deadline, and the deadline is checked before each one.
 fn write_by(connection: &mut TcpStream, mut bytes: &[u8], deadline: Instant) -> io::Result<()> {
     while !bytes.is_empty() {
-        let remaining = deadline.saturating_duration_since(crate::clock::instant());
+        let remaining = crumbkit_clock::left(deadline);
         if remaining.is_zero() {
             return Err(io::ErrorKind::TimedOut.into());
         }

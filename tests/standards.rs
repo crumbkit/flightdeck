@@ -71,7 +71,7 @@ const PINNED_RULES: [&str; 2] = ["rust-standards/BASE-58", "typescript-standards
 /// jobs that `gate`, the check the ruleset requires, needs.
 const GATES: [&str; 3] = ["lane", "app", "page"];
 
-/// Each profile of crumbkit 0.9.2 with the prefix of its rule ids. The
+/// Each profile of crumbkit 0.9.3 with the prefix of its rule ids. The
 /// `crumbkit` profile's ids are `KIT-<number>`, so it comes last.
 const PROFILES: [(&str, &str); 5] = [
     ("crumbkit-durable", "KIT-DUR-"),
@@ -83,12 +83,13 @@ const PROFILES: [(&str, &str); 5] = [
 
 /// The crates that crumbkit/crumbkit publishes, which share one version.
 /// crumbkit-starmap is starmap's crate, not crumbkit's, so it is not here.
-const CRUMBKIT_CRATES: [&str; 14] = [
+const CRUMBKIT_CRATES: [&str; 16] = [
     "cargo-crumbkit",
     "crumbkit",
     "crumbkit-aliases",
     "crumbkit-child",
     "crumbkit-client",
+    "crumbkit-clock",
     "crumbkit-codes",
     "crumbkit-derive",
     "crumbkit-durable",
@@ -98,6 +99,7 @@ const CRUMBKIT_CRATES: [&str; 14] = [
     "crumbkit-skills",
     "crumbkit-test",
     "crumbkit-usage",
+    "crumbkit-value",
 ];
 
 /// The repository's root.
@@ -166,7 +168,7 @@ fn profile_of(rule: &str) -> &'static str {
                 .is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit()))
         })
         .map(|(profile, _)| *profile)
-        .unwrap_or_else(|| panic!("{rule} belongs to no profile of crumbkit 0.9.2"))
+        .unwrap_or_else(|| panic!("{rule} belongs to no profile of crumbkit 0.9.3"))
 }
 
 /// Returns the ids of the rules that the index standards/crumbkit.toml
@@ -236,7 +238,7 @@ fn standards_toml_adopts_the_rust_typescript_and_crumbkit_standards_with_their_i
     let map = document("crumbkit-standards.toml");
     assert_eq!(string(&map, "schema"), "crumbkit/adoption/v1");
     let version = map_standards(&map);
-    assert_eq!(string(version, "version"), "0.9.2");
+    assert_eq!(string(version, "version"), "0.9.3");
     assert_eq!(
         string(version, "commit"),
         string(&document("standards/crumbkit.toml"), "commit"),
@@ -987,7 +989,7 @@ fn the_base_5_binding_lists_exactly_the_files_that_read_the_clock() {
     assert_eq!(
         source_files_whose_text(&reads_the_clock),
         base_5_owners(),
-        "BASE-5: a file reads the time only when the binding's owners list it; call clock::instant, clock::wall or clock::elapsed instead"
+        "BASE-5: a file reads the time only when the binding's owners list it; read it through crumbkit_clock instead"
     );
 }
 

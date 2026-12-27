@@ -9,8 +9,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- flightdeck builds on crumbkit 0.9.2. Its help, documents and failures are
+- flightdeck builds on crumbkit 0.9.3. Its help, documents and failures are
   the same.
+- flightdeck reads the clock through crumbkit-clock. The library's `clock`
+  module is gone: the runner and the server take a `crumbkit_clock::Clock`,
+  and `Moment` moves to the `moment` module. Time limits are unchanged.
 - The page builds with `@crumbkit/ui` 0.3.0 and kubb 5.41.7. The pages look
   the same.
 - The page takes its zod setup, clipboard and storage from `@crumbkit/web`

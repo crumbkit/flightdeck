@@ -4,17 +4,17 @@
 //!
 //! The library holds the whole program, and the `flightdeck` binary calls
 //! [`run_from`]. It exports the parser and the tool record for flightdeck's
-//! convention tests, and the [`clock`], [`model`], [`runner`], [`spawn`],
+//! convention tests, and the [`moment`], [`model`], [`runner`], [`spawn`],
 //! [`opener`] and [`server`] modules for its other tests. Its API makes no
 //! stability promise.
 
 mod cli;
-pub mod clock;
 pub mod commit;
 mod environment;
 pub mod journeys;
 mod lock;
 pub mod model;
+pub mod moment;
 mod open;
 pub mod opener;
 pub mod plugin;

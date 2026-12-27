@@ -393,9 +393,9 @@ impl Heading {
 /// has no environment.
 pub fn load(program: &Program, time_limit: Duration) -> Result<Tool, LoadError> {
     let tool = program.name().to_string_lossy();
-    let deadline = crate::clock::instant() + time_limit;
+    let deadline = crumbkit_clock::now() + time_limit;
     let ask_as = |program: &Program, query: Query<'_>| {
-        let remaining = deadline.saturating_duration_since(crate::clock::instant());
+        let remaining = crumbkit_clock::left(deadline);
         Answer::of(program, &tool, &query, remaining)
     };
     // The queries of the tool's description log their runs to a fresh state
