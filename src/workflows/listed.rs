@@ -54,6 +54,14 @@ pub struct GraphRow {
     pub problems: usize,
 }
 
+impl GraphRow {
+    /// Whether the page draws no graph for the row, because Board marks
+    /// it degraded or the check finds problems.
+    pub(super) fn holds_problem(&self) -> bool {
+        self.status != GraphStatus::Ok
+    }
+}
+
 impl Row for GraphRow {
     const COLUMNS: &'static [&'static str] = &["slug", "title", "nodes", "status", "problems"];
     const LONG_COLUMNS: &'static [&'static str] = &["subject", "made", "code"];
@@ -92,7 +100,7 @@ impl WorkflowsList {
     /// does not draw first.
     #[must_use]
     pub fn listing(self, page: &Page<PAGE>, json: bool) -> Listing<GraphRow, ListSummary> {
-        screen::shown(self.rows, page, json, |row| row.status != GraphStatus::Ok)
+        screen::shown(self.rows, page, json, GraphRow::holds_problem)
             .described("graphs")
             .singular("graph")
             .summary(self.summary)

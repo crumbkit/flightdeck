@@ -24,16 +24,21 @@ pub(crate) const TEXT_ROWS: usize = 18;
 pub(crate) const LIMIT_HELP: &str =
     "Print at most this many rows; without it, text prints the rows that fit one screen";
 
-/// The `--help` of each list's `--limit`, which says how many rows fit and
-/// which come first.
+/// The `--help` of the `--limit` of `workspaces list` and `workflows
+/// list`, which says how many rows fit and which come first.
 pub(crate) const LIMIT_LONG_HELP: &str = "Print at most this many rows, in the list's order. Without it, text prints 18 rows, those that hold a problem first, and JSON up to 1000; a typed --limit 1000 counts as no flag";
+
+/// The `--help` of the `--limit` of `projects list`, whose rows hold no
+/// problem to put first.
+pub(crate) const PROJECTS_LIMIT_LONG_HELP: &str = "Print at most this many rows, in the list's order. Without it, text prints the first 18 rows, and JSON up to 1000; a typed --limit 1000 counts as no flag";
 
 /// Returns the listing of `rows` that a list prints. `--json`, and text
 /// with a typed `--limit` or `--all`, take the page that the flags ask for
 /// in the order of `rows`. Text with neither flag puts the rows for which
 /// `problem` is true first, each group in its own order, and shows the
 /// first [`TEXT_ROWS`] of them out of every row, so its count line counts
-/// them all and the exit counts the problems of every row. `Page` does not
+/// them all. No row type of these lists declares `Row::PROBLEM`, so the
+/// cut leaves the exit as it was. `Page` does not
 /// tell a typed `--limit 1000` from its default, so that limit counts as
 /// no flag.
 pub(crate) fn shown<R: Row>(
@@ -134,6 +139,8 @@ mod tests {
     fn the_long_help_of_limit_names_the_rows_that_text_prints() {
         assert!(super::LIMIT_LONG_HELP.contains(&format!("prints {TEXT_ROWS} rows")));
         assert!(super::LIMIT_LONG_HELP.contains(&format!("--limit {PAGE}")));
+        assert!(super::PROJECTS_LIMIT_LONG_HELP.contains(&format!("first {TEXT_ROWS} rows")));
+        assert!(super::PROJECTS_LIMIT_LONG_HELP.contains(&format!("--limit {PAGE}")));
     }
 
     #[test]

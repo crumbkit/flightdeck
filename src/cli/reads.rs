@@ -5,7 +5,7 @@ use clap::{Args, Subcommand};
 use crumbkit::Page;
 
 use crate::projects::{BoardMount, ProjectName};
-use crate::screen::{LIMIT_HELP, LIMIT_LONG_HELP, PAGE};
+use crate::screen::{LIMIT_HELP, LIMIT_LONG_HELP, PAGE, PROJECTS_LIMIT_LONG_HELP};
 use crate::workflows::Slug;
 use crate::workspaces::WorkspaceName;
 
@@ -47,6 +47,7 @@ pub(crate) struct WorkflowsShowArgs {
 #[derive(Debug, Subcommand)]
 pub(crate) enum ProjectsCommand {
     /// List the projects by realm with what waits on you in each.
+    #[command(mut_arg("limit", |limit| limit.long_help(PROJECTS_LIMIT_LONG_HELP)))]
     List(ListArgs),
     /// Show one project with its repositories, task tree, questions and decisions.
     Show(ProjectsShowArgs),

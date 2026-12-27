@@ -10,8 +10,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - The text of `workspaces list`, `workflows list` and `projects list`
-  prints at most 18 rows, workspaces and graphs with a problem first, and a
-  line on standard error that counts every row and names `--all`. A pipe
+  prints at most 18 rows, workspaces and graphs with a problem first and
+  projects in their order, and a line on standard error that counts every row and names `--all`. A pipe
   such as `flightdeck projects list | grep x` needs `--all` to see every
   row. Each list takes `--limit` and `--all`, `--json` keeps up to 1,000
   rows, and `listing` of each list takes the page and whether it prints

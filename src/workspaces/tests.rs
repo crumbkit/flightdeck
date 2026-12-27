@@ -298,3 +298,22 @@ fn a_unit_name_with_a_line_feed_prints_as_its_escape_in_the_text_of_a_workspace(
 
     assert!(text.contains("\napi\\nweb (process): running\n"), "{text}");
 }
+
+#[test]
+fn a_workspace_holds_a_problem_when_mxv_cannot_read_it_or_a_unit_exited_without_0() {
+    let failed = r#"[{"name":"web","kind":"process","state":"exited","code":1}]"#;
+    let signalled = r#"[{"name":"web","kind":"process","state":"exited"}]"#;
+    let finished = r#"[{"name":"web","kind":"process","state":"exited","code":0}]"#;
+    let stopped = r#"[{"name":"web","kind":"process","state":"stopped"}]"#;
+    let listed: wire::ListRow = serde_json::from_str(r#"{"name":"lost"}"#).unwrap();
+    let unread = super::MxvError {
+        code: None,
+        message: "mxv status failed".to_owned(),
+    };
+
+    assert!(row_with_units("failed", failed).holds_problem());
+    assert!(row_with_units("signalled", signalled).holds_problem());
+    assert!(workspace_row(listed, Err(unread), &[]).holds_problem());
+    assert!(!row_with_units("finished", finished).holds_problem());
+    assert!(!row_with_units("stopped", stopped).holds_problem());
+}

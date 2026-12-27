@@ -211,7 +211,7 @@ List the projects by realm with what waits on you in each
 ### Arguments
 
 - `--all`: Print every row
-- `--limit <N>`: Print at most this many rows, in the list's order. Without it, text prints 18 rows, those that hold a problem first, and JSON up to 1000; a typed --limit 1000 counts as no flag. Default: `1000`.
+- `--limit <N>`: Print at most this many rows, in the list's order. Without it, text prints the first 18 rows, and JSON up to 1000; a typed --limit 1000 counts as no flag. Default: `1000`.
 
 ### Examples
 

@@ -88,15 +88,15 @@ pub struct WorkspaceRow {
 
 impl WorkspaceRow {
     /// Whether mxv cannot read the workspace's record or status, or a unit
-    /// exited with a code other than 0, which mxv counts as a problem.
-    fn holds_problem(&self) -> bool {
+    /// exited without code 0, as the page draws a failed unit.
+    pub(super) fn holds_problem(&self) -> bool {
         self.problem.is_some()
             || self.status_error.is_some()
             || self
                 .units
                 .iter()
                 .flatten()
-                .any(|unit| unit.code.is_some_and(|code| code != 0))
+                .any(|unit| unit.state == "exited" && unit.code != Some(0))
     }
 }
 

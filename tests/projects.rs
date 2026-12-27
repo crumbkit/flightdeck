@@ -222,6 +222,7 @@ fn projects_list_text_prints_one_screen_in_realm_order_and_json_keeps_every_row(
     let text = run(&["projects", "list"]);
     let json = run(&["projects", "list", "--json"]);
     let all = run(&["projects", "list", "--all"]);
+    let limited = run(&["projects", "list", "--limit", "2"]);
 
     assert_exit(&text, 0);
     let stdout = String::from_utf8_lossy(&text.stdout);
@@ -245,4 +246,11 @@ fn projects_list_text_prints_one_screen_in_realm_order_and_json_keeps_every_row(
     assert_eq!(document["truncated"], false);
     assert_exit(&all, 0);
     assert_eq!(String::from_utf8_lossy(&all.stdout).lines().count(), 27);
+    assert_exit(&limited, 0);
+    let limited = String::from_utf8_lossy(&limited.stdout);
+    assert_eq!(
+        limited.lines().nth(2).unwrap().split(' ').next(),
+        Some("realm-01"),
+        "{limited}"
+    );
 }
