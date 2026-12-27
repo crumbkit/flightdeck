@@ -65,6 +65,7 @@ mod browser;
 mod cargo;
 mod help;
 mod mxv;
+mod report;
 mod state;
 mod stream;
 
@@ -85,6 +86,7 @@ pub(crate) use self::help::measure_help;
 pub use self::help::{AT_ONCE, HELP_LIMIT, HELP_TIME_LIMIT, HelpLimits, HelpPage, MEASURE_LIMIT};
 pub(crate) use self::mxv::run_all as run_mxv;
 pub use self::mxv::{Budget, MXV_AT_ONCE, MXV_STDOUT_LIMIT, MXV_TIME_LIMIT, MxvLimits, MxvQuery};
+pub use self::report::{OwnRuns, UsageRows};
 pub(crate) use self::state::FreshState;
 pub use self::stream::{
     DRAIN_GRACE, Escalation, INTERRUPT_GRACE, LINE_LIMIT, Limit, Limits, QUEUE, TERMINATE_GRACE,
@@ -331,25 +333,15 @@ pub enum Query<'a> {
     /// as how often it ran and failed, from the tool's usage log.
     FiguresList(OwnRuns),
     /// `self usage`, with the patterns in the tool's usage log where
-    /// callers waste effort, each with the code of a retried failure.
-    Usage(OwnRuns),
+    /// callers waste effort, each with the code of a retried failure, and
+    /// with `--all` when the tool's `self usage` takes it.
+    Usage(OwnRuns, UsageRows),
     /// `self runs list`, with each run in the tool's usage log in order
     /// within its session.
     RunsList(OwnRuns),
     /// `self environment list`, which crumbkit-starmap mounts, with each
     /// environment variable that the tool declares and its value.
     EnvironmentList,
-}
-
-/// Whether a report of the tool's usage log keeps flightdeck's own runs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum OwnRuns {
-    /// The report keeps every run, because the tool cannot leave out a
-    /// named program's runs, as on a crumbkit before 0.3.2.
-    Kept,
-    /// The report passes `--exclude-program flightdeck`, so it leaves out
-    /// the runs that the tool recorded as flightdeck's.
-    Excluded,
 }
 
 impl<'a> Query<'a> {
@@ -362,7 +354,7 @@ impl<'a> Query<'a> {
             Self::SchemasList => queries::SCHEMAS_LIST.words(),
             Self::SchemasShow(ids) => queries::SCHEMAS_SHOW.words_with_ids(ids),
             Self::FiguresList(own) => own.after(queries::SELF_FIGURES_LIST.words()),
-            Self::Usage(own) => own.after(queries::SELF_USAGE.words()),
+            Self::Usage(own, rows) => own.after(rows.after(queries::SELF_USAGE.words())),
             Self::RunsList(own) => own.after(queries::SELF_RUNS_LIST.words()),
             // crumbkit's queries do not name the command, because
             // crumbkit-starmap adds it. It prints every row at once, so it
@@ -376,17 +368,6 @@ impl<'a> Query<'a> {
                 "--no-input",
             ],
         }
-    }
-}
-
-impl OwnRuns {
-    /// Returns `words` followed by `--exclude-program flightdeck` when the
-    /// report leaves out flightdeck's own runs.
-    fn after(self, mut words: Vec<&str>) -> Vec<&str> {
-        if self == Self::Excluded {
-            words.extend(["--exclude-program", OWN_PROGRAM]);
-        }
-        words
     }
 }
 
