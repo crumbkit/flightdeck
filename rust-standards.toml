@@ -49,7 +49,7 @@ note = "crumbkit-process starts the threads that read a child's pipes and wait f
 rule = "BASE-24"
 owners = ["src/server/secret.rs", "src/server/session.rs", "src/server/http.rs", "src/server/reply.rs", "src/opener.rs"]
 checks = [
-  "clippy disallowed_methods (clippy.toml), which refuses expose_secret outside an `expect` that gives a BASE-24 reason",
+  "clippy disallowed_methods (clippy.toml), which refuses expose_secret outside an `expect` that gives a BASE-24 reason. Code compiled only for tests may call it with no exception, because src/lib.rs and each integration test file lift the lint under cfg(test) (BASE-5); no test calls it today",
   "the test in tests/standards.rs that compares the files under src/ that call expose_secret with this binding's owners",
   "the Debug tests of a Head and a Request in src/server/http/tests.rs, of the token Reply in src/server/reply/tests.rs and of a Session in src/server/session/tests.rs",
 ]
