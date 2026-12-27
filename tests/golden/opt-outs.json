@@ -32,6 +32,36 @@
       "budget": null
     },
     {
+      "rule": "examples/run",
+      "applies_to": "flightdeck workspaces list",
+      "reason": "Its examples need mxv, which the suite does not provide; tests/workspaces.rs checks its rows and count line with a fake.",
+      "costs": [
+        "The examples are not run, so help can show an example that fails.",
+        "The command's output weight counts 0 bytes, so its path weight is too low."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "examples/run",
+      "applies_to": "flightdeck workflows list",
+      "reason": "Its examples need board, which the suite does not provide; tests/workflows.rs checks its rows and count line with a fake.",
+      "costs": [
+        "The examples are not run, so help can show an example that fails.",
+        "The command's output weight counts 0 bytes, so its path weight is too low."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "examples/run",
+      "applies_to": "flightdeck projects list",
+      "reason": "Its examples need board, which the suite does not provide; tests/projects.rs checks its rows and count line with a fake.",
+      "costs": [
+        "The examples are not run, so help can show an example that fails.",
+        "The command's output weight counts 0 bytes, so its path weight is too low."
+      ],
+      "budget": null
+    },
+    {
       "rule": "listings/list-pages",
       "applies_to": "flightdeck self environment list",
       "reason": "crumbkit-starmap's built-in prints every declared variable at once and takes no arguments.",
@@ -48,16 +78,6 @@
       "costs": [
         "A person at an 80 by 24 terminal must scroll back to read the start of the output.",
         "An agent reads every row into its context, and a list cut short without its count line makes a missing row look absent."
-      ],
-      "budget": null
-    },
-    {
-      "rule": "listings/list-pages",
-      "applies_to": "flightdeck workspaces list",
-      "reason": "It prints the Workspaces page's document, which holds every workspace and counts them all.",
-      "costs": [
-        "An agent cannot bound the rows that the command prints, so one run can fill its context.",
-        "An agent that passes `--limit` or `--all`, as other listings take them, gets a refusal."
       ],
       "budget": null
     },
@@ -91,16 +111,6 @@
       "budget": null
     },
     {
-      "rule": "listings/list-pages",
-      "applies_to": "flightdeck workflows list",
-      "reason": "It prints the Workflows rail's document, which holds every workflow graph and counts them all.",
-      "costs": [
-        "An agent cannot bound the rows that the command prints, so one run can fill its context.",
-        "An agent that passes `--limit` or `--all`, as other listings take them, gets a refusal."
-      ],
-      "budget": null
-    },
-    {
       "rule": "listings/show-ids",
       "applies_to": "flightdeck workflows show",
       "reason": "It prints the Workflows page's document, which is about one graph.",
@@ -110,51 +120,11 @@
       "budget": null
     },
     {
-      "rule": "listings/list-pages",
-      "applies_to": "flightdeck projects list",
-      "reason": "It prints the Projects page's document, which groups every project by realm and counts them all.",
-      "costs": [
-        "An agent cannot bound the rows that the command prints, so one run can fill its context.",
-        "An agent that passes `--limit` or `--all`, as other listings take them, gets a refusal."
-      ],
-      "budget": null
-    },
-    {
       "rule": "listings/show-ids",
       "applies_to": "flightdeck projects show",
       "reason": "It prints the One project page's document, which is about one project.",
       "costs": [
         "An agent runs the command once for each id."
-      ],
-      "budget": null
-    },
-    {
-      "rule": "screen/one-screen",
-      "applies_to": "flightdeck workspaces list",
-      "reason": "It prints the document its page reads, which holds every row, so a long list passes one screen.",
-      "costs": [
-        "A person at an 80 by 24 terminal must scroll back to read the start of the output.",
-        "An agent reads every row into its context, and a list cut short without its count line makes a missing row look absent."
-      ],
-      "budget": null
-    },
-    {
-      "rule": "screen/one-screen",
-      "applies_to": "flightdeck workflows list",
-      "reason": "It prints the document its page reads, which holds every row, so a long list passes one screen.",
-      "costs": [
-        "A person at an 80 by 24 terminal must scroll back to read the start of the output.",
-        "An agent reads every row into its context, and a list cut short without its count line makes a missing row look absent."
-      ],
-      "budget": null
-    },
-    {
-      "rule": "screen/one-screen",
-      "applies_to": "flightdeck projects list",
-      "reason": "It prints the document its page reads, which holds every row, so a long list passes one screen.",
-      "costs": [
-        "A person at an 80 by 24 terminal must scroll back to read the start of the output.",
-        "An agent reads every row into its context, and a list cut short without its count line makes a missing row look absent."
       ],
       "budget": null
     },

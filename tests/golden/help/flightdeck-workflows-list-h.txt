@@ -3,7 +3,9 @@ List the workflow graphs with their node counts and whether each is drawn
 Usage: flightdeck workflows list [OPTIONS]
 
 Options:
-  -h, --help  Print help (see more with '--help')
+      --limit <N>  Print at most this many rows; without it, text prints the rows that fit one screen [default: 1000]
+      --all        Print every row
+  -h, --help       Print help (see more with '--help')
 
 Examples:
   flightdeck workflows list

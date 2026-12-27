@@ -2,8 +2,10 @@
 //! graphs and a board's projects, with their arguments.
 
 use clap::{Args, Subcommand};
+use crumbkit::Page;
 
 use crate::projects::{BoardMount, ProjectName};
+use crate::screen::{LIMIT_HELP, LIMIT_LONG_HELP, PAGE};
 use crate::workflows::Slug;
 use crate::workspaces::WorkspaceName;
 
@@ -11,7 +13,7 @@ use crate::workspaces::WorkspaceName;
 #[derive(Debug, Subcommand)]
 pub(crate) enum WorkspacesCommand {
     /// List the local mxv workspaces with their units, routes and ports.
-    List,
+    List(ListArgs),
     /// Show one local mxv workspace with its checkouts and units.
     Show(WorkspacesShowArgs),
 }
@@ -28,7 +30,7 @@ pub(crate) struct WorkspacesShowArgs {
 #[derive(Debug, Subcommand)]
 pub(crate) enum WorkflowsCommand {
     /// List the workflow graphs with their node counts and whether each is drawn.
-    List,
+    List(ListArgs),
     /// Show one workflow graph with its problems, live records and freshness.
     Show(WorkflowsShowArgs),
 }
@@ -45,7 +47,7 @@ pub(crate) struct WorkflowsShowArgs {
 #[derive(Debug, Subcommand)]
 pub(crate) enum ProjectsCommand {
     /// List the projects by realm with what waits on you in each.
-    List,
+    List(ListArgs),
     /// Show one project with its repositories, task tree, questions and decisions.
     Show(ProjectsShowArgs),
 }
@@ -59,4 +61,16 @@ pub(crate) struct ProjectsShowArgs {
     /// The mount of the nested board that holds the project, such as /team; the board itself when left out.
     #[arg(long, value_name = "MOUNT")]
     pub(crate) mount: Option<BoardMount>,
+}
+
+/// The arguments of `workspaces list`, `workflows list` and `projects list`.
+/// crumbkit's help of `--limit` names its cap of 20 rows, and these lists
+/// cut their text to fewer, so each replaces it.
+#[derive(Debug, Args)]
+#[command(mut_arg("limit", |limit| limit.help(LIMIT_HELP).long_help(LIMIT_LONG_HELP)))]
+pub(crate) struct ListArgs {
+    /// How many rows print. JSON holds up to 1,000 by default, and text
+    /// without `--limit` or `--all` prints the rows that fit one screen.
+    #[command(flatten)]
+    pub(crate) page: Page<PAGE>,
 }

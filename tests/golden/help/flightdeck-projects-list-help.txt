@@ -3,6 +3,14 @@ List the projects by realm with what waits on you in each
 Usage: flightdeck projects list [OPTIONS]
 
 Options:
+      --limit <N>
+          Print at most this many rows, in the list's order. Without it, text prints 18 rows, those that hold a problem first, and JSON up to 1000; a typed --limit 1000 counts as no flag
+          
+          [default: 1000]
+
+      --all
+          Print every row
+
       --json
           Print the result as a JSON document. The default prints text.
 

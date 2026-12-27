@@ -5,12 +5,13 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crumbkit::{Listing, Row};
+use crumbkit::{Listing, Page, Row};
 use crumbkit_process::Cancel;
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::{Board, ProjectsError, Status, call, counted, remote_of, wire};
+use crate::screen::{self, PAGE};
 use crate::spawn::BoardQuery;
 
 /// One project, as a row of the Projects page's realm cards.
@@ -104,11 +105,12 @@ pub struct ProjectsList {
 
 impl ProjectsList {
     /// Returns the list as the listing that `flightdeck projects list`
-    /// prints.
+    /// prints with `page`, in JSON when `json` is true. Text without
+    /// `--limit` or `--all` fits one screen in the page's order, because a
+    /// project holds no problem to put first.
     #[must_use]
-    pub fn listing(self) -> Listing<ProjectRow, ListSummary> {
-        let total = self.rows.len();
-        Listing::new(self.rows, total)
+    pub fn listing(self, page: &Page<PAGE>, json: bool) -> Listing<ProjectRow, ListSummary> {
+        screen::shown(self.rows, page, json, |_| false)
             .described("projects")
             .singular("project")
             .summary(self.summary)

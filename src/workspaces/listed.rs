@@ -5,11 +5,12 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crumbkit::{Listing, Row};
+use crumbkit::{Listing, Page, Row};
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::{MxvError, WORKSPACES_LIST, schema_id};
+use crate::screen::{self, PAGE};
 
 /// One route that the proxy serves for a workspace.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
@@ -85,6 +86,20 @@ pub struct WorkspaceRow {
     pub status_error: Option<MxvError>,
 }
 
+impl WorkspaceRow {
+    /// Whether mxv cannot read the workspace's record or status, or a unit
+    /// exited with a code other than 0, which mxv counts as a problem.
+    fn holds_problem(&self) -> bool {
+        self.problem.is_some()
+            || self.status_error.is_some()
+            || self
+                .units
+                .iter()
+                .flatten()
+                .any(|unit| unit.code.is_some_and(|code| code != 0))
+    }
+}
+
 impl Row for WorkspaceRow {
     const COLUMNS: &'static [&'static str] = &["name", "branch", "running", "declared", "pinned"];
     const LONG_COLUMNS: &'static [&'static str] = &["checkouts", "problem"];
@@ -135,11 +150,12 @@ pub struct WorkspacesList {
 
 impl WorkspacesList {
     /// Returns the list as the listing that `flightdeck workspaces list`
-    /// prints.
+    /// prints with `page`, in JSON when `json` is true. Text without
+    /// `--limit` or `--all` fits one screen, the workspaces with a problem
+    /// first.
     #[must_use]
-    pub fn listing(self) -> Listing<WorkspaceRow, ListSummary> {
-        let total = self.rows.len();
-        Listing::new(self.rows, total)
+    pub fn listing(self, page: &Page<PAGE>, json: bool) -> Listing<WorkspaceRow, ListSummary> {
+        screen::shown(self.rows, page, json, WorkspaceRow::holds_problem)
             .described("workspaces")
             .singular("workspace")
             .summary(self.summary)

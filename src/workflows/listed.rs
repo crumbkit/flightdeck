@@ -4,9 +4,11 @@
 
 use std::fmt;
 
-use crumbkit::{Listing, Row};
+use crumbkit::{Listing, Page, Row};
 use schemars::JsonSchema;
 use serde::Serialize;
+
+use crate::screen::{self, PAGE};
 
 /// Whether Flightdeck draws a graph.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
@@ -85,11 +87,12 @@ pub struct WorkflowsList {
 
 impl WorkflowsList {
     /// Returns the list as the listing that `flightdeck workflows list`
-    /// prints.
+    /// prints with `page`, in JSON when `json` is true. Text without
+    /// `--limit` or `--all` fits one screen, the graphs that Flightdeck
+    /// does not draw first.
     #[must_use]
-    pub fn listing(self) -> Listing<GraphRow, ListSummary> {
-        let total = self.rows.len();
-        Listing::new(self.rows, total)
+    pub fn listing(self, page: &Page<PAGE>, json: bool) -> Listing<GraphRow, ListSummary> {
+        screen::shown(self.rows, page, json, |row| row.status != GraphStatus::Ok)
             .described("graphs")
             .singular("graph")
             .summary(self.summary)
