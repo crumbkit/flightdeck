@@ -1,4 +1,4 @@
-flightdeck has 13 opt-outs from the conventions and sets 1 budget.
+flightdeck has 16 opt-outs from the conventions and sets 1 budget.
 
 examples/run: flightdeck self usage
   Reason: The output names the day the report starts, which changes every day, and tests/usage.rs checks the usage log instead.
@@ -61,6 +61,21 @@ listings/list-pages: flightdeck projects list
 listings/show-ids: flightdeck projects show
   Reason: It prints the One project page's document, which is about one project.
   Cost: An agent runs the command once for each id.
+
+screen/one-screen: flightdeck workspaces list
+  Reason: It prints the document its page reads, which holds every row, so a long list passes one screen.
+  Cost: A person at an 80 by 24 terminal must scroll back to read the start of the output.
+  Cost: An agent reads every row into its context, and a list cut short without its count line makes a missing row look absent.
+
+screen/one-screen: flightdeck workflows list
+  Reason: It prints the document its page reads, which holds every row, so a long list passes one screen.
+  Cost: A person at an 80 by 24 terminal must scroll back to read the start of the output.
+  Cost: An agent reads every row into its context, and a list cut short without its count line makes a missing row look absent.
+
+screen/one-screen: flightdeck projects list
+  Reason: It prints the document its page reads, which holds every row, so a long list passes one screen.
+  Cost: A person at an 80 by 24 terminal must scroll back to read the start of the output.
+  Cost: An agent reads every row into its context, and a list cut short without its count line makes a missing row look absent.
 
 path-budget/command: flightdeck skills print
   Budget: 9100 bytes, where the default is 8000 bytes.

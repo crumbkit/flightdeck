@@ -129,6 +129,36 @@
       "budget": null
     },
     {
+      "rule": "screen/one-screen",
+      "applies_to": "flightdeck workspaces list",
+      "reason": "It prints the document its page reads, which holds every row, so a long list passes one screen.",
+      "costs": [
+        "A person at an 80 by 24 terminal must scroll back to read the start of the output.",
+        "An agent reads every row into its context, and a list cut short without its count line makes a missing row look absent."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "screen/one-screen",
+      "applies_to": "flightdeck workflows list",
+      "reason": "It prints the document its page reads, which holds every row, so a long list passes one screen.",
+      "costs": [
+        "A person at an 80 by 24 terminal must scroll back to read the start of the output.",
+        "An agent reads every row into its context, and a list cut short without its count line makes a missing row look absent."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "screen/one-screen",
+      "applies_to": "flightdeck projects list",
+      "reason": "It prints the document its page reads, which holds every row, so a long list passes one screen.",
+      "costs": [
+        "A person at an 80 by 24 terminal must scroll back to read the start of the output.",
+        "An agent reads every row into its context, and a list cut short without its count line makes a missing row look absent."
+      ],
+      "budget": null
+    },
+    {
       "rule": "path-budget/command",
       "applies_to": "flightdeck skills print",
       "reason": "Its output is the whole skill, which crumbkit-skills prints, and the root's page lists every resource.",

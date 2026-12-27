@@ -317,6 +317,21 @@ const ALLOW: &[Allow] = &[
         "projects show",
         "It prints the One project page's document, which is about one project.",
     ),
+    Allow::new(
+        Rule::OneScreen,
+        "workspaces list",
+        "It prints the document its page reads, which holds every row, so a long list passes one screen.",
+    ),
+    Allow::new(
+        Rule::OneScreen,
+        "workflows list",
+        "It prints the document its page reads, which holds every row, so a long list passes one screen.",
+    ),
+    Allow::new(
+        Rule::OneScreen,
+        "projects list",
+        "It prints the document its page reads, which holds every row, so a long list passes one screen.",
+    ),
 ];
 
 /// The settings of flightdeck's recovery check.
