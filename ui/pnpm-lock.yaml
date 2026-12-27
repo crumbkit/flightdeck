@@ -207,8 +207,8 @@ importers:
         specifier: 2.6.11
         version: 2.6.11
       '@crumbkit/ui':
-        specifier: github:crumbkit/crumbkit-ui#v0.3.0
-        version: https://codeload.github.com/crumbkit/crumbkit-ui/tar.gz/02b3aea0901125f29779176f93f791455f3357f1(@kubb/adapter-oas@5.41.7(@scalar/openapi-types@0.9.10))(@kubb/parser-ts@5.41.7(@kubb/ast@5.41.7)(@kubb/core@5.41.7))(@kubb/plugin-zod@5.14.2(zod@4.6.7))(kubb@5.41.7(@scalar/openapi-types@0.9.10)(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)))(react@19.3.1)
+        specifier: github:crumbkit/crumbkit-ui#v0.1.0
+        version: https://codeload.github.com/crumbkit/crumbkit-ui/tar.gz/b14fc90600bb4bbe96abf75295005dbc92eec779(react@19.3.1)
       '@kubb/adapter-oas':
         specifier: 5.41.7
         version: 5.41.7(@scalar/openapi-types@0.9.10)
@@ -385,24 +385,12 @@ packages:
     resolution: {integrity: sha512-tEj8X2No2A1c9NDnZECxiiJ8TP3vmFlN9tLlLeSaMqVW4tUmVG2R4qpv/eP4zymWxnymYLkLcIYVV0VcWj3RCQ==}
     engines: {node: '>= 20.12.0'}
 
-  '@crumbkit/ui@https://codeload.github.com/crumbkit/crumbkit-ui/tar.gz/02b3aea0901125f29779176f93f791455f3357f1':
-    resolution: {gitHosted: true, integrity: sha512-1TbVJG/rc32mwt0RbZbRUvgrbK7oVqt+p0XpZnQm7o6mnDt93Z/ck5HPt2o/31ca+2/DMYHSiWXTLJH++wVlIw==, tarball: https://codeload.github.com/crumbkit/crumbkit-ui/tar.gz/02b3aea0901125f29779176f93f791455f3357f1}
-    version: 0.3.0
+  '@crumbkit/ui@https://codeload.github.com/crumbkit/crumbkit-ui/tar.gz/b14fc90600bb4bbe96abf75295005dbc92eec779':
+    resolution: {gitHosted: true, integrity: sha512-oJ48q0iQgLuSELehvcIi9X9wg6rGUC6OVkzZQW7T+FDwkDKB+KiZSHQxnP89wdt7sgt4rNDy3nsQWksYVYuLOQ==, tarball: https://codeload.github.com/crumbkit/crumbkit-ui/tar.gz/b14fc90600bb4bbe96abf75295005dbc92eec779}
+    version: 0.1.0
     peerDependencies:
-      '@kubb/adapter-oas': 5.41.7
-      '@kubb/parser-ts': 5.41.7
-      '@kubb/plugin-zod': 5.14.2
-      kubb: 5.41.7
       react: '>=19.3.1 <20'
     peerDependenciesMeta:
-      '@kubb/adapter-oas':
-        optional: true
-      '@kubb/parser-ts':
-        optional: true
-      '@kubb/plugin-zod':
-        optional: true
-      kubb:
-        optional: true
       react:
         optional: true
 
@@ -2969,12 +2957,8 @@ snapshots:
       fast-wrap-ansi: 0.2.4
       sisteransi: 2.0.1
 
-  '@crumbkit/ui@https://codeload.github.com/crumbkit/crumbkit-ui/tar.gz/02b3aea0901125f29779176f93f791455f3357f1(@kubb/adapter-oas@5.41.7(@scalar/openapi-types@0.9.10))(@kubb/parser-ts@5.41.7(@kubb/ast@5.41.7)(@kubb/core@5.41.7))(@kubb/plugin-zod@5.14.2(zod@4.6.7))(kubb@5.41.7(@scalar/openapi-types@0.9.10)(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)))(react@19.3.1)':
+  '@crumbkit/ui@https://codeload.github.com/crumbkit/crumbkit-ui/tar.gz/b14fc90600bb4bbe96abf75295005dbc92eec779(react@19.3.1)':
     optionalDependencies:
-      '@kubb/adapter-oas': 5.41.7(@scalar/openapi-types@0.9.10)
-      '@kubb/parser-ts': 5.41.7(@kubb/ast@5.41.7)(@kubb/core@5.41.7)
-      '@kubb/plugin-zod': 5.14.2(zod@4.6.7)
-      kubb: 5.41.7(@scalar/openapi-types@0.9.10)(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
       react: 19.3.1
 
   '@crumbkit/web@https://codeload.github.com/crumbkit/crumbkit-web/tar.gz/e80034711a84a679b0231710400fda0e20194936(@tanstack/react-query@5.108.9(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)':
