@@ -1,4 +1,4 @@
-flightdeck has 12 opt-outs from the conventions and sets 1 budget.
+flightdeck has 13 opt-outs from the conventions and sets 1 budget.
 
 examples/run: flightdeck self usage
   Reason: The output names the day the report starts, which changes every day, and tests/usage.rs checks the usage log instead.
@@ -19,6 +19,11 @@ listings/list-pages: flightdeck self environment list
   Reason: crumbkit-starmap's built-in prints every declared variable at once and takes no arguments.
   Cost: An agent cannot bound the rows that the command prints, so one run can fill its context.
   Cost: An agent that passes `--limit` or `--all`, as other listings take them, gets a refusal.
+
+screen/one-screen: flightdeck self environment list
+  Reason: self environment list prints one row for each variable the tool reads, and that number is fixed when the tool is built.
+  Cost: A person at an 80 by 24 terminal must scroll back to read the start of the output.
+  Cost: An agent reads every row into its context, and a list cut short without its count line makes a missing row look absent.
 
 listings/list-pages: flightdeck workspaces list
   Reason: It prints the Workspaces page's document, which holds every workspace and counts them all.
@@ -62,7 +67,7 @@ path-budget/command: flightdeck skills print
   Reason: Its output is the whole skill, which crumbkit-skills prints, and the root's page lists every resource.
   Cost: An agent that finds and runs the command can read 1100 bytes more than the default, about 275 tokens.
 
-flightdeck has 17 declarations.
+flightdeck has 18 declarations.
 
 root-verbs: flightdeck open
   Declares: Each command sits directly under the root as a verb, and root help lists it under the heading Verbs.
@@ -112,6 +117,9 @@ example-precondition: flightdeck plugin install
 
 example-precondition: flightdeck plugin call
   Declares: The example runs only in a test run that provides board.
+
+text-line: flightdeck schemas list
+  Declares: The text prints each row as the line <ID> in place of a table row.
 
 text-line: flightdeck self runs export
   Declares: The text prints each row as the line <RUN>  <COMMAND>  <EXIT>  [after a gap] in place of a table row.
