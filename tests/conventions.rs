@@ -268,6 +268,21 @@ const ALLOW: &[Allow] = &[
     Allow::new(Rule::Examples, "self figures list", DAILY),
     Allow::new(Rule::Examples, "self runs list", DAILY),
     Allow::new(
+        Rule::Examples,
+        "workspaces list",
+        "Its examples need mxv, which the suite does not provide; tests/workspaces.rs checks its rows and count line with a fake.",
+    ),
+    Allow::new(
+        Rule::Examples,
+        "workflows list",
+        "Its examples need board, which the suite does not provide; tests/workflows.rs checks its rows and count line with a fake.",
+    ),
+    Allow::new(
+        Rule::Examples,
+        "projects list",
+        "Its examples need board, which the suite does not provide; tests/projects.rs checks its rows and count line with a fake.",
+    ),
+    Allow::new(
         Rule::ListPages,
         "self environment list",
         "crumbkit-starmap's built-in prints every declared variable at once and takes no arguments.",
@@ -276,11 +291,6 @@ const ALLOW: &[Allow] = &[
         Rule::OneScreen,
         "self environment list",
         "self environment list prints one row for each variable the tool reads, and that number is fixed when the tool is built.",
-    ),
-    Allow::new(
-        Rule::ListPages,
-        "workspaces list",
-        "It prints the Workspaces page's document, which holds every workspace and counts them all.",
     ),
     Allow::new(
         Rule::ShowIds,
@@ -298,39 +308,14 @@ const ALLOW: &[Allow] = &[
         "It prints the run's XDG_DATA_HOME, and on Windows the JSON escapes the path's backslashes, so the check's placeholder does not replace it; tests/environment.rs reads its rows.",
     ),
     Allow::new(
-        Rule::ListPages,
-        "workflows list",
-        "It prints the Workflows rail's document, which holds every workflow graph and counts them all.",
-    ),
-    Allow::new(
         Rule::ShowIds,
         "workflows show",
         "It prints the Workflows page's document, which is about one graph.",
     ),
     Allow::new(
-        Rule::ListPages,
-        "projects list",
-        "It prints the Projects page's document, which groups every project by realm and counts them all.",
-    ),
-    Allow::new(
         Rule::ShowIds,
         "projects show",
         "It prints the One project page's document, which is about one project.",
-    ),
-    Allow::new(
-        Rule::OneScreen,
-        "workspaces list",
-        "It prints the document its page reads, which holds every row, so a long list passes one screen.",
-    ),
-    Allow::new(
-        Rule::OneScreen,
-        "workflows list",
-        "It prints the document its page reads, which holds every row, so a long list passes one screen.",
-    ),
-    Allow::new(
-        Rule::OneScreen,
-        "projects list",
-        "It prints the document its page reads, which holds every row, so a long list passes one screen.",
     ),
 ];
 
