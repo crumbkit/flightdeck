@@ -9,11 +9,11 @@
 schema = "crumbkit/adoption/v1"
 standards = { version = "0.9.3", commit = "d8658889cc236893348b43565da240dc6b4367f3" }
 
-# Cargo.toml names crumbkit, crumbkit-process, crumbkit-skills and
-# crumbkit-usage as dependencies, and crumbkit-test as a dev-dependency,
-# which the crumbkit profile covers. crumbkit-durable comes in only through
-# crumbkit, crumbkit-skills and crumbkit-usage, so it needs no profile,
-# crumbkit-clock, which Cargo.toml also names, has no profile, and
+# Cargo.toml names crumbkit, crumbkit-clock, crumbkit-process,
+# crumbkit-skills and crumbkit-usage as dependencies, and crumbkit-test as a
+# dev-dependency, which the crumbkit profile covers. crumbkit-clock has no
+# profile in crumbkit 0.9.3. crumbkit-durable comes in only through
+# crumbkit, crumbkit-skills and crumbkit-usage, so it needs no profile, and
 # crumbkit-starmap is starmap's crate (KIT-7).
 profiles = ["crumbkit", "crumbkit-process", "crumbkit-skills", "crumbkit-usage"]
 

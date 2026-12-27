@@ -1,5 +1,5 @@
 //! One reading of both clocks, for the time limits of the page's session.
-//! crumbkit_clock reads the time (BASE-5); this module only pairs its two
+//! `crumbkit_clock` reads the time (BASE-5); this module only pairs its two
 //! readings.
 
 use std::time::{Duration, Instant, SystemTime};
