@@ -11,6 +11,7 @@
 //! shell script as a program and has no signals.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/signals.rs"]
 mod signals;
@@ -871,10 +872,6 @@ fn a_run_ends_when_its_child_exits_while_nobody_reads_its_full_queue_and_keeps_i
             "the run has not ended after {:?}",
             crumbkit_clock::since(started)
         );
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the runner gives no signal that a run has ended without being read"
-        )]
         std::thread::sleep(Duration::from_millis(20));
     };
     let (_, picked) = finish(next);

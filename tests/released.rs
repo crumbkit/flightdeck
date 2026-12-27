@@ -12,6 +12,7 @@
 //! A changed type needs a new version id.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -47,10 +48,6 @@ fn the_plugins_workflow_graph_type_equals_its_frozen_copy() {
 /// Returns the ids that the built `flightdeck schemas list --all` prints.
 fn printed_ids() -> Vec<String> {
     let state = tempfile::tempdir().unwrap();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test starts the flightdeck binary to read the ids it prints"
-    )]
     let output = Command::new(env!("CARGO_BIN_EXE_flightdeck"))
         .args(["schemas", "list", "--all", "--json", "--no-input"])
         .env_clear()

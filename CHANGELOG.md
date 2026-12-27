@@ -20,6 +20,9 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The page takes its zod setup, clipboard and storage from `@crumbkit/web`
   0.1.1. The page looks the same, keeps its token and theme choice under the
   same keys, and still reads what earlier versions kept.
+- Test code calls the methods that clippy.toml refuses without an
+  exception of its own, as BASE-5 of the Rust standards now allows.
+  Production code is checked as before.
 
 ## [0.12.1] - 2026-12-25
 

@@ -4,11 +4,8 @@
 //! `SNAPSHOTS=overwrite cargo test` rewrites.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 #![cfg(unix)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the test starts the flightdeck binary"
-)]
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};

@@ -88,10 +88,6 @@ fn the_stop_ends_a_query_in_progress_at_once() {
     let reply = std::thread::scope(|scope| {
         let listing = scope.spawn(|| routes.list());
         while !directory.path().join("runs").exists() {
-            #[expect(
-                clippy::disallowed_methods,
-                reason = "the test waits for a child that it cannot observe otherwise"
-            )]
             std::thread::sleep(Duration::from_millis(5));
         }
         routes.stop();
@@ -120,10 +116,6 @@ fn runs_of(log: &Path, start: &str) -> usize {
 /// Waits until the log at `log` holds `count` runs that start with `start`.
 fn wait_for_runs(log: &Path, start: &str, count: usize) {
     while runs_of(log, start) < count {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test waits for a child that it cannot observe otherwise"
-        )]
         std::thread::sleep(Duration::from_millis(5));
     }
 }

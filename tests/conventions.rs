@@ -6,6 +6,7 @@
 //! reference in `docs/commands.md`.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use clap::CommandFactory as _;
 use crumbkit_flightdeck::{CODES, Cli, TOOL};
@@ -340,10 +341,6 @@ crumbkit_test::conventions!(SUITE);
 /// Runs the built flightdeck with `args` and returns its exit code and the
 /// failure document or result document it printed with `--json`.
 fn flightdeck_json(args: &[&str]) -> (Option<i32>, serde_json::Value) {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test runs the built binary to read what a removed command line prints"
-    )]
     // The run keeps its line out of the usage log of the person who runs
     // the tests.
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_flightdeck"))
