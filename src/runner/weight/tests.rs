@@ -75,8 +75,8 @@ fn a_caller_that_waited_on_a_measurement_gets_its_result_even_when_it_failed_and
     // cell and is on its way to wait, so the second caller always waits.
     let measure = || {
         measures.fetch_add(1, Ordering::SeqCst);
-        let deadline = crate::clock::instant() + Duration::from_secs(10);
-        while cell.arrived() < 2 && crate::clock::instant() < deadline {
+        let deadline = crumbkit_clock::now() + Duration::from_secs(10);
+        while cell.arrived() < 2 && crumbkit_clock::now() < deadline {
             std::thread::yield_now();
         }
         failed()

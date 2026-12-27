@@ -117,7 +117,7 @@ impl MxvLimits {
     #[must_use]
     pub fn start(self) -> Budget {
         Budget {
-            deadline: crate::clock::instant() + self.time,
+            deadline: crumbkit_clock::now() + self.time,
             stdout: self.stdout,
         }
     }
