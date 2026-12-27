@@ -71,7 +71,7 @@ const PINNED_RULES: [&str; 2] = ["rust-standards/BASE-58", "typescript-standards
 /// jobs that `gate`, the check the ruleset requires, needs.
 const GATES: [&str; 3] = ["lane", "app", "page"];
 
-/// Each profile of crumbkit 0.9.0 with the prefix of its rule ids. The
+/// Each profile of crumbkit 0.9.2 with the prefix of its rule ids. The
 /// `crumbkit` profile's ids are `KIT-<number>`, so it comes last.
 const PROFILES: [(&str, &str); 5] = [
     ("crumbkit-durable", "KIT-DUR-"),
@@ -166,7 +166,7 @@ fn profile_of(rule: &str) -> &'static str {
                 .is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit()))
         })
         .map(|(profile, _)| *profile)
-        .unwrap_or_else(|| panic!("{rule} belongs to no profile of crumbkit 0.9.0"))
+        .unwrap_or_else(|| panic!("{rule} belongs to no profile of crumbkit 0.9.2"))
 }
 
 /// Returns the ids of the rules that the index standards/crumbkit.toml
@@ -236,7 +236,7 @@ fn standards_toml_adopts_the_rust_typescript_and_crumbkit_standards_with_their_i
     let map = document("crumbkit-standards.toml");
     assert_eq!(string(&map, "schema"), "crumbkit/adoption/v1");
     let version = map_standards(&map);
-    assert_eq!(string(version, "version"), "0.9.0");
+    assert_eq!(string(version, "version"), "0.9.2");
     assert_eq!(
         string(version, "commit"),
         string(&document("standards/crumbkit.toml"), "commit"),
