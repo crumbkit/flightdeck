@@ -27,13 +27,18 @@ updates:
   # change. A pull request that moves a runtime dependency also rebuilds
   # and commits ui/dist (EMB-1). @crumbkit/ui names the exact versions of
   # kubb's packages that it works with, so a person moves them with it, in
-  # package.json and in the overrides of pnpm-workspace.yaml.
+  # package.json and in the overrides of pnpm-workspace.yaml. Our own
+  # @crumbkit packages skip the cooldown: with it, a release under 7 days
+  # old left only an older tag to propose, and Dependabot proposed that
+  # older tag as a downgrade.
   - package-ecosystem: npm
     directory: /ui
     schedule:
       interval: weekly
     cooldown:
       default-days: 7
+      exclude:
+        - "@crumbkit/*"
     ignore:
       - dependency-name: kubb
       - dependency-name: "@kubb/*"
