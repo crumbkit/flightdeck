@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "flightdeck/projects-show/v1",
-  "description": "One project with its repositories, task tree, questions, decisions, answers, changes and child projects as Board sends them, and the headline that says what waits on the owner.",
+  "description": "One project with its repositories, task tree, questions, decisions, answers and child projects as Board sends them, and the headline that says what waits on the owner.",
   "type": "object",
   "properties": {
     "data": {
@@ -652,7 +652,7 @@
           "type": "string"
         },
         "question": {
-          "description": "The question it answers.",
+          "description": "The question it answers, or `question not found` when Board finds no\nrecord for it.",
           "type": "string"
         },
         "text": {
@@ -754,7 +754,7 @@
       ]
     },
     "ChangeCounts": {
-      "description": "The counts of changes that name a project.",
+      "description": "The counts of changes that name a project, which flightdeck never reads.",
       "type": "object",
       "properties": {
         "landing": {
@@ -861,7 +861,7 @@
       "type": "object",
       "properties": {
         "by": {
-          "description": "Who decided, such as `owner`, or null.",
+          "description": "The name of the person, or else the agent, program or session, that\ndecided, or null.",
           "type": [
             "string",
             "null"
@@ -1047,7 +1047,7 @@
           "$ref": "#/$defs/Section6"
         },
         "changes": {
-          "description": "The changes that name the project.",
+          "description": "Always unavailable: flightdeck reads no change.",
           "$ref": "#/$defs/Section8"
         },
         "children": {
@@ -1063,11 +1063,11 @@
           "$ref": "#/$defs/Section5"
         },
         "evals": {
-          "description": "The evals that name the project.",
+          "description": "Always unavailable: flightdeck reads no eval.",
           "$ref": "#/$defs/Section9"
         },
         "headline": {
-          "description": "The sentence that says what waits on the owner, such as `board has 2\nquestions for you, 1 change ready to land and 14 open tasks`.",
+          "description": "The sentence that says what waits on the owner, such as `board has 2\nquestions for you and 14 open tasks`.",
           "type": "string"
         },
         "last_activity": {
@@ -1098,7 +1098,7 @@
           "$ref": "#/$defs/Section3"
         },
         "workspaces": {
-          "description": "The workspaces that build the project.",
+          "description": "Always unavailable: flightdeck reads no project's workspaces.",
           "$ref": "#/$defs/Section9"
         }
       },
@@ -1128,7 +1128,7 @@
           "type": "string"
         },
         "blocked_work": {
-          "description": "The work that waits on the answer, such as the task a blocked\nchange carries out, or null.",
+          "description": "Always null: flightdeck reads only what the question `blocks`.",
           "type": [
             "string",
             "null"
@@ -1197,11 +1197,11 @@
       ]
     },
     "RepositoryState": {
-      "description": "One repository of the shown project, with the count of its open\nchanges.",
+      "description": "One repository of the shown project.",
       "type": "object",
       "properties": {
         "mounts": {
-          "description": "The mounts in this board that name it, none when this machine has no\ncheckout.",
+          "description": "Always empty: flightdeck reads no mount.",
           "type": "array",
           "default": [],
           "items": {
@@ -1209,7 +1209,7 @@
           }
         },
         "open_changes": {
-          "description": "The open changes that name the project and this repository, or null\nuntil changes name their project.",
+          "description": "Always null: flightdeck reads no change.",
           "type": [
             "integer",
             "null"
@@ -1248,7 +1248,7 @@
           "type": "object",
           "properties": {
             "unavailable": {
-              "description": "Board's code, such as `projects::changes::unlinked`.",
+              "description": "Board's code, such as `plans::open::timeout`.",
               "type": "string"
             }
           },
@@ -1273,7 +1273,7 @@
           "type": "object",
           "properties": {
             "unavailable": {
-              "description": "Board's code, such as `projects::changes::unlinked`.",
+              "description": "Board's code, such as `plans::open::timeout`.",
               "type": "string"
             }
           },
@@ -1298,7 +1298,7 @@
           "type": "object",
           "properties": {
             "unavailable": {
-              "description": "Board's code, such as `projects::changes::unlinked`.",
+              "description": "Board's code, such as `plans::open::timeout`.",
               "type": "string"
             }
           },
@@ -1323,7 +1323,7 @@
           "type": "object",
           "properties": {
             "unavailable": {
-              "description": "Board's code, such as `projects::changes::unlinked`.",
+              "description": "Board's code, such as `plans::open::timeout`.",
               "type": "string"
             }
           },
@@ -1348,7 +1348,7 @@
           "type": "object",
           "properties": {
             "unavailable": {
-              "description": "Board's code, such as `projects::changes::unlinked`.",
+              "description": "Board's code, such as `plans::open::timeout`.",
               "type": "string"
             }
           },
@@ -1373,7 +1373,7 @@
           "type": "object",
           "properties": {
             "unavailable": {
-              "description": "Board's code, such as `projects::changes::unlinked`.",
+              "description": "Board's code, such as `plans::open::timeout`.",
               "type": "string"
             }
           },
@@ -1398,7 +1398,7 @@
           "type": "object",
           "properties": {
             "unavailable": {
-              "description": "Board's code, such as `projects::changes::unlinked`.",
+              "description": "Board's code, such as `plans::open::timeout`.",
               "type": "string"
             }
           },
@@ -1423,7 +1423,7 @@
           "type": "object",
           "properties": {
             "unavailable": {
-              "description": "Board's code, such as `projects::changes::unlinked`.",
+              "description": "Board's code, such as `plans::open::timeout`.",
               "type": "string"
             }
           },
@@ -1446,7 +1446,7 @@
           "type": "object",
           "properties": {
             "unavailable": {
-              "description": "Board's code, such as `projects::changes::unlinked`.",
+              "description": "Board's code, such as `plans::open::timeout`.",
               "type": "string"
             }
           },
@@ -1461,7 +1461,7 @@
       "type": "object",
       "properties": {
         "changes": {
-          "description": "The change counts, or null until changes name their project.",
+          "description": "Always null: flightdeck reads no change counts.",
           "anyOf": [
             {
               "$ref": "#/$defs/ChangeCounts"
@@ -1539,7 +1539,7 @@
       "type": "object",
       "properties": {
         "claimed_by": {
-          "description": "Who holds the task, or null.",
+          "description": "The name of the person, or else the agent, program or session, that\nholds the task, or null.",
           "type": [
             "string",
             "null"
@@ -1587,7 +1587,7 @@
           "default": null
         },
         "summary": {
-          "description": "The first line of the task's body, or null.",
+          "description": "Always null: flightdeck reads no summary.",
           "type": [
             "string",
             "null"
