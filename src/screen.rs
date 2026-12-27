@@ -38,9 +38,8 @@ pub(crate) const PROJECTS_LIMIT_LONG_HELP: &str = "Print at most this many rows,
 /// `problem` is true first, each group in its own order, and shows the
 /// first [`TEXT_ROWS`] of them out of every row, so its count line counts
 /// them all. No row type of these lists declares `Row::PROBLEM`, so the
-/// cut leaves the exit as it was. `Page` does not
-/// tell a typed `--limit 1000` from its default, so that limit counts as
-/// no flag.
+/// cut leaves the exit as it was. `Page` does not tell a typed `--limit
+/// 1000` from its default, so that limit counts as no flag.
 pub(crate) fn shown<R: Row>(
     rows: Vec<R>,
     page: &Page<PAGE>,

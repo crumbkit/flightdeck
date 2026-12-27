@@ -11,11 +11,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The text of `workspaces list`, `workflows list` and `projects list`
   prints at most 18 rows, workspaces and graphs with a problem first and
-  projects in their order, and a line on standard error that counts every row and names `--all`. A pipe
-  such as `flightdeck projects list | grep x` needs `--all` to see every
-  row. Each list takes `--limit` and `--all`, `--json` keeps up to 1,000
-  rows, and `listing` of each list takes the page and whether it prints
-  JSON.
+  projects in their order, and a line on standard error that counts every
+  row and names `--all`. A pipe such as `flightdeck projects list | grep x`
+  needs `--all` to see every row. Each list takes `--limit` and `--all`,
+  `--json` keeps up to 1,000 rows, and `listing` of each list takes the
+  page and whether it prints JSON.
 - flightdeck builds on crumbkit 0.9.5. The text of `commands list`,
   `schemas list`, `self figures list`, `self runs list` and `self usage`
   prints at most 20 rows with a line that names `--all`, `schemas list`
