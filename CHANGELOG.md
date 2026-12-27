@@ -9,10 +9,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- flightdeck builds on crumbkit 0.9.5. The text of `schemas list` and
-  `self figures list` prints at most 20 rows with a line that names
-  `--all`, `commands list` prints one row per group, and `self usage` takes
-  `--limit` and `--all`.
+- flightdeck builds on crumbkit 0.9.5. The text of `commands list`,
+  `schemas list`, `self figures list`, `self runs list` and `self usage`
+  prints at most 20 rows with a line that names `--all`, `schemas list`
+  prints one id per line, `commands list` prints one row per group, and
+  `self usage` takes `--limit` and `--all`.
 - flightdeck asks a tool's `self usage` for every finding with `--all` when
   the tool takes it, because from crumbkit 0.9.4 its JSON holds only the
   first 25 without it.
