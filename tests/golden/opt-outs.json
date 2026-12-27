@@ -42,6 +42,16 @@
       "budget": null
     },
     {
+      "rule": "screen/one-screen",
+      "applies_to": "flightdeck self environment list",
+      "reason": "self environment list prints one row for each variable the tool reads, and that number is fixed when the tool is built.",
+      "costs": [
+        "A person at an 80 by 24 terminal must scroll back to read the start of the output.",
+        "An agent reads every row into its context, and a list cut short without its count line makes a missing row look absent."
+      ],
+      "budget": null
+    },
+    {
       "rule": "listings/list-pages",
       "applies_to": "flightdeck workspaces list",
       "reason": "It prints the Workspaces page's document, which holds every workspace and counts them all.",
@@ -115,6 +125,36 @@
       "reason": "It prints the One project page's document, which is about one project.",
       "costs": [
         "An agent runs the command once for each id."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "screen/one-screen",
+      "applies_to": "flightdeck workspaces list",
+      "reason": "It prints the document its page reads, which holds every row, so a long list passes one screen.",
+      "costs": [
+        "A person at an 80 by 24 terminal must scroll back to read the start of the output.",
+        "An agent reads every row into its context, and a list cut short without its count line makes a missing row look absent."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "screen/one-screen",
+      "applies_to": "flightdeck workflows list",
+      "reason": "It prints the document its page reads, which holds every row, so a long list passes one screen.",
+      "costs": [
+        "A person at an 80 by 24 terminal must scroll back to read the start of the output.",
+        "An agent reads every row into its context, and a list cut short without its count line makes a missing row look absent."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "screen/one-screen",
+      "applies_to": "flightdeck projects list",
+      "reason": "It prints the document its page reads, which holds every row, so a long list passes one screen.",
+      "costs": [
+        "A person at an 80 by 24 terminal must scroll back to read the start of the output.",
+        "An agent reads every row into its context, and a list cut short without its count line makes a missing row look absent."
       ],
       "budget": null
     },
@@ -214,6 +254,11 @@
       "declaration": "example-precondition",
       "applies_to": "flightdeck plugin call",
       "declares": "The example runs only in a test run that provides board."
+    },
+    {
+      "declaration": "text-line",
+      "applies_to": "flightdeck schemas list",
+      "declares": "The text prints each row as the line <ID> in place of a table row."
     },
     {
       "declaration": "text-line",

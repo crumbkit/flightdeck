@@ -24,6 +24,7 @@ mod error;
 mod figures;
 mod links;
 mod runs;
+mod usage_rows;
 pub mod weight;
 mod wire;
 
@@ -381,7 +382,8 @@ impl Heading {
 /// something other than the document it names. A `schemas show` that leaves
 /// out an id that `schemas list` named is a document of the wrong shape.
 /// `self figures list`, `self usage` and `self runs list` run as `program`
-/// with the person's state directory. When the tool excludes programs,
+/// with the person's state directory, and `self usage` takes `--all` when
+/// the tool's `self usage` declares it. When the tool excludes programs,
 /// they run with `<TOOL>_PROGRAM=flightdeck` and `--exclude-program
 /// flightdeck`, so the tool records them as flightdeck's runs and leaves
 /// flightdeck's runs out of what they report. `self environment list`,
@@ -463,13 +465,13 @@ pub fn load(program: &Program, time_limit: Duration) -> Result<Tool, LoadError> 
     };
     let ask = |query: Query<'_>| ask_as(&reporter, query);
     let asks_figures = tool.command(&figures::FIGURES_COMMAND).is_some();
-    let asks_usage = asks_figures && tool.command(&figures::USAGE_COMMAND).is_some();
+    let usage_rows = asks_figures.then(|| usage_rows::of(&tool)).flatten();
     let asks_runs = asks_figures && tool.command(&runs::RUNS_COMMAND).is_some();
     let asks_environment = tool
         .command(&environment::ENVIRONMENT_COMMAND)
         .is_some_and(Command::built_in);
     let (figures, usage, history, variables) = std::thread::scope(|scope| {
-        let usage = asks_usage.then(|| scope.spawn(|| ask(Query::Usage(own))));
+        let usage = usage_rows.map(|rows| scope.spawn(move || ask(Query::Usage(own, rows))));
         let history = asks_runs.then(|| scope.spawn(|| ask(Query::RunsList(own))));
         let variables = asks_environment.then(|| scope.spawn(|| ask(Query::EnvironmentList)));
         let figures = asks_figures.then(|| ask(Query::FiguresList(own)));
@@ -649,7 +651,7 @@ fn commands_of(
     marks_built_in: bool,
     own_runs: OwnRuns,
 ) -> Result<Vec<Command>, NotDocument> {
-    let leaves: Vec<bool> = rows.iter().map(|row| is_leaf(row, &rows)).collect();
+    let leaves: Vec<bool> = rows.iter().map(|row| row.is_leaf(&rows)).collect();
     let mut groups = Vec::new();
     let mut commands = Vec::new();
     for (row, leaf) in rows.into_iter().zip(leaves) {
@@ -679,16 +681,4 @@ fn commands_of(
         }
     }
     Ok(commands)
-}
-
-/// Returns true when no row of `rows` is below `row`.
-///
-/// RUST-10: crumbkit's grammar gives each runnable command no subcommands,
-/// so a row with rows below it is a group. A command that both runs and has
-/// subcommands counts as a group and is left out of the runnable commands.
-/// A field on the row that marks a runnable command replaces this when
-/// crumbkit prints one.
-fn is_leaf(row: &CommandRow, rows: &[CommandRow]) -> bool {
-    let prefix = format!("{} ", row.path);
-    !rows.iter().any(|other| other.path.starts_with(&prefix))
 }

@@ -273,6 +273,11 @@ const ALLOW: &[Allow] = &[
         "crumbkit-starmap's built-in prints every declared variable at once and takes no arguments.",
     ),
     Allow::new(
+        Rule::OneScreen,
+        "self environment list",
+        "self environment list prints one row for each variable the tool reads, and that number is fixed when the tool is built.",
+    ),
+    Allow::new(
         Rule::ListPages,
         "workspaces list",
         "It prints the Workspaces page's document, which holds every workspace and counts them all.",
@@ -311,6 +316,21 @@ const ALLOW: &[Allow] = &[
         Rule::ShowIds,
         "projects show",
         "It prints the One project page's document, which is about one project.",
+    ),
+    Allow::new(
+        Rule::OneScreen,
+        "workspaces list",
+        "It prints the document its page reads, which holds every row, so a long list passes one screen.",
+    ),
+    Allow::new(
+        Rule::OneScreen,
+        "workflows list",
+        "It prints the document its page reads, which holds every row, so a long list passes one screen.",
+    ),
+    Allow::new(
+        Rule::OneScreen,
+        "projects list",
+        "It prints the document its page reads, which holds every row, so a long list passes one screen.",
     ),
 ];
 

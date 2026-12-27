@@ -1,26 +1,11 @@
-PATH                           ABOUT
-flightdeck                     Start a local web page for a crumbkit tool
-flightdeck open                Open a local web page of the mxv workspaces and a tool's commands
-flightdeck workspaces          Read the local mxv workspaces
-flightdeck workspaces list     List the local mxv workspaces with their units, routes and ports
-flightdeck workspaces show     Show one local mxv workspace with its checkouts and units
-flightdeck workflows           Read the workflow graphs of a board
-flightdeck workflows list      List the workflow graphs with their node counts and whether each is drawn
-flightdeck workflows show      Show one workflow graph with its problems, live records and freshness
-flightdeck projects            Read the projects of a board
-flightdeck projects list       List the projects by realm with what waits on you in each
-flightdeck projects show       Show one project with its repositories, task tree, questions and decisions
-flightdeck plugin              Install the flightdeck Board plugin, or answer Board's call of it
-flightdeck plugin install      Write the plugin's manifest and schema where Board finds its plugins
-flightdeck plugin call         Answer one board/call/v1 request from Board on standard input
-flightdeck commands            Explore flightdeck's commands
-flightdeck commands list       List a branch of flightdeck's commands with their arguments, examples and columns
-flightdeck skills              Give coding agents flightdeck's skill
-flightdeck skills install      Install flightdeck's skills into each agent skills directory that exists
-flightdeck skills check        Check that each installed copy of flightdeck's skills matches this flightdeck
-flightdeck skills print        Print flightdeck's skill
-flightdeck completion          Set up flightdeck's completion in a shell
-flightdeck completion install  Install flightdeck's completion where the shell loads it
-flightdeck completion check    Check that flightdeck's installed completion file matches this flightdeck
-flightdeck completion print    Print flightdeck's completion registration script for a shell
-flightdeck schemas             Explore the JSON documents that flightdeck prints
+GROUP       COMMANDS  ABOUT
+open               1  Open a local web page of the mxv workspaces and a tool's …
+workspaces         2  Read the local mxv workspaces
+workflows          2  Read the workflow graphs of a board
+projects           2  Read the projects of a board
+plugin             2  Install the flightdeck Board plugin, or answer Board's ca…
+commands           1  Explore flightdeck's commands
+skills             3  Give coding agents flightdeck's skill
+completion         3  Set up flightdeck's completion in a shell
+schemas            2  Explore the JSON documents that flightdeck prints
+self               8  Review flightdeck itself

@@ -9,8 +9,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- flightdeck builds on crumbkit 0.9.3. Its help, documents and failures are
-  the same.
+- flightdeck builds on crumbkit 0.9.5. The text of `commands list`,
+  `schemas list`, `self figures list`, `self runs list` and `self usage`
+  prints at most 20 rows with a line that names `--all`, `schemas list`
+  prints one id per line, `commands list` prints one row per group, and
+  `self usage` takes `--limit` and `--all`.
+- flightdeck asks a tool's `self usage` for every finding with `--all` when
+  the tool takes it, because from crumbkit 0.9.4 its JSON holds only the
+  first 25 without it.
 - flightdeck reads the clock through crumbkit-clock. The library's `clock`
   module is gone: the runner and the server take a `crumbkit_clock::Clock`,
   and `Moment` moves to the `moment` module, where `Moment::read` takes a

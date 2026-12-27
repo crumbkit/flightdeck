@@ -1109,6 +1109,54 @@ fn a_usage_call_that_answers_gives_the_command_its_findings() {
     assert_eq!(findings, [(FindingKind::SlowCommand, None)]);
 }
 
+/// A finding of `self usage` about `things list`, as the fake tool's
+/// `usage` prints it.
+#[cfg(unix)]
+const ONE_FINDING: &str = r#"echo '{"schema":"fake/self-usage/v1","data":[{"finding":"slow command","runs":3,"command":"things list","suggestion":"the 95th percentile of its wall time is 1,200 ms","code":null}],"total":1,"truncated":false}'"#;
+
+/// Returns the number of findings that the model gives `things list`.
+#[cfg(unix)]
+fn things_findings(tool: &crumbkit_flightdeck::model::Tool) -> Option<usize> {
+    let cost = tool.command(&["things", "list"]).unwrap().cost().unwrap();
+    cost.findings().map(<[_]>::len)
+}
+
+#[cfg(unix)]
+#[test]
+fn a_tool_whose_self_usage_takes_all_is_asked_for_every_finding() {
+    // Without `--all` the fake tool reports no finding and says it left
+    // rows out, as crumbkit 0.9.4 does past its first 25.
+    let (_directory, path) = fake_tool_with_usage(&format!(
+        r#"case "$*" in *--all*) {ONE_FINDING} ;; *) echo '{{"schema":"fake/self-usage/v1","data":[],"total":1,"truncated":true}}' ;; esac"#
+    ));
+    let declared = r#"{"path":"fake self usage","about":"Reports waste","arguments":[{"name":"--all","short":null,"value_names":[],"required":false,"many":false,"defaults":[],"possible_values":[],"help":"Print every row","long_help":null,"global":false,"one_of":[]}]}"#;
+    let script = std::fs::read_to_string(&path).unwrap().replace(
+        r#"{"path":"fake self usage","about":"Reports waste"}"#,
+        declared,
+    );
+    std::fs::write(&path, script).unwrap();
+    let (_dirs, program) = isolated(path);
+
+    let tool = model::load(&program, TIME_LIMIT).unwrap();
+
+    assert_eq!(things_findings(&tool), Some(1));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_tool_whose_self_usage_lacks_all_is_asked_without_it_and_keeps_its_findings() {
+    // The fake tool exits 2, a usage error, when `self usage` gets `--all`,
+    // as a tool on a crumbkit before 0.9.4 does.
+    let (_directory, path) = fake_tool_with_usage(&format!(
+        r#"case "$*" in *--all*) echo 'unexpected argument' >&2; exit 2 ;; esac; {ONE_FINDING}"#
+    ));
+    let (_dirs, program) = isolated(path);
+
+    let tool = model::load(&program, TIME_LIMIT).unwrap();
+
+    assert_eq!(things_findings(&tool), Some(1));
+}
+
 /// Runs `shelf` with `words` and its XDG directories in `dirs`, and returns
 /// what it printed.
 fn shelf_directly(shelf: &Path, dirs: &Path, words: &[&str]) -> Vec<u8> {

@@ -1,2 +1,1 @@
-Next: Print the JSON Schema of each document.
-  flightdeck schemas show <ID>...
+20 of 22 schemas; `flightdeck schemas list --all` prints every one

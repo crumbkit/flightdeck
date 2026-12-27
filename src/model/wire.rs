@@ -46,6 +46,20 @@ pub(super) struct CommandRow {
     pub(super) built_in: bool,
 }
 
+impl CommandRow {
+    /// Returns true when no row of `rows` is below this row.
+    ///
+    /// RUST-10: crumbkit's grammar gives each runnable command no
+    /// subcommands, so a row with rows below it is a group. A command that
+    /// both runs and has subcommands counts as a group and is left out of
+    /// the runnable commands. A field on the row that marks a runnable
+    /// command replaces this when crumbkit prints one.
+    pub(super) fn is_leaf(&self, rows: &[Self]) -> bool {
+        let prefix = format!("{} ", self.path);
+        !rows.iter().any(|other| other.path.starts_with(&prefix))
+    }
+}
+
 /// One argument of a `commands list` row.
 #[derive(Debug, Deserialize)]
 pub(super) struct ArgumentRow {
