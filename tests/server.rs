@@ -738,10 +738,6 @@ fn stopping_the_server_during_a_measurement_ends_it_within_the_shutdown_bound() 
                     .send(page.port)
             });
             while logged(&log).is_empty() {
-                #[expect(
-                    clippy::disallowed_methods,
-                    reason = "the test waits for the first help run to start"
-                )]
                 std::thread::sleep(Duration::from_millis(5));
             }
             stopped.set(crumbkit_clock::now()).unwrap();

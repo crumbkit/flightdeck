@@ -2,10 +2,6 @@
 //! finishes printing, as under `head` (CLI-8).
 
 #![cfg(test)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the test starts the flightdeck binary"
-)]
 
 use std::process::{Command, Stdio};
 

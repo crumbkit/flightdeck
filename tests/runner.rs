@@ -871,10 +871,6 @@ fn a_run_ends_when_its_child_exits_while_nobody_reads_its_full_queue_and_keeps_i
             "the run has not ended after {:?}",
             crumbkit_clock::since(started)
         );
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the runner gives no signal that a run has ended without being read"
-        )]
         std::thread::sleep(Duration::from_millis(20));
     };
     let (_, picked) = finish(next);

@@ -9,7 +9,6 @@
 // Only these tests start the binary, so the types and functions that the
 // baseline keeps in src/spawn.rs appear here.
 #![expect(
-    clippy::disallowed_methods,
     clippy::disallowed_types,
     reason = "the tests start the flightdeck binary and stop it with a signal"
 )]

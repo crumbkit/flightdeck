@@ -353,10 +353,6 @@ fn finished_within<T>(handle: &std::thread::ScopedJoinHandle<'_, T>, limit: Dura
         if crumbkit_clock::now() >= deadline {
             return false;
         }
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "a scoped thread offers no join with a timeout"
-        )]
         std::thread::sleep(Duration::from_millis(5));
     }
     true

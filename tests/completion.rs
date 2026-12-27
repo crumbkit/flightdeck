@@ -4,12 +4,6 @@
 //! own, so no test writes into the real home directory.
 
 #![cfg(test)]
-// The tests start the flightdeck binary, which only src/spawn.rs does in the
-// library.
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the tests start the flightdeck binary"
-)]
 
 use std::fs;
 use std::path::Path;

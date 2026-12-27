@@ -137,10 +137,6 @@ fn a_stop_during_a_measurement_ends_the_runs_in_progress_at_once() {
 
     let measured = std::thread::scope(|scope| {
         let measuring = scope.spawn(|| measure_help(&Program::new(&path), &pages, limits, &stop));
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test lets the first runs start before it stops them"
-        )]
         std::thread::sleep(Duration::from_millis(200));
         stop.cancel();
         measuring.join().unwrap().unwrap()

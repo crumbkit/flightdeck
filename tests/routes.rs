@@ -145,10 +145,6 @@ fn gone_within(pid: rustix::process::Pid, limit: Duration) -> bool {
         if rustix::process::test_kill_process(pid).is_err() {
             return true;
         }
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "nothing else tells the test when another process has exited"
-        )]
         std::thread::sleep(Duration::from_millis(20));
     }
     false
@@ -1352,10 +1348,6 @@ fn stopping_the_server_during_a_workspaces_query_ends_the_query_at_once() {
             // mxv has started and sleeps, so the query is still running
             // when the server stops.
             while !log.exists() {
-                #[expect(
-                    clippy::disallowed_methods,
-                    reason = "the test waits for a child that it cannot observe otherwise"
-                )]
                 std::thread::sleep(Duration::from_millis(5));
             }
             running.stop();
@@ -1489,10 +1481,6 @@ fn the_deck_answers_at_once_while_a_slow_workflows_query_holds_the_turn() {
             scope.spawn(|| get(running, "/api/workflows", &token));
             // Board has started and sleeps, so the list holds the turn.
             while !log.exists() {
-                #[expect(
-                    clippy::disallowed_methods,
-                    reason = "the test waits for a child that it cannot observe otherwise"
-                )]
                 std::thread::sleep(Duration::from_millis(5));
             }
             let started = crumbkit_clock::now();

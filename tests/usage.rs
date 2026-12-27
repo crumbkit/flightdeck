@@ -4,10 +4,6 @@
 //! the runs appended to `flightdeck/usage.jsonl` there.
 
 #![cfg(test)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the tests start the flightdeck binary and read the files it writes"
-)]
 // Only the page test, which runs on Unix, holds the child that serves it.
 #![cfg_attr(
     unix,

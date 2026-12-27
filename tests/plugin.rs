@@ -4,10 +4,6 @@
 
 #![cfg(test)]
 #![cfg(unix)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the test starts the flightdeck binary"
-)]
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};

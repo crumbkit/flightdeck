@@ -3,10 +3,6 @@
 //! declares and those that crumbkit reads, with their rules as data.
 
 #![cfg(test)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the test starts the flightdeck binary"
-)]
 
 use std::process::{Command, Stdio};
 

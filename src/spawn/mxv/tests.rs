@@ -185,10 +185,6 @@ fn wait_for_runs(path: &Path) {
     let deadline = crumbkit_clock::now() + Duration::from_secs(5);
     while !path.exists() {
         assert!(crumbkit_clock::now() < deadline, "no run started");
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test waits for a child that it cannot observe otherwise"
-        )]
         std::thread::sleep(Duration::from_millis(5));
     }
 }

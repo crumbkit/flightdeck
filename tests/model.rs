@@ -111,10 +111,6 @@ fn a_tool_that_indents_its_json_loads_the_same_model_and_figures_as_one_that_pri
     let pretty = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/pretty/shelf");
     let dirs = tempfile::tempdir().unwrap();
     // One run of books list gives `self figures list` a count to print.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test runs shelf directly so that its usage log counts one run"
-    )]
     let ran = std::process::Command::new(&shelf)
         .args(["books", "list"])
         .envs(XDG.map(|(name, directory)| (name, dirs.path().join(directory))))
@@ -483,10 +479,6 @@ fn a_background_process_that_holds_standard_output_open_is_stopped_when_the_tool
 /// but that its new parent has not yet reaped does not run.
 #[cfg(unix)]
 fn running(pid: &str) -> bool {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test asks ps about a process that the fake tool started"
-    )]
     let output = std::process::Command::new("ps")
         .args(["-o", "stat=", "-p", pid])
         .output()
@@ -905,10 +897,6 @@ fn a_failed_books_show_that_an_agent_ran_again_gives_its_cost_card_the_failure_a
     let shelf = test_tool("shelf");
     let dirs = tempfile::tempdir().unwrap();
     for _ in 0..2 {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test runs shelf directly so that its usage log holds a failure and a retry"
-        )]
         let ran = std::process::Command::new(&shelf)
             .args(["books", "show", "99"])
             .envs(XDG.map(|(name, directory)| (name, dirs.path().join(directory))))
@@ -1123,10 +1111,6 @@ fn a_usage_call_that_answers_gives_the_command_its_findings() {
 /// Runs `shelf` with `words` and its XDG directories in `dirs`, and returns
 /// what it printed.
 fn shelf_directly(shelf: &Path, dirs: &Path, words: &[&str]) -> Vec<u8> {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test runs shelf directly to compare with flightdeck's measurement"
-    )]
     let ran = std::process::Command::new(shelf)
         .args(words)
         .envs(XDG.map(|(name, directory)| (name, dirs.join(directory))))
