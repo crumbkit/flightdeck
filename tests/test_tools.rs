@@ -5,6 +5,7 @@
 //! newest release and the main branch of Board and mxv.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 #![cfg(unix)]
 
 use std::os::unix::fs::PermissionsExt;

@@ -24,6 +24,7 @@
 //! Windows does not run as programs, so the test runs on Unix alone.
 
 #![cfg(all(test, unix))]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/http.rs"]
 #[expect(dead_code, reason = "these tests use only part of the shared client")]

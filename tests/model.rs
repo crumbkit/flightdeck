@@ -5,6 +5,7 @@
 //! script's name when they are missing.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};

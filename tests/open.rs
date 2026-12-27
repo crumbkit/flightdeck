@@ -4,6 +4,7 @@
 //! Ctrl-C and a service manager do.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 // The tests send Unix signals.
 #![cfg(unix)]
 // Only these tests start the binary, so the types and functions that the

@@ -7,6 +7,7 @@
 //! names.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -969,14 +970,48 @@ fn base_5_owners() -> BTreeSet<String> {
     strings(binding, "owners")
 }
 
+/// The line at a crate root that lets code compiled only for tests call the
+/// methods that clippy.toml refuses (BASE-5). It is split with `concat!` so
+/// that this file's own text gives no other line a BASE-5 reason.
+const TEST_CODE_ALLOWANCE: &str = concat!(
+    "#![cfg_attr(test, allow(clippy::disallowed_methods, reason = \"BASE-",
+    "5: test code\"))]"
+);
+
 #[test]
 fn the_base_5_binding_lists_exactly_the_files_that_allow_a_clock_read() {
     let allowance = format!("reason = \"{}:", "BASE-5");
+    let allows = |text: &str| {
+        text.lines()
+            .any(|line| line != TEST_CODE_ALLOWANCE && line.contains(&allowance))
+    };
 
     assert_eq!(
-        source_files_whose_text(&|text| text.contains(&allowance)),
+        source_files_whose_text(&allows),
         base_5_owners(),
         "BASE-5: a file allows a clock read only when the binding's owners list it"
+    );
+}
+
+#[test]
+fn src_lib_rs_alone_lifts_the_effect_lint_and_only_for_test_code() {
+    // rustfmt splits a long attribute over lines, so the search ignores
+    // whitespace.
+    let lifts = |text: &str| {
+        let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+        compact.matches("allow(clippy::disallowed_methods").count()
+    };
+    let lib = std::fs::read_to_string(root().join("src/lib.rs")).expect("src/lib.rs is readable");
+
+    assert_eq!(
+        files_whose_text(&root().join("src"), &|text| lifts(text) > 0),
+        BTreeSet::from(["src/lib.rs".to_owned()]),
+        "BASE-5: no file under src/ but the crate root lifts disallowed_methods"
+    );
+    assert_eq!(lifts(&lib), 1, "src/lib.rs lifts disallowed_methods once");
+    assert!(
+        lib.lines().any(|line| line == TEST_CODE_ALLOWANCE),
+        "src/lib.rs lifts disallowed_methods only for test code, with exactly {TEST_CODE_ALLOWANCE}"
     );
 }
 

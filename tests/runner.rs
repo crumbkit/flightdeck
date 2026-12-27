@@ -11,6 +11,7 @@
 //! shell script as a program and has no signals.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/signals.rs"]
 mod signals;

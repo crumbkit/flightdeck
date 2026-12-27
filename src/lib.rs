@@ -8,6 +8,8 @@
 //! [`opener`] and [`server`] modules for its other tests. Its API makes no
 //! stability promise.
 
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
+
 mod cli;
 pub mod commit;
 mod environment;

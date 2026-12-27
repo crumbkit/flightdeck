@@ -3,6 +3,7 @@
 //! one board/call/v1 on standard input and the fake board as `BOARD_BIN`.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 #![cfg(unix)]
 
 use std::io::Write as _;

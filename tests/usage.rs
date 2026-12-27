@@ -4,6 +4,7 @@
 //! the runs appended to `flightdeck/usage.jsonl` there.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 // Only the page test, which runs on Unix, holds the child that serves it.
 #![cfg_attr(
     unix,

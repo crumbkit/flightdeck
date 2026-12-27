@@ -89,7 +89,7 @@ note = "Each operation of src/spawn/ gives its run a deadline, except the stream
 rule = "KIT-PROC-1"
 owners = ["src/spawn.rs", "src/spawn/board.rs", "src/spawn/board/write.rs", "src/spawn/browser.rs", "src/spawn/help.rs", "src/spawn/mxv.rs", "src/spawn/stream.rs"]
 checks = ["the PROC-1 entries of clippy.toml, which cover the KIT-PROC-1 entries and also refuse std::process::Command::new outside src/spawn.rs"]
-note = "spawn::Program builds each Command in src/spawn.rs, and every operation of src/spawn/ runs it through crumbkit_process::run with a deadline and bounded output: the tool's description queries, its streamed runs, the help measurement, the opener, and the board and mxv queries. The tests that run the built binary or a fake tool carry #[expect] with a reason."
+note = "spawn::Program builds each Command in src/spawn.rs, and every operation of src/spawn/ runs it through crumbkit_process::run with a deadline and bounded output: the tool's description queries, its streamed runs, the help measurement, the opener, and the board and mxv queries. Test code runs the built binary or a fake tool with no exception, because its crate root lifts disallowed_methods for code compiled only for tests (BASE-5 of the Rust standards)."
 
 [[binding]]
 rule = "KIT-USE-1"

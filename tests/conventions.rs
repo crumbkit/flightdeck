@@ -6,6 +6,7 @@
 //! reference in `docs/commands.md`.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use clap::CommandFactory as _;
 use crumbkit_flightdeck::{CODES, Cli, TOOL};

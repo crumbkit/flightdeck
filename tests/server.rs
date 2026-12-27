@@ -5,6 +5,7 @@
 //! for a deadline. `tests/routes.rs` tests the routes that run commands.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/http.rs"]
 #[expect(dead_code, reason = "these tests use only part of the shared client")]
