@@ -16,7 +16,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crumbkit::{Call, Code, Document, Failure, FieldValue, Listing, Prose, Recovery, Row, escaped};
+use crumbkit::{Call, Code, Document, Failure, FieldValue, Listing, Prose, Recovery, escaped};
 use crumbkit_process::Cancel;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -31,12 +31,14 @@ use crate::workflow_graph::{
 };
 
 mod board;
+mod listed;
 mod place;
 mod printed;
 mod slug;
 mod wire;
 
 pub use self::board::Board;
+pub use self::listed::{GraphRow, GraphStatus, ListSummary, WorkflowsList};
 use self::place::{freshness, freshness_queries, place};
 pub use self::slug::{Slug, SlugError};
 
@@ -177,119 +179,6 @@ pub struct BoardError {
     pub code: Option<String>,
     /// What went wrong.
     pub message: String,
-}
-
-/// Whether Flightdeck draws a graph.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
-#[serde(rename_all = "lowercase")]
-pub enum GraphStatus {
-    /// The record passes its schema and the check, so the page draws it.
-    Ok,
-    /// Board marks the record degraded, or flightdeck cannot read it, so
-    /// the page draws no graph and shows the code.
-    Degraded,
-    /// The check finds problems, so the page lists them and draws no graph.
-    Problems,
-}
-
-impl fmt::Display for GraphStatus {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Ok => "ok",
-            Self::Degraded => "degraded",
-            Self::Problems => "problems",
-        })
-    }
-}
-
-/// One graph, as the Workflows rail and switch name it.
-#[derive(Clone, Debug, Serialize, JsonSchema)]
-pub struct GraphRow {
-    /// The graph's slug, the last part of its path.
-    pub slug: String,
-    /// The graph's title, or null when flightdeck cannot read the record.
-    pub title: Option<String>,
-    /// The path of the record or file the graph reads, or null.
-    pub subject: Option<String>,
-    /// When the reading was written, or null.
-    pub made: Option<String>,
-    /// The number of nodes, or null.
-    pub nodes: Option<usize>,
-    /// Whether Flightdeck draws the graph.
-    pub status: GraphStatus,
-    /// Board's code, or flightdeck's, of a degraded record, or null.
-    pub code: Option<String>,
-    /// The number of problems that the check finds.
-    pub problems: usize,
-}
-
-impl Row for GraphRow {
-    const COLUMNS: &'static [&'static str] = &["slug", "title", "nodes", "status", "problems"];
-    const LONG_COLUMNS: &'static [&'static str] = &["subject", "made", "code"];
-    // A person copies the slug into `flightdeck workflows show`.
-    const UNCUT_COLUMNS: &'static [&'static str] = &["slug"];
-}
-
-/// What the Workflows rail entry says.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
-pub struct ListSummary {
-    /// The number of graphs.
-    pub graphs: usize,
-    /// The number of graphs that Flightdeck draws.
-    pub drawn: usize,
-}
-
-impl fmt::Display for ListSummary {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} graphs, {} drawn", self.graphs, self.drawn)
-    }
-}
-
-/// The document of the Workflows rail and switch.
-#[derive(Clone, Debug)]
-pub struct WorkflowsList {
-    /// One row per graph, in the order of their paths.
-    pub rows: Vec<GraphRow>,
-    /// The counts.
-    pub summary: ListSummary,
-}
-
-impl WorkflowsList {
-    /// Returns the list as the listing that `flightdeck workflows list`
-    /// prints.
-    #[must_use]
-    pub fn listing(self) -> Listing<GraphRow, ListSummary> {
-        let total = self.rows.len();
-        Listing::new(self.rows, total)
-            .described("graphs")
-            .singular("graph")
-            .summary(self.summary)
-    }
-
-    /// Returns the list as the JSON that `flightdeck workflows list --json
-    /// --full` prints, which the page's route sends.
-    #[must_use]
-    pub fn to_json(&self) -> Vec<u8> {
-        /// The listing's document with every field.
-        #[derive(Serialize)]
-        struct Whole<'a> {
-            schema: &'static str,
-            data: &'a [GraphRow],
-            total: usize,
-            truncated: bool,
-            summary: &'a ListSummary,
-        }
-        // serde_json fails only on a map key that is not a string, and the
-        // document's keys are all strings.
-        serde_json::to_vec(&Whole {
-            schema: "flightdeck/workflows-list/v1",
-            data: &self.rows,
-            total: self.rows.len(),
-            truncated: false,
-            summary: &self.summary,
-        })
-        .unwrap_or_default()
-    }
 }
 
 /// Whether the reading is as new as its subject.
