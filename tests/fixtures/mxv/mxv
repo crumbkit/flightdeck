@@ -14,6 +14,9 @@
 #   command does: a usage failure and exit code 2.
 # - FAKE_MXV_LIST=fail answers `list` with a failure document and exit
 #   code 1.
+# - FAKE_MXV_LIST_FILE names a document that answers `list` in place of
+#   list.json, and `status` of a workspace it lists that has no document
+#   here answers with notes-scratch's.
 # - FAKE_MXV_STATUS=fail answers `status` of every listed workspace with a
 #   failure document and exit code 1.
 # - FAKE_MXV_SLEEP=<seconds> waits that long before it answers, and then
@@ -49,7 +52,7 @@ case "$1 $2" in
     echo '{"schema":"mxv/failure/v1","code":"mxv::store::unreadable","message":"cannot read the workspace records","fields":{},"recovery":{"kind":"retry"}}'
     exit 1
   fi
-  cat "$here/list.json"
+  cat "${FAKE_MXV_LIST_FILE:-$here/list.json}"
   ;;
 "status --workspace="*)
   name=${2#--workspace=}
@@ -62,6 +65,10 @@ case "$1 $2" in
     cat "$here/status-$name.json"
     ;;
   *)
+    if [ -n "${FAKE_MXV_LIST_FILE:-}" ]; then
+      cat "$here/status-notes-scratch.json"
+      exit 0
+    fi
     echo "{\"schema\":\"mxv/failure/v1\",\"code\":\"mxv::workspace::not_found\",\"message\":\"no workspace is named $name\",\"fields\":{\"name\":\"$name\"},\"recovery\":{\"kind\":\"run\",\"call\":\"mxv list\"}}"
     exit 1
     ;;

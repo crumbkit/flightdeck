@@ -246,3 +246,21 @@ fn a_title_with_a_line_feed_prints_as_its_escape_in_the_text_of_a_graph() {
         "{text}"
     );
 }
+
+#[test]
+fn a_graph_holds_a_problem_when_the_page_does_not_draw_it() {
+    let graph = |status| super::GraphRow {
+        slug: "flow".to_owned(),
+        title: None,
+        subject: None,
+        made: None,
+        nodes: None,
+        status,
+        code: None,
+        problems: 0,
+    };
+
+    assert!(graph(GraphStatus::Degraded).holds_problem());
+    assert!(graph(GraphStatus::Problems).holds_problem());
+    assert!(!graph(GraphStatus::Ok).holds_problem());
+}

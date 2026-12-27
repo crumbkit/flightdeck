@@ -22,6 +22,8 @@
 # - FAKE_BOARD_SLEEP=<seconds> waits that long before it answers.
 # - FAKE_BOARD_PROJECTS=missing answers `projects` as a Board without the
 #   projects plugin: a usage failure and exit code 2.
+# - FAKE_BOARD_PROJECTS_LIST names a document that answers `projects list`
+#   in place of projects/list.json.
 # - FAKE_BOARD_JOURNEYS=missing answers `call journeys.tree` as a Board
 #   without the journeys plugin, and FAKE_BOARD_JOURNEYS=usage as a Board
 #   that refuses the call's arguments.
@@ -135,7 +137,7 @@ projects)
     exit 2
   fi
   case "$2" in
-  list) emit "$here/projects/list.json" ;;
+  list) emit "${FAKE_BOARD_PROJECTS_LIST:-$here/projects/list.json}" ;;
   show)
     key=$(printf '%s' "${4#/}" | sed -e 's|projects/||' -e 's|\.md$||' | tr / _)
     if [ -n "${FAKE_BOARD_STATE:-}" ] && [ -f "$here/projects/${key}_first.json" ] &&

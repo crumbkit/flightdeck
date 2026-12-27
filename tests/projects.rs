@@ -189,3 +189,68 @@ fn a_missing_board_fails_with_board_not_found() {
     let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(failure["code"], "flightdeck::board::not_found");
 }
+
+#[test]
+fn projects_list_text_prints_one_screen_in_realm_order_and_json_keeps_every_row() {
+    // 25 realms of one project each. A project has no problem to put first.
+    let listed: Value = serde_json::from_slice(
+        &std::fs::read(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures/board/fake/projects/list.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let projects: Vec<Value> = (1..=25)
+        .map(|number| {
+            let mut project = listed["data"]["output"]["projects"][0].clone();
+            let path = format!("/projects/realm-{number:02}.md");
+            project["name"] = Value::from(format!("realm-{number:02}"));
+            project["path"] = Value::from(path.clone());
+            project["realm"] = Value::from(path);
+            project
+        })
+        .collect();
+    let mut answer = listed.clone();
+    answer["data"]["output"]["projects"] = Value::from(projects);
+    let directory = tempfile::tempdir().unwrap();
+    let file = directory.path().join("list.json");
+    std::fs::write(&file, answer.to_string()).unwrap();
+    let vars = [("FAKE_BOARD_PROJECTS_LIST", file.to_str().unwrap())];
+    let run = |args: &[&str]| flightdeck_with(&fake_board(), args, &vars);
+
+    let text = run(&["projects", "list"]);
+    let json = run(&["projects", "list", "--json"]);
+    let all = run(&["projects", "list", "--all"]);
+    let limited = run(&["projects", "list", "--limit", "2"]);
+
+    assert_exit(&text, 0);
+    let stdout = String::from_utf8_lossy(&text.stdout);
+    let names: Vec<&str> = stdout
+        .lines()
+        .skip(2)
+        .map(|line| line.split(' ').next().unwrap())
+        .collect();
+    assert_eq!(names.len(), 18, "{stdout}");
+    assert_eq!((names[0], names[17]), ("realm-01", "realm-18"), "{stdout}");
+    assert!(
+        String::from_utf8_lossy(&text.stderr)
+            .starts_with("18 of 25 projects; `flightdeck projects list --all` prints every one"),
+        "{}",
+        String::from_utf8_lossy(&text.stderr)
+    );
+    assert_exit(&json, 0);
+    let document: Value = serde_json::from_slice(&json.stdout).unwrap();
+    assert_eq!(document["data"].as_array().unwrap().len(), 25);
+    assert_eq!(document["total"], 25);
+    assert_eq!(document["truncated"], false);
+    assert_exit(&all, 0);
+    assert_eq!(String::from_utf8_lossy(&all.stdout).lines().count(), 27);
+    assert_exit(&limited, 0);
+    let limited = String::from_utf8_lossy(&limited.stdout);
+    assert_eq!(
+        limited.lines().nth(2).unwrap().split(' ').next(),
+        Some("realm-01"),
+        "{limited}"
+    );
+}
