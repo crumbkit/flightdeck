@@ -37,9 +37,9 @@ index = "standards/typescript-standards.toml"
 
 # crumbkit/standards' repo-standards, whose REPO-1 holds each AGENTS.md to
 # at most 200 words and whose REPO-12 fails a pull request or a commit on
-# main that grows a source file past 400 lines.
-# standards/repo-standards.toml is its index, which trew's
-# scripts/write-index writes from crumbkit/standards' commit.
+# main that grows a source file past 400 lines. Its index is
+# standards/repo-standards.toml, which trew's scripts/write-index writes
+# from crumbkit/standards' commit.
 [[adopt]]
 file = "repo-standards.toml"
 index = "standards/repo-standards.toml"
@@ -60,15 +60,15 @@ cases = ["lane", "app", "page"]
 # and reading, judge the Rust standards' service rules and the TypeScript
 # standards' EMB-5, and the `page` job judges the TypeScript standards'
 # BASE-7 and BASE-21. Each `[[job]]` below lists the rules its job judges,
-# and each entry but `skill`'s then lists its job's case of the suite
-# `gates`. The rules that both `lane` and `app` list have checks in the
-# lane's clippy and in the `app` job's tests. CI's `compliance` job passes
-# GitHub's `needs` to trew, which gives each id below its job's result. A
-# rule that `lane` and `app` both judge passes only when both passed. When a
-# job failed, the first failed job in the order of the entries decides the
-# rule, and otherwise the first job that did not run decides it. A new job
-# that judges a rule gets a `[[job]]` here and a place in the `needs` of
-# `compliance`.
+# and each entry but `skill`'s and `file-size`'s then lists its job's case
+# of the suite `gates`. The rules that both `lane` and `app` list have
+# checks in the lane's clippy and in the `app` job's tests. CI's
+# `compliance` job passes GitHub's `needs` to trew, which gives each id
+# below its job's result. A rule that `lane` and `app` both judge passes
+# only when both passed. When a job failed, the first failed job in the
+# order of the entries decides the rule, and otherwise the first job that
+# did not run decides it. A new job that judges a rule gets a `[[job]]` here
+# and a place in the `needs` of `compliance`.
 
 [[job]]
 name = "lane"
