@@ -2,8 +2,9 @@
 //! the rules of crumbkit's standard for each crumbkit crate flightdeck uses,
 //! that its `[[job]]` entries give each rule that the `lane`, `skill`, `app`
 //! and `page` jobs check those jobs' result, that its suite `gates` holds
-//! each job that the required check needs with that job's result, that the
-//! `file-size` job gives REPO-12 its result, and that the `skill` job runs
+//! each job that the required check needs besides `file-size` with that
+//! job's result, that the `file-size` job gives REPO-12 its result and the
+//! required check fails unless it succeeded, and that the `skill` job runs
 //! the skill check that KIT-SKILL-1 names.
 
 #![cfg(test)]
@@ -68,7 +69,8 @@ const JOB_RULES: [(&str, &[&str]); 26] = [
 const PINNED_RULES: [&str; 2] = ["rust-standards/BASE-58", "typescript-standards/BASE-35"];
 
 /// The cases of the suite `gates`: the jobs that `gate`, the check the
-/// ruleset requires, needs. Each case is the last id of its job's `[[job]]`.
+/// ruleset requires, needs before `file-size`. Each case is the last id of
+/// its job's `[[job]]`.
 const GATES: [&str; 3] = ["lane", "app", "page"];
 
 /// Each profile of crumbkit 0.9.5 with the prefix of its rule ids. The
@@ -357,8 +359,89 @@ fn the_suite_gates_holds_each_job_that_the_required_check_needs() {
     let ci = text(".github/workflows/ci.yml");
     let gate = job(&ci, "gate");
     assert!(
-        gate.contains(&format!("\n    needs: [{}]\n", GATES.join(", "))),
-        "the `gate` job needs each case of the suite `gates` and no other job: {gate}"
+        gate.contains(&format!("\n    needs: [{}, file-size]\n", GATES.join(", "))),
+        "the `gate` job needs each case of the suite `gates`, then `file-size`, and no other \
+         job: {gate}"
+    );
+}
+
+/// Runs the script of the `gate` job's one step with `/bin/sh -e`, as
+/// GitHub runs it with `bash -e`, with `results` as the results of `lane`,
+/// `app`, `page` and `file-size` and `event` as the event's name, and
+/// returns whether it passed.
+#[cfg(unix)]
+fn gate_passes(results: [&str; 4], event: &str) -> bool {
+    let ci = text(".github/workflows/ci.yml");
+    let gate = job(&ci, "gate");
+    let script: Vec<&str> = gate
+        .lines()
+        .skip_while(|line| line.trim() != "run: |")
+        .skip(1)
+        .map(str::trim)
+        .collect();
+    assert!(!script.is_empty(), "the `gate` job has no script: {gate}");
+    let [lane, app, page, file_size] = results;
+    Command::new("/bin/sh")
+        .args(["-e", "-c", &script.join("\n")])
+        .env("LANE", lane)
+        .env("APP", app)
+        .env("PAGE", page)
+        .env("FILE_SIZE", file_size)
+        .env("EVENT", event)
+        .status()
+        .unwrap()
+        .success()
+}
+
+/// The ruleset requires `gate`, so `gate` fails unless `file-size`
+/// succeeded: a failed, cancelled or skipped `file-size` job fails it on a
+/// pull request and in a `merge_group` run. A skipped one passes only in
+/// other runs.
+#[cfg(unix)]
+#[test]
+fn the_gate_fails_on_a_pull_request_unless_file_size_succeeded() {
+    let ci = text(".github/workflows/ci.yml");
+    let gate = job(&ci, "gate");
+    for line in [
+        "    if: always() && github.event_name != 'schedule'",
+        "          FILE_SIZE: ${{ needs.file-size.result }}",
+        "          EVENT: ${{ github.event_name }}",
+    ] {
+        assert!(
+            gate.lines().any(|each| each == line),
+            "no `{line}` in {gate}"
+        );
+    }
+    let ok = "success";
+    for event in ["pull_request", "merge_group", "push"] {
+        assert!(
+            gate_passes([ok, ok, ok, ok], event),
+            "{event}: all succeeded"
+        );
+        for result in ["failure", "cancelled"] {
+            assert!(
+                !gate_passes([ok, ok, ok, result], event),
+                "{event}: file-size {result}"
+            );
+            assert!(
+                !gate_passes([result, ok, ok, ok], event),
+                "{event}: lane {result}"
+            );
+        }
+        assert!(
+            !gate_passes([ok, ok, "skipped", ok], event),
+            "{event}: page skipped"
+        );
+    }
+    for event in ["pull_request", "merge_group"] {
+        assert!(
+            !gate_passes([ok, ok, ok, "skipped"], event),
+            "{event}: file-size skipped"
+        );
+    }
+    assert!(
+        gate_passes([ok, ok, ok, "skipped"], "push"),
+        "push: file-size skipped"
     );
 }
 
