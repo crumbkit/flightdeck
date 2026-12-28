@@ -2,8 +2,9 @@
 //! the rules of crumbkit's standard for each crumbkit crate flightdeck uses,
 //! that its `[[job]]` entries give each rule that the `lane`, `skill`, `app`
 //! and `page` jobs check those jobs' result, that its suite `gates` holds
-//! each job that the required check needs with that job's result, and that
-//! the `skill` job runs the skill check that KIT-SKILL-1 names.
+//! each job that the required check needs with that job's result, that the
+//! `file-size` job gives REPO-12 its result, and that the `skill` job runs
+//! the skill check that KIT-SKILL-1 names.
 
 #![cfg(test)]
 #![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
@@ -15,8 +16,9 @@ use std::process::Command;
 use serde_json::Value;
 use toml::{Table, Value as Toml};
 
-/// The CI jobs whose results the `compliance` job passes to trew, in the
-/// order of their `[[job]]` entries in standards.toml.
+/// The CI jobs that run on every event of ci.yml and whose results the
+/// `compliance` job passes to trew, in the order of their `[[job]]` entries
+/// in standards.toml. The `file-size` job's entry comes after them.
 const JOBS: [&str; 4] = ["lane", "skill", "app", "page"];
 
 /// Each rule that CI judges, with every job that runs one of its checks, in
@@ -527,11 +529,16 @@ fn each_jobs_entry_judges_the_rules_that_the_job_checks_and_then_its_case() {
             }
             (*name, judged)
         })
+        .chain(std::iter::once((
+            "file-size",
+            vec!["repo-standards/REPO-12".to_owned()],
+        )))
         .collect();
     assert_eq!(
         entries, expected,
         "standards.toml has a `[[job]]` for each job, `lane` before `app`, and each judges \
-         the rules that the job checks and then its case of the suite `gates`"
+         the rules that the job checks and then its case of the suite `gates`, and the last, \
+         `file-size`'s, judges REPO-12 alone"
     );
 }
 
@@ -545,7 +552,7 @@ fn the_compliance_job_passes_each_jobs_result_to_trew_v0_9_0_on_main() {
         ),
         "the `compliance` job calls trew's compliance.yml at v0.9.0: {compliance}"
     );
-    let needs = JOBS.join(", ");
+    let needs = format!("{}, file-size", JOBS.join(", "));
     assert!(
         compliance.contains(&format!("    needs: [{needs}]\n")),
         "the `compliance` job runs after {needs}: {compliance}"
@@ -637,11 +644,13 @@ fn repo_standards_toml_binds_repo_1_to_agents_md_and_repo_12_to_the_file_size_jo
 }
 
 /// REPO-12: the `file-size` job runs crumbkit/standards' file-size.yml on
-/// each pull request. That workflow downloads bin/file-size from the commit
+/// each pull request and in each run on main, the schedules included, and
+/// its condition also admits merge-queue runs, as file-size.yml's header
+/// shows its callers. That workflow downloads bin/file-size from the commit
 /// that standards/repo-standards.toml names, so the job pins file-size.yml
 /// at the same commit, and the index lists REPO-12.
 #[test]
-fn the_file_size_job_runs_on_each_pull_request_at_the_index_commit() {
+fn the_file_size_job_runs_on_pull_requests_and_on_main_at_the_index_commit() {
     let index = document("standards/repo-standards.toml");
     let commit = string(&index, "commit");
     assert!(
@@ -654,8 +663,12 @@ fn the_file_size_job_runs_on_each_pull_request_at_the_index_commit() {
     let ci = text(".github/workflows/ci.yml");
     let file_size = job(&ci, "file-size");
     assert!(
-        file_size.contains("    if: github.event_name == 'pull_request'\n"),
-        "the `file-size` job runs on pull requests: {file_size}"
+        file_size.contains(
+            "    if: github.event_name == 'pull_request' || github.event_name == 'merge_group' \
+             || github.ref == 'refs/heads/main'\n"
+        ),
+        "the `file-size` job's condition admits pull requests, merge-queue runs and runs on \
+         main: {file_size}"
     );
     assert!(
         file_size.contains(&format!(
