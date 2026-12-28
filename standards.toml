@@ -44,11 +44,11 @@ index = "standards/typescript-standards.toml"
 file = "repo-standards.toml"
 index = "standards/repo-standards.toml"
 
-# The jobs that the required check `gate` needs, as one result, which the
-# report counts in the concern group Tests. Each job's `[[job]]` below gives
-# its case the job's result. Each job runs on every run of ci.yml on main,
-# both schedules included, because a skipped job would leave the suite with
-# no run.
+# The jobs that the required check `gate` needs besides `file-size`, as one
+# result, which the report counts in the concern group Tests. Each job's
+# `[[job]]` below gives its case the job's result. Each job runs on every
+# run of ci.yml on main, both schedules included, because a skipped job
+# would leave the suite with no run.
 [[suite]]
 name = "gates"
 groups = ["testing"]

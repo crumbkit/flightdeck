@@ -1,8 +1,8 @@
 # flightdeck's lanes, which rust-standards.toml and ui/typescript-standards.toml
 # record as their `lanes` decisions. `lane` runs the shared Rust pull-request
 # lane, `app` runs the environment check and every test with shelf and
-# reading, and `page` runs the page's lane. `gate` passes when all three pass,
-# and the ruleset requires it.
+# reading, and `page` runs the page's lane. `gate` passes when all three and
+# `file-size` pass, and the ruleset requires it.
 # `windows` builds and tests flightdeck on Windows for each pull request,
 # `advisories` runs daily for both, and `macos` runs the tests on macOS once
 # a week. `skill` checks the embedded skill's command lines, and
@@ -255,12 +255,15 @@ jobs:
           retention-days: 7
 
   # The check that the ruleset requires, until it requires `lane / lane`,
-  # `app` and `page` instead. It fails unless all three succeeded, so a
-  # skipped or cancelled job fails it too. standards.toml's suite `gates`
-  # holds the same three jobs.
+  # `app` and `page` instead. It fails unless `lane`, `app`, `page` and
+  # `file-size` all succeeded, so a skipped or cancelled job fails it too,
+  # and a failed `file-size` job blocks the merge. A skipped `file-size`
+  # passes only outside a pull request and a `merge_group` run, and
+  # ci.yml's triggers never skip it where `gate` runs. standards.toml's
+  # suite `gates` holds the first three jobs.
   gate:
     if: always() && github.event_name != 'schedule'
-    needs: [lane, app, page]
+    needs: [lane, app, page, file-size]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
@@ -270,9 +273,17 @@ jobs:
           LANE: ${{ needs.lane.result }}
           APP: ${{ needs.app.result }}
           PAGE: ${{ needs.page.result }}
+          FILE_SIZE: ${{ needs.file-size.result }}
+          EVENT: ${{ github.event_name }}
         run: |
-          echo "lane: $LANE, app: $APP, page: $PAGE"
-          test "$LANE" = success && test "$APP" = success && test "$PAGE" = success
+          echo "lane: $LANE, app: $APP, page: $PAGE, file-size: $FILE_SIZE"
+          test "$LANE" = success && test "$APP" = success && test "$PAGE" = success || exit 1
+          case "$FILE_SIZE/$EVENT" in
+            success/*) ;;
+            skipped/pull_request | skipped/merge_group) exit 1 ;;
+            skipped/*) ;;
+            *) exit 1 ;;
+          esac
 
   # The tests on Windows, where crumbkit-process runs a tool in a job object.
   # The tests that run a fake tool written as a shell script, or that signal
@@ -391,8 +402,8 @@ jobs:
   # that same commit, so the two move together. A pull request is compared
   # with its base, and a run on main, both schedules included, compares the
   # newest commit with its first parent. Its `[[job]]` in standards.toml
-  # gives REPO-12 its result, so it is in the `needs` of `compliance`. The
-  # `gate` job does not need it.
+  # gives REPO-12 its result, so it is in the `needs` of `compliance`, and
+  # `gate` needs it, so a failed `file-size` job blocks the merge.
   file-size:
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.ref == 'refs/heads/main'
     permissions:
