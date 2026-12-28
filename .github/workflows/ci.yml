@@ -255,12 +255,12 @@ jobs:
           retention-days: 7
 
   # The check that the ruleset requires, until it requires `lane / lane`,
-  # `app` and `page` instead. It fails unless `lane`, `app`, `page` and
-  # `file-size` all succeeded, so a skipped or cancelled job fails it too,
-  # and a failed `file-size` job blocks the merge. A skipped `file-size`
-  # passes only outside a pull request and a `merge_group` run, and
-  # ci.yml's triggers never skip it where `gate` runs. standards.toml's
-  # suite `gates` holds the first three jobs.
+  # `app`, `page` and `file-size / file-size` instead. It fails unless
+  # `lane`, `app`, `page` and `file-size` all succeeded, so a skipped or
+  # cancelled job fails it too, and a failed `file-size` job blocks the
+  # merge. A skipped `file-size` passes only outside a pull request and a
+  # `merge_group` run, and ci.yml's triggers never skip it where `gate`
+  # runs. standards.toml's suite `gates` holds the first three jobs.
   gate:
     if: always() && github.event_name != 'schedule'
     needs: [lane, app, page, file-size]
