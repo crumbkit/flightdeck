@@ -42,10 +42,6 @@ const EXAMPLES: [&str; 3] = ["development-flow", "small-flow", "weekly-suite-loo
 fn the_generated_schema_equals_the_checked_in_schema_file() {
     let path = here("plugin/types/flightdeck/workflow-graph/v1.schema.json");
     let generated = super::schema_text();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "SNAPSHOTS=overwrite rewrites the golden files, as the integration tests read it"
-    )]
     let overwrite = std::env::var_os("SNAPSHOTS");
     if overwrite.is_some_and(|value| value == "overwrite") {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();

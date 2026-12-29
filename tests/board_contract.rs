@@ -6,6 +6,7 @@
 //! page's route does.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 #![cfg(unix)]
 
 use std::path::Path;

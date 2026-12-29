@@ -24,10 +24,7 @@
 //! Windows does not run as programs, so the test runs on Unix alone.
 
 #![cfg(all(test, unix))]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the test reads and writes the recordings and reads RELEASED_REPLIES, as the golden tests read SNAPSHOTS"
-)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/http.rs"]
 #[expect(dead_code, reason = "these tests use only part of the shared client")]

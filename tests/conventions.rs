@@ -6,6 +6,7 @@
 //! reference in `docs/commands.md`.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use clap::CommandFactory as _;
 use crumbkit_flightdeck::{CODES, Cli, TOOL};
@@ -267,14 +268,29 @@ const ALLOW: &[Allow] = &[
     Allow::new(Rule::Examples, "self figures list", DAILY),
     Allow::new(Rule::Examples, "self runs list", DAILY),
     Allow::new(
+        Rule::Examples,
+        "workspaces list",
+        "Its examples need mxv, which the suite does not provide; tests/workspaces.rs checks its rows and count line with a fake.",
+    ),
+    Allow::new(
+        Rule::Examples,
+        "workflows list",
+        "Its examples need board, which the suite does not provide; tests/workflows.rs checks its rows and count line with a fake.",
+    ),
+    Allow::new(
+        Rule::Examples,
+        "projects list",
+        "Its examples need board, which the suite does not provide; tests/projects.rs checks its rows and count line with a fake.",
+    ),
+    Allow::new(
         Rule::ListPages,
         "self environment list",
         "crumbkit-starmap's built-in prints every declared variable at once and takes no arguments.",
     ),
     Allow::new(
-        Rule::ListPages,
-        "workspaces list",
-        "It prints the Workspaces page's document, which holds every workspace and counts them all.",
+        Rule::OneScreen,
+        "self environment list",
+        "self environment list prints one row for each variable the tool reads, and that number is fixed when the tool is built.",
     ),
     Allow::new(
         Rule::ShowIds,
@@ -292,19 +308,9 @@ const ALLOW: &[Allow] = &[
         "It prints the run's XDG_DATA_HOME, and on Windows the JSON escapes the path's backslashes, so the check's placeholder does not replace it; tests/environment.rs reads its rows.",
     ),
     Allow::new(
-        Rule::ListPages,
-        "workflows list",
-        "It prints the Workflows rail's document, which holds every workflow graph and counts them all.",
-    ),
-    Allow::new(
         Rule::ShowIds,
         "workflows show",
         "It prints the Workflows page's document, which is about one graph.",
-    ),
-    Allow::new(
-        Rule::ListPages,
-        "projects list",
-        "It prints the Projects page's document, which groups every project by realm and counts them all.",
     ),
     Allow::new(
         Rule::ShowIds,
@@ -340,10 +346,6 @@ crumbkit_test::conventions!(SUITE);
 /// Runs the built flightdeck with `args` and returns its exit code and the
 /// failure document or result document it printed with `--json`.
 fn flightdeck_json(args: &[&str]) -> (Option<i32>, serde_json::Value) {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test runs the built binary to read what a removed command line prints"
-    )]
     // The run keeps its line out of the usage log of the person who runs
     // the tests.
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_flightdeck"))

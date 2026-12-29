@@ -5,11 +5,8 @@
 //! newest release and the main branch of Board and mxv.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 #![cfg(unix)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the tests run the scripts with sh, as CI does"
-)]
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;

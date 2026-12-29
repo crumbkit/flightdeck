@@ -4,11 +4,8 @@
 //! `SNAPSHOTS=overwrite cargo test` rewrites.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 #![cfg(unix)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the test starts the flightdeck binary"
-)]
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -236,5 +233,69 @@ fn every_document_of_the_fake_mxv_matches_its_copy_of_mxvs_schema() {
             "status-reading-list.json",
             "status-shelf-import.json",
         ]
+    );
+}
+
+#[test]
+fn workspaces_list_text_prints_one_screen_with_the_problem_row_first_and_json_keeps_every_row() {
+    // 25 copies of notes-scratch, the last one with a record mxv cannot read.
+    let listed: Value = serde_json::from_slice(
+        &std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mxv/list.json"))
+            .unwrap(),
+    )
+    .unwrap();
+    let mut rows = Vec::new();
+    for number in 1..=25 {
+        let mut row = listed["data"][1].clone();
+        row["name"] = Value::from(format!("scratch-{number:02}"));
+        if number == 25 {
+            row["problem"] = Value::from("the record does not parse");
+        }
+        rows.push(row);
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let file = directory.path().join("list.json");
+    let document =
+        serde_json::json!({"schema": "mxv/list/v1", "data": rows, "total": 25, "truncated": false});
+    std::fs::write(&file, document.to_string()).unwrap();
+    let vars = [("FAKE_MXV_LIST_FILE", file.to_str().unwrap())];
+    let run = |args: &[&str]| flightdeck_with(&fake_mxv(), args, &vars);
+
+    let text = run(&["workspaces", "list"]);
+    let json = run(&["workspaces", "list", "--json"]);
+    let all = run(&["workspaces", "list", "--all"]);
+    let limited = run(&["workspaces", "list", "--limit", "2"]);
+
+    assert_exit(&text, 0);
+    let stdout = String::from_utf8_lossy(&text.stdout);
+    let names: Vec<&str> = stdout
+        .lines()
+        .skip(2)
+        .map(|line| line.split(' ').next().unwrap())
+        .collect();
+    assert_eq!(names.len(), 18, "{stdout}");
+    assert_eq!(names[..2], ["scratch-25", "scratch-01"], "{stdout}");
+    assert_eq!(names[17], "scratch-17", "{stdout}");
+    assert!(
+        String::from_utf8_lossy(&text.stderr).starts_with(
+            "18 of 25 workspaces; `flightdeck workspaces list --all` prints every one"
+        ),
+        "{}",
+        String::from_utf8_lossy(&text.stderr)
+    );
+    assert_exit(&json, 0);
+    let document: Value = serde_json::from_slice(&json.stdout).unwrap();
+    assert_eq!(document["data"].as_array().unwrap().len(), 25);
+    assert_eq!(document["data"][24]["name"], "scratch-25");
+    assert_eq!(document["total"], 25);
+    assert_eq!(document["truncated"], false);
+    assert_exit(&all, 0);
+    assert_eq!(String::from_utf8_lossy(&all.stdout).lines().count(), 27);
+    assert_exit(&limited, 0);
+    let limited = String::from_utf8_lossy(&limited.stdout);
+    assert_eq!(
+        limited.lines().nth(2).unwrap().split(' ').next(),
+        Some("scratch-01"),
+        "{limited}"
     );
 }

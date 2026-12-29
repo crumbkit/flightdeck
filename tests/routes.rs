@@ -10,6 +10,7 @@
 //! shell script as a program and has no signals.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/http.rs"]
 #[expect(dead_code, reason = "these tests use only part of the shared client")]
@@ -140,15 +141,11 @@ fn linger_pid(lines: &mut Lines) -> rustix::process::Pid {
 /// whether it is.
 #[cfg(unix)]
 fn gone_within(pid: rustix::process::Pid, limit: Duration) -> bool {
-    let deadline = crumbkit_flightdeck::clock::instant() + limit;
-    while crumbkit_flightdeck::clock::instant() < deadline {
+    let deadline = crumbkit_clock::now() + limit;
+    while crumbkit_clock::now() < deadline {
         if rustix::process::test_kill_process(pid).is_err() {
             return true;
         }
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "nothing else tells the test when another process has exited"
-        )]
         std::thread::sleep(Duration::from_millis(20));
     }
     false
@@ -856,7 +853,7 @@ fn a_source_that_outlasts_the_choices_time_is_stopped_and_answered_with_504() {
     );
     serving(setup, |running| {
         let page = Page::of(running);
-        let started = crumbkit_flightdeck::clock::instant();
+        let started = crumbkit_clock::now();
 
         // The runner reads the shared fake clock, which stands still, so a
         // second thread keeps moving it past the choices time until the
@@ -878,7 +875,7 @@ fn a_source_that_outlasts_the_choices_time_is_stopped_and_answered_with_504() {
             )
         });
 
-        assert!(crumbkit_flightdeck::clock::elapsed(started) < Duration::from_secs(5));
+        assert!(crumbkit_clock::since(started) < Duration::from_secs(5));
         let document = refused(&reply, 504, "flightdeck::choices::time_limit");
         assert_eq!(document["fields"]["path"], "child roster");
         Then::Stop
@@ -1344,7 +1341,7 @@ fn stopping_the_server_during_a_workspaces_query_ends_the_query_at_once() {
     let setup = Setup::without_tool()
         .mxv_env("FAKE_MXV_SLEEP", "30")
         .mxv_env("FAKE_MXV_LOG", &log);
-    let started = crumbkit_flightdeck::clock::instant();
+    let started = crumbkit_clock::now();
     serving(setup, |running| {
         let token = running.token();
         std::thread::scope(|scope| {
@@ -1352,10 +1349,6 @@ fn stopping_the_server_during_a_workspaces_query_ends_the_query_at_once() {
             // mxv has started and sleeps, so the query is still running
             // when the server stops.
             while !log.exists() {
-                #[expect(
-                    clippy::disallowed_methods,
-                    reason = "the test waits for a child that it cannot observe otherwise"
-                )]
                 std::thread::sleep(Duration::from_millis(5));
             }
             running.stop();
@@ -1367,7 +1360,7 @@ fn stopping_the_server_during_a_workspaces_query_ends_the_query_at_once() {
         });
         Then::Wait
     });
-    assert!(crumbkit_flightdeck::clock::elapsed(started) < Duration::from_secs(5));
+    assert!(crumbkit_clock::since(started) < Duration::from_secs(5));
 }
 
 // The workflows routes, `GET /api/workflows` and `GET /api/workflows/<slug>`,
@@ -1489,17 +1482,13 @@ fn the_deck_answers_at_once_while_a_slow_workflows_query_holds_the_turn() {
             scope.spawn(|| get(running, "/api/workflows", &token));
             // Board has started and sleeps, so the list holds the turn.
             while !log.exists() {
-                #[expect(
-                    clippy::disallowed_methods,
-                    reason = "the test waits for a child that it cannot observe otherwise"
-                )]
                 std::thread::sleep(Duration::from_millis(5));
             }
-            let started = crumbkit_flightdeck::clock::instant();
+            let started = crumbkit_clock::now();
 
             let deck = get(running, "/api/deck", &token);
 
-            assert!(crumbkit_flightdeck::clock::elapsed(started) < Duration::from_secs(2));
+            assert!(crumbkit_clock::since(started) < Duration::from_secs(2));
             assert_eq!(deck.json(), json!({"tool": false, "board": true}));
             let runs = std::fs::read_to_string(&log).unwrap_or_default();
             assert_eq!(runs.lines().count(), 1, "{runs}");
@@ -1954,7 +1943,7 @@ fn the_fake_board_moves_its_times_to_now_when_asked() {
             .unwrap()
             .to_owned();
         let at: jiff::Timestamp = last.parse().unwrap();
-        let age = jiff::Timestamp::try_from(crumbkit_flightdeck::clock::wall())
+        let age = jiff::Timestamp::try_from(crumbkit_clock::wall())
             .unwrap()
             .as_second()
             - at.as_second();

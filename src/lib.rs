@@ -4,22 +4,25 @@
 //!
 //! The library holds the whole program, and the `flightdeck` binary calls
 //! [`run_from`]. It exports the parser and the tool record for flightdeck's
-//! convention tests, and the [`clock`], [`model`], [`runner`], [`spawn`],
+//! convention tests, and the [`moment`], [`model`], [`runner`], [`spawn`],
 //! [`opener`] and [`server`] modules for its other tests. Its API makes no
 //! stability promise.
 
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
+
 mod cli;
-pub mod clock;
 pub mod commit;
 mod environment;
 pub mod journeys;
 mod lock;
 pub mod model;
+pub mod moment;
 mod open;
 pub mod opener;
 pub mod plugin;
 pub mod projects;
 pub mod runner;
+mod screen;
 pub mod server;
 pub mod spawn;
 pub mod workflow_graph;
@@ -196,8 +199,9 @@ fn workspaces_command(
     let mxv = workspaces::Mxv::at_launch(environment.mxv(), launch.as_deref(), environment.path());
     let stop = crumbkit_process::Cancel::new();
     match command {
-        WorkspacesCommand::List => {
-            let result = workspaces::list(&mxv, &stop).map(workspaces::WorkspacesList::listing);
+        WorkspacesCommand::List(args) => {
+            let json = run.is_json();
+            let result = workspaces::list(&mxv, &stop).map(|list| list.listing(&args.page, json));
             crumbkit::finish(run, workspaces::WORKSPACES_LIST, result)
         }
         WorkspacesCommand::Show(args) => {
@@ -234,8 +238,9 @@ fn workflows_command(
     );
     let stop = crumbkit_process::Cancel::new();
     match command {
-        WorkflowsCommand::List => {
-            let result = workflows::list(&board, &stop).map(workflows::WorkflowsList::listing);
+        WorkflowsCommand::List(args) => {
+            let json = run.is_json();
+            let result = workflows::list(&board, &stop).map(|list| list.listing(&args.page, json));
             crumbkit::finish(run, workflows::WORKFLOWS_LIST, result)
         }
         WorkflowsCommand::Show(args) => {
@@ -272,8 +277,9 @@ fn projects_command(
     );
     let stop = crumbkit_process::Cancel::new();
     match command {
-        ProjectsCommand::List => {
-            let result = projects::list(&board, &stop).map(projects::ProjectsList::listing);
+        ProjectsCommand::List(args) => {
+            let json = run.is_json();
+            let result = projects::list(&board, &stop).map(|list| list.listing(&args.page, json));
             crumbkit::finish(run, projects::PROJECTS_LIST, result)
         }
         ProjectsCommand::Show(args) => {

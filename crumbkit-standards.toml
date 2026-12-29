@@ -7,11 +7,12 @@
 # checks.
 
 schema = "crumbkit/adoption/v1"
-standards = { version = "0.9.0", commit = "1227473298dc32eeee2e0d7819ff1fe0c5f4279c" }
+standards = { version = "0.9.5", commit = "1c53251cd75284f4e2da3444e0b567f230724d30" }
 
-# Cargo.toml names crumbkit, crumbkit-process, crumbkit-skills and
-# crumbkit-usage as dependencies, and crumbkit-test as a dev-dependency,
-# which the crumbkit profile covers. crumbkit-durable comes in only through
+# Cargo.toml names crumbkit, crumbkit-clock, crumbkit-process,
+# crumbkit-skills and crumbkit-usage as dependencies, and crumbkit-test as a
+# dev-dependency, which the crumbkit profile covers. crumbkit-clock has no
+# profile in crumbkit 0.9.5. crumbkit-durable comes in only through
 # crumbkit, crumbkit-skills and crumbkit-usage, so it needs no profile, and
 # crumbkit-starmap is starmap's crate (KIT-7).
 profiles = ["crumbkit", "crumbkit-process", "crumbkit-skills", "crumbkit-usage"]
@@ -19,8 +20,8 @@ profiles = ["crumbkit", "crumbkit-process", "crumbkit-skills", "crumbkit-usage"]
 # One binding for each rule of the adopted profiles, so `trew report` lists
 # each rule with where flightdeck meets it. CI's `lane` job judges every
 # rule but KIT-1, KIT-3, KIT-SKILL-1 and KIT-USE-1, and its `skill` job
-# judges KIT-SKILL-1, through scripts/compliance-results.sh. A review in
-# standards.toml judges KIT-1, KIT-3 and KIT-USE-1. flightdeck's convention
+# judges KIT-SKILL-1, through their `[[job]]` entries in standards.toml. A
+# review in standards.toml judges KIT-1, KIT-3 and KIT-USE-1. flightdeck's convention
 # suite skips no crumbkit-test check; its opt-outs are Allow and Unprovoked
 # entries with reasons.
 
@@ -88,7 +89,7 @@ note = "Each operation of src/spawn/ gives its run a deadline, except the stream
 rule = "KIT-PROC-1"
 owners = ["src/spawn.rs", "src/spawn/board.rs", "src/spawn/board/write.rs", "src/spawn/browser.rs", "src/spawn/help.rs", "src/spawn/mxv.rs", "src/spawn/stream.rs"]
 checks = ["the PROC-1 entries of clippy.toml, which cover the KIT-PROC-1 entries and also refuse std::process::Command::new outside src/spawn.rs"]
-note = "spawn::Program builds each Command in src/spawn.rs, and every operation of src/spawn/ runs it through crumbkit_process::run with a deadline and bounded output: the tool's description queries, its streamed runs, the help measurement, the opener, and the board and mxv queries. The tests that run the built binary or a fake tool carry #[expect] with a reason."
+note = "spawn::Program builds each Command in src/spawn.rs, and every operation of src/spawn/ runs it through crumbkit_process::run with a deadline and bounded output: the tool's description queries, its streamed runs, the help measurement, the opener, and the board and mxv queries. Test code runs the built binary or a fake tool with no disallowed_methods exception, because its crate root lifts that lint for code compiled only for tests (BASE-5 of the Rust standards). tests/open.rs and tests/usage.rs keep a disallowed_types expect, because they hold the served flightdeck as a std::process::Child."
 
 [[binding]]
 rule = "KIT-USE-1"

@@ -5,11 +5,8 @@
 //! same JSON.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 #![cfg(unix)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the test starts the flightdeck binary"
-)]
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -282,4 +279,70 @@ fn a_graph_that_breaks_one_of_the_records_rules_still_matches_the_published_sche
         assert_eq!(document["data"]["graph"][field], broken[field]);
         assert_eq!(breaks(&published, &document), [""; 0], "{field}");
     }
+}
+
+#[test]
+fn workflows_list_text_prints_one_screen_with_the_problem_row_first_and_json_keeps_every_row() {
+    // 24 copies of small-flow and, last by path, a degraded record.
+    let graphs: Value = serde_json::from_slice(
+        &std::fs::read(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/board/fake/graphs.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let mut rows: Vec<Value> = (1..=24)
+        .map(|number| {
+            let mut row = graphs["data"][2].clone();
+            row[0] = Value::from(format!("/workflow-graphs/flow-{number:02}"));
+            row
+        })
+        .collect();
+    let mut broken = graphs["data"][0].clone();
+    broken[0] = Value::from("/workflow-graphs/zz-broken");
+    rows.push(broken);
+    let directory = tempfile::tempdir().unwrap();
+    let report = directory.path().join("graphs.json");
+    let mut answer = graphs.clone();
+    answer["data"] = Value::from(rows);
+    std::fs::write(&report, answer.to_string()).unwrap();
+    let vars = [("FAKE_BOARD_GRAPHS", report.to_str().unwrap())];
+    let run = |args: &[&str]| flightdeck_with(&fake_board(), args, &vars);
+
+    let text = run(&["workflows", "list"]);
+    let json = run(&["workflows", "list", "--json"]);
+    let all = run(&["workflows", "list", "--all"]);
+    let limited = run(&["workflows", "list", "--limit", "2"]);
+
+    assert_exit(&text, 0);
+    let stdout = String::from_utf8_lossy(&text.stdout);
+    let slugs: Vec<&str> = stdout
+        .lines()
+        .skip(2)
+        .map(|line| line.split(' ').next().unwrap())
+        .collect();
+    assert_eq!(slugs.len(), 18, "{stdout}");
+    assert_eq!(slugs[..2], ["zz-broken", "flow-01"], "{stdout}");
+    assert_eq!(slugs[17], "flow-17", "{stdout}");
+    assert!(
+        String::from_utf8_lossy(&text.stderr)
+            .starts_with("18 of 25 graphs; `flightdeck workflows list --all` prints every one"),
+        "{}",
+        String::from_utf8_lossy(&text.stderr)
+    );
+    assert_exit(&json, 0);
+    let document: Value = serde_json::from_slice(&json.stdout).unwrap();
+    assert_eq!(document["data"].as_array().unwrap().len(), 25);
+    assert_eq!(document["data"][24]["slug"], "zz-broken");
+    assert_eq!(document["total"], 25);
+    assert_eq!(document["truncated"], false);
+    assert_exit(&all, 0);
+    assert_eq!(String::from_utf8_lossy(&all.stdout).lines().count(), 27);
+    assert_exit(&limited, 0);
+    let limited = String::from_utf8_lossy(&limited.stdout);
+    assert_eq!(
+        limited.lines().nth(2).unwrap().split(' ').next(),
+        Some("flow-01"),
+        "{limited}"
+    );
 }

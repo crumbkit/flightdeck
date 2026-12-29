@@ -83,22 +83,18 @@ fn a_refused_name_gets_422_and_runs_no_mxv() {
 fn the_stop_ends_a_query_in_progress_at_once() {
     let directory = tempfile::tempdir().unwrap();
     let routes = slow_routes("30", &directory.path().join("runs"));
-    let started = crate::clock::instant();
+    let started = crumbkit_clock::now();
 
     let reply = std::thread::scope(|scope| {
         let listing = scope.spawn(|| routes.list());
         while !directory.path().join("runs").exists() {
-            #[expect(
-                clippy::disallowed_methods,
-                reason = "the test waits for a child that it cannot observe otherwise"
-            )]
             std::thread::sleep(Duration::from_millis(5));
         }
         routes.stop();
         listing.join().unwrap()
     });
 
-    assert!(crate::clock::elapsed(started) < Duration::from_secs(5));
+    assert!(crumbkit_clock::since(started) < Duration::from_secs(5));
     assert!(
         matches!(reply, Reply::Failure { status: 502, .. }),
         "{reply:?}"
@@ -120,10 +116,6 @@ fn runs_of(log: &Path, start: &str) -> usize {
 /// Waits until the log at `log` holds `count` runs that start with `start`.
 fn wait_for_runs(log: &Path, start: &str, count: usize) {
     while runs_of(log, start) < count {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test waits for a child that it cannot observe otherwise"
-        )]
         std::thread::sleep(Duration::from_millis(5));
     }
 }
@@ -173,11 +165,11 @@ fn a_slow_status_of_one_workspace_does_not_hold_up_another() {
     std::thread::scope(|scope| {
         let slow = scope.spawn(|| routes.show("reading-list"));
         wait_for_runs(&log, "status --workspace=reading-list", 1);
-        let started = crate::clock::instant();
+        let started = crumbkit_clock::now();
 
         let fast = routes.show("shelf-import");
 
-        assert!(crate::clock::elapsed(started) < Duration::from_secs(5));
+        assert!(crumbkit_clock::since(started) < Duration::from_secs(5));
         assert_eq!(status_of(&fast), 200, "{fast:?}");
         routes.stop();
         // reading-list's status was still asleep, so the stop failed it.

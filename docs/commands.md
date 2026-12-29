@@ -77,6 +77,11 @@ Read the local mxv workspaces
 
 List the local mxv workspaces with their units, routes and ports
 
+### Arguments
+
+- `--all`: Print every row
+- `--limit <N>`: Print at most this many rows, in the list's order. Without it, text prints 18 rows, those that hold a problem first, and JSON up to 1000; a typed --limit 1000 counts as no flag. Default: `1000`.
+
 ### Examples
 
 List the local mxv workspaces.
@@ -136,6 +141,11 @@ Read the workflow graphs of a board
 ## `flightdeck workflows list`
 
 List the workflow graphs with their node counts and whether each is drawn
+
+### Arguments
+
+- `--all`: Print every row
+- `--limit <N>`: Print at most this many rows, in the list's order. Without it, text prints 18 rows, those that hold a problem first, and JSON up to 1000; a typed --limit 1000 counts as no flag. Default: `1000`.
 
 ### Examples
 
@@ -197,6 +207,11 @@ Read the projects of a board
 ## `flightdeck projects list`
 
 List the projects by realm with what waits on you in each
+
+### Arguments
+
+- `--all`: Print every row
+- `--limit <N>`: Print at most this many rows, in the list's order. Without it, text prints the first 18 rows, and JSON up to 1000; a typed --limit 1000 counts as no flag. Default: `1000`.
 
 ### Examples
 
@@ -307,7 +322,7 @@ List a branch of flightdeck's commands with their arguments, examples and column
 ### Arguments
 
 - `<PATH>`: The names of the commands below the root that lead to the branch, such as `books list`. Takes more than one value.
-- `--limit <N>`: Print at most this many rows. Default: `25`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
 - `--all`: Print every row
 
 ### Examples
@@ -520,7 +535,7 @@ List the JSON documents that flightdeck prints, with a description of each
 
 ### Arguments
 
-- `--limit <N>`: Print at most this many rows. Default: `25`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
 - `--all`: Print every row
 
 ### Examples
@@ -543,6 +558,8 @@ flightdeck schemas list
 - `commands`: The command lines that print the document. It is empty for the failure document, which every command prints when it fails with --json, and for a file format.
 
 Effects: read-only, closed-world.
+
+Text: one line per row, `<ID>`; --fields and --long print a table.
 
 ## `flightdeck schemas show`
 
@@ -636,6 +653,8 @@ Report the patterns in flightdeck's usage log where callers waste effort
 - `--since <DURATION>`: How far back to read the usage log, such as 12h, 7d or 2w. Default: `7d`.
 - `--log <FILE>`: Read this usage log instead of the tool's own
 - `--exclude-program <NAME>`: Leave out the runs that a program with this name marked, such as a test runner. Takes more than one value.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
+- `--all`: Print every row
 
 ### Examples
 
@@ -672,7 +691,7 @@ List the figures of each command in flightdeck's usage log
 - `--log <FILE>`: Read this usage log instead of the tool's own
 - `--exclude-program <NAME>`: Leave out the runs that a program with this name marked, such as a test runner. Takes more than one value.
 - `--context <LABEL>`: Keep only the runs that reported this context, such as project. Takes more than one value.
-- `--limit <N>`: Print at most this many rows. Default: `25`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
 - `--all`: Print every row
 
 ### Examples
@@ -724,7 +743,7 @@ List each run in flightdeck's usage log, grouped by session
 - `--log <FILE>`: Read this usage log instead of the tool's own
 - `--exclude-program <NAME>`: Leave out the runs that a program with this name marked, such as a test runner. Takes more than one value.
 - `--context <LABEL>`: Keep only the runs that reported this context, such as project. Takes more than one value.
-- `--limit <N>`: Print at most this many rows. Default: `25`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
 - `--all`: Print every row
 
 ### Examples

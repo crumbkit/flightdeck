@@ -133,23 +133,19 @@ fn a_stop_during_a_measurement_ends_the_runs_in_progress_at_once() {
     let pages: Vec<Vec<String>> = (0..8).map(|n| vec![n.to_string()]).collect();
     let limits = HelpLimits::new().run(Duration::from_secs(30));
     let stop = Cancel::new();
-    let started = crate::clock::instant();
+    let started = crumbkit_clock::now();
 
     let measured = std::thread::scope(|scope| {
         let measuring = scope.spawn(|| measure_help(&Program::new(&path), &pages, limits, &stop));
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test lets the first runs start before it stops them"
-        )]
         std::thread::sleep(Duration::from_millis(200));
         stop.cancel();
         measuring.join().unwrap().unwrap()
     });
 
     assert!(
-        crate::clock::elapsed(started) < Duration::from_secs(3),
+        crumbkit_clock::since(started) < Duration::from_secs(3),
         "the measurement took {:?} after its stop",
-        crate::clock::elapsed(started)
+        crumbkit_clock::since(started)
     );
     assert!(
         measured.iter().all(|page| *page == HelpPage::NotRun),

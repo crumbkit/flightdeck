@@ -3,11 +3,12 @@
 
 use std::time::Duration;
 
+use crumbkit_clock::Clock;
 use secrecy::{ExposeSecret as _, SecretString};
 
 use super::reply::Refusal;
 use super::secret::Secret;
-use crate::clock::Moment;
+use crate::moment::Moment;
 
 #[cfg(test)]
 mod tests;
@@ -62,9 +63,10 @@ impl Session {
         self.code.as_ref().map(|code| code.secret.text())
     }
 
-    /// Exchanges `presented` for the token at `now`. A code works once and
-    /// for [`CODE_LIFETIME`] after it was issued. A wrong code leaves the
-    /// real one valid, so a guess cannot lock the page out.
+    /// Exchanges `presented` for the token at the time that `clock` reads
+    /// now. A code works once and for [`CODE_LIFETIME`] after it was issued.
+    /// A wrong code leaves the real one valid, so a guess cannot lock the
+    /// page out.
     #[expect(
         clippy::disallowed_methods,
         reason = "BASE-24: the presented launch code is compared with the real one"
@@ -72,8 +74,9 @@ impl Session {
     pub(super) fn exchange(
         &mut self,
         presented: &SecretString,
-        now: Moment,
+        clock: &dyn Clock,
     ) -> Result<&SecretString, Refusal> {
+        let now = Moment::read(clock);
         let Some(code) = &self.code else {
             return Err(Refusal::CodeRefused);
         };
@@ -90,8 +93,8 @@ impl Session {
     }
 
     /// Accepts the value of a request's one `Authorization` header when it
-    /// is `Bearer` and the token, and records `now` as the time of the last
-    /// authenticated request.
+    /// is `Bearer` and the token, and records the time that `clock` reads
+    /// now as the time of the last authenticated request.
     ///
     /// Once `idle_limit` has passed since the last authenticated request,
     /// it refuses every token and closes the session, so the server stops
@@ -104,10 +107,11 @@ impl Session {
     pub(super) fn authenticate(
         &mut self,
         authorization: Option<&SecretString>,
-        now: Moment,
+        clock: &dyn Clock,
         idle_limit: Duration,
     ) -> Result<(), Refusal> {
-        if self.close_when_idle(now, idle_limit) {
+        let now = Moment::read(clock);
+        if self.close_at(now, idle_limit) {
             return Err(Refusal::Unauthorized);
         }
         let presented = authorization
@@ -126,10 +130,16 @@ impl Session {
         self.closed
     }
 
+    /// Closes the session at the time that `clock` reads now, as `close_at`
+    /// does, and returns true when it is closed.
+    pub(super) fn close_when_idle(&mut self, clock: &dyn Clock, idle_limit: Duration) -> bool {
+        self.close_at(Moment::read(clock), idle_limit)
+    }
+
     /// Closes the session at `now` once `idle_limit` has passed since the
     /// last authenticated request, counting from the server's start before
     /// the first one, and returns true when it is closed.
-    pub(super) fn close_when_idle(&mut self, now: Moment, idle_limit: Duration) -> bool {
+    fn close_at(&mut self, now: Moment, idle_limit: Duration) -> bool {
         if self.idle_for(now) >= idle_limit {
             self.closed = true;
         }

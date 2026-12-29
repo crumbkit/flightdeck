@@ -6,6 +6,7 @@
 //! flightdeck's type, so a change in crumbkit's documents fails here.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -35,10 +36,6 @@ fn shelf() -> PathBuf {
 /// JSON document it prints.
 fn run_shelf(args: &[&str]) -> Value {
     let dirs = tempfile::tempdir().unwrap();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test runs shelf directly to read its documents as crumbkit prints them"
-    )]
     let output = Command::new(shelf())
         .args(args)
         .env("XDG_CONFIG_HOME", dirs.path().join("config"))
@@ -365,10 +362,6 @@ fn the_projects_documents_match_the_schemas_that_flightdeck_publishes() {
 /// Runs the pinned Board with `args` in `board`, with every XDG directory
 /// under `home`, and returns what it printed.
 #[cfg(unix)]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test starts the pinned Board"
-)]
 fn pinned_board(
     home: &Path,
     board: &Path,
@@ -401,10 +394,6 @@ fn pinned_board(
 
 #[cfg(unix)]
 #[test]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test starts git and the flightdeck binary"
-)]
 fn the_pinned_board_accepts_the_installed_plugin_and_its_type_takes_an_example_graph() {
     let home = tempfile::tempdir().unwrap();
     let board = home.path().join("board");

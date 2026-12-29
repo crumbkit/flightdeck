@@ -1,7 +1,7 @@
 [package]
 name = "crumbkit-flightdeck"
 description = "A local web page that lists, runs and draws the commands of any crumbkit tool"
-version = "0.12.1"
+version = "0.13.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT OR Apache-2.0"
@@ -46,16 +46,16 @@ clap = { version = "4.6.7", default-features = false, features = [
 # feature writes the `Failure` impl of the model's load failures, and the
 # `complete` feature answers a shell's completion request and gives
 # `flightdeck completion install`, `check` and `print`.
-crumbkit = { version = "0.9.0", default-features = false, features = ["derive", "complete"] }
+crumbkit = { version = "0.9.5", default-features = false, features = ["derive", "complete"] }
 # crumbkit-usage keeps flightdeck's local usage log, which main starts
 # before it parses, and gives `self usage`, `self figures list`,
 # `self runs list` and `self runs export`, which read it back (crumbkit's
 # KIT-8, KIT-USE-1 and KIT-USE-2).
-crumbkit-usage = { version = "0.9.0", default-features = false }
+crumbkit-usage = { version = "0.9.5", default-features = false }
 # crumbkit-skills installs flightdeck's embedded agent skill,
 # `skill/SKILL.md`, with `flightdeck skills install`, and gives `check` and
 # `print`.
-crumbkit-skills = { version = "0.9.0", default-features = false }
+crumbkit-skills = { version = "0.9.5", default-features = false }
 # starmap's `derive` feature reads the variables that starmap.toml declares
 # into the struct in src/environment.rs, which embeds the file.
 starmap = { version = "0.4.11", default-features = false, features = ["derive"] }
@@ -103,7 +103,12 @@ tempfile = { version = "3.27.0", default-features = false }
 # child in a process group of its own on Unix or a job object on Windows,
 # reads its output within limits and a deadline, stops it by escalating
 # signals, and reaps it.
-crumbkit-process = { version = "0.9.0", default-features = false }
+crumbkit-process = { version = "0.9.5", default-features = false }
+# crumbkit-clock reads the monotonic clock and the wall clock for every
+# deadline and time limit, and gives the Clock trait that the runner and the
+# server share (BASE-5 of the Rust standards). It depends on nothing beyond
+# std.
+crumbkit-clock = { version = "0.9.5", default-features = false }
 # unicode-general-category tells the runner which characters are format
 # characters, which a display line would not show. It has no features.
 unicode-general-category = { version = "1.1.0", default-features = false }
@@ -120,7 +125,10 @@ rustix = { version = "1.1.6", default-features = false, features = ["std", "proc
 wait-timeout = { version = "0.2.1", default-features = false }
 # The convention tests check flightdeck's command tree, tool record and codes with
 # crumbkit-test.
-crumbkit-test = { version = "0.9.0", default-features = false }
+crumbkit-test = { version = "0.9.5", default-features = false }
+# The `testing` feature gives the runner tests crumbkit-clock's
+# ManualClock, which they move forward instead of waiting.
+crumbkit-clock = { version = "0.9.5", default-features = false, features = ["testing"] }
 # starmap-test checks that the struct in src/environment.rs reads exactly
 # the variables that starmap.toml declares.
 starmap-test = { version = "0.4.11", default-features = false }

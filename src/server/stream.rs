@@ -7,13 +7,14 @@ use std::net::TcpStream;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use crumbkit_clock::Clock;
 use serde::Serialize;
 
 use super::document::Document;
 use super::http::Body;
 use super::reply;
-use crate::clock::Clock;
 use crate::model::ToolFailure;
+use crate::moment::Moment;
 use crate::runner::{Outcome, Preview, Run, RunEvent, Waited};
 use crate::spawn::Exit;
 
@@ -244,7 +245,7 @@ pub(super) fn write(
     clock: &dyn Clock,
     pacing: &Pacing<'_>,
 ) -> io::Result<()> {
-    let started = clock.now();
+    let started = Moment::read(clock);
     let started_at = utc_seconds(started.wall());
     let mut body = reply::start(connection, 200, NDJSON, None, pacing.write_time)?;
     pacing.send(&mut body, &line(&stream.started(started_at))?)?;
@@ -265,7 +266,7 @@ pub(super) fn write(
             }
             RunEvent::Outcome(outcome) => outcome,
         };
-        let took = clock.now().since(started);
+        let took = Moment::read(clock).since(started);
         let ended = Record::Ended {
             outcome: Ending::from(&outcome),
             exit: stream.exit(),

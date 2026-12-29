@@ -7,15 +7,30 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-27
+
 ### Changed
 
-- flightdeck builds on crumbkit 0.9.0. Its help, documents and failures are
-  the same.
-- The page builds with `@crumbkit/ui` 0.3.0 and kubb 5.41.7. The pages look
-  the same.
-- The page takes its zod setup, clipboard and storage from `@crumbkit/web`
-  0.1.1. The page looks the same, keeps its token and theme choice under the
-  same keys, and still reads what earlier versions kept.
+- `workspaces list`, `workflows list` and `projects list` print at most 18
+  rows of text, workspaces and graphs with a problem first, and a line on
+  standard error that counts every row and names `--all`. A pipe such as
+  `flightdeck projects list | grep x` needs `--all` to see every row. Each
+  list takes `--limit` and `--all`, and `--json` keeps up to 1,000 rows.
+- flightdeck builds on crumbkit 0.9.5. The text of `commands list`,
+  `schemas list`, `self figures list`, `self runs list` and `self usage`
+  prints at most 20 rows, `schemas list` prints one id per line,
+  `commands list` prints one row per group, and `self usage` takes
+  `--limit` and `--all`.
+- flightdeck reads a tool's whole `self usage` report with `--all` when the
+  tool takes it.
+- The library reads the clock through crumbkit-clock: the `clock` module is
+  gone, the runner and the server take a `crumbkit_clock::Clock`, and
+  `Moment` moves to the `moment` module, where `Moment::read` takes a clock
+  and `instant` is gone.
+- Each list's `listing` in the library takes the page and whether it prints
+  JSON.
+- The page builds with `@crumbkit/ui` 0.3.0 and takes its zod setup,
+  clipboard and storage from `@crumbkit/web` 0.1.1. The pages look the same.
 
 ## [0.12.1] - 2026-12-25
 
@@ -957,7 +972,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `flightdeck::choices::time_limit` when the source gives no listing within
   eight seconds.
 
-[Unreleased]: https://github.com/crumbkit/flightdeck/compare/v0.12.1...HEAD
+[Unreleased]: https://github.com/crumbkit/flightdeck/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/crumbkit/flightdeck/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/crumbkit/flightdeck/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/crumbkit/flightdeck/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/crumbkit/flightdeck/compare/v0.10.0...v0.11.0

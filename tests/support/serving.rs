@@ -11,8 +11,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
-use crumbkit_flightdeck::clock::{Clock, Moment};
+use crumbkit_clock::Clock;
 use crumbkit_flightdeck::model;
+use crumbkit_flightdeck::moment::Moment;
 use crumbkit_flightdeck::opener::Opener;
 use crumbkit_flightdeck::runner::{self, Mode, Runner};
 use crumbkit_flightdeck::server::{Ended, Listener, Server, Session, Settings};
@@ -39,8 +40,8 @@ pub(crate) struct FakeClock {
 impl FakeClock {
     fn new() -> Self {
         Self {
-            start: crumbkit_flightdeck::clock::instant(),
-            start_wall: crumbkit_flightdeck::clock::wall(),
+            start: crumbkit_clock::now(),
+            start_wall: crumbkit_clock::wall(),
             millis: AtomicU64::new(0),
             wall_millis: AtomicU64::new(0),
         }
@@ -61,13 +62,18 @@ impl FakeClock {
     }
 }
 
+/// Returns the milliseconds that `clock` holds as a duration.
+fn millis(clock: &AtomicU64) -> Duration {
+    Duration::from_millis(clock.load(Ordering::SeqCst))
+}
+
 impl Clock for FakeClock {
-    fn now(&self) -> Moment {
-        let millis = |clock: &AtomicU64| Duration::from_millis(clock.load(Ordering::SeqCst));
-        Moment::new(
-            self.start + millis(&self.millis),
-            self.start_wall + millis(&self.wall_millis),
-        )
+    fn now(&self) -> Instant {
+        self.start + millis(&self.millis)
+    }
+
+    fn wall(&self) -> SystemTime {
+        self.start_wall + millis(&self.wall_millis)
     }
 }
 
@@ -271,7 +277,7 @@ pub(crate) fn serving(setup: Setup, test: impl FnOnce(&Running<'_>) -> Then) -> 
     let clock = Arc::new(FakeClock::new());
     let listener = Listener::bind(None).unwrap();
     let port = listener.port();
-    let session = Session::new(clock.now()).unwrap();
+    let session = Session::new(Moment::read(&*clock)).unwrap();
     let opener = Opener::write(&listener.origin(), session.launch_code().unwrap()).unwrap();
     let code = launch_code(&std::fs::read_to_string(opener.page()).unwrap());
     let server = match &setup.tool {
@@ -342,15 +348,11 @@ const STOP_LIMIT: Duration = Duration::from_secs(5);
 /// Waits up to `limit` for the thread of `handle` to finish, and returns
 /// whether it has.
 fn finished_within<T>(handle: &std::thread::ScopedJoinHandle<'_, T>, limit: Duration) -> bool {
-    let deadline = crumbkit_flightdeck::clock::instant() + limit;
+    let deadline = crumbkit_clock::now() + limit;
     while !handle.is_finished() {
-        if crumbkit_flightdeck::clock::instant() >= deadline {
+        if crumbkit_clock::now() >= deadline {
             return false;
         }
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "a scoped thread offers no join with a timeout"
-        )]
         std::thread::sleep(Duration::from_millis(5));
     }
     true

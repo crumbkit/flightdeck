@@ -4,12 +4,12 @@
 //! Ctrl-C and a service manager do.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 // The tests send Unix signals.
 #![cfg(unix)]
-// Only these tests start the binary, so the types and functions that the
-// baseline keeps in src/spawn.rs appear here.
+// These tests keep the binary as a std::process::Child, a type that the
+// baseline keeps in src/spawn.rs.
 #![expect(
-    clippy::disallowed_methods,
     clippy::disallowed_types,
     reason = "the tests start the flightdeck binary and stop it with a signal"
 )]

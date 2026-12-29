@@ -1,39 +1,40 @@
 //! The checks that flightdeck's standards.toml adopts the Rust standards and
 //! the rules of crumbkit's standard for each crumbkit crate flightdeck uses,
-//! that scripts/compliance-results.sh gives each rule that the `lane`,
-//! `skill`, `app` and `page` jobs check those jobs' result, that its suite
-//! `gates` holds each job that the required check needs with that job's
-//! result, and that the `skill` job runs the skill check that KIT-SKILL-1
-//! names.
+//! that its `[[job]]` entries give each rule that the `lane`, `skill`, `app`
+//! and `page` jobs check those jobs' result, that its suite `gates` holds
+//! each job that the required check needs besides `file-size` with that
+//! job's result, that the `file-size` job gives REPO-12 its result and the
+//! required check fails unless it succeeded, and that the `skill` job runs
+//! the skill check that KIT-SKILL-1 names.
 
 #![cfg(test)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the tests read the repository's declarations, as trew does, and run cargo and the script as CI does"
-)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use std::collections::BTreeSet;
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::Command;
 
 use serde_json::Value;
 use toml::{Table, Value as Toml};
 
-/// The CI jobs whose results the script takes.
+/// The CI jobs that run on every event of ci.yml and whose results the
+/// `compliance` job passes to trew, in the order of their `[[job]]` entries
+/// in standards.toml. The `file-size` job's entry comes after them.
 const JOBS: [&str; 4] = ["lane", "skill", "app", "page"];
 
 /// Each rule that CI judges, with every job that runs one of its checks, in
-/// the order the script prints them. The shared lane's clippy and tests in
-/// `lane` judge every adopted rule of crumbkit's standard but KIT-1, KIT-3,
-/// KIT-SKILL-1 and KIT-USE-1, its tests judge the Rust standards' BASE-21
-/// and SVC-12, and its `debug profile` and `rebuild` steps judge their
-/// BASE-59 and BASE-60, the `skill` job judges KIT-SKILL-1, and a review in
-/// standards.toml judges KIT-1, KIT-3 and KIT-USE-1. `lane` runs the clippy checks of
-/// the Rust standards' rules, and `app` runs the tests that their bindings
-/// name, most of which `lane` leaves out, so a rule with both kinds of check
-/// takes both jobs' results. `page` runs the Biome lint and the vitest owners
-/// test that the TypeScript standards' BASE-7 binding names, and the check
-/// of the generated schemas that their BASE-21 binding names.
+/// the order that each job's `[[job]]` in standards.toml lists them. The
+/// shared lane's clippy and tests in `lane` judge every adopted rule of
+/// crumbkit's standard but KIT-1, KIT-3, KIT-SKILL-1 and KIT-USE-1, its
+/// tests judge the Rust standards' BASE-21 and SVC-12, and its `debug
+/// profile` and `rebuild` steps judge their BASE-59 and BASE-60, the `skill`
+/// job judges KIT-SKILL-1, and a review in standards.toml judges KIT-1,
+/// KIT-3 and KIT-USE-1. `lane` runs the clippy checks of the Rust standards'
+/// rules, and `app` runs the tests that their bindings name, most of which
+/// `lane` leaves out, so a rule with both kinds of check takes both jobs'
+/// results. `page` runs the Biome lint and the vitest owners test that the
+/// TypeScript standards' BASE-7 binding names, and the check of the
+/// generated schemas that their BASE-21 binding names.
 const JOB_RULES: [(&str, &[&str]); 26] = [
     ("crumbkit/KIT-2", &["lane"]),
     ("crumbkit/KIT-4", &["lane"]),
@@ -67,11 +68,12 @@ const JOB_RULES: [(&str, &[&str]); 26] = [
 /// that `trew report` judges by the version pin in their index.
 const PINNED_RULES: [&str; 2] = ["rust-standards/BASE-58", "typescript-standards/BASE-35"];
 
-/// The cases of the suite `gates`, in the order the script prints them: the
-/// jobs that `gate`, the check the ruleset requires, needs.
+/// The cases of the suite `gates`: the jobs that `gate`, the check the
+/// ruleset requires, needs before `file-size`. Each case is the last id of
+/// its job's `[[job]]`.
 const GATES: [&str; 3] = ["lane", "app", "page"];
 
-/// Each profile of crumbkit 0.9.0 with the prefix of its rule ids. The
+/// Each profile of crumbkit 0.9.5 with the prefix of its rule ids. The
 /// `crumbkit` profile's ids are `KIT-<number>`, so it comes last.
 const PROFILES: [(&str, &str); 5] = [
     ("crumbkit-durable", "KIT-DUR-"),
@@ -83,12 +85,13 @@ const PROFILES: [(&str, &str); 5] = [
 
 /// The crates that crumbkit/crumbkit publishes, which share one version.
 /// crumbkit-starmap is starmap's crate, not crumbkit's, so it is not here.
-const CRUMBKIT_CRATES: [&str; 14] = [
+const CRUMBKIT_CRATES: [&str; 16] = [
     "cargo-crumbkit",
     "crumbkit",
     "crumbkit-aliases",
     "crumbkit-child",
     "crumbkit-client",
+    "crumbkit-clock",
     "crumbkit-codes",
     "crumbkit-derive",
     "crumbkit-durable",
@@ -98,6 +101,7 @@ const CRUMBKIT_CRATES: [&str; 14] = [
     "crumbkit-skills",
     "crumbkit-test",
     "crumbkit-usage",
+    "crumbkit-value",
 ];
 
 /// The repository's root.
@@ -166,7 +170,7 @@ fn profile_of(rule: &str) -> &'static str {
                 .is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit()))
         })
         .map(|(profile, _)| *profile)
-        .unwrap_or_else(|| panic!("{rule} belongs to no profile of crumbkit 0.9.0"))
+        .unwrap_or_else(|| panic!("{rule} belongs to no profile of crumbkit 0.9.5"))
 }
 
 /// Returns the ids of the rules that the index standards/crumbkit.toml
@@ -197,7 +201,7 @@ fn reviewed_rules() -> BTreeSet<String> {
 #[test]
 fn standards_toml_adopts_the_rust_typescript_and_crumbkit_standards_with_their_indexes() {
     let standards = document("standards.toml");
-    assert_eq!(string(&standards, "schema"), "trew/standards/v2");
+    assert_eq!(string(&standards, "schema"), "trew/standards/v3");
     assert_eq!(string(&standards, "repository"), "crumbkit/flightdeck");
     let adopted: Vec<(&str, &str)> = tables(&standards, "adopt")
         .into_iter()
@@ -236,7 +240,7 @@ fn standards_toml_adopts_the_rust_typescript_and_crumbkit_standards_with_their_i
     let map = document("crumbkit-standards.toml");
     assert_eq!(string(&map, "schema"), "crumbkit/adoption/v1");
     let version = map_standards(&map);
-    assert_eq!(string(version, "version"), "0.9.0");
+    assert_eq!(string(version, "version"), "0.9.5");
     assert_eq!(
         string(version, "commit"),
         string(&document("standards/crumbkit.toml"), "commit"),
@@ -355,8 +359,89 @@ fn the_suite_gates_holds_each_job_that_the_required_check_needs() {
     let ci = text(".github/workflows/ci.yml");
     let gate = job(&ci, "gate");
     assert!(
-        gate.contains(&format!("\n    needs: [{}]\n", GATES.join(", "))),
-        "the `gate` job needs each case of the suite `gates` and no other job: {gate}"
+        gate.contains(&format!("\n    needs: [{}, file-size]\n", GATES.join(", "))),
+        "the `gate` job needs each case of the suite `gates`, then `file-size`, and no other \
+         job: {gate}"
+    );
+}
+
+/// Runs the script of the `gate` job's one step with `/bin/sh -e`, as
+/// GitHub runs it with `bash -e`, with `results` as the results of `lane`,
+/// `app`, `page` and `file-size` and `event` as the event's name, and
+/// returns whether it passed.
+#[cfg(unix)]
+fn gate_passes(results: [&str; 4], event: &str) -> bool {
+    let ci = text(".github/workflows/ci.yml");
+    let gate = job(&ci, "gate");
+    let script: Vec<&str> = gate
+        .lines()
+        .skip_while(|line| line.trim() != "run: |")
+        .skip(1)
+        .map(str::trim)
+        .collect();
+    assert!(!script.is_empty(), "the `gate` job has no script: {gate}");
+    let [lane, app, page, file_size] = results;
+    Command::new("/bin/sh")
+        .args(["-e", "-c", &script.join("\n")])
+        .env("LANE", lane)
+        .env("APP", app)
+        .env("PAGE", page)
+        .env("FILE_SIZE", file_size)
+        .env("EVENT", event)
+        .status()
+        .unwrap()
+        .success()
+}
+
+/// The ruleset requires `gate`, so `gate` fails unless `file-size`
+/// succeeded: a failed, cancelled or skipped `file-size` job fails it on a
+/// pull request and in a `merge_group` run. A skipped one passes only in
+/// other runs.
+#[cfg(unix)]
+#[test]
+fn the_gate_fails_on_a_pull_request_unless_file_size_succeeded() {
+    let ci = text(".github/workflows/ci.yml");
+    let gate = job(&ci, "gate");
+    for line in [
+        "    if: always() && github.event_name != 'schedule'",
+        "          FILE_SIZE: ${{ needs.file-size.result }}",
+        "          EVENT: ${{ github.event_name }}",
+    ] {
+        assert!(
+            gate.lines().any(|each| each == line),
+            "no `{line}` in {gate}"
+        );
+    }
+    let ok = "success";
+    for event in ["pull_request", "merge_group", "push"] {
+        assert!(
+            gate_passes([ok, ok, ok, ok], event),
+            "{event}: all succeeded"
+        );
+        for result in ["failure", "cancelled"] {
+            assert!(
+                !gate_passes([ok, ok, ok, result], event),
+                "{event}: file-size {result}"
+            );
+            assert!(
+                !gate_passes([result, ok, ok, ok], event),
+                "{event}: lane {result}"
+            );
+        }
+        assert!(
+            !gate_passes([ok, ok, "skipped", ok], event),
+            "{event}: page skipped"
+        );
+    }
+    for event in ["pull_request", "merge_group"] {
+        assert!(
+            !gate_passes([ok, ok, ok, "skipped"], event),
+            "{event}: file-size skipped"
+        );
+    }
+    assert!(
+        gate_passes([ok, ok, ok, "skipped"], "push"),
+        "push: file-size skipped"
     );
 }
 
@@ -497,23 +582,52 @@ fn the_jobs_that_the_report_takes_results_from_run_on_the_schedule_too() {
 }
 
 #[test]
-fn the_results_job_passes_each_jobs_result_to_the_script() {
-    let ci = text(".github/workflows/ci.yml");
-    let results = job(&ci, "results");
-    let needs = JOBS.join(", ");
-    assert!(
-        results.contains(&format!("needs: [{needs}]")),
-        "the `results` job waits for {needs}: {results}"
+fn each_jobs_entry_judges_the_rules_that_the_job_checks_and_then_its_case() {
+    let standards = document("standards.toml");
+    let entries: Vec<(&str, Vec<String>)> = tables(&standards, "job")
+        .into_iter()
+        .map(|entry| {
+            let judges = entry
+                .get("judges")
+                .and_then(Toml::as_array)
+                .map(|ids| {
+                    ids.iter()
+                        .filter_map(|id| id.as_str().map(str::to_owned))
+                        .collect()
+                })
+                .unwrap_or_default();
+            (string(entry, "name"), judges)
+        })
+        .collect();
+    let expected: Vec<(&str, Vec<String>)> = JOBS
+        .iter()
+        .map(|name| {
+            let mut judged: Vec<String> = JOB_RULES
+                .iter()
+                .filter(|(_, jobs)| jobs.contains(name))
+                .map(|(rule, _)| (*rule).to_owned())
+                .collect();
+            if GATES.contains(name) {
+                judged.push(format!("gates/{name}"));
+            }
+            (*name, judged)
+        })
+        .chain(std::iter::once((
+            "file-size",
+            vec!["repo-standards/REPO-12".to_owned()],
+        )))
+        .collect();
+    assert_eq!(
+        entries, expected,
+        "standards.toml has a `[[job]]` for each job, `lane` before `app`, and each judges \
+         the rules that the job checks and then its case of the suite `gates`, and the last, \
+         `file-size`'s, judges REPO-12 alone"
     );
-    for name in JOBS {
-        let variable = name.to_uppercase();
-        assert!(
-            results.contains(&format!(
-                "\n          {variable}: ${{{{ needs.{name}.result }}}}\n"
-            )) && results.contains(&format!("\"{name}=${variable}\"")),
-            "the `results` job passes the `{name}` job's own result to the script: {results}"
-        );
-    }
+}
+
+#[test]
+fn the_compliance_job_passes_each_jobs_result_to_trew_v0_9_0_on_main() {
+    let ci = text(".github/workflows/ci.yml");
     let compliance = job(&ci, "compliance");
     assert!(
         compliance.contains(
@@ -521,9 +635,46 @@ fn the_results_job_passes_each_jobs_result_to_the_script() {
         ),
         "the `compliance` job calls trew's compliance.yml at v0.9.0: {compliance}"
     );
+    let needs = format!("{}, file-size", JOBS.join(", "));
     assert!(
-        compliance.contains("results-artifact: compliance-results"),
-        "the `compliance` job reports with the `results` job's artifact: {compliance}"
+        compliance.contains(&format!("    needs: [{needs}]\n")),
+        "the `compliance` job runs after {needs}: {compliance}"
+    );
+    for condition in [
+        "!cancelled()",
+        "github.event_name != 'pull_request'",
+        "github.event_name != 'merge_group'",
+        "github.ref == 'refs/heads/main'",
+    ] {
+        assert!(
+            compliance.contains(condition),
+            "the `compliance` job runs only when {condition}: {compliance}"
+        );
+    }
+    assert!(
+        compliance.contains("    with:\n      needs: ${{ toJSON(needs) }}"),
+        "the `compliance` job passes GitHub's `needs` to trew: {compliance}"
+    );
+    assert!(
+        !compliance.contains("results-artifact"),
+        "the `compliance` job reports with no results artifact: {compliance}"
+    );
+}
+
+#[test]
+fn no_job_or_script_of_flightdeck_writes_a_results_file() {
+    let ci = text(".github/workflows/ci.yml");
+    assert!(
+        !ci.contains("\n  results:\n"),
+        "ci.yml has no `results` job that writes a results file"
+    );
+    assert!(
+        !ci.contains("compliance-results"),
+        "ci.yml names no results script or artifact"
+    );
+    assert!(
+        !root().join("scripts/compliance-results.sh").exists(),
+        "trew's `results from-jobs` takes the place of scripts/compliance-results.sh"
     );
 }
 
@@ -576,11 +727,13 @@ fn repo_standards_toml_binds_repo_1_to_agents_md_and_repo_12_to_the_file_size_jo
 }
 
 /// REPO-12: the `file-size` job runs crumbkit/standards' file-size.yml on
-/// each pull request. That workflow downloads bin/file-size from the commit
+/// each pull request and in each run on main, the schedules included, and
+/// its condition also admits merge-queue runs, as file-size.yml's header
+/// shows its callers. That workflow downloads bin/file-size from the commit
 /// that standards/repo-standards.toml names, so the job pins file-size.yml
 /// at the same commit, and the index lists REPO-12.
 #[test]
-fn the_file_size_job_runs_on_each_pull_request_at_the_index_commit() {
+fn the_file_size_job_runs_on_pull_requests_and_on_main_at_the_index_commit() {
     let index = document("standards/repo-standards.toml");
     let commit = string(&index, "commit");
     assert!(
@@ -593,8 +746,12 @@ fn the_file_size_job_runs_on_each_pull_request_at_the_index_commit() {
     let ci = text(".github/workflows/ci.yml");
     let file_size = job(&ci, "file-size");
     assert!(
-        file_size.contains("    if: github.event_name == 'pull_request'\n"),
-        "the `file-size` job runs on pull requests: {file_size}"
+        file_size.contains(
+            "    if: github.event_name == 'pull_request' || github.event_name == 'merge_group' \
+             || github.ref == 'refs/heads/main'\n"
+        ),
+        "the `file-size` job's condition admits pull requests, merge-queue runs and runs on \
+         main: {file_size}"
     );
     assert!(
         file_size.contains(&format!(
@@ -602,191 +759,6 @@ fn the_file_size_job_runs_on_each_pull_request_at_the_index_commit() {
         )),
         "the `file-size` job calls file-size.yml at the index's commit {commit}: {file_size}"
     );
-}
-
-/// Runs scripts/compliance-results.sh with `args`.
-fn script(args: &[&str]) -> Output {
-    Command::new("sh")
-        .arg(root().join("scripts/compliance-results.sh"))
-        .args(args)
-        .env_clear()
-        .output()
-        .expect("sh starts")
-}
-
-/// Returns the results document that the script prints for `args`.
-fn results(args: &[String]) -> Value {
-    let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    let output = script(&args);
-    assert!(output.status.success(), "{output:?}");
-    serde_json::from_slice(&output.stdout).expect("the script prints JSON")
-}
-
-/// Returns the entries of `document`, one for each rule and then one for
-/// each case of the suite `gates`.
-fn entries(document: &Value) -> Vec<Value> {
-    assert_eq!(document["schema"], "trew/results/v1");
-    document["rules"].as_array().expect("a rules array").clone()
-}
-
-/// Returns the arguments that give each job `success`, except `job`, which
-/// gets `result`.
-fn arguments(job: &str, result: &str) -> Vec<String> {
-    JOBS.iter()
-        .map(|name| {
-            let given = if *name == job { result } else { "success" };
-            format!("{name}={given}")
-        })
-        .collect()
-}
-
-/// Returns whether the job `name` runs a check of the rule of `entry`, or is
-/// its case.
-fn takes_result_of(entry: &Value, name: &str) -> bool {
-    let id = entry["id"].as_str().expect("an id");
-    if let Some(case) = id.strip_prefix("gates/") {
-        return case == name;
-    }
-    JOB_RULES
-        .iter()
-        .find(|(rule, _)| *rule == id)
-        .unwrap_or_else(|| panic!("no job judges {id}"))
-        .1
-        .contains(&name)
-}
-
-#[test]
-fn the_script_gives_each_rule_and_case_its_jobs_pass_or_fail() {
-    let all_ids: Vec<String> = JOB_RULES
-        .iter()
-        .map(|(rule, _)| (*rule).to_owned())
-        .chain(GATES.iter().map(|case| format!("gates/{case}")))
-        .collect();
-    for name in JOBS {
-        for (result, expected) in [("success", "pass"), ("failure", "fail")] {
-            let entries = entries(&results(&arguments(name, result)));
-            let ids: Vec<&str> = entries
-                .iter()
-                .map(|entry| entry["id"].as_str().expect("an id"))
-                .collect();
-            assert_eq!(ids, all_ids);
-            for entry in &entries {
-                let wanted = if takes_result_of(entry, name) {
-                    expected
-                } else {
-                    "pass"
-                };
-                assert_eq!(entry["result"], wanted, "{name}={result}: {entry}");
-            }
-        }
-    }
-}
-
-#[test]
-fn the_script_marks_only_the_rules_and_case_of_a_job_that_did_not_finish_not_run() {
-    for name in JOBS {
-        for result in ["skipped", "cancelled"] {
-            let entries = entries(&results(&arguments(name, result)));
-            for entry in &entries {
-                if takes_result_of(entry, name) {
-                    assert_eq!(entry["result"], "not_run", "{name}={result}: {entry}");
-                    assert_eq!(
-                        entry["code"],
-                        format!("flightdeck::lanes::{result}"),
-                        "{name}={result}: {entry}"
-                    );
-                } else {
-                    assert_eq!(entry["result"], "pass", "{name}={result}: {entry}");
-                }
-            }
-        }
-    }
-}
-
-#[test]
-fn a_rule_of_two_jobs_passes_only_when_both_passed_and_a_failure_outweighs_a_skip() {
-    for (lane, app, expected) in [
-        ("success", "success", "pass"),
-        ("failure", "success", "fail"),
-        ("success", "failure", "fail"),
-        ("failure", "skipped", "fail"),
-        ("cancelled", "failure", "fail"),
-        ("skipped", "success", "not_run"),
-        ("success", "cancelled", "not_run"),
-        ("cancelled", "skipped", "not_run"),
-    ] {
-        let args = [
-            format!("lane={lane}"),
-            "skill=success".to_owned(),
-            format!("app={app}"),
-            "page=success".to_owned(),
-        ];
-        let entries = entries(&results(&args));
-        for (rule, _) in JOB_RULES.iter().filter(|(_, jobs)| jobs.len() == 2) {
-            let entry = entries
-                .iter()
-                .find(|entry| entry["id"] == *rule)
-                .unwrap_or_else(|| panic!("the script prints no {rule}"));
-            assert_eq!(entry["result"], expected, "lane={lane} app={app}: {entry}");
-        }
-    }
-}
-
-#[test]
-fn the_script_refuses_a_missing_repeated_or_unknown_job_or_result_and_admits_each_job_once() {
-    for args in [
-        &[][..],
-        &["skill=success", "app=success", "page=success"][..],
-        &["lane=success", "app=success", "page=success"][..],
-        &["lane=success", "skill=success", "page=success"][..],
-        &["lane=success", "skill=success", "app=success"][..],
-        &[
-            "lane=success",
-            "lane=success",
-            "skill=success",
-            "app=success",
-            "page=success",
-        ][..],
-        &[
-            "lane=success",
-            "skill=success",
-            "app=success",
-            "page=success",
-            "page=failure",
-        ][..],
-        &[
-            "lane=success",
-            "skill=success",
-            "app=success",
-            "page=success",
-            "windows=success",
-        ][..],
-        &["lane=done", "skill=success", "app=success", "page=success"][..],
-        &["lane", "skill=success", "app=success", "page=success"][..],
-        &["lane=success", "skill=success", "app=", "page=success"][..],
-    ] {
-        let output = script(args);
-        assert_eq!(output.status.code(), Some(2), "{args:?}: {output:?}");
-        assert!(output.stdout.is_empty(), "{args:?}: {output:?}");
-        assert!(!output.stderr.is_empty(), "{args:?}: {output:?}");
-    }
-    for args in [
-        &[
-            "lane=success",
-            "skill=success",
-            "app=success",
-            "page=success",
-        ][..],
-        &[
-            "page=cancelled",
-            "skill=skipped",
-            "lane=failure",
-            "app=success",
-        ][..],
-    ] {
-        let output = script(args);
-        assert_eq!(output.status.code(), Some(0), "{args:?}: {output:?}");
-    }
 }
 
 /// Returns the files under `directory`, relative to the repository root,
@@ -971,14 +943,48 @@ fn base_5_owners() -> BTreeSet<String> {
     strings(binding, "owners")
 }
 
+/// The line at a crate root that lets code compiled only for tests call the
+/// methods that clippy.toml refuses (BASE-5). It is split with `concat!` so
+/// that this file's own text gives no other line a BASE-5 reason.
+const TEST_CODE_ALLOWANCE: &str = concat!(
+    "#![cfg_attr(test, allow(clippy::disallowed_methods, reason = \"BASE-",
+    "5: test code\"))]"
+);
+
 #[test]
 fn the_base_5_binding_lists_exactly_the_files_that_allow_a_clock_read() {
     let allowance = format!("reason = \"{}:", "BASE-5");
+    let allows = |text: &str| {
+        text.lines()
+            .any(|line| line != TEST_CODE_ALLOWANCE && line.contains(&allowance))
+    };
 
     assert_eq!(
-        source_files_whose_text(&|text| text.contains(&allowance)),
+        source_files_whose_text(&allows),
         base_5_owners(),
         "BASE-5: a file allows a clock read only when the binding's owners list it"
+    );
+}
+
+#[test]
+fn src_lib_rs_alone_lifts_the_effect_lint_and_only_for_test_code() {
+    // rustfmt splits a long attribute over lines, so the search ignores
+    // whitespace.
+    let lifts = |text: &str| {
+        let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+        compact.matches("allow(clippy::disallowed_methods").count()
+    };
+    let lib = std::fs::read_to_string(root().join("src/lib.rs")).expect("src/lib.rs is readable");
+
+    assert_eq!(
+        files_whose_text(&root().join("src"), &|text| lifts(text) > 0),
+        BTreeSet::from(["src/lib.rs".to_owned()]),
+        "BASE-5: no file under src/ but the crate root lifts disallowed_methods"
+    );
+    assert_eq!(lifts(&lib), 1, "src/lib.rs lifts disallowed_methods once");
+    assert!(
+        lib.lines().any(|line| line == TEST_CODE_ALLOWANCE),
+        "src/lib.rs lifts disallowed_methods only for test code, with exactly {TEST_CODE_ALLOWANCE}"
     );
 }
 
@@ -987,7 +993,7 @@ fn the_base_5_binding_lists_exactly_the_files_that_read_the_clock() {
     assert_eq!(
         source_files_whose_text(&reads_the_clock),
         base_5_owners(),
-        "BASE-5: a file reads the time only when the binding's owners list it; call clock::instant, clock::wall or clock::elapsed instead"
+        "BASE-5: a file reads the time only when the binding's owners list it; read it through crumbkit_clock instead"
     );
 }
 

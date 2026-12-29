@@ -107,7 +107,7 @@ fn a_person_refuses_what_no_owner_name_should_hold() {
 #[test]
 fn the_write_operation_cancels_a_write_that_passes_its_time() {
     let (_directory, board) = fake_board("sleep 30");
-    let started = crate::clock::instant();
+    let started = crumbkit_clock::now();
 
     let finished = run_write(
         &Program::new(&board),
@@ -122,5 +122,5 @@ fn the_write_operation_cancels_a_write_that_passes_its_time() {
     .unwrap();
 
     assert_eq!(finished.exit(), Exit::TimedOut);
-    assert!(crate::clock::elapsed(started) < Duration::from_secs(10));
+    assert!(crumbkit_clock::since(started) < Duration::from_secs(10));
 }

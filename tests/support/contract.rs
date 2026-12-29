@@ -13,11 +13,6 @@
 //! holds, a withdrawn question, and a Markdown file that is no record. A
 //! task that no project names and nobody holds waits to be claimed.
 
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the scratch board needs git and the Board build to run"
-)]
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};

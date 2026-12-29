@@ -101,6 +101,7 @@ use std::sync::{Mutex, OnceLock};
 use std::thread::Scope;
 use std::time::{Duration, Instant};
 
+use crumbkit_clock::Clock;
 use secrecy::SecretString;
 use serde::{Deserialize, Serialize};
 
@@ -115,7 +116,6 @@ pub use self::session::{CODE_LIFETIME, Session};
 use self::stream::{Pacing, Stream};
 use self::workflows::Workflows;
 use self::workspaces::Workspaces;
-use crate::clock::Clock;
 use crate::lock::lock;
 use crate::model::Tool;
 use crate::runner::{Choices, ChoicesRequest, MOST_RUNS, Mode, RunFailure, RunRequest, Runner};
@@ -554,7 +554,7 @@ impl Server {
             // left, and it has one write time in all to write them. A line
             // already being written ends by its own deadline, which is no
             // later.
-            let cut_off = crate::clock::instant() + shared.settings.write_time;
+            let cut_off = crumbkit_clock::now() + shared.settings.write_time;
             shared.cut_off.set(cut_off).ok();
             shared.connections.close_reads();
             shared.refusing.close_reads();
@@ -648,7 +648,7 @@ impl Shared {
             if stop.load(Ordering::SeqCst) {
                 return Ok(Ended::Stopped);
             }
-            if lock(&self.session).close_when_idle(clock.now(), self.settings.idle_limit) {
+            if lock(&self.session).close_when_idle(clock, self.settings.idle_limit) {
                 return Ok(Ended::Idle);
             }
             match wakes.recv_timeout(self.settings.poll) {
@@ -756,7 +756,7 @@ impl Shared {
                 let exchange: Exchange =
                     serde_json::from_slice(&body).map_err(|_| Refusal::Body)?;
                 let mut session = lock(&self.session);
-                let token = session.exchange(&exchange.code, clock.now())?;
+                let token = session.exchange(&exchange.code, clock)?;
                 Ok(Answer::Reply(Reply::Token(token.clone())))
             }
             Route::Deck => Ok(Answer::Reply(Reply::Json(self.deck()))),
@@ -774,14 +774,12 @@ impl Shared {
             Route::ProjectActions => {
                 let projects = self.projects()?;
                 let body = request.body(connection)?;
-                Ok(Answer::Reply(projects.act(&body, clock.now().instant())))
+                Ok(Answer::Reply(projects.act(&body, clock.now())))
             }
             Route::ProjectPreviews => {
                 let projects = self.projects()?;
                 let body = request.body(connection)?;
-                Ok(Answer::Reply(
-                    projects.preview(&body, clock.now().instant()),
-                ))
+                Ok(Answer::Reply(projects.preview(&body, clock.now())))
             }
             Route::Model => Ok(Answer::Reply(Reply::Json(
                 self.model.clone().ok_or(Refusal::NotFound)?,
@@ -896,7 +894,7 @@ impl Shared {
     fn authenticate(&self, head: &Head, clock: &dyn Clock) -> Result<(), Refusal> {
         let mut session = lock(&self.session);
         let authenticated =
-            session.authenticate(head.authorization(), clock.now(), self.settings.idle_limit);
+            session.authenticate(head.authorization(), clock, self.settings.idle_limit);
         if session.is_closed() {
             // A full channel already holds a wake that stops the server.
             self.wake.try_send(Wake::Closed).ok();

@@ -3,11 +3,8 @@
 //! one board/call/v1 on standard input and the fake board as `BOARD_BIN`.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 #![cfg(unix)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the test starts the flightdeck binary"
-)]
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};

@@ -201,7 +201,7 @@ pub(crate) fn run_write(
     let settings = RunOptions::new()
         .stdout(Capture::whole(WRITE_STDOUT_LIMIT).over(OverLimit::Sink))
         .stderr(Capture::tail(STDERR_LIMIT))
-        .deadline(crate::clock::instant() + time)
+        .deadline(crumbkit_clock::now() + time)
         .cancel(stop);
     let mut words = at.words();
     words.extend(write.words().into_iter().map(OsString::from));

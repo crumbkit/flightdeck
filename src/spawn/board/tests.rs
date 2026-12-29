@@ -159,7 +159,7 @@ fn a_path_that_could_read_as_a_flag_is_no_board_path() {
 #[test]
 fn the_board_operation_cancels_a_query_that_passes_its_deadline() {
     let (_directory, board) = fake_board("sleep 30");
-    let started = crate::clock::instant();
+    let started = crumbkit_clock::now();
 
     let finished = run_all(
         &Program::new(&board),
@@ -170,7 +170,7 @@ fn the_board_operation_cancels_a_query_that_passes_its_deadline() {
     );
 
     assert_eq!(finished[0].as_ref().unwrap().exit(), Exit::TimedOut);
-    assert!(crate::clock::elapsed(started) < Duration::from_secs(10));
+    assert!(crumbkit_clock::since(started) < Duration::from_secs(10));
 }
 
 /// Returns one query of each kind. The match fails to compile when a kind is
