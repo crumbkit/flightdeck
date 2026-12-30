@@ -80,7 +80,7 @@ jobs:
       # The version is the crumbkit release that crumbkit-standards.toml
       # adopts, which tests/standards.rs keeps equal to it.
       - name: install cargo-crumbkit
-        run: cargo install cargo-crumbkit --version 0.9.5 --locked
+        run: cargo install cargo-crumbkit --version 0.10.0 --locked
       - name: skill check
         run: cargo crumbkit tool-skill check --bin flightdeck
 

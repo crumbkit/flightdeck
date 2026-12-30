@@ -5,9 +5,9 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crumbkit::{Listing, Page, Row};
+use crumbkit::{Listing, Page, Row, Shown};
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Serialize, Serializer};
 
 use super::{MxvError, WORKSPACES_LIST, schema_id};
 use crate::screen::{self, PAGE};
@@ -59,6 +59,7 @@ pub struct WorkspaceRow {
     /// when mxv cannot read the workspace's record.
     pub branch: Option<String>,
     /// The folder of each checkout, which is its repository's name.
+    #[serde(serialize_with = "checkouts_or_none")]
     pub checkouts: Vec<String>,
     /// The host port that the workspace holds for each named port.
     pub ports: BTreeMap<String, u16>,
@@ -84,6 +85,37 @@ pub struct WorkspaceRow {
     /// its manifest when it lists no unit, or null when it answered with
     /// the units.
     pub status_error: Option<MxvError>,
+}
+
+/// The checkouts of a workspace that has none, which read `none` in text
+/// and stay an empty array in JSON.
+struct NoCheckouts;
+
+impl fmt::Display for NoCheckouts {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("none")
+    }
+}
+
+impl Shown for NoCheckouts {
+    fn json<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(std::iter::empty::<&str>())
+    }
+}
+
+/// Serializes `checkouts` as an array, except that an empty one reads
+/// `none` in a text cell. crumbkit's table leaves out a column whose cells
+/// are all empty, so the text would otherwise not say that no workspace has
+/// a checkout.
+fn checkouts_or_none<S: Serializer>(
+    checkouts: &[String],
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    if checkouts.is_empty() {
+        crumbkit::shown::serialize(&NoCheckouts, serializer)
+    } else {
+        checkouts.serialize(serializer)
+    }
 }
 
 impl WorkspaceRow {

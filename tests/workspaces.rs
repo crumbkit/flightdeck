@@ -299,3 +299,39 @@ fn workspaces_list_text_prints_one_screen_with_the_problem_row_first_and_json_ke
         "{limited}"
     );
 }
+
+#[test]
+fn workspaces_list_long_says_none_when_no_workspace_has_a_checkout_and_json_keeps_the_empty_array()
+{
+    let mut listed: Value = serde_json::from_slice(
+        &std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mxv/list.json"))
+            .unwrap(),
+    )
+    .unwrap();
+    for row in listed["data"].as_array_mut().unwrap() {
+        row["checkouts"] = serde_json::json!([]);
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let file = directory.path().join("list.json");
+    std::fs::write(&file, listed.to_string()).unwrap();
+    let vars = [("FAKE_MXV_LIST_FILE", file.to_str().unwrap())];
+    let run = |args: &[&str]| flightdeck_with(&fake_mxv(), args, &vars);
+
+    let text = run(&["workspaces", "list", "--long"]);
+    let json = run(&["workspaces", "list", "--long", "--json"]);
+
+    assert_exit(&text, 0);
+    let stdout = String::from_utf8_lossy(&text.stdout);
+    let mut lines = stdout.lines().skip(1);
+    let header: Vec<&str> = lines.next().unwrap().split_whitespace().collect();
+    assert_eq!(header.last(), Some(&"CHECKOUTS"), "{stdout}");
+    let cells: Vec<&str> = lines
+        .map(|line| line.split_whitespace().last().unwrap())
+        .collect();
+    assert_eq!(cells, ["none"; 4], "{stdout}");
+    assert_exit(&json, 0);
+    let document: Value = serde_json::from_slice(&json.stdout).unwrap();
+    for row in document["data"].as_array().unwrap() {
+        assert_eq!(row["checkouts"], serde_json::json!([]), "{document}");
+    }
+}
