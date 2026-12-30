@@ -5,11 +5,11 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crumbkit::{Listing, Page, Row};
-use schemars::JsonSchema;
-use serde::Serialize;
+use crumbkit::{Listing, Page, Row, Shown};
+use schemars::{JsonSchema, Schema, SchemaGenerator};
+use serde::{Serialize, Serializer};
 
-use super::{MxvError, WORKSPACES_LIST, schema_id};
+use super::{MxvError, WORKSPACES_LIST, schema_id, wire};
 use crate::screen::{self, PAGE};
 
 /// One route that the proxy serves for a workspace.
@@ -50,6 +50,59 @@ pub enum Routes {
     },
 }
 
+/// The folders of a workspace's checkouts. JSON holds them as an array.
+///
+/// A text cell holds the same array, and a word when it is empty, because
+/// crumbkit's table leaves out a column whose cells are all empty: `none`
+/// for a workspace without a checkout, and `unknown` when mxv reports a
+/// problem with the workspace, whose row lists no checkout when mxv cannot
+/// read the record.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Checkouts {
+    /// The folder of each checkout.
+    folders: Vec<String>,
+    /// Whether mxv reports a problem with the workspace.
+    problem: bool,
+}
+
+impl Checkouts {
+    /// Returns the folders of `checkouts`, which `mxv list` prints for a
+    /// workspace with `problem`, whose text is empty when mxv reports none.
+    pub(super) fn of(checkouts: Vec<wire::ListCheckout>, problem: Option<&str>) -> Self {
+        Self {
+            folders: checkouts
+                .into_iter()
+                .map(|checkout| checkout.name)
+                .collect(),
+            problem: problem.is_some_and(|problem| !problem.is_empty()),
+        }
+    }
+}
+
+impl fmt::Display for Checkouts {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match (self.folders.is_empty(), self.problem) {
+            (true, true) => f.write_str("unknown"),
+            (true, false) => f.write_str("none"),
+            (false, _) => {
+                f.write_str(&serde_json::to_string(&self.folders).map_err(|_| fmt::Error)?)
+            }
+        }
+    }
+}
+
+impl Shown for Checkouts {
+    fn json<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.folders.serialize(serializer)
+    }
+
+    fn schema(generator: &mut SchemaGenerator) -> Schema {
+        Vec::<String>::json_schema(generator)
+    }
+}
+
+crumbkit::shown!(Checkouts);
+
 /// One local workspace, as the Workspaces page draws its card.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct WorkspaceRow {
@@ -59,7 +112,7 @@ pub struct WorkspaceRow {
     /// when mxv cannot read the workspace's record.
     pub branch: Option<String>,
     /// The folder of each checkout, which is its repository's name.
-    pub checkouts: Vec<String>,
+    pub checkouts: Checkouts,
     /// The host port that the workspace holds for each named port.
     pub ports: BTreeMap<String, u16>,
     /// Why mxv cannot read the workspace's record, or null when it can.
