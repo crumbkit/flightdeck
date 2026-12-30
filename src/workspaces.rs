@@ -519,17 +519,11 @@ fn workspace_row(
             unit: route.unit.clone(),
         })
         .collect();
-    let problem = row.problem.filter(|problem| !problem.is_empty());
-    let folders = row
-        .checkouts
-        .into_iter()
-        .map(|checkout| checkout.name)
-        .collect();
     let mut joined = WorkspaceRow {
         branch: row.branch.filter(|branch| !branch.is_empty()),
-        checkouts: Checkouts::new(folders, problem.is_some()),
+        checkouts: Checkouts::of(row.checkouts, row.problem.as_deref()),
         ports: row.ports,
-        problem,
+        problem: row.problem.filter(|problem| !problem.is_empty()),
         routes,
         declared: None,
         running: None,

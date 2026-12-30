@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use crumbkit_process::Cancel;
 
 use super::{
-    Checkouts, Mxv, RouteLink, Routes, UnitState, WorkspaceName, WorkspaceRow, WorkspacesError,
-    list, show, wire, workspace_counts, workspace_row,
+    Mxv, RouteLink, Routes, UnitState, WorkspaceName, WorkspaceRow, WorkspacesError, list, show,
+    wire, workspace_counts, workspace_row,
 };
 use crate::spawn::Program;
 
@@ -40,8 +40,8 @@ fn the_list_joins_each_workspace_with_its_status_and_its_routes() {
     let reading = row(&listed.rows, "reading-list");
     assert_eq!(reading.branch.as_deref(), Some("reading-list"));
     assert_eq!(
-        reading.checkouts,
-        Checkouts::new(vec!["reading".to_owned(), "shelf".to_owned()], false)
+        serde_json::to_value(&reading.checkouts).unwrap(),
+        serde_json::json!(["reading", "shelf"])
     );
     assert_eq!(reading.ports.get("web"), Some(&41001));
     assert_eq!(reading.declared, Some(3));

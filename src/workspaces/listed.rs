@@ -9,7 +9,7 @@ use crumbkit::{Listing, Page, Row, Shown};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::{Serialize, Serializer};
 
-use super::{MxvError, WORKSPACES_LIST, schema_id};
+use super::{MxvError, WORKSPACES_LIST, schema_id, wire};
 use crate::screen::{self, PAGE};
 
 /// One route that the proxy serves for a workspace.
@@ -66,10 +66,16 @@ pub struct Checkouts {
 }
 
 impl Checkouts {
-    /// Returns the checkouts in `folders` of a workspace with which mxv
-    /// reports a problem when `problem` is true.
-    pub(super) const fn new(folders: Vec<String>, problem: bool) -> Self {
-        Self { folders, problem }
+    /// Returns the folders of `checkouts`, which `mxv list` prints for a
+    /// workspace with `problem`, whose text is empty when mxv reports none.
+    pub(super) fn of(checkouts: Vec<wire::ListCheckout>, problem: Option<&str>) -> Self {
+        Self {
+            folders: checkouts
+                .into_iter()
+                .map(|checkout| checkout.name)
+                .collect(),
+            problem: problem.is_some_and(|problem| !problem.is_empty()),
+        }
     }
 }
 
