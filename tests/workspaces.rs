@@ -335,3 +335,49 @@ fn workspaces_list_long_says_none_when_no_workspace_has_a_checkout_and_json_keep
         assert_eq!(row["checkouts"], serde_json::json!([]), "{document}");
     }
 }
+
+#[test]
+fn an_empty_checkouts_cell_says_unknown_when_mxv_cannot_read_the_record_and_none_when_it_can() {
+    // broken-status becomes the row that mxv prints for a record it cannot
+    // read: only its name and its problem are filled. notes-scratch has a
+    // readable record without a checkout.
+    let mut listed: Value = serde_json::from_slice(
+        &std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mxv/list.json"))
+            .unwrap(),
+    )
+    .unwrap();
+    listed["data"][0]["branch"] = Value::from("");
+    listed["data"][0]["checkouts"] = serde_json::json!([]);
+    listed["data"][0]["problem"] = Value::from("the record is not JSON");
+    listed["data"][1]["checkouts"] = serde_json::json!([]);
+    let directory = tempfile::tempdir().unwrap();
+    let file = directory.path().join("list.json");
+    std::fs::write(&file, listed.to_string()).unwrap();
+    let vars = [("FAKE_MXV_LIST_FILE", file.to_str().unwrap())];
+    let run = |args: &[&str]| flightdeck_with(&fake_mxv(), args, &vars);
+
+    let text = run(&["workspaces", "list", "--fields", "name,checkouts"]);
+    let json = run(&["workspaces", "list", "--json", "--fields", "checkouts"]);
+
+    assert_exit(&text, 0);
+    let stdout = String::from_utf8_lossy(&text.stdout);
+    let rows: Vec<Vec<&str>> = stdout
+        .lines()
+        .skip(2)
+        .map(|line| line.split_whitespace().collect())
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            ["broken-status", "unknown"],
+            ["notes-scratch", "none"],
+            ["reading-list", r#"["reading","shelf"]"#],
+            ["shelf-import", r#"["shelf"]"#],
+        ],
+        "{stdout}"
+    );
+    assert_exit(&json, 0);
+    let document: Value = serde_json::from_slice(&json.stdout).unwrap();
+    assert_eq!(document["data"][0]["checkouts"], serde_json::json!([]));
+    assert_eq!(document["data"][1]["checkouts"], serde_json::json!([]));
+}

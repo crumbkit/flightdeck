@@ -11,8 +11,9 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - flightdeck builds on crumbkit 0.10.0 and starmap 0.5.0. At a terminal, a
   failure's `error:` label is red and the commands it suggests are bold.
-- `workspaces list --long` prints `none` for a workspace without a checkout,
-  where it printed `[]`. `--json` still holds the empty array.
+- In the text of `workspaces list`, an empty CHECKOUTS cell, which printed
+  `[]`, reads `none`, or `unknown` when mxv reports a problem with the
+  workspace, such as a record it cannot read. `--json` still holds `[]`.
 
 ## [0.13.0] - 2026-12-27
 

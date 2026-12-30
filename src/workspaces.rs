@@ -32,7 +32,9 @@ mod wire;
 #[cfg(test)]
 mod tests;
 
-pub use self::listed::{ListSummary, RouteLink, Routes, UnitState, WorkspaceRow, WorkspacesList};
+pub use self::listed::{
+    Checkouts, ListSummary, RouteLink, Routes, UnitState, WorkspaceRow, WorkspacesList,
+};
 pub use self::name::{NameError, WorkspaceName};
 
 /// The target that every workspace of this machine belongs to.
@@ -517,15 +519,17 @@ fn workspace_row(
             unit: route.unit.clone(),
         })
         .collect();
+    let problem = row.problem.filter(|problem| !problem.is_empty());
+    let folders = row
+        .checkouts
+        .into_iter()
+        .map(|checkout| checkout.name)
+        .collect();
     let mut joined = WorkspaceRow {
         branch: row.branch.filter(|branch| !branch.is_empty()),
-        checkouts: row
-            .checkouts
-            .into_iter()
-            .map(|checkout| checkout.name)
-            .collect(),
+        checkouts: Checkouts::new(folders, problem.is_some()),
         ports: row.ports,
-        problem: row.problem.filter(|problem| !problem.is_empty()),
+        problem,
         routes,
         declared: None,
         running: None,
