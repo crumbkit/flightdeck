@@ -112,11 +112,11 @@
       "type": "object",
       "properties": {
         "name": {
-          "description": "The workspace's name, which is also the name of its directory and of\nits checkouts' branch.",
+          "description": "The workspace's name, which is also the name of its directory.",
           "type": "string"
         },
         "branch": {
-          "description": "The branch that the workspace's checkouts were created on.",
+          "description": "The branch of the workspace's first checkout; `checkouts` gives the\nbranch of each.",
           "type": "string"
         },
         "path": {
@@ -185,7 +185,7 @@
           "type": "string"
         },
         "repair": {
-          "description": "The command that repairs the problem, such as\n`mxv archive -w old-api` or `mxv repair old-api`, what the person\ndoes by hand when no command can, or empty when no repair is known.",
+          "description": "The command that repairs the problem, such as\n`mxv archive --workspace old-api` or `mxv repair old-api`, what the person\ndoes by hand when no command can, or empty when no repair is known.",
           "type": "string"
         },
         "ports": {
@@ -214,6 +214,33 @@
             "null"
           ],
           "format": "date-time"
+        },
+        "expires": {
+          "description": "The date from which `mxv clean --expire` deletes the archive, or never\nwith the reason, or null in a row of a workspace that is not archived\nand of an archive that has not finished, and when mxv cannot read the\nconfig file.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "date": {
+              "description": "The date in UTC, such as 2027-01-25, from which `mxv clean --expire`\ndeletes the archive, or null when it never does.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "never": {
+              "description": "Why `mxv clean --expire` never deletes the archive, or null.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "date",
+            "never"
+          ]
         },
         "local_only": {
           "description": "The number of commits of an archived workspace that exist only on\nthis machine, or null in a row of a workspace that is not archived.",
@@ -268,6 +295,7 @@
         "ports",
         "size",
         "archived",
+        "expires",
         "local_only",
         "ignored",
         "ignored_bytes",
