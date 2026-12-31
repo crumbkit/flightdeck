@@ -30,10 +30,11 @@ updates:
   # package.json and in the overrides of pnpm-workspace.yaml, and Dependabot
   # leaves them out.
   #
-  # Dependabot leaves @crumbkit/ui out too, so a person moves its git tag
-  # together with kubb. While the newest tags are inside the cooldown,
-  # Dependabot proposes the newest older tag, which moves the pin backwards,
-  # and no ignore rule stops only a downgrade.
+  # Dependabot leaves our own packages (@crumbkit/*) out too. @crumbkit/ui
+  # and @crumbkit/web are pinned by git tag, so a person moves each tag by
+  # hand, @crumbkit/ui together with kubb. While the newest tags are inside
+  # the cooldown, Dependabot proposes the newest older tag, which moves the
+  # pin backwards, and no ignore rule stops only a downgrade.
   - package-ecosystem: npm
     directory: /ui
     schedule:
@@ -43,7 +44,7 @@ updates:
     ignore:
       - dependency-name: kubb
       - dependency-name: "@kubb/*"
-      - dependency-name: "@crumbkit/ui"
+      - dependency-name: "@crumbkit/*"
     groups:
       npm:
         patterns: ["*"]
