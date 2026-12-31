@@ -5,7 +5,8 @@
 //! each job that the required check needs besides `file-size` with that
 //! job's result, that the `file-size` job gives REPO-12 its result and the
 //! required check fails unless it succeeded, and that the `skill` job runs
-//! the skill check that KIT-SKILL-1 names.
+//! the skill check that KIT-SKILL-1 names. They also check that
+//! repo-standards.toml binds REPO-10 and REPO-11 to secrets.toml.
 
 #![cfg(test)]
 #![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
