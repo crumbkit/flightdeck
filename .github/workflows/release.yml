@@ -109,7 +109,7 @@ jobs:
           ref: ${{ needs.version.outputs.ref }}
           persist-credentials: false
       - run: rustup toolchain install
-      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: cargo-deny@0.20.2
           fallback: none
@@ -151,7 +151,7 @@ jobs:
           ref: ${{ needs.version.outputs.ref }}
           persist-credentials: false
       - run: rustup toolchain install
-      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: cargo-nextest@0.9.140
           fallback: none
@@ -191,7 +191,7 @@ jobs:
           persist-credentials: false
       # rustup installs the toolchain that rust-toolchain.toml pins.
       - run: rustup target add "$TARGET"
-      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: cargo-auditable@0.7.7
           fallback: none
