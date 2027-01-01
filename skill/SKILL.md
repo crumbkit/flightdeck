@@ -23,22 +23,6 @@ TOOL is the name of a program on PATH, such as `shelf`, or a path to one,
 such as `./target/debug/shelf`. flightdeck runs the tool's `--version`,
 `commands list`, `schemas list` and `schemas show` to load it, so the tool
 must be built on crumbkit.
-Without TOOL, the page shows this machine's mxv workspaces.
-
-When flightdeck can start Board, the page also shows the board's workflow
-graphs, each a `flightdeck/workflow-graph/v1` record at
-`/workflow-graphs/<slug>`. After you write or rewrite one with `board put`, run
-`board flightdeck check --path /workflow-graphs/<slug>`, which lists what
-the page would refuse, such as an edge to an id that names nothing, and fix
-each problem it names. `flightdeck plugin install`, then
-`board plugin enable flightdeck`, makes the check and the type's schema
-available. `flightdeck workflows show SLUG --json` prints what the page
-draws.
-
-The page also shows the board's projects from Board's projects plugin.
-`flightdeck projects list` and `flightdeck projects show NAME` print what
-the Projects and One project pages read, and `--mount /team` reads a project
-of a nested board.
 
 ## Start it where the person can see it
 
@@ -88,9 +72,10 @@ A command that the tool declares destructive, or one that declares no
 effects, has Preview in place of Run. For a command that takes `--dry-run`,
 Preview runs the dry run and shows what it would change. For a command
 without `--dry-run`, Preview only asks for the confirmation. The person then
-confirms in the same card, and the command runs once. A confirmation lasts 10 minutes, and a change to the
-form after the preview disables it. flightdeck itself refuses such a run
-without a confirmation, so nothing on the page skips this step.
+confirms in the same card, and the command runs once. A confirmation lasts
+10 minutes, and a change to the form after the preview disables it.
+flightdeck itself refuses such a run without a confirmation, so nothing on
+the page skips this step.
 
 The page's command line drops `--yes` and `--dry-run` from a pasted line,
 with a note, so a pasted `--yes` never skips the confirmation. It also drops
@@ -98,18 +83,14 @@ with a note, so a pasted `--yes` never skips the confirmation. It also drops
 
 ## Find commands that agents run badly
 
-When the tool keeps a usage log, the page's top bar has a Usage view. Its
-Figures tab lists each command's runs, failures, refused command lines, help
-pages read before it, and its wall time and output size. A command with many
-failures or refusals, or one that agents read help for before most runs, is
-one they run badly. A command's cost card shows the tool's findings about it,
-such as a retry after a failure.
+When the tool has a usage log at `~/.local/state/<tool>/usage.jsonl` (or
+`$XDG_STATE_HOME/<tool>/usage.jsonl`), the page's top bar has a Usage view.
+Its Figures tab lists each command's runs, failures, refused command lines,
+help pages read before it, and its wall time and output size, and its Steps,
+Sessions and Flags tabs show transitions, session lanes and flag usage.
 
 A tool that mounts `self environment list` also has an Environment view of
 its variables and their values.
-
-The Weight tab shows the bytes of help a reader passes to reach each
-command, and Both sets that weight beside the command's runs.
 
 ## When `flightdeck open` fails
 
@@ -119,24 +100,15 @@ Each failure prints a message and a code, and exits with 1.
   not a program on PATH, the path does not exist, or the program will not
   start. Give the name of a program on PATH, or its path.
 - `flightdeck::tool::load`: TOOL started, but flightdeck cannot read its
-  description. The failure names the query, such as
-  `commands list --json --full --all --no-input`, and its `problem` field
-  says what went wrong: `exit` (the query exited with a code other than 0),
-  `start`, `time_limit` (it did not finish within 10 seconds),
-  `stdout_limit` (it printed more than 16 MiB), `not_document` (it printed
-  something other than the crumbkit document it names, as a tool not built
-  on crumbkit does) or `read`. Run the named query yourself to see what it
-  prints. The code also covers a temporary state directory that flightdeck
-  cannot make; free space in the system's temporary directory and run
-  flightdeck again.
+  description. Run the named query yourself to see what it prints.
 - `flightdeck::tool::search_path`: TOOL is a bare name and an entry of PATH
   cannot be made absolute. Give the tool's path, or run flightdeck from
   another directory.
+- `flightdeck::environment::invalid`: `FLIGHTDECK_PORT` is not a valid TCP
+  port number from 1 to 65535.
 - `flightdeck::server::failed`: the page's server could not start or
-  stopped answering. flightdeck could not listen on 127.0.0.1, read the
-  system's random source, write the opener page or watch for Ctrl-C. Check
-  that flightdeck may listen on 127.0.0.1 and that the temporary directory
-  is writable, then run it again.
+  stopped answering. Check that flightdeck may listen on 127.0.0.1 and that
+  the temporary directory is writable, then run it again.
 
 A run on the page shows its failure code on the run's card.
 `flightdeck::run::read_only` means the page was opened with `--read-only`.

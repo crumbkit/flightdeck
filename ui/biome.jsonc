@@ -53,9 +53,9 @@
             // under src/ needs either.
             "deniedGlobals": {
               "fetch": "Fetch only through src/api/client.ts (BASE-7).",
-              "localStorage": "Use storage only through @crumbkit/web/storage, by way of src/storage.ts (BASE-7).",
-              "sessionStorage": "Use storage only through @crumbkit/web/storage, by way of src/storage.ts (BASE-7).",
-              "navigator": "Use the clipboard only through @crumbkit/web/clipboard (BASE-7).",
+              "localStorage": "Use storage only through src/storage.ts (BASE-7).",
+              "sessionStorage": "Use storage only through src/storage.ts (BASE-7).",
+              "navigator": "Use the clipboard only through src/lib/clipboard.ts (BASE-7).",
               "setInterval": "Use timers only through src/clock.ts (BASE-7).",
               "setTimeout": "Use timers only through src/clock.ts (BASE-7).",
               "requestAnimationFrame": "Use frames only through src/clock.ts (BASE-7).",
@@ -93,26 +93,13 @@
   },
   "overrides": [
     {
-      // A generator writes these files from another program's schema
-      // (BASE-21). The next regeneration would undo any format or lint fix,
-      // so Biome leaves them alone, and tsc still checks them.
-      "includes": ["**/src/api/generated/**"],
-      "formatter": { "enabled": false },
-      "linter": { "enabled": false },
-      "assist": { "enabled": false }
-    },
-    {
       // shadcn/ui writes these files (APP-5). They keep its arbitrary
       // values, so a later `shadcn diff` still applies to them.
       "includes": ["src/components/ui/**"],
       "linter": { "rules": { "nursery": { "noTailwindArbitraryValue": "off" } } }
     },
     {
-      "includes": ["src/api/client.ts"],
-      "linter": { "rules": { "style": { "noRestrictedGlobals": "off" } } }
-    },
-    {
-      "includes": ["src/clock.ts"],
+      "includes": ["src/api/client.ts", "src/clock.ts", "src/storage.ts", "src/lib/clipboard.ts"],
       "linter": { "rules": { "style": { "noRestrictedGlobals": "off" } } }
     }
   ]

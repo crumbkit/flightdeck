@@ -13,6 +13,9 @@
 #![cfg(test)]
 #![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
+#[cfg(unix)]
+#[path = "runner/open.rs"]
+mod open;
 #[path = "support/signals.rs"]
 mod signals;
 
@@ -535,42 +538,26 @@ fn read_only_mode_refuses_books_remove_at_preview_and_at_confirm() {
     assert_eq!(book_ids(&shelf.runner), [1, 2, 3, 4, 5, 6]);
 }
 
+#[cfg(unix)]
 #[test]
-fn readings_stream_delivers_lines_while_the_child_still_runs() {
-    // The list prints about 7 MB, far more than the pipe and the runner's
-    // queue hold, so reading cannot finish while the test reads only the
-    // first line. A cancel after that line therefore finds it running.
-    const ENTRIES: usize = 100_000;
-    let lists = tempfile::tempdir().unwrap();
-    let titles: String = (1..=ENTRIES).map(|n| format!("Book {n}\n")).collect();
-    std::fs::write(lists.path().join("to-read.txt"), titles).unwrap();
-    let (dirs, program) = isolated(test_tool("reading"));
-    // The graces are long enough that a loaded machine does not reach
-    // SIGKILL before the tool handles SIGINT.
-    let reading = session_of(
-        dirs,
-        program.env("READING_DIR", lists.path()),
-        Mode::Full,
-        Settings::new().escalation(Escalation::new(
-            Duration::from_secs(10),
-            Duration::from_secs(10),
-        )),
-    );
-    let mut run = reading
-        .runner
-        .run(&request(&["entries", "stream"]).value("--list", one("to-read")))
-        .unwrap();
+fn a_stream_delivers_lines_while_the_child_still_runs() {
+    // `child spew` prints documents until signalled, so reading the first
+    // line and cancelling finds it still running and stops it promptly.
+    let unruly = unruly_session(Settings::new().escalation(Escalation::new(
+        Duration::from_secs(10),
+        Duration::from_secs(10),
+    )));
+    let mut run = unruly.runner.run(&request(&["child", "spew"])).unwrap();
 
     let Some(RunEvent::Line(first)) = run.next() else {
         panic!("the stream's first event is not a line");
     };
-    reading.runner.cancel(run.id()).unwrap();
-    let (rest, outcome) = finish(run);
+    unruly.runner.cancel(run.id()).unwrap();
+    let (_rest, outcome) = finish(run);
 
     let first: serde_json::Value = serde_json::from_str(&first).unwrap();
-    assert_eq!(first["data"]["title"], "Book 1");
+    assert!(first["data"]["pid"].is_u64(), "{first}");
     assert!(matches!(outcome, Outcome::Cancelled), "{outcome:?}");
-    assert!(rest.len() + 1 < ENTRIES);
 }
 
 #[cfg(unix)]
@@ -818,15 +805,15 @@ fn a_command_that_declares_itself_read_only_and_destructive_needs_a_confirmation
 #[test]
 fn a_run_ends_soon_after_its_child_exits_while_a_process_in_another_session_holds_its_output() {
     let unruly = unruly_session(settings());
-    let started = crumbkit_clock::now();
+    let started = std::time::Instant::now();
 
     let (lines, outcome) = finish(unruly.runner.run(&request(&["child", "orphan"])).unwrap());
 
     // The process in the other session sleeps for ten seconds.
     assert!(
-        crumbkit_clock::since(started) < Duration::from_secs(5),
+        started.elapsed() < Duration::from_secs(5),
         "{:?}",
-        crumbkit_clock::since(started)
+        started.elapsed()
     );
     assert!(matches!(outcome, Outcome::Result), "{outcome:?}");
     assert_eq!(lines.len(), 1);
@@ -861,16 +848,16 @@ fn a_run_ends_when_its_child_exits_while_nobody_reads_its_full_queue_and_keeps_i
     // The child prints more lines than the queue holds and exits, and the
     // test reads none of them. The run ends by itself once half of the
     // drain grace has passed, so the runner has room for another run.
-    let started = crumbkit_clock::now();
+    let started = std::time::Instant::now();
     let next = loop {
         match unruly.runner.run(&request(&["child", "pick"])) {
             Ok(next) => break next,
             Err(failure) => assert_eq!(code(&failure), RUN_BUSY),
         }
         assert!(
-            crumbkit_clock::since(started) < Duration::from_secs(5),
+            started.elapsed() < Duration::from_secs(5),
             "the run has not ended after {:?}",
-            crumbkit_clock::since(started)
+            started.elapsed()
         );
         std::thread::sleep(Duration::from_millis(20));
     };
@@ -888,7 +875,7 @@ fn shutdown_lets_a_run_finish_within_its_grace_and_cancels_a_run_that_outlasts_i
     let unruly = unruly_session(settings().shutdown_grace(Duration::from_secs(1)));
     let nap = unruly.runner.run(&request(&["child", "nap"])).unwrap();
     let hang = unruly.runner.run(&request(&["child", "hang"])).unwrap();
-    let started = crumbkit_clock::now();
+    let started = std::time::Instant::now();
 
     unruly.runner.shutdown();
 
@@ -896,9 +883,9 @@ fn shutdown_lets_a_run_finish_within_its_grace_and_cancels_a_run_that_outlasts_i
     // readers drain the pipes come to under three seconds, and the child
     // that outlasts the grace sleeps for thirty.
     assert!(
-        crumbkit_clock::since(started) < Duration::from_secs(15),
+        started.elapsed() < Duration::from_secs(15),
         "{:?}",
-        crumbkit_clock::since(started)
+        started.elapsed()
     );
     let (_, napped) = finish(nap);
     let (_, hung) = finish(hang);
@@ -931,13 +918,13 @@ fn a_run_id_is_read_only_from_decimal_digits() {
 /// the test when no place frees within ten seconds.
 #[cfg(unix)]
 fn run_when_free(runner: &Runner, request: &RunRequest) -> crumbkit_flightdeck::runner::Run {
-    let started = crumbkit_clock::now();
+    let started = std::time::Instant::now();
     loop {
         match runner.run(request) {
             Ok(run) => return run,
             Err(failure) if code(&failure) == RUN_BUSY => {
                 assert!(
-                    crumbkit_clock::since(started) < Duration::from_secs(10),
+                    started.elapsed() < Duration::from_secs(10),
                     "no place freed"
                 );
             }
@@ -954,7 +941,7 @@ fn cancel_ends_a_child_that_moved_into_flightdecks_own_process_group() {
     let Some(RunEvent::Line(_)) = run.next() else {
         panic!("the run's first event is not a line");
     };
-    let started = crumbkit_clock::now();
+    let started = std::time::Instant::now();
 
     unruly.runner.cancel(run.id()).unwrap();
     let (_, outcome) = finish(run);
@@ -962,9 +949,9 @@ fn cancel_ends_a_child_that_moved_into_flightdecks_own_process_group() {
     // The child ignores SIGINT and SIGTERM and sleeps for thirty seconds, so
     // only a SIGKILL sent to the child itself ends it this soon.
     assert!(
-        crumbkit_clock::since(started) < Duration::from_secs(10),
+        started.elapsed() < Duration::from_secs(10),
         "{:?}",
-        crumbkit_clock::since(started)
+        started.elapsed()
     );
     assert!(matches!(outcome, Outcome::Cancelled), "{outcome:?}");
 }
@@ -1030,7 +1017,7 @@ fn dropping_a_runner_cancels_its_runs_and_waits_for_them() {
     let Session { _dirs, runner, .. } =
         unruly_session(settings().shutdown_grace(Duration::from_millis(100)));
     let hang = runner.run(&request(&["child", "hang"])).unwrap();
-    let started = crumbkit_clock::now();
+    let started = std::time::Instant::now();
 
     drop(runner);
     let (_, outcome) = finish(hang);
@@ -1039,9 +1026,9 @@ fn dropping_a_runner_cancels_its_runs_and_waits_for_them() {
     // only the shutdown of the dropped runner ends it this soon. The grace
     // and the cancel's graces come to under a second and a half.
     assert!(
-        crumbkit_clock::since(started) < Duration::from_secs(10),
+        started.elapsed() < Duration::from_secs(10),
         "{:?}",
-        crumbkit_clock::since(started)
+        started.elapsed()
     );
     assert!(matches!(outcome, Outcome::Cancelled), "{outcome:?}");
 }
@@ -1055,7 +1042,7 @@ fn a_run_can_be_cancelled_while_a_shutdown_waits_for_it() {
             .shutdown_grace(Duration::from_secs(30)),
     );
     let hang = unruly.runner.run(&request(&["child", "hang"])).unwrap();
-    let started = crumbkit_clock::now();
+    let started = std::time::Instant::now();
 
     std::thread::scope(|scope| {
         scope.spawn(|| unruly.runner.shutdown());
@@ -1072,9 +1059,9 @@ fn a_run_can_be_cancelled_while_a_shutdown_waits_for_it() {
 
     // The shutdown's grace is thirty seconds, and the cancel ends it sooner.
     assert!(
-        crumbkit_clock::since(started) < Duration::from_secs(10),
+        started.elapsed() < Duration::from_secs(10),
         "{:?}",
-        crumbkit_clock::since(started)
+        started.elapsed()
     );
     let (_, outcome) = finish(hang);
     assert!(matches!(outcome, Outcome::Cancelled), "{outcome:?}");

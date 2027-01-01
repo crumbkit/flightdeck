@@ -1,5 +1,5 @@
-import { z } from "@crumbkit/web/zod";
 import { readLines } from "@/lib/ndjson";
+import { z } from "@/lib/zod";
 import { ApiError, FailureDocument, postEmpty, postStream } from "./client";
 import type { CommandPath } from "./model";
 

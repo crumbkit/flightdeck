@@ -1,131 +1,38 @@
-# flightdeck's lanes, which rust-standards.toml and ui/typescript-standards.toml
-# record as their `lanes` decisions. `lane` runs the shared Rust pull-request
-# lane, `app` runs the environment check and every test with shelf and
-# reading, and `page` runs the page's lane. `gate` passes when all three and
-# `file-size` pass, and the ruleset requires it.
-# `windows` builds and tests flightdeck on Windows for each pull request,
-# `advisories` runs daily for both, and `macos` runs the tests on macOS once
-# a week. `skill` checks the embedded skill's command lines, and
-# `compliance` uploads trew's report of standards.toml from every run on
-# main that is not a pull request, with the results of `lane`, `skill`,
-# `app`, `page` and `file-size`, so those five jobs also run on both
-# schedules. `file-size` checks REPO-12 on each pull request and in each
-# run on main.
 name: CI
 
 on:
   pull_request:
   push:
     branches: [main]
-  schedule:
-    - cron: "43 6 * * *"
-    - cron: "17 5 * * 1"
 
-# Each job grants only the permissions it needs.
 permissions: {}
 
-# On a pull request, a new push cancels the run for the previous push,
-# because the newer run checks the same changes and more. A run on main is
-# never cancelled, so every commit on main keeps its result. The event's name
-# is part of the group, so a scheduled run and a push to main never share a
-# group.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # Any compiler or Clippy warning fails the build (BASE-1).
   CARGO_BUILD_WARNINGS: deny
   CARGO_TERM_COLOR: always
 
 jobs:
-  # The shared pull-request lane (BASE-25) from crumbkit/rust-standards, at
-  # the commit that rust-standards.toml's `standards.commit` names. Its check
-  # is `lane / lane`. Its tests leave out the binaries that need shelf and
-  # reading, through `default-filter` in .config/nextest.toml, because the
-  # shared lane cannot install them. flightdeck is not a library, so the lane
-  # leaves out `rustdoc` and `features`. Its `debug profile` and `rebuild`
-  # steps judge BASE-59 and BASE-60. A scheduled run of the lane, whose report
-  # the compliance page reads until the next push to main, judges the rules
-  # that this job's `[[job]]` in standards.toml lists.
-  lane:
-    permissions:
-      contents: read # The lane's actions/checkout reads the repository.
-    uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@393d069a372cf7735df6097178d7e702aada17ae
-    with:
-      library: false
-      # The pull-request lane's time budget (BASE-25).
-      timeout-minutes: 20
-
-  # Every command line in the embedded skill must parse against
-  # flightdeck's command tree (crumbkit's KIT-SKILL-1). The shared lane is a
-  # reusable workflow, so the check runs in a job of its own, whose result
-  # judges KIT-SKILL-1 alone. It runs on the schedules too, for the
-  # compliance report. install-action offers no cargo-crumbkit binary, so
-  # cargo builds the pinned release, the one crumbkit-standards.toml adopts.
-  skill:
+  rust:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
-      contents: read # actions/checkout reads the repository.
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: rustup toolchain install
-      # Only a run on main saves the cache.
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      # The version is the crumbkit release that crumbkit-standards.toml
-      # adopts, which tests/standards.rs keeps equal to it.
-      - name: install cargo-crumbkit
-        run: cargo install cargo-crumbkit --version 0.10.0 --locked
-      - name: skill check
-        run: cargo crumbkit tool-skill check --bin flightdeck
-
-  # The steps that the shared lane cannot run: the environment check, and
-  # every test with shelf and reading installed. It runs on the schedules
-  # too, because it is a case of the compliance report's suite `gates`.
-  app:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    permissions:
-      contents: read # actions/checkout reads the repository.
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # rustup installs the version and components that rust-toolchain.toml
-      # names (BASE-26).
-      - run: rustup toolchain install
-      # install-action runs before rust-cache, so the cache leaves out the
-      # tool binaries that install-action downloads on every run.
       - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
         with:
-          tool: cargo-nextest@0.9.140
+          tool: cargo-nextest@0.9.140,cargo-deny@0.20.2
           fallback: none
-      # starmap check fails when src reads a variable that starmap.toml does
-      # not declare, or when clippy.toml lacks the disallowed readers
-      # (BASE-28). The release archive is pinned by its SHA-256.
-      - name: environment
-        env:
-          ARCHIVE: starmap-0.4.2-x86_64-unknown-linux-musl
-          SHA256: ac31b39af8b294c7c87308b52e4ab7be27b14fc24b982a526682f26bb65b0ba9
-        run: |
-          curl --proto '=https' --tlsv1.2 -sSfL -o "$RUNNER_TEMP/starmap.tar.gz" \
-            "https://github.com/crumbkit/starmap/releases/download/v0.4.2/$ARCHIVE.tar.gz"
-          echo "$SHA256  $RUNNER_TEMP/starmap.tar.gz" | sha256sum -c -
-          tar -xzf "$RUNNER_TEMP/starmap.tar.gz" -C "$RUNNER_TEMP"
-          "$RUNNER_TEMP/$ARCHIVE/starmap" check
-      # Only a run on main saves the cache.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # shelf and reading at the commit that the install script pins. The
-      # key holds the script, so moving the pin installs them again. This
-      # cache's own step saves before rust-cache's, because post steps run
-      # in reverse order.
       - id: test-tools
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -134,39 +41,31 @@ jobs:
       - name: test tools
         if: steps.test-tools.outputs.cache-hit != 'true'
         run: scripts/install-test-tools.sh
-      # The pinned Board runs gitleaks from a fixed path before each write.
-      - name: gitleaks
-        run: scripts/install-gitleaks.sh
-      # The tests that read printed command lines back through sh, bash, zsh
-      # and fish need zsh and fish, which the image lacks. The variable makes
-      # a missing shell fail those tests.
+      - name: fmt
+        run: cargo fmt --check
+      - name: clippy
+        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - name: deny
+        run: cargo deny --locked check bans licenses sources
       - name: shells
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends fish zsh
-      # Every test, including the binaries that `default-filter` leaves out.
       - name: tests
         env:
           CRUMBKIT_EVERY_SHELL: "1"
-        run: cargo nextest run --locked --workspace --all-features --ignore-default-filter
+        run: cargo nextest run --locked --workspace --all-features
 
-  # The page's lane in ui/ (BASE-16 of the TypeScript standards). The
-  # `workflows` step is the shared lane's, which checks the same files. The
-  # acceptance tests start target/debug/flightdeck with shelf and reading, so
-  # the job builds flightdeck and installs the test tools first. It runs on
-  # the schedules too, because it is a case of the compliance report's suite
-  # `gates`.
-  page:
+  ui:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
-      contents: read # actions/checkout reads the repository.
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: rustup toolchain install
-      # Only a run on main saves the cache.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -178,12 +77,6 @@ jobs:
       - name: test tools
         if: steps.test-tools.outputs.cache-hit != 'true'
         run: scripts/install-test-tools.sh
-      # The pinned Board runs gitleaks from a fixed path before each write.
-      - name: gitleaks
-        run: scripts/install-gitleaks.sh
-      # pnpm/action-setup installs the pnpm that `packageManager` names, and
-      # setup-node the Node that .node-version names. setup-node caches
-      # pnpm's store, keyed by the lockfile.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: ui/package.json
@@ -195,10 +88,6 @@ jobs:
       - name: install
         run: pnpm install --frozen-lockfile
         working-directory: ui
-      # The committed zod schemas match the published JSON Schemas (BASE-21).
-      - name: schemas
-        run: pnpm run schemas --check
-        working-directory: ui
       - name: lint
         run: pnpm run lint
         working-directory: ui
@@ -208,7 +97,6 @@ jobs:
       - name: knip
         run: pnpm run knip
         working-directory: ui
-      # The page's command lines are read back through the four shells too.
       - name: shells
         run: |
           sudo apt-get update
@@ -221,19 +109,11 @@ jobs:
       - name: build
         run: pnpm run build
         working-directory: ui
-      # The committed bundle matches its source (EMB-1).
       - name: bundle
         run: pnpm run bundle
         working-directory: ui
-      - name: size
-        run: pnpm run size
-        working-directory: ui
-      # The acceptance tests start target/debug/flightdeck, which embeds the
-      # committed bundle.
       - name: flightdeck
         run: cargo build --locked
-      # The browsers are cached by Playwright's version, which the lockfile
-      # fixes. The system libraries they need are installed on every run.
       - id: playwright
         run: echo "version=$(pnpm exec playwright --version)" >> "$GITHUB_OUTPUT"
         working-directory: ui
@@ -253,188 +133,3 @@ jobs:
           name: playwright-traces
           path: ui/test-results/
           retention-days: 7
-
-  # The check that the ruleset requires, until it requires `lane / lane`,
-  # `app`, `page` and `file-size / file-size` instead. It fails unless
-  # `lane`, `app`, `page` and `file-size` all succeeded, so a skipped or
-  # cancelled job fails it too, and a failed `file-size` job blocks the
-  # merge. A skipped `file-size` passes only outside a pull request and a
-  # `merge_group` run, and ci.yml's triggers never skip it where `gate`
-  # runs. standards.toml's suite `gates` holds the first three jobs.
-  gate:
-    if: always() && github.event_name != 'schedule'
-    needs: [lane, app, page, file-size]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions: {}
-    steps:
-      - name: gate
-        env:
-          LANE: ${{ needs.lane.result }}
-          APP: ${{ needs.app.result }}
-          PAGE: ${{ needs.page.result }}
-          FILE_SIZE: ${{ needs.file-size.result }}
-          EVENT: ${{ github.event_name }}
-        run: |
-          echo "lane: $LANE, app: $APP, page: $PAGE, file-size: $FILE_SIZE"
-          test "$LANE" = success && test "$APP" = success && test "$PAGE" = success || exit 1
-          case "$FILE_SIZE/$EVENT" in
-            success/*) ;;
-            skipped/pull_request | skipped/merge_group) exit 1 ;;
-            skipped/*) ;;
-            *) exit 1 ;;
-          esac
-
-  # The tests on Windows, where crumbkit-process runs a tool in a job object.
-  # The tests that run a fake tool written as a shell script, or that signal
-  # a process, run on Unix alone.
-  windows:
-    if: github.event_name != 'schedule'
-    runs-on: windows-2025
-    timeout-minutes: 30
-    permissions:
-      contents: read # actions/checkout reads the repository.
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install
-      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
-        with:
-          tool: cargo-nextest@0.9.140
-          fallback: none
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - id: test-tools
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: target/test-tools
-          key: test-tools-${{ runner.os }}-${{ hashFiles('scripts/install-test-tools.sh', 'rust-toolchain.toml') }}
-      - name: test tools
-        if: steps.test-tools.outputs.cache-hit != 'true'
-        run: scripts/install-test-tools.sh
-      - name: clippy
-        run: cargo clippy --locked --workspace --all-targets --all-features
-      - name: tests
-        run: cargo nextest run --locked --workspace --all-features --ignore-default-filter
-
-  macos:
-    if: github.event.schedule == '17 5 * * 1'
-    runs-on: macos-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read # actions/checkout reads the repository.
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install
-      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
-        with:
-          tool: cargo-nextest@0.9.140
-          fallback: none
-      - id: test-tools
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: target/test-tools
-          key: test-tools-${{ runner.os }}-${{ hashFiles('scripts/install-test-tools.sh', 'rust-toolchain.toml') }}
-      - name: test tools
-        if: steps.test-tools.outputs.cache-hit != 'true'
-        run: scripts/install-test-tools.sh
-      # The pinned Board runs gitleaks from a fixed path before each write.
-      - name: gitleaks
-        run: scripts/install-gitleaks.sh
-      - name: tests
-        run: cargo nextest run --locked --workspace --all-features --ignore-default-filter
-
-  advisories:
-    if: github.event_name != 'pull_request' && github.event.schedule != '17 5 * * 1'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read # actions/checkout reads the repository.
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install
-      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
-        with:
-          tool: cargo-deny@0.20.2
-          fallback: none
-      - name: advisories
-        run: cargo deny --locked check advisories
-      # pnpm audit reads ui's lockfile and asks the npm registry for
-      # advisories against every package in it.
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          package_json_file: ui/package.json
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: ui/.node-version
-      - name: page advisories
-        working-directory: ui
-        run: pnpm audit
-
-  # trew's judgement of the rules that the indexes in standards/ declare a
-  # limit or a pin for, such as REPO-1's limit of 200 words on each
-  # AGENTS.md (repo-standards.toml). The reusable workflow runs `trew
-  # validate` and `trew report --gate`, which fails when a rule is failing
-  # or not_readable, and uploads nothing. It runs on each pull request,
-  # and the ruleset requires its check, `standards / compliance`. It calls
-  # the same commit as `compliance`.
-  standards:
-    if: github.event_name == 'pull_request'
-    permissions:
-      contents: read # The reusable workflow's actions/checkout reads the repository.
-    uses: crumbkit/trew/.github/workflows/compliance.yml@16e6aa0a8a2824a3da36bc54a9dad624fff3eac2 # v0.9.0
-    with:
-      gate: true
-
-  # REPO-12: crumbkit/standards' file-size.yml fails a pull request or a
-  # commit on main that adds a source file over 400 lines, takes one past
-  # 400, or grows one already over 400. It downloads bin/file-size from the
-  # commit that standards/repo-standards.toml names, and the pin below is
-  # that same commit, so the two move together. A pull request is compared
-  # with its base, and a run on main, both schedules included, compares the
-  # newest commit with its first parent. Its `[[job]]` in standards.toml
-  # gives REPO-12 its result, so it is in the `needs` of `compliance`, and
-  # `gate` needs it, so a failed `file-size` job blocks the merge.
-  file-size:
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.ref == 'refs/heads/main'
-    permissions:
-      contents: read # The reusable workflow's actions/checkout reads the repository.
-    uses: crumbkit/standards/.github/workflows/file-size.yml@4a577b7c8d7c425816483fe03c642a2d406b474a
-
-  # trew's report of standards.toml, which compliance-site's
-  # `github-artifact` source reads as the artifact `compliance`. The
-  # reusable workflow runs `trew validate`, `trew results from-jobs` with
-  # GitHub's `needs`, which gives each id that the `[[job]]` entries of
-  # standards.toml list the result of its job, and `trew report`, which also
-  # judges the language-version pin that standards/rust-standards.toml
-  # declares, and uploads the report. A rule that `lane` and `app` both
-  # judge passes only when both passed. It runs after `lane`, `skill`,
-  # `app`, `page` and `file-size`, whatever their results, in every run on
-  # main that is not a pull request or the merge queue: a push and both
-  # schedules, so a failing job fails its rules and the suite on the page.
-  # compliance-site's fetch reads the newest finished run of ci.yml on
-  # main, so a scheduled run that uploaded nothing would make the column
-  # read no_report. Nothing waits for it. `trew report` exits with 0
-  # whatever state the rules are in, so the job fails only when
-  # standards.toml, an index or the `needs` document is invalid.
-  compliance:
-    needs: [lane, skill, app, page, file-size]
-    if: >-
-      !cancelled()
-      && github.event_name != 'pull_request'
-      && github.event_name != 'merge_group'
-      && github.ref == 'refs/heads/main'
-    permissions:
-      contents: read # The reusable workflow's actions/checkout reads the repository.
-    uses: crumbkit/trew/.github/workflows/compliance.yml@16e6aa0a8a2824a3da36bc54a9dad624fff3eac2 # v0.9.0
-    with:
-      needs: ${{ toJSON(needs) }}

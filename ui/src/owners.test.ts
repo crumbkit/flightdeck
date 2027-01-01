@@ -29,7 +29,7 @@ const effects = [
     owner: "clock.ts",
     call: /\b(Date\.now|performance\.now|setInterval|setTimeout|requestAnimationFrame)\s*\(/,
   },
-  { effect: "clipboard writes", owner: "clipboard.ts", call: /\bclipboard\s*\??\.\s*write/ },
+  { effect: "clipboard writes", owner: "lib/clipboard.ts", call: /\bclipboard\s*\??\.\s*write/ },
 ];
 
 /** Returns the path of every file under `directory`, relative to `source`. */

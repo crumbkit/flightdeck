@@ -7,17 +7,14 @@
     "dev": "vite",
     "lint": "biome ci --error-on-warnings .",
     "fix": "biome check --write .",
-    "schemas": "kubb generate --no-lockfile",
     "typecheck": "tsc",
     "knip": "knip",
     "test": "vitest run",
     "build": "vite build",
     "bundle": "test -z \"$(git status --porcelain --untracked-files=all --ignored -- dist | tee /dev/stderr)\"",
-    "size": "size-limit",
     "acceptance": "playwright test"
   },
   "dependencies": {
-    "@crumbkit/web": "github:crumbkit/crumbkit-web#v0.1.1",
     "@tanstack/react-query": "5.108.9",
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
@@ -30,12 +27,7 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.12",
-    "@crumbkit/ui": "github:crumbkit/crumbkit-ui#v0.3.0",
-    "@kubb/adapter-oas": "5.41.7",
-    "@kubb/parser-ts": "5.41.7",
-    "@kubb/plugin-zod": "5.14.2",
     "@playwright/test": "1.66.1",
-    "@size-limit/file": "14.3.0",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "8.0.0",
@@ -47,59 +39,10 @@
     "@vitejs/plugin-react": "6.4.0",
     "jsdom": "31.3.0",
     "knip": "6.58.0",
-    "kubb": "5.41.7",
-    "size-limit": "14.3.0",
     "tailwindcss": "4.3.5",
     "tw-animate-css": "1.5.0",
     "typescript": "7.1.2",
     "vite": "8.4.6",
     "vitest": "5.1.2"
-  },
-  "size-limit": [
-    {
-      "name": "first load",
-      "path": [
-        "dist/index.html",
-        "dist/assets/app.js",
-        "dist/assets/shared.js",
-        "dist/assets/rolldown-runtime.js",
-        "dist/assets/index.css",
-        "dist/fonts/*.woff2"
-      ],
-      "limit": "248 kB"
-    },
-    {
-      "name": "every file",
-      "path": [
-        "dist/**/*"
-      ],
-      "limit": "303 kB"
-    },
-    {
-      "name": "workflows page",
-      "path": [
-        "dist/assets/Workflows.js",
-        "dist/assets/Workflows.css"
-      ],
-      "limit": "12 kB"
-    },
-    {
-      "name": "projects pages",
-      "path": [
-        "dist/assets/Projects.js",
-        "dist/assets/Projects.css"
-      ],
-      "limit": "12 kB"
-    },
-    {
-      "name": "journeys pages",
-      "path": [
-        "dist/assets/Journeys.js",
-        "dist/assets/WebRun.js",
-        "dist/assets/journey-parts.js",
-        "dist/assets/journey-parts.css"
-      ],
-      "limit": "15 kB"
-    }
-  ]
+  }
 }

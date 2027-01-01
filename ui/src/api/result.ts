@@ -1,5 +1,5 @@
-import { z } from "@crumbkit/web/zod";
 import type { Row } from "@/lib/table";
+import { z } from "@/lib/zod";
 import { FailureDocument } from "./client";
 import type { Command } from "./model";
 
