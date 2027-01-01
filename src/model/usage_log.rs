@@ -8,6 +8,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::OsStr;
 use std::fs;
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
@@ -64,15 +65,26 @@ pub(super) struct UsageSnapshot {
 /// 7-day window.
 pub(super) fn load(program: &Program, tool: &str) -> Option<UsageSnapshot> {
     let path = resolve_log_path(program, tool)?;
-    let meta = fs::metadata(&path).ok()?;
-    if meta.len() > MAX_LOG_BYTES {
-        return None;
-    }
-    let text = fs::read_to_string(&path).ok()?;
+    let text = read_capped(&path, MAX_LOG_BYTES)?;
     let now = jiff::Timestamp::try_from(std::time::SystemTime::now())
         .ok()?
         .as_second();
     parse_jsonl(&text, tool, now)
+}
+
+/// Reads `path` as UTF-8, returning `None` if it cannot be read, is not valid
+/// UTF-8, or exceeds `limit` bytes. Reads at most `limit + 1` bytes so a
+/// concurrently growing file cannot bypass the cap.
+fn read_capped(path: &Path, limit: u64) -> Option<String> {
+    let file = fs::File::open(path).ok()?;
+    let mut bytes = Vec::new();
+    file.take(limit.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .ok()?;
+    if u64::try_from(bytes.len()).ok()? > limit {
+        return None;
+    }
+    String::from_utf8(bytes).ok()
 }
 
 fn resolve_log_path(program: &Program, tool: &str) -> Option<PathBuf> {
@@ -354,7 +366,19 @@ fn percentile(values: &mut [u64], pct: usize) -> Option<u64> {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_jsonl;
+    use super::{parse_jsonl, read_capped};
+
+    #[test]
+    fn read_capped_reads_up_to_the_limit_and_refuses_one_byte_over() {
+        let dir = tempfile::tempdir().unwrap();
+        let exact = dir.path().join("exact.jsonl");
+        let over = dir.path().join("over.jsonl");
+        std::fs::write(&exact, "12345678").unwrap();
+        std::fs::write(&over, "123456789").unwrap();
+
+        assert_eq!(read_capped(&exact, 8).as_deref(), Some("12345678"));
+        assert_eq!(read_capped(&over, 8), None);
+    }
 
     #[test]
     fn reads_usage_jsonl_skips_flightdeck_and_computes_figures() {
