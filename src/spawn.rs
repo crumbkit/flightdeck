@@ -3,14 +3,10 @@
 //! This module and its children are the only places that start a process
 //! (PROC-1). Every thread of flightdeck starts here, where the owner of each
 //! run joins it, or in a `std::thread::scope` that joins it, as the
-//! server's do (SVC-1). The module has seven operations. [`open_browser`]
+//! server's do (SVC-1). The module has three operations. [`open_browser`]
 //! opens the opener page in the default browser; its module states its five
 //! items of PROC-2. `stream` runs one command that the runner checked
-//! against the tool's model, `mxv` runs the read-only queries of mxv that
-//! the workspaces pages read, `board` runs the read-only queries of Board
-//! that the workflows and projects pages and the plugin's check read, and
-//! `board::write` runs the one Board command that a project page's button
-//! names; each module states its own five items of PROC-2. `measure_help` measures a tool's help pages, as its module says.
+//! against the tool's model; its module states its own five items of PROC-2.
 //! `describe` runs one of the fixed queries that read a tool's
 //! description of itself. Each query of `describe` states these five items
 //! of PROC-2:
@@ -55,16 +51,12 @@ use std::env;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use crumbkit::queries;
 use crumbkit_process::{Capture, Outcome, OverLimit, RunError, RunOptions, Status};
 
-mod board;
 mod browser;
 mod cargo;
-mod help;
-mod mxv;
 mod report;
 mod state;
 mod stream;
@@ -72,21 +64,8 @@ mod stream;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use self::board::run_all as run_board;
-pub(crate) use self::board::write::run_write as run_board_write;
-pub use self::board::write::{
-    BoardWrite, OptionId, Person, WORDS_LIMIT, WRITE_STDOUT_LIMIT, WRITE_TIME_LIMIT, Words,
-};
-pub use self::board::{
-    AppName, BOARD_AT_ONCE, BOARD_STDOUT_LIMIT, BOARD_TIME_LIMIT, BoardAt, BoardBudget,
-    BoardLimits, BoardPath, BoardQuery, Commit, EntryPoint, GRAPHS_UNDER, RecordType,
-};
 pub use self::browser::{BROWSER_TIME_LIMIT, open_browser};
-pub(crate) use self::help::measure_help;
-pub use self::help::{AT_ONCE, HELP_LIMIT, HELP_TIME_LIMIT, HelpLimits, HelpPage, MEASURE_LIMIT};
-pub(crate) use self::mxv::run_all as run_mxv;
-pub use self::mxv::{Budget, MXV_AT_ONCE, MXV_STDOUT_LIMIT, MXV_TIME_LIMIT, MxvLimits, MxvQuery};
-pub use self::report::{OwnRuns, UsageRows};
+pub use self::report::OwnRuns;
 pub(crate) use self::state::FreshState;
 pub use self::stream::{
     DRAIN_GRACE, Escalation, INTERRUPT_GRACE, LINE_LIMIT, Limit, Limits, QUEUE, TERMINATE_GRACE,
@@ -112,45 +91,8 @@ pub const STDERR_LIMIT: usize = 64 * 1024;
 
 /// The name that flightdeck gives itself in `<TOOL>_PROGRAM`, which a
 /// crumbkit tool records in the `program` field of each run's line in its
-/// usage log, and which `--exclude-program` names to leave those runs out of
-/// a report. It matches crumbkit's pattern of a program's name, so the tool
-/// never warns that the name is invalid.
+/// usage log.
 pub(crate) const OWN_PROGRAM: &str = "flightdeck";
-
-/// Runs `run` on each of `items` on at most `at_once` scoped threads, and
-/// returns each item's result in the order of `items`. Before each item a
-/// thread asks `go_on`, and once it says no, no further item starts; an
-/// item that never ran gets `skipped()`.
-fn at_most<T: Sync, R: Send>(
-    at_once: usize,
-    items: &[T],
-    skipped: impl Fn() -> R,
-    go_on: impl Fn() -> bool + Sync,
-    run: impl Fn(&T) -> R + Sync,
-) -> Vec<R> {
-    let results = std::sync::Mutex::new(items.iter().map(|_| skipped()).collect::<Vec<R>>());
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    std::thread::scope(|scope| {
-        for _ in 0..at_once.min(items.len()) {
-            scope.spawn(|| {
-                loop {
-                    let index = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    let Some(item) = items.get(index) else {
-                        return;
-                    };
-                    if !go_on() {
-                        return;
-                    }
-                    let result = run(item);
-                    if let Some(slot) = crate::lock::lock(&results).get_mut(index) {
-                        *slot = result;
-                    }
-                }
-            });
-        }
-    });
-    crate::lock::into_inner(results)
-}
 
 /// A program to start, by name or path, the variables that its runs get
 /// beside flightdeck's own environment, and the directory that its runs
@@ -231,19 +173,6 @@ impl Program {
         self
     }
 
-    /// Returns the program with `<TOOL>_PROGRAM` set to [`OWN_PROGRAM`] in
-    /// every run, where `<TOOL>` is the tool's name `tool` as crumbkit
-    /// spells the start of an environment variable, so `shelf` gives
-    /// `SHELF_PROGRAM` and `my-tool` gives `MY_TOOL_PROGRAM`. The tool then
-    /// records each run as flightdeck's.
-    #[must_use]
-    pub(crate) fn marked(&self, tool: &str) -> Self {
-        self.clone().env(
-            crumbkit::ToolName::new(tool).variable("PROGRAM"),
-            OWN_PROGRAM,
-        )
-    }
-
     /// Returns the program with every run starting in `directory`, with
     /// `PWD` naming it, so a tool that reads `PWD` sees the directory as the
     /// page named it rather than flightdeck's own.
@@ -253,6 +182,16 @@ impl Program {
         let mut program = self.env("PWD", directory.clone());
         program.directory = Some(directory);
         program
+    }
+
+    /// Returns the last value added for `name` on this program, if any.
+    #[must_use]
+    pub(crate) fn env_value(&self, name: &OsStr) -> Option<&OsStr> {
+        self.env
+            .iter()
+            .rev()
+            .find(|(k, _)| k.as_os_str() == name)
+            .map(|(_, v)| v.as_os_str())
     }
 
     /// Returns the name or path that the program was given.
@@ -265,27 +204,11 @@ impl Program {
     /// variables and its directory. crumbkit-process sets its standard
     /// streams.
     fn command<S: AsRef<OsStr>>(&self, words: &[S]) -> std::process::Command {
-        self.build(words, false)
-    }
-
-    /// Returns the command that runs the program with `words` as
-    /// [`Program::command`] does, but in a cleared environment that holds
-    /// only the program's added variables.
-    fn cleared_command<S: AsRef<OsStr>>(&self, words: &[S]) -> std::process::Command {
-        self.build(words, true)
-    }
-
-    /// Returns the command of the program with `words`, its added variables
-    /// and its directory, in a cleared environment when `cleared` is true.
-    fn build<S: AsRef<OsStr>>(&self, words: &[S], cleared: bool) -> std::process::Command {
         #[expect(
             clippy::disallowed_methods,
             reason = "spawn owns flightdeck's child processes (PROC-1)"
         )]
         let mut command = std::process::Command::new(&self.program);
-        if cleared {
-            command.env_clear();
-        }
         command
             .args(words)
             .envs(self.env.iter().map(|(name, value)| (name, value)));
@@ -329,16 +252,6 @@ pub enum Query<'a> {
     /// `schemas show` of these document ids, which crumbkit takes at most
     /// 100 at a time.
     SchemasShow(&'a [String]),
-    /// `self figures list`, with the figures of each command's runs, such
-    /// as how often it ran and failed, from the tool's usage log.
-    FiguresList(OwnRuns),
-    /// `self usage`, with the patterns in the tool's usage log where
-    /// callers waste effort, each with the code of a retried failure, and
-    /// with `--all` when the tool's `self usage` takes it.
-    Usage(OwnRuns, UsageRows),
-    /// `self runs list`, with each run in the tool's usage log in order
-    /// within its session.
-    RunsList(OwnRuns),
     /// `self environment list`, which crumbkit-starmap mounts, with each
     /// environment variable that the tool declares and its value.
     EnvironmentList,
@@ -350,15 +263,14 @@ impl<'a> Query<'a> {
     pub(crate) fn words(&self) -> Vec<&'a str> {
         match self {
             Self::Version => vec!["--version"],
-            Self::CommandsList => queries::COMMANDS_LIST.words(),
-            Self::SchemasList => queries::SCHEMAS_LIST.words(),
-            Self::SchemasShow(ids) => queries::SCHEMAS_SHOW.words_with_ids(ids),
-            Self::FiguresList(own) => own.after(queries::SELF_FIGURES_LIST.words()),
-            Self::Usage(own, rows) => own.after(rows.after(queries::SELF_USAGE.words())),
-            Self::RunsList(own) => own.after(queries::SELF_RUNS_LIST.words()),
-            // crumbkit's queries do not name the command, because
-            // crumbkit-starmap adds it. It prints every row at once, so it
-            // takes no `--all`.
+            Self::CommandsList => vec!["commands", "list", "--json", "--full", "--no-input"],
+            Self::SchemasList => vec!["schemas", "list", "--json", "--full", "--no-input"],
+            Self::SchemasShow(ids) => {
+                let mut words = Vec::with_capacity(5 + ids.len());
+                words.extend(["schemas", "show", "--json", "--no-input", "--"]);
+                words.extend(ids.iter().map(String::as_str));
+                words
+            }
             Self::EnvironmentList => vec![
                 "self",
                 "environment",
@@ -491,7 +403,7 @@ pub(crate) fn describe(
     let settings = RunOptions::new()
         .stdout(Capture::whole(STDOUT_LIMIT).over(OverLimit::Sink))
         .stderr(Capture::tail(STDERR_LIMIT))
-        .deadline(crumbkit_clock::now() + time_limit);
+        .deadline(Instant::now() + time_limit);
     let words = cargo::words(program.name(), query.words());
     let finished = crumbkit_process::run(program.command(&words), &settings)?;
     let exit = match finished.outcome() {

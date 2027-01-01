@@ -48,21 +48,18 @@ const AUTHORIZATION: &str = "Authorization";
 pub(super) struct Head {
     method: Method,
     path: String,
-    query: Option<String>,
     headers: Vec<(String, String)>,
     authorization: Vec<SecretString>,
     body_length: Option<u64>,
 }
 
 impl Head {
-    /// Returns the head with `method`, the request target `target`, split
-    /// into its path and its query, and `fields`, with no declared body.
-    /// Each `Authorization` value moves into a secret, and the other fields
-    /// stay headers.
+    /// Returns the head with `method`, the request target `target`, keeping
+    /// its path before any `?`, and `fields`, with no declared body.
     pub(super) fn new(method: Method, target: String, fields: Vec<(String, String)>) -> Self {
-        let (path, query) = match target.split_once('?') {
-            Some((path, query)) => (path.to_owned(), Some(query.to_owned())),
-            None => (target, None),
+        let path = match target.split_once('?') {
+            Some((path, _)) => path.to_owned(),
+            None => target,
         };
         let mut headers = Vec::with_capacity(fields.len());
         let mut authorization = Vec::new();
@@ -76,7 +73,6 @@ impl Head {
         Self {
             method,
             path,
-            query,
             headers,
             authorization,
             body_length: None,
@@ -98,12 +94,6 @@ impl Head {
     /// Returns the request's path, such as `/api/model`.
     pub(super) fn path(&self) -> &str {
         &self.path
-    }
-
-    /// Returns the request's query, the text after the first `?` of its
-    /// target, such as `again=1`, or `None` when it has none.
-    pub(super) fn query(&self) -> Option<&str> {
-        self.query.as_deref()
     }
 
     /// Returns the body length that the request declares.

@@ -1,5 +1,5 @@
-import { z } from "@crumbkit/web/zod";
 import { queryOptions } from "@tanstack/react-query";
+import { z } from "@/lib/zod";
 import { getJson } from "./client";
 
 // The tool's model as `GET /api/model` sends it. Each schema reads the

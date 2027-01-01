@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { lazy, type ReactNode, Suspense, useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { Day, Run, Tool } from "@/api/model";
 import { ViewButton } from "@/components/ViewButton";
 import { bytesWords, dayOf, dayWords, hasFigures, type UsageTab } from "@/lib/cost";
@@ -35,28 +35,8 @@ type Props = {
   onOpen: (command: string) => void;
 };
 
-/**
- * The tabs about every command. Both shows only when the tool reports
- * figures, because it multiplies by runs.
- */
-const everyCommand: [UsageTab, string][] = [
-  ["figures", "Figures"],
-  ["weight", "Weight"],
-  ["both", "Both"],
-];
-
-// The weight and both tabs each load in their own file the first time they
-// open, so the usage view's file stays within its size budget. Each
-// summary comes from its tab's file. Both reads the weight tab's query, so
-// the help pages run once.
-const Weight = lazy(() => import("./usage/Weight"));
-const WeightSummary = lazy(() =>
-  import("./usage/Weight").then((module) => ({ default: module.WeightSummary })),
-);
-const Both = lazy(() => import("./usage/Both"));
-const BothSummary = lazy(() =>
-  import("./usage/Both").then((module) => ({ default: module.BothSummary })),
-);
+/** The tabs about every command. */
+const everyCommand: [UsageTab, string][] = [["figures", "Figures"]];
 
 /** The tabs about one command, which show when the tool lists its runs. */
 const oneCommand: [UsageTab, string][] = [
@@ -72,13 +52,10 @@ const matrixSize = 11;
 const laneLimit = 8;
 
 /**
- * The usage view: what agents ran. Figures is a table of every command's
- * figures, from the tool's `self figures list`. Weight measures each
- * command's path through the help, and Both sets that weight beside the
- * command's runs. When the tool lists its
- * runs in `self runs list`, a second group of tabs shows the steps between
- * commands, each session's runs and the flags each command's runs passed.
- * It loads apart from the page, the first time it opens.
+ * The usage view: what agents ran, read from the tool's usage log. Figures
+ * shows every command's figures, and Steps, Sessions and Flags show the
+ * steps between commands, each session's runs and the flags each command's
+ * runs passed.
  */
 export default function Usage({
   tool,
@@ -101,16 +78,6 @@ export default function Usage({
   const figured = hasFigures(tool);
   const summary: Record<UsageTab, ReactNode> = {
     figures: figured ? figuresSummary(rows, tool.figures_since, today) : "",
-    weight: (
-      <Suspense fallback={null}>
-        <WeightSummary tool={tool} />
-      </Suspense>
-    ),
-    both: (
-      <Suspense fallback={null}>
-        <BothSummary tool={tool} today={today} />
-      </Suspense>
-    ),
     steps: `${counted(runs.length, "run")} in ${counted(sessions.length, "session")}, ${days}`,
     sessions: `${counted(sessions.length, "session")}, ${days}.`,
     flags: `Which flags each command's runs passed, ${days}. The log keeps flag names, never their values.`,
@@ -120,12 +87,12 @@ export default function Usage({
       {label}
     </ViewButton>
   );
-  const perCommand = tab !== "figures" && tab !== "weight" && tab !== "both";
+  const perCommand = tab !== "figures";
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-auto">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2">
         <nav aria-label="Usage views" className="flex flex-wrap items-center gap-1">
-          {everyCommand.filter(([each]) => each !== "both" || figured).map(button)}
+          {everyCommand.map(button)}
           {history !== null && (
             <>
               <span aria-hidden="true" className="bg-border mx-1 hidden h-5 w-px md:block" />
@@ -151,20 +118,6 @@ export default function Usage({
           </label>
         )}
       </div>
-      {tab === "weight" && (
-        <Suspense
-          fallback={<p className="text-muted-foreground m-0 px-4 py-3 text-sm">Loading…</p>}
-        >
-          <Weight tool={tool} />
-        </Suspense>
-      )}
-      {tab === "both" && figured && (
-        <Suspense
-          fallback={<p className="text-muted-foreground m-0 px-4 py-3 text-sm">Loading…</p>}
-        >
-          <Both tool={tool} onOpen={onOpen} />
-        </Suspense>
-      )}
       {tab === "figures" &&
         (figured ? (
           <Figures name={tool.name} rows={rows} onOpen={onOpen} />

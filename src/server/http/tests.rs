@@ -96,7 +96,7 @@ fn a_stream_that_is_cut_off_at_a_deadline_that_has_passed_writes_nothing_more() 
     let mut body = Body::lines(&mut connection, Duration::from_secs(10));
     body.send(b"{}\n").unwrap();
 
-    body.cut_off(crumbkit_clock::now());
+    body.cut_off(std::time::Instant::now());
 
     let refused = body.send(b"{}\n").unwrap_err();
     assert_eq!(refused.kind(), io::ErrorKind::TimedOut);
@@ -109,7 +109,7 @@ fn a_cut_off_later_than_a_replys_own_deadline_leaves_the_earlier_one() {
     let (mut connection, _) = listener.accept().unwrap();
     let mut body = Body::whole(&mut connection, Duration::ZERO);
 
-    body.cut_off(crumbkit_clock::now() + Duration::from_secs(60));
+    body.cut_off(std::time::Instant::now() + Duration::from_secs(60));
 
     let refused = body.send(b"{}").unwrap_err();
     assert_eq!(refused.kind(), io::ErrorKind::TimedOut);
@@ -137,7 +137,7 @@ fn a_requests_debug_shows_no_part_of_a_launch_code_in_the_body_that_came_with_it
     let request = Request {
         head,
         early_body: bytes.as_bytes().get(end..).unwrap().to_vec().into(),
-        deadline: crumbkit_clock::now(),
+        deadline: std::time::Instant::now(),
     };
 
     let printed = format!("{request:?}");

@@ -9,11 +9,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- flightdeck builds on crumbkit 0.10.0 and starmap 0.5.0. At a terminal, a
-  failure's `error:` label is red and the commands it suggests are bold.
-- In the text of `workspaces list`, an empty CHECKOUTS cell, which printed
-  `[]`, reads `none`, or `unknown` when mxv reports a problem with the
-  workspace, such as a record it cannot read. `--json` still holds `[]`.
+- **Breaking:** flightdeck is simplified to pure generic `flightdeck open <TOOL>` for any crumbkit tool. Removed the hardcoded `workspaces`, `workflows` (and embedded Board `plugin`), `projects`, and `journeys` portals, the `--help` byte-weight profiler (`Weight` and `Both` tabs / `GET /api/weight`), `flightdeck`'s own `starmap` / `crumbkit-starmap` / `starmap.toml` dependencies, and `self *` / `completion install` / `completion check` subcommands.
+- flightdeck migrates to `crumbkit 0.12.0` and reads each target tool's `~/.local/state/<tool>/usage.jsonl` directly for the Usage view (`Figures`, `Steps`, `Sessions`, `Flags`) instead of spawning `self figures list`, `self usage`, and `self runs list`.
+- UI removes `kubb` codegen (76 generated files), `size-limit`, and `@crumbkit/ui` / `@crumbkit/web` git-tag dependencies (inlining the small storage, clipboard, and jitless zod helpers locally).
+- Release profile enables `lto = "thin"` and `strip = "symbols"`.
 
 ## [0.13.0] - 2026-12-27
 

@@ -44,23 +44,7 @@ pub(crate) fn wait_for<'a, T>(
     recover(changed.wait_timeout(guard, most)).0
 }
 
-/// Takes the data out of `mutex`, which no thread holds any longer, and
-/// takes the data of a lock that a panicking thread poisoned.
-///
-/// `at_most` in src/spawn.rs keeps one result for each item in a lock,
-/// and each of its threads replaces one result in one step, so a panic
-/// cannot leave a result half-written.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "BASE-50: src/lock.rs is the one module that takes the data out of a lock"
-)]
-pub(crate) fn into_inner<T>(mutex: Mutex<T>) -> T {
-    recover(mutex.into_inner())
-}
-
-/// Returns the data of a lock, poisoned or not. The comments of [`lock`]
-/// and [`into_inner`] say why a panic cannot leave the data of any of
-/// flightdeck's locks half-changed.
+/// Returns the data of a lock, poisoned or not.
 #[expect(
     clippy::disallowed_methods,
     reason = "BASE-50: src/lock.rs is the one module that recovers a poisoned lock"

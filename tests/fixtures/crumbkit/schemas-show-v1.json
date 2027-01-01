@@ -639,6 +639,14 @@
       "description": "The JSON Schema of one document that the tool prints.",
       "type": "object",
       "properties": {
+        "full_schema": {
+          "description": "The 2020-12 JSON Schema of the document that --json --full prints, which requires every field that the document always holds. It is null when schema already describes that document.",
+          "type": [
+            "object",
+            "boolean",
+            "null"
+          ]
+        },
         "id": {
           "description": "The document's id, such as `shelf/books-list/v1`.",
           "type": "string"

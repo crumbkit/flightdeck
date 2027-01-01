@@ -1,4 +1,4 @@
-import { z } from "@crumbkit/web/zod";
+import { z } from "@/lib/zod";
 import { forgetToken, readToken, writeToken } from "@/storage";
 
 const RunStep = z.object({ kind: z.literal("run"), call: z.string(), all: z.string().optional() });
@@ -255,30 +255,4 @@ export async function postEmpty(path: string): Promise<void> {
     signal: AbortSignal.timeout(deadlineMs),
     headers: headers(true),
   });
-}
-
-/**
- * Gets a PNG picture and returns it as a `data:` address, which the page's
- * content security policy lets an image show; the picture route needs the
- * token, which an image's own request cannot send. Throws ApiError for a
- * refused answer or one that is not a PNG.
- */
-export async function getPicture(
-  path: string,
-  signal: AbortSignal,
-  deadline = deadlineMs,
-): Promise<string> {
-  const response = await send(path, {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(deadline)]),
-    headers: headers(false),
-  });
-  if (response.headers.get("Content-Type") !== "image/png") {
-    throw new ApiError({ kind: "shape", issues: "the answer is not a PNG picture" });
-  }
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  let binary = "";
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
-  }
-  return `data:image/png;base64,${btoa(binary)}`;
 }

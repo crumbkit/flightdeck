@@ -1,8 +1,6 @@
-//! `flightdeck open [TOOL]`: load the tool's model when the command names
-//! one, start the page's server with the workspaces and workflows routes and the one
-//! runner of the process, write the opener page, print two lines, open the
-//! browser, and serve until Ctrl-C, SIGTERM or the idle limit. Without a
-//! tool, the page shows only the workspaces.
+//! `flightdeck open <TOOL>`: load the tool's model, start the page's server
+//! and the one runner of the process, write the opener page, print two lines,
+//! open the browser, and serve until Ctrl-C, SIGTERM or the idle limit.
 //!
 //! The command prints no result on standard output. It writes its two lines
 //! to standard error, where crumbkit writes messages about a run, and exits
@@ -21,18 +19,15 @@ use crumbkit::{Code, Failure, Recovery, Run, Sink};
 use crumbkit_clock::SystemClock;
 use crumbkit_process::Status;
 use signal_hook::consts::{SIGINT, SIGTERM};
-use starmap::Env as _;
 
 use crate::cli::OpenArgs;
-use crate::environment::Environment;
+use crate::environment::{Environment, EnvironmentError};
 use crate::model::{self, LoadError};
 use crate::moment::Moment;
 use crate::opener::Opener;
 use crate::runner::{self, Mode, Runner};
 use crate::server::{Ended, IDLE_LIMIT, Listener, Server, Session, Settings, StartError};
 use crate::spawn::{self, Exit, Program};
-use crate::workflows::Board;
-use crate::workspaces::Mxv;
 
 #[cfg(test)]
 mod tests;
@@ -40,8 +35,7 @@ mod tests;
 /// The code of a page's server that could not start or stopped answering.
 pub const SERVER_FAILED: Code = Code::from_spelling("flightdeck::server::failed");
 
-/// The code of a variable that flightdeck reads whose value starmap.toml
-/// refuses.
+/// The code of an invalid environment variable such as `FLIGHTDECK_PORT`.
 pub const ENVIRONMENT_INVALID: Code = Code::from_spelling("flightdeck::environment::invalid");
 
 /// The code of a bare tool name that flightdeck cannot look up the same way
@@ -49,8 +43,7 @@ pub const ENVIRONMENT_INVALID: Code = Code::from_spelling("flightdeck::environme
 pub const TOOL_SEARCH_PATH: Code = Code::from_spelling("flightdeck::tool::search_path");
 
 /// The exit codes of a second Ctrl-C or SIGTERM while `flightdeck open`
-/// stops, which ends the process at once. The tool record declares them,
-/// and [`forced_exit`] gives the same numbers.
+/// stops, which ends the process at once.
 pub(crate) const FORCED_EXITS: [crumbkit::tool::Exit; 2] = [
     crumbkit::tool::Exit::new(
         130,
@@ -75,15 +68,13 @@ pub enum OpenError {
         alternative = Recovery::hint("run flightdeck open from another directory"),
     )]
     SearchPath,
-    /// A variable that flightdeck reads has a value that starmap.toml
-    /// refuses, as when `FLIGHTDECK_PORT` is not a port. starmap.toml
-    /// refuses no value of `PATH`: it is optional, any path, and its empty
-    /// text is a value.
+    /// A variable that flightdeck reads has an invalid value, such as a
+    /// non-numeric `FLIGHTDECK_PORT`.
     #[failure(
         code = ENVIRONMENT_INVALID,
-        hint = "run `flightdeck self environment list` to see each variable's rule",
+        hint = "set FLIGHTDECK_PORT to a TCP port number from 1 to 65535, or unset it",
     )]
-    Environment(starmap::ReadError),
+    Environment(EnvironmentError),
     /// The tool's model could not be loaded.
     #[failure(forward)]
     Load(LoadError),
@@ -154,11 +145,6 @@ pub(crate) fn run(run: &mut Run, args: &OpenArgs, vars: &[(OsString, OsString)])
     }
 }
 
-/// Loads the tool when `args` names one, serves the page until it stops,
-/// and writes the lines that a person reads to `lines`. A line that cannot
-/// be written, as when standard error is closed, is skipped. The `PATH` of
-/// `vars` finds a tool given by a bare name, and a run in another directory
-/// finds the same tool.
 fn open(
     args: &OpenArgs,
     vars: &[(OsString, OsString)],
@@ -167,30 +153,15 @@ fn open(
     let launch = launch_directory();
     let environment =
         Environment::from_vars(vars.iter().cloned()).map_err(OpenError::Environment)?;
-    let mxv = Mxv::at_launch(environment.mxv(), launch.as_deref(), environment.path());
-    let board = Board::at_launch(
-        environment.board_program(),
-        environment.board(),
-        launch.as_deref(),
-        environment.path(),
-    )
-    .person(environment.person());
-    let loaded = match &args.tool {
-        Some(tool) => {
-            let program = Program::at_launch(tool, launch.as_deref(), environment.path())
-                .ok_or(OpenError::SearchPath)?;
-            let tool = model::load(&program, spawn::TIME_LIMIT).map_err(OpenError::Load)?;
-            Some((tool, program))
-        }
-        None => None,
-    };
+    let program = Program::at_launch(&args.tool, launch.as_deref(), environment.path())
+        .ok_or(OpenError::SearchPath)?;
+    let tool = model::load(&program, spawn::TIME_LIMIT).map_err(OpenError::Load)?;
     let stop = Arc::new(AtomicBool::new(false));
     watch_signals(&stop).map_err(OpenError::Signals)?;
     let clock = SystemClock;
     let listener = Listener::bind(environment.port()).map_err(OpenError::Start)?;
     let origin = listener.origin();
     let session = Session::new(Moment::read(&clock)).map_err(OpenError::Random)?;
-    // A new session always holds its launch code.
     let code = session
         .launch_code()
         .ok_or_else(|| OpenError::Opener(io::Error::other("the session has no launch code")))?;
@@ -200,56 +171,32 @@ fn open(
     } else {
         Mode::Full
     };
-    let (server, about) = match loaded {
-        Some((tool, program)) => {
-            let commands = match tool.commands().len() {
-                1 => "1 command".to_owned(),
-                count => format!("{count} commands"),
-            };
-            let about = format!(
-                "{} {} · {commands}",
-                printable(tool.name()),
-                printable(tool.version())
-            );
-            let runner = Runner::new(
-                tool,
-                program,
-                mode,
-                Arc::new(SystemClock),
-                runner::Settings::new(),
-            )
-            .map_err(OpenError::Random)?;
-            let server = Server::new(
-                listener,
-                session,
-                runner,
-                Settings::new(),
-                launch.as_deref().and_then(shown_directory),
-            )
-            .map_err(OpenError::Start)?;
-            (server, about)
-        }
-        None => (
-            Server::without_tool(listener, session, Settings::new()).map_err(OpenError::Start)?,
-            "workspaces".to_owned(),
-        ),
+    let commands = match tool.commands().len() {
+        1 => "1 command".to_owned(),
+        count => format!("{count} commands"),
     };
-    let runs = crate::journeys::local::root_of(
-        environment.data_home().map(std::path::Path::new),
-        environment.home().map(std::path::Path::new),
+    let about = format!(
+        "{} {} · {commands}",
+        printable(tool.name()),
+        printable(tool.version())
     );
-    let home = environment.home().map(std::path::PathBuf::from);
-    let known = crate::journeys::boards::config_of(
-        environment.config_home().map(std::path::Path::new),
-        home.as_deref(),
-    );
-    let server = server
-        .workspaces(mxv)
-        .journey_runs(runs)
-        .journey_boards(known, home)
-        .workflows(board, mode);
+    let runner = Runner::new(
+        tool,
+        program,
+        mode,
+        Arc::new(SystemClock),
+        runner::Settings::new(),
+    )
+    .map_err(OpenError::Random)?;
+    let server = Server::new(
+        listener,
+        session,
+        runner,
+        Settings::new(),
+        launch.as_deref().and_then(shown_directory),
+    )
+    .map_err(OpenError::Start)?;
 
-    // The origin comes first, so a tool's name cannot push it out of view.
     let _ = writeln!(lines, "{origin} · {about}");
     let page = opener.page().display();
     if args.no_browser {
@@ -275,7 +222,6 @@ fn open(
             "flightdeck stopped after {minutes} minutes without a request from the page."
         );
     }
-    // Dropping the opener removes its directory before flightdeck exits.
     drop(opener);
     Ok(())
 }
@@ -290,17 +236,10 @@ pub(crate) fn launch_directory() -> Option<PathBuf> {
     std::env::current_dir().ok()
 }
 
-/// Returns `directory` for the page to show, or `None` when the page could
-/// not send it back, because its path is not UTF-8 or holds a control
-/// character, which the runner refuses.
 fn shown_directory(directory: &Path) -> Option<&str> {
     directory.to_str().filter(|text| !model::has_control(text))
 }
 
-/// Returns `text` with each control character and each bidirectional
-/// formatting character written as `\u{..}`, so text that a tool prints
-/// about itself cannot move the cursor, rewrite the line, set the clipboard
-/// or reorder the address when flightdeck prints it.
 fn printable(text: &str) -> String {
     text.chars()
         .map(|character| {
@@ -313,8 +252,6 @@ fn printable(text: &str) -> String {
         .collect()
 }
 
-/// Returns true for the characters that change the direction of text:
-/// the marks, the embeddings and overrides, and the isolates.
 const fn is_bidi_control(character: char) -> bool {
     matches!(
         character,
@@ -322,20 +259,12 @@ const fn is_bidi_control(character: char) -> bool {
     )
 }
 
-/// Returns the exit code of a second `signal` while flightdeck stops: the
-/// code that a shell gives a process that the signal ended, 130 for Ctrl-C
-/// and 143 for SIGTERM.
 fn forced_exit(signal: i32) -> i32 {
     Status::Signal(signal).shell_code()
 }
 
-/// Sets `stop` on Ctrl-C and SIGTERM. A second signal while flightdeck
-/// stops ends the process at once with the code that [`forced_exit`] gives
-/// and leaves the opener directory behind.
 fn watch_signals(stop: &Arc<AtomicBool>) -> io::Result<()> {
     for signal in [SIGINT, SIGTERM] {
-        // signal-hook runs the handlers in the order they were registered,
-        // so the shutdown sees the flag that only an earlier signal set.
         signal_hook::flag::register_conditional_shutdown(
             signal,
             forced_exit(signal),

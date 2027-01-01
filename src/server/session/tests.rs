@@ -6,7 +6,7 @@ use crate::server::secret::{known, shows_part_of};
 fn a_sessions_debug_shows_no_part_of_its_token_or_its_launch_code() {
     let token = "a made-up token that a session holds for this test only";
     let code = "a made-up launch code that a session holds for this test only";
-    let now = Moment::new(crumbkit_clock::now(), crumbkit_clock::wall());
+    let now = Moment::new(std::time::Instant::now(), std::time::SystemTime::now());
     let session = Session {
         token: known(token),
         code: Some(LaunchCode {

@@ -63,11 +63,10 @@ neither of them.
   limits on bodies, heads, connections and runs, the deadlines, the
   security headers, the idle stop and the shutdown.
 - [Guards on what a run may start](security/guards-run.md): the checks on a
-  command and its values, confirmations, programs that a command runs, the
-  run's directory, and the project pages' buttons.
-- [Guards on the read-only routes and the Board plugin](security/guards-read.md):
-  the workspaces, workflows, projects, choices and weight routes, and
-  `flightdeck plugin`.
+  command and its values, confirmations, programs that a command runs and
+  the run's directory.
+- [Guards on the read-only routes](security/guards-read.md): the choices
+  route.
 - [The run routes](security/run-routes.md): each route's body and reply,
   the failure codes and the stream's events.
 - [The choices route](security/choices-route.md): what the IDs chooser's

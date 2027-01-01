@@ -2,14 +2,15 @@
 //! picks. Each test serves shelf, one of crumbkit's example tools that
 //! `scripts/install-test-tools.sh` installs, through `support/serving.rs`,
 //! and sends plain HTTP requests. The clock is injected, so no test waits
-//! for a deadline. `tests/routes.rs` tests the routes that run commands.
+//! for a deadline. `tests/server/routes.rs` tests the routes that run commands.
 
 #![cfg(test)]
 #![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/http.rs"]
-#[expect(dead_code, reason = "these tests use only part of the shared client")]
 mod http;
+#[path = "server/routes.rs"]
+mod routes;
 #[path = "support/serving.rs"]
 #[expect(dead_code, reason = "these tests use only part of the shared harness")]
 mod serving;
@@ -468,65 +469,6 @@ fn files_under(root: &Path, directory: &Path) -> Vec<PathBuf> {
     files
 }
 
-/// Returns the names of the files under `ui/dist/assets` that `text`
-/// names after `marker` and before the closing quote, such as `app.js`
-/// for `src="/assets/app.js"`.
-fn assets_named(text: &str, marker: &str) -> Vec<String> {
-    text.split(marker)
-        .skip(1)
-        .filter_map(|rest| rest.split(['"', '`', '\'']).next())
-        .map(str::to_owned)
-        .collect()
-}
-
-#[test]
-fn the_first_load_size_counts_every_file_that_the_page_loads_before_it_runs() {
-    let root = ui_dist();
-    let html = std::fs::read_to_string(root.join("index.html")).unwrap();
-    let mut first_load: Vec<String> = assets_named(&html, "\"/assets/");
-    // Each file that a first-load script imports statically loads before
-    // the page runs too.
-    let mut index = 0;
-    while let Some(name) = first_load.get(index).cloned() {
-        index += 1;
-        if !name.ends_with(".js") {
-            continue;
-        }
-        let script = std::fs::read_to_string(root.join("assets").join(&name)).unwrap();
-        for marker in ["from\"./", "import\"./"] {
-            for imported in assets_named(&script, marker) {
-                if !first_load.contains(&imported) {
-                    first_load.push(imported);
-                }
-            }
-        }
-    }
-    let manifest: serde_json::Value = serde_json::from_slice(
-        &std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/package.json")).unwrap(),
-    )
-    .unwrap();
-    let counted: Vec<&str> = manifest["size-limit"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|entry| entry["name"] == "first load")
-        .unwrap()["path"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|path| path.as_str().unwrap())
-        .collect();
-
-    assert!(first_load.contains(&"app.js".to_owned()), "{first_load:?}");
-    for name in &first_load {
-        let path = format!("dist/assets/{name}");
-        assert!(
-            counted.contains(&path.as_str()),
-            "the first load reads {path}, which the size step's first load does not count: {counted:?}"
-        );
-    }
-}
-
 #[test]
 fn every_built_file_of_the_page_is_served_with_its_bytes_and_its_media_type() {
     let root = ui_dist();
@@ -584,7 +526,7 @@ fn the_model_route_returns_shelfs_model_with_read_only_as_started() {
             let model = reply.json();
             assert_eq!(model["read_only"], read_only);
             assert_eq!(model["tool"]["name"], "shelf");
-            assert_eq!(model["tool"]["commands"].as_array().unwrap().len(), 17);
+            assert_eq!(model["tool"]["commands"].as_array().unwrap().len(), 11);
             let books_show = &model["tool"]["commands"][1];
             assert_eq!(books_show["path"], serde_json::json!(["books", "show"]));
             assert_eq!(books_show["arguments"][0]["name"], "<ID>");
@@ -597,162 +539,6 @@ fn the_model_route_returns_shelfs_model_with_read_only_as_started() {
             Then::Stop
         });
     }
-}
-
-#[test]
-fn the_weight_route_needs_the_token_and_returns_the_bytes_of_each_help_page() {
-    serving(Setup::shelf(), |page| {
-        let refused = Call::get(page.port, "/api/weight").send(page.port);
-        assert_refused(&refused, 401, "flightdeck::session::unauthorized");
-
-        let reply = Call::get(page.port, "/api/weight")
-            .bearer(&page.token())
-            .send(page.port);
-
-        assert_eq!(reply.status, 200);
-        let weight = reply.json();
-        assert_eq!(weight["problem"], serde_json::Value::Null);
-        assert_eq!(weight["left_out"], 0);
-        let pages = weight["pages"].as_array().unwrap();
-        assert_eq!(pages[0]["path"], serde_json::json!([]));
-        assert_eq!(pages[1]["path"], serde_json::json!(["books"]));
-        assert!(
-            pages.iter().all(|page| page["bytes"].as_u64().unwrap() > 0),
-            "{pages:?}"
-        );
-        Then::Stop
-    });
-}
-
-/// Writes a stand-in for shelf's help pages that appends its words to the
-/// file `log` names and then runs `then`, and returns its directory and path.
-#[cfg(unix)]
-fn help_stand_in(log: &Path, then: &str) -> (tempfile::TempDir, PathBuf) {
-    use std::os::unix::fs::PermissionsExt as _;
-
-    let directory = tempfile::tempdir().unwrap();
-    let path = directory.path().join("stand-in");
-    let script = format!("#!/bin/sh\necho \"$*\" >> '{}'\n{then}\n", log.display());
-    std::fs::write(&path, script).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-    (directory, path)
-}
-
-/// Returns the lines of the file at `log`, or none when it is not there.
-#[cfg(unix)]
-fn logged(log: &Path) -> Vec<String> {
-    std::fs::read_to_string(log)
-        .map(|text| text.lines().map(str::to_owned).collect())
-        .unwrap_or_default()
-}
-
-#[cfg(unix)]
-#[test]
-fn two_weight_requests_at_once_share_one_measurement_and_a_later_one_reuses_it() {
-    let logs = tempfile::tempdir().unwrap();
-    let log = logs.path().join("help");
-    let (_directory, stand_in) = help_stand_in(&log, "/bin/sleep 0.2; echo page");
-    serving(Setup::shelf().program(stand_in), |page| {
-        let token = page.token();
-        let weight = || {
-            Call::get(page.port, "/api/weight")
-                .bearer(&token)
-                .send(page.port)
-        };
-
-        let (first, second) = std::thread::scope(|scope| {
-            let first = scope.spawn(weight);
-            let second = scope.spawn(weight);
-            (first.join().unwrap(), second.join().unwrap())
-        });
-        let later = weight();
-
-        assert_eq!((first.status, second.status, later.status), (200, 200, 200));
-        assert_eq!(first.json(), second.json());
-        assert_eq!(first.json(), later.json());
-        let pages = first.json()["pages"].as_array().unwrap().len();
-        assert_eq!(logged(&log).len(), pages, "{:?}", logged(&log));
-        Then::Stop
-    });
-}
-
-#[cfg(unix)]
-#[test]
-fn a_partial_measurement_is_kept_for_a_plain_request_and_measured_again_when_asked() {
-    use crumbkit_flightdeck::runner;
-    use crumbkit_flightdeck::spawn::HelpLimits;
-
-    let logs = tempfile::tempdir().unwrap();
-    let log = logs.path().join("help");
-    let (_directory, stand_in) = help_stand_in(&log, "/bin/sleep 1; echo page");
-    // The first help runs end after the measurement's limit, so no other
-    // page starts and the measurement is partial.
-    let limits = HelpLimits::new().total(Duration::from_millis(500));
-    let setup = Setup::shelf()
-        .program(stand_in)
-        .runner(runner::Settings::new().help_limits(limits));
-    serving(setup, |page| {
-        let token = page.token();
-        let weight = |path: &str| {
-            Call::get(page.port, path)
-                .bearer(&token)
-                .send(page.port)
-                .json()
-        };
-        let not_run = |weight: &serde_json::Value| {
-            weight["pages"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .filter(|page| page["failure"] == "not_run")
-                .count()
-        };
-
-        let first = weight("/api/weight");
-        let runs_of_first = logged(&log).len();
-        let plain = weight("/api/weight");
-        let runs_after_plain = logged(&log).len();
-        let again = weight("/api/weight?again=1");
-
-        assert!(not_run(&first) > 0, "{first}");
-        assert_eq!(plain, first);
-        assert_eq!(runs_after_plain, runs_of_first);
-        assert!(not_run(&again) > 0, "{again}");
-        assert!(logged(&log).len() > runs_after_plain, "{:?}", logged(&log));
-        Then::Stop
-    });
-}
-
-#[cfg(unix)]
-#[test]
-fn stopping_the_server_during_a_measurement_ends_it_within_the_shutdown_bound() {
-    let logs = tempfile::tempdir().unwrap();
-    let log = logs.path().join("help");
-    let (_directory, stand_in) = help_stand_in(&log, "exec /bin/sleep 30");
-    let stopped = std::sync::OnceLock::new();
-    serving(Setup::shelf().program(stand_in), |page| {
-        let token = page.token();
-        std::thread::scope(|scope| {
-            let measuring = scope.spawn(|| {
-                Call::get(page.port, "/api/weight")
-                    .bearer(&token)
-                    .send(page.port)
-            });
-            while logged(&log).is_empty() {
-                std::thread::sleep(Duration::from_millis(5));
-            }
-            stopped.set(crumbkit_clock::now()).unwrap();
-            page.stop();
-            assert_eq!(measuring.join().unwrap().status, 200);
-        });
-        Then::Wait
-    });
-
-    // Server::run promises the write time after the runner's shutdown, which
-    // has no run to wait for here. A help run would otherwise hold the stop
-    // for its 2 s limit, and the measurement for up to 30 s.
-    let took = crumbkit_clock::since(*stopped.get().unwrap());
-    assert!(took < Duration::from_secs(1), "the stop took {took:?}");
 }
 
 #[test]

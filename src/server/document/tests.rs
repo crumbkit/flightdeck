@@ -125,7 +125,7 @@ fn a_choices_failure_names_the_source_with_each_word_as_one_word_in_every_shell(
             .to_owned()
     };
     let words = ["/opt/my tools/shelf", "books", "list"];
-    crumbkit_test::check_shell_words(&[
+    crate::check_shell_words(&[
         (&line(&no_listing, " to see why it fails"), &words),
         (&line(&time, " to list every row"), &words),
     ]);

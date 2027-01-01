@@ -398,7 +398,7 @@ fn the_line_of_a_run_gives_each_value_as_one_word_in_sh_bash_zsh_and_fish() {
         .map(|((line, _), words)| (line.as_str(), words.as_slice()))
         .collect();
 
-    crumbkit_test::check_shell_words(&cases);
+    crate::check_shell_words(&cases);
 }
 
 #[test]
@@ -432,6 +432,6 @@ fn the_line_of_a_run_quotes_each_value_so_it_reads_back_as_one_word() {
             line,
             format!("shelf books show {}", crumbkit::help::quote(value))
         );
-        crumbkit_test::check_shell_words(&[(&line, &["shelf", "books", "show", value])]);
+        crate::check_shell_words(&[(&line, &["shelf", "books", "show", value])]);
     }
 }

@@ -24,15 +24,14 @@ mod error;
 mod figures;
 mod links;
 mod runs;
-mod usage_rows;
-pub mod weight;
+mod usage_log;
 mod wire;
 
 #[cfg(test)]
 mod tests;
 
 use std::io;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -171,12 +170,6 @@ impl Tool {
     #[must_use]
     pub const fn excludes_programs(&self) -> bool {
         matches!(self.own_runs, OwnRuns::Excluded)
-    }
-
-    /// Returns whether the tool's reports of its usage log keep
-    /// flightdeck's own runs.
-    const fn own_runs(&self) -> OwnRuns {
-        self.own_runs
     }
 
     /// Returns the links between the tool's commands.
@@ -395,9 +388,9 @@ impl Heading {
 /// has no environment.
 pub fn load(program: &Program, time_limit: Duration) -> Result<Tool, LoadError> {
     let tool = program.name().to_string_lossy();
-    let deadline = crumbkit_clock::now() + time_limit;
+    let deadline = Instant::now() + time_limit;
     let ask_as = |program: &Program, query: Query<'_>| {
-        let remaining = crumbkit_clock::left(deadline);
+        let remaining = deadline.saturating_duration_since(Instant::now());
         Answer::of(program, &tool, &query, remaining)
     };
     // The queries of the tool's description log their runs to a fresh state
@@ -452,57 +445,19 @@ pub fn load(program: &Program, time_limit: Duration) -> Result<Tool, LoadError> 
     let mut tool = Tool::assemble(version_line, commands, documents)
         .map_err(|problem| commands_answer.fail(Problem::NotDocument(problem)))?;
 
-    // The figures only order the page's palette and fill its cost cards, so
-    // a tool that does not mount them is never asked, and a failed call
-    // leaves every count at 0. The findings and the runs only add to the
-    // figures, so they are asked for only beside them. The environment only
-    // fills the environment view, so a failed call leaves the tool without
-    // one. Every query here runs at once.
-    let own = tool.own_runs();
-    let reporter = match own {
-        OwnRuns::Excluded => program.marked(&tool.name),
-        OwnRuns::Kept => program.clone(),
-    };
-    let ask = |query: Query<'_>| ask_as(&reporter, query);
-    let asks_figures = tool.command(&figures::FIGURES_COMMAND).is_some();
-    let usage_rows = asks_figures.then(|| usage_rows::of(&tool)).flatten();
-    let asks_runs = asks_figures && tool.command(&runs::RUNS_COMMAND).is_some();
+    // Usage figures and run history come directly from the tool's
+    // usage.jsonl log (no `self *` subcommands needed). Environment variables
+    // still load when the target tool exposes `self environment list`.
     let asks_environment = tool
         .command(&environment::ENVIRONMENT_COMMAND)
         .is_some_and(Command::built_in);
-    let (figures, usage, history, variables) = std::thread::scope(|scope| {
-        let usage = usage_rows.map(|rows| scope.spawn(move || ask(Query::Usage(own, rows))));
-        let history = asks_runs.then(|| scope.spawn(|| ask(Query::RunsList(own))));
-        let variables = asks_environment.then(|| scope.spawn(|| ask(Query::EnvironmentList)));
-        let figures = asks_figures.then(|| ask(Query::FiguresList(own)));
-        let joined = |handle: std::thread::ScopedJoinHandle<'_, _>| {
-            handle
-                .join()
-                .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
-        };
-        (
-            figures,
-            usage.map(joined),
-            history.map(joined),
-            variables.map(joined),
-        )
-    });
+    let variables = asks_environment.then(|| ask_as(program, Query::EnvironmentList));
     tool.environment = variables
         .and_then(Result::ok)
         .and_then(|answer| environment::read(&answer.stdout));
-    tool.set_history(
-        history
-            .and_then(Result::ok)
-            .and_then(|answer| History::read(&answer.stdout, &tool.name, own)),
-    );
-    let usage = usage
-        .and_then(Result::ok)
-        .and_then(|answer| Usage::read(&answer.stdout, &tool.name, own));
-    if let Some(figures) = figures
-        .and_then(Result::ok)
-        .and_then(|answer| FiguresList::read(&answer.stdout, own))
-    {
-        tool.add_costs(&figures, usage.as_ref());
+    if let Some(snapshot) = usage_log::load(program, &tool.name) {
+        tool.set_history(Some(snapshot.history));
+        tool.add_costs(&snapshot.figures, Some(&snapshot.usage));
     }
     Ok(tool)
 }

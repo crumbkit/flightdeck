@@ -4,13 +4,6 @@ import { chmod, type FileHandle, mkdir, open, writeFile } from "node:fs/promises
 import path from "node:path";
 import { promisify } from "node:util";
 
-/** Writes a reading list named `name` with `entries`, one on each line. */
-export async function writeList(data: string, name: string, entries: string[]): Promise<void> {
-  const dir = path.join(data, "reading", "lists");
-  await mkdir(dir, { recursive: true });
-  await writeFile(path.join(dir, `${name}.txt`), `${entries.join("\n")}\n`);
-}
-
 /** A reading whose `entries stream` prints a line only when the test releases it. */
 export type SlowReading = {
   /** The program to open: a script that runs reading. */

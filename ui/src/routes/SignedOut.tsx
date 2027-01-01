@@ -1,6 +1,6 @@
 import { CopyButton } from "@/components/CopyButton";
 
-const restart = "flightdeck open [TOOL]";
+const restart = "flightdeck open <TOOL>";
 
 /**
  * The page without a session: its launch code expired or was used, or the

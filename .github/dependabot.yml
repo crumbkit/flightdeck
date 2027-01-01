@@ -25,26 +25,13 @@ updates:
   # The page in ui/. Dependabot does not read ui/.node-version, so a person
   # raises it, and checks the `packageManager` pin of pnpm in the same
   # change. A pull request that moves a runtime dependency also rebuilds
-  # and commits ui/dist (EMB-1). @crumbkit/ui names the exact versions of
-  # kubb's packages that it works with, so a person moves them with it, in
-  # package.json and in the overrides of pnpm-workspace.yaml, and Dependabot
-  # leaves them out.
-  #
-  # Dependabot leaves our own packages (@crumbkit/*) out too. @crumbkit/ui
-  # and @crumbkit/web are pinned by git tag, so a person moves each tag by
-  # hand, @crumbkit/ui together with kubb. While the newest tags are inside
-  # the cooldown, Dependabot proposes the newest older tag, which moves the
-  # pin backwards, and no ignore rule stops only a downgrade.
+  # and commits ui/dist.
   - package-ecosystem: npm
     directory: /ui
     schedule:
       interval: weekly
     cooldown:
       default-days: 7
-    ignore:
-      - dependency-name: kubb
-      - dependency-name: "@kubb/*"
-      - dependency-name: "@crumbkit/*"
     groups:
       npm:
         patterns: ["*"]

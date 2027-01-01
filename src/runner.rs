@@ -59,7 +59,6 @@ mod request;
 mod runs;
 mod trace;
 mod vector;
-mod weight;
 
 use std::cmp;
 use std::fmt;
@@ -68,7 +67,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crumbkit_clock::Clock;
-use crumbkit_process::Cancel;
 
 pub use self::choices::{CHOICES_OUTPUT, Choice, Choices, ChoicesRequest, MOST_CHOICES};
 pub use self::confirmations::ConfirmationId;
@@ -87,10 +85,8 @@ use self::runs::Runs;
 use self::trace::Trace;
 pub(crate) use self::vector::Argv;
 use self::vector::{Extra, Vector};
-use self::weight::{Ask, WeightCell};
-use crate::model::weight::Weight;
 use crate::model::{Class, Command, Tool};
-use crate::spawn::{self, Event, Events, Exit, HelpLimits, Program, Silent};
+use crate::spawn::{self, Event, Events, Exit, Program, Silent};
 pub use crate::spawn::{DRAIN_GRACE, Escalation, Limit, Limits, QUEUE};
 
 /// How long a confirmation id works after the preview that issued it.
@@ -131,13 +127,10 @@ pub struct Settings {
     confirmation_life: Duration,
     shutdown_grace: Duration,
     choices_time: Duration,
-    help_limits: HelpLimits,
 }
 
 impl Settings {
-    /// Returns the default settings: [`Limits::default`],
-    /// [`Escalation::default`], [`MOST_RUNS`], [`CONFIRMATION_LIFE`],
-    /// [`SHUTDOWN_GRACE`], [`CHOICES_TIME`] and [`HelpLimits::new`].
+    /// Returns the default settings.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -147,7 +140,6 @@ impl Settings {
             confirmation_life: CONFIRMATION_LIFE,
             shutdown_grace: SHUTDOWN_GRACE,
             choices_time: CHOICES_TIME,
-            help_limits: HelpLimits::new(),
         }
     }
 
@@ -194,14 +186,6 @@ impl Settings {
         self.choices_time = time;
         self
     }
-
-    /// Returns the settings with a measurement of the help pages within
-    /// `limits`.
-    #[must_use]
-    pub const fn help_limits(mut self, limits: HelpLimits) -> Self {
-        self.help_limits = limits;
-        self
-    }
 }
 
 impl Default for Settings {
@@ -227,8 +211,6 @@ pub struct Runner {
     trace: Trace,
     confirmations: Arc<Confirmations<Vector>>,
     runs: Runs,
-    weight: WeightCell,
-    help_stop: Cancel,
 }
 
 impl Runner {
@@ -256,8 +238,6 @@ impl Runner {
             settings,
             clock,
             trace,
-            weight: WeightCell::default(),
-            help_stop: Cancel::new(),
         })
     }
 
@@ -265,36 +245,6 @@ impl Runner {
     #[must_use]
     pub const fn tool(&self) -> &Tool {
         &self.tool
-    }
-
-    /// Returns the latest weight of the tool's help pages, and measures
-    /// them within the help limits of the settings only when there is no
-    /// measurement yet or the latest one has a problem. A partial
-    /// measurement, with pages that say `not_run` because its time limit
-    /// passed or a shutdown stopped it, is returned as it is. A call while a
-    /// measurement runs waits for it and returns its weight, so concurrent
-    /// calls never multiply help runs.
-    pub fn weight(&self) -> Arc<Weight> {
-        self.measured(Ask::Kept)
-    }
-
-    /// Returns the weight of the tool's help pages as [`Runner::weight`]
-    /// does, but measures again when the latest measurement is partial. A
-    /// complete measurement is never measured again.
-    pub fn weight_again(&self) -> Arc<Weight> {
-        self.measured(Ask::Again)
-    }
-
-    /// Returns the weight that `ask` asks for, measuring when it must.
-    fn measured(&self, ask: Ask) -> Arc<Weight> {
-        self.weight.get(ask, || {
-            crate::model::weight::measure(
-                &self.program,
-                &self.tool,
-                self.settings.help_limits,
-                &self.help_stop,
-            )
-        })
     }
 
     /// Returns which commands the runner may run.
@@ -493,7 +443,6 @@ impl Runner {
     /// the rest and waits for each to end. Dropping the runner shuts it
     /// down.
     pub fn shutdown(&self) {
-        self.help_stop.cancel();
         self.runs.shutdown(self.settings.shutdown_grace);
     }
 

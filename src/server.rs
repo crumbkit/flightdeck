@@ -15,44 +15,8 @@
 //! security headers of `reply` and `Connection: close`. The routes are these:
 //!
 //! - `POST /api/session` exchanges the launch code for the token, once.
-//! - `GET /api/deck` says whether the server holds a tool, so the page
-//!   knows whether to load its model, and whether it reads a board with a
-//!   Board program that flightdeck found, so the page asks for the graphs.
-//!   It starts no process, so it answers at once.
-//! - `GET /api/workspaces` and `GET /api/workspaces/<name>` answer with the
-//!   documents of `flightdeck workspaces list` and `show`, as the
-//!   `workspaces` module describes. They answer 404 when the server reads no
-//!   workspaces.
-//! - `GET /api/workflows` and `GET /api/workflows/<slug>` answer with the
-//!   documents of `flightdeck workflows list` and `show`, as the
-//!   `workflows` module describes. They answer 404 when the server reads no
-//!   board.
-//! - `GET /api/projects` and `GET /api/projects/<name>` answer with the
-//!   documents of `flightdeck projects list` and `show`, `POST
-//!   /api/projects/actions` runs the one Board command that a project
-//!   page's button names, and `POST /api/projects/previews` issues the
-//!   confirmation id that Remove from project needs, as the
-//!   `projects` module describes. They answer 404 when the server reads no
-//!   board.
-//! - `GET /api/journeys` answers with the journeys plugin's tree of each
-//!   app, `GET /api/journeys/boards` with the boards the page may show,
-//!   `GET /api/journeys/record?path=<path>` with the text of one journey or
-//!   steps record, `GET /api/journeys/run?evidence=<path>` with
-//!   one run's steps and output, and `GET /api/journeys/shot` with one of
-//!   its screenshots as a PNG, as the `journeys` module describes. When the
-//!   server holds a tool, the tree of the tool's app names the tool's
-//!   commands that no journey starts at. They answer 404 when the server
-//!   reads no board.
 //! - `GET /api/model` returns the tool's model, whether the page is
 //!   read-only and the directory that flightdeck started in.
-//! - `GET /api/weight` returns the bytes of each distinct help page of the
-//!   tool's commands, as `model::weight` describes. The runner measures
-//!   them on the first request and keeps the result. A later request gets
-//!   it without a new measurement, unless the measurement had a problem.
-//!   `GET /api/weight?again=1`, which the page's Measure again button
-//!   sends, measures again when the kept measurement is partial; a
-//!   complete one is never measured again. Requests that arrive during a
-//!   measurement share it.
 //! - `POST /api/runs` starts a run, `POST /api/previews` starts a preview,
 //!   and `POST /api/confirmations/<id>` starts a confirmed run. Each takes a
 //!   [`RunRequest`] and answers with the stream of `stream`, or with the
@@ -62,15 +26,13 @@
 //! - `POST /api/choices` takes a [`ChoicesRequest`], runs the read-only
 //!   source of an inferred link, and answers with its [`Choices`] as one
 //!   JSON document, or with the runner's failure document.
-//! - The routes of a tool, `/api/model` to `/api/choices`, answer 404 when
-//!   flightdeck started with no tool.
 //! - Any other `/api/` path gets 404.
 //! - `GET /` and the other asset paths serve the embedded page.
 //!
 //! Every `/api/` path except `/api/session` needs the token. One
 //! [`Runner`] serves every connection. When the server stops, it stops
-//! accepting, cancels the workspaces queries in progress, lets the runner's
-//! shutdown end every run, and then joins every thread (SVC-2). After the runner's shutdown, each stream has one
+//! accepting, lets the runner's shutdown end every run, and then joins every
+//! thread (SVC-2). After the runner's shutdown, each stream has one
 //! write time in all to write its remaining lines. `docs/security/guards-requests.md`
 //! and `docs/security/guards-limits.md` state what these guards defend against.
 
@@ -78,16 +40,12 @@ mod assets;
 mod connections;
 mod document;
 mod http;
-mod journeys;
-mod projects;
 mod reply;
 mod request;
 mod route;
 mod secret;
 mod session;
 mod stream;
-mod workflows;
-mod workspaces;
 
 #[cfg(test)]
 mod tests;
@@ -107,24 +65,14 @@ use serde::{Deserialize, Serialize};
 
 use self::connections::Connections;
 pub use self::http::{BODY_LIMIT, HEAD_LIMIT, HEADER_LIMIT, REQUEST_TIME, WRITE_TIME};
-use self::journeys::Journeys;
-use self::projects::Projects;
 use self::reply::{Refusal, Replies, Reply};
 use self::request::{Address, Head};
 use self::route::Route;
 pub use self::session::{CODE_LIFETIME, Session};
 use self::stream::{Pacing, Stream};
-use self::workflows::Workflows;
-use self::workspaces::Workspaces;
 use crate::lock::lock;
 use crate::model::Tool;
 use crate::runner::{Choices, ChoicesRequest, MOST_RUNS, Mode, RunFailure, RunRequest, Runner};
-use crate::workflows::Board;
-use crate::workspaces::Mxv;
-
-/// The query of `GET /api/weight` that asks the runner to measure a partial
-/// measurement again. Any other query reads as none.
-const MEASURE_AGAIN: &str = "again=1";
 
 /// How long the server runs without an authenticated request.
 pub const IDLE_LIMIT: Duration = Duration::from_secs(30 * 60);
@@ -143,9 +91,7 @@ pub const KEEPALIVE: Duration = Duration::from_secs(15);
 
 // Each run's stream holds a connection until the run ends, and a cancel
 // needs a connection of its own. The runner's cap leaves at least half the
-// connections free while every run streams. A weight request starts no run
-// of its own after the first: it waits on the runner's one measurement,
-// whose help runs are at most `AT_ONCE` and outside the runner's cap.
+// connections free while every run streams.
 const _: () = assert!(MOST_RUNS * 2 <= CONNECTION_LIMIT);
 
 /// The server's limits.
@@ -301,17 +247,6 @@ struct ModelReply<'a> {
     tool: &'a Tool,
 }
 
-/// The document of `GET /api/deck`.
-#[derive(Serialize)]
-struct DeckReply {
-    /// Whether the server holds a tool, whose model `GET /api/model` sends.
-    tool: bool,
-    /// Whether the server reads a board with a Board program that
-    /// flightdeck found, so the page asks for the graphs. The deck starts
-    /// no Board.
-    board: bool,
-}
-
 /// The document of `POST /api/session`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -331,20 +266,13 @@ pub struct Server {
 struct Shared {
     address: Address,
     session: Mutex<Session>,
-    model: Option<Vec<u8>>,
+    model: Vec<u8>,
     replies: Replies,
     connections: Connections,
     /// The connections refused as busy whose request the server still
     /// reads and drops, so that closing them does not reset them.
     refusing: Connections,
-    runner: Option<Runner>,
-    workspaces: Option<Workspaces>,
-    workflows: Option<Workflows>,
-    projects: Option<Projects>,
-    journeys: Option<Journeys>,
-    tool_entries: Option<crate::journeys::ToolEntries>,
-    journey_runs: Option<std::path::PathBuf>,
-    journey_boards: journeys::Known,
+    runner: Runner,
     settings: Settings,
     wake: SyncSender<Wake>,
     cut_off: OnceLock<Instant>,
@@ -381,93 +309,6 @@ impl Server {
             tool: runner.tool(),
         })
         .map_err(StartError::Json)?;
-        let tool = runner.tool();
-        let entries = crate::journeys::ToolEntries::new(
-            tool.name(),
-            tool.commands()
-                .iter()
-                .filter(|command| !command.built_in())
-                .map(|command| command.path().words()),
-        );
-        let mut server = Self::serving(listener, session, Some((model, runner)), settings)?;
-        server.shared.tool_entries = entries;
-        Ok(server)
-    }
-
-    /// Returns the server that answers on `listener` with `session` and
-    /// holds no tool, so only the workspaces routes that
-    /// [`Server::workspaces`] adds answer, and a tool's routes answer 404.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`StartError::Json`] when a reply that never changes cannot
-    /// be built.
-    pub fn without_tool(
-        listener: Listener,
-        session: Session,
-        settings: Settings,
-    ) -> Result<Self, StartError> {
-        Self::serving(listener, session, None, settings)
-    }
-
-    /// Returns the server with the workspaces routes, which read the
-    /// workspaces of `mxv`.
-    #[must_use]
-    pub fn workspaces(mut self, mxv: Mxv) -> Self {
-        self.shared.workspaces = Some(Workspaces::new(mxv));
-        self
-    }
-
-    /// Returns the server whose journey routes read the pictures of passing
-    /// steps from the run folders under `runs`, such as
-    /// `~/.local/share/journeys`. Call it before [`Server::workflows`].
-    #[must_use]
-    pub fn journey_runs(mut self, runs: Option<std::path::PathBuf>) -> Self {
-        self.shared.journey_runs = runs;
-        self
-    }
-
-    /// Returns the server whose Journeys page may show each board that the
-    /// known boards file `file`, `~/.config/board/config.json`, names, with
-    /// folders under `home` shown as `~`. Call it before
-    /// [`Server::workflows`].
-    #[must_use]
-    pub fn journey_boards(
-        mut self,
-        file: Option<std::path::PathBuf>,
-        home: Option<std::path::PathBuf>,
-    ) -> Self {
-        self.shared.journey_boards = journeys::Known { file, home };
-        self
-    }
-
-    /// Returns the server with the workflows and projects routes, which
-    /// read the workflow graphs and the projects of `board`. With
-    /// [`Mode::ReadOnly`], the projects buttons that write to the board are
-    /// refused.
-    #[must_use]
-    pub fn workflows(mut self, board: Board, mode: Mode) -> Self {
-        self.shared.projects = Some(Projects::new(board.clone(), mode == Mode::ReadOnly));
-        self.shared.journeys = Some(Journeys::new(
-            board.clone(),
-            self.shared.tool_entries.clone(),
-            self.shared.journey_runs.clone(),
-            self.shared.journey_boards.clone(),
-        ));
-        self.shared.workflows = Some(Workflows::new(board));
-        self
-    }
-
-    /// Returns the server of `tool`, the model's reply and the runner, or
-    /// of no tool.
-    fn serving(
-        listener: Listener,
-        session: Session,
-        tool: Option<(Vec<u8>, Runner)>,
-        settings: Settings,
-    ) -> Result<Self, StartError> {
-        let (model, runner) = tool.unzip();
-        // One waiting wake is enough: the watcher stops at the first.
         let (wake, wakes) = mpsc::sync_channel(1);
         Ok(Self {
             shared: Shared {
@@ -478,13 +319,6 @@ impl Server {
                 connections: Connections::default(),
                 refusing: Connections::default(),
                 runner,
-                workspaces: None,
-                workflows: None,
-                projects: None,
-                journeys: None,
-                tool_entries: None,
-                journey_runs: None,
-                journey_boards: journeys::Known::default(),
                 settings,
                 wake,
                 cut_off: OnceLock::new(),
@@ -535,26 +369,12 @@ impl Server {
             // the ones that `close_reads` closes. A panic in it, which only a
             // broken invariant can cause, left no connection to close.
             acceptor.join().ok();
-            if let Some(workspaces) = &shared.workspaces {
-                workspaces.stop();
-            }
-            if let Some(workflows) = &shared.workflows {
-                workflows.stop();
-            }
-            if let Some(projects) = &shared.projects {
-                projects.stop();
-            }
-            if let Some(journeys) = &shared.journeys {
-                journeys.stop();
-            }
-            if let Some(runner) = &shared.runner {
-                runner.shutdown();
-            }
+            shared.runner.shutdown();
             // Every run has ended, so each stream has only its last lines
             // left, and it has one write time in all to write them. A line
             // already being written ends by its own deadline, which is no
             // later.
-            let cut_off = crumbkit_clock::now() + shared.settings.write_time;
+            let cut_off = Instant::now() + shared.settings.write_time;
             shared.cut_off.set(cut_off).ok();
             shared.connections.close_reads();
             shared.refusing.close_reads();
@@ -759,134 +579,47 @@ impl Shared {
                 let token = session.exchange(&exchange.code, clock)?;
                 Ok(Answer::Reply(Reply::Token(token.clone())))
             }
-            Route::Deck => Ok(Answer::Reply(Reply::Json(self.deck()))),
-            Route::Workspaces => Ok(Answer::Reply(self.workspaces()?.list())),
-            Route::Workspace(name) => Ok(Answer::Reply(self.workspaces()?.show(name))),
-            Route::Workflows => Ok(Answer::Reply(self.workflows()?.list())),
-            Route::Workflow(slug) => Ok(Answer::Reply(self.workflows()?.show(slug))),
-            Route::Journeys => Ok(Answer::Reply(self.journeys()?.tree(head.query()))),
-            Route::JourneyBoards => Ok(Answer::Reply(self.journeys()?.boards(head.query()))),
-            Route::JourneyRecord => Ok(Answer::Reply(self.journeys()?.record(head.query()))),
-            Route::JourneyRun => Ok(Answer::Reply(self.journeys()?.run(head.query()))),
-            Route::JourneyShot => Ok(Answer::Reply(self.journeys()?.shot(head.query()))),
-            Route::Projects => Ok(Answer::Reply(self.projects()?.list())),
-            Route::Project(name) => Ok(Answer::Reply(self.projects()?.show(name, head.query()))),
-            Route::ProjectActions => {
-                let projects = self.projects()?;
-                let body = request.body(connection)?;
-                Ok(Answer::Reply(projects.act(&body, clock.now())))
-            }
-            Route::ProjectPreviews => {
-                let projects = self.projects()?;
-                let body = request.body(connection)?;
-                Ok(Answer::Reply(projects.preview(&body, clock.now())))
-            }
-            Route::Model => Ok(Answer::Reply(Reply::Json(
-                self.model.clone().ok_or(Refusal::NotFound)?,
-            ))),
-            Route::Weight => {
-                let runner = self.runner()?;
-                let weight = if head.query() == Some(MEASURE_AGAIN) {
-                    runner.weight_again()
-                } else {
-                    runner.weight()
-                };
-                // serde_json fails only on a map key that is not a string,
-                // and the weight has no map.
-                Ok(Answer::Reply(Reply::Json(
-                    serde_json::to_vec(&*weight).unwrap_or_default(),
-                )))
-            }
+            Route::Model => Ok(Answer::Reply(Reply::Json(self.model.clone()))),
             Route::Runs => {
-                let runner = self.runner()?;
                 let run = run_request(request, connection)?;
                 Ok(streamed(
-                    runner.run(&run).map(|run| Stream::Run(Box::new(run))),
+                    self.runner.run(&run).map(|run| Stream::Run(Box::new(run))),
                 ))
             }
             Route::Previews => {
-                let runner = self.runner()?;
                 let run = run_request(request, connection)?;
                 Ok(streamed(
-                    runner
+                    self.runner
                         .preview(&run)
                         .map(|preview| Stream::Preview(Box::new(preview))),
                 ))
             }
             Route::Confirmation(id) => {
-                let runner = self.runner()?;
                 let run = run_request(request, connection)?;
                 let confirmed = id
                     .parse()
-                    .and_then(|id| runner.confirm(&id, &run))
+                    .and_then(|id| self.runner.confirm(&id, &run))
                     .map(|run| Stream::Run(Box::new(run)));
                 Ok(streamed(confirmed))
             }
             Route::Choices => {
-                let runner = self.runner()?;
                 let body = request.body(connection)?;
                 let choices: ChoicesRequest =
                     serde_json::from_slice(&body).map_err(|_| Refusal::Body)?;
-                Ok(Answer::Reply(match runner.choices(&choices) {
+                Ok(Answer::Reply(match self.runner.choices(&choices) {
                     Ok(found) => Reply::Json(choices_json(&found)),
                     Err(failure) => failed(&failure),
                 }))
             }
-            Route::Cancel(id) => {
-                let runner = self.runner()?;
-                Ok(Answer::Reply(
-                    match id.parse().and_then(|id| runner.cancel(id)) {
-                        Ok(()) => Reply::Done,
-                        Err(failure) => failed(&failure),
-                    },
-                ))
-            }
+            Route::Cancel(id) => Ok(Answer::Reply(
+                match id.parse().and_then(|id| self.runner.cancel(id)) {
+                    Ok(()) => Reply::Done,
+                    Err(failure) => failed(&failure),
+                },
+            )),
             Route::Asset(asset) => Ok(Answer::Reply(Reply::Asset(asset))),
             Route::ApiNotFound | Route::NotFound => Err(Refusal::NotFound),
         }
-    }
-
-    /// Returns the runner, or the refusal of a tool's route when the server
-    /// holds no tool.
-    fn runner(&self) -> Result<&Runner, Refusal> {
-        self.runner.as_ref().ok_or(Refusal::NotFound)
-    }
-
-    /// Returns the workspaces routes, or the refusal of a path that the
-    /// server does not serve when it reads no workspaces.
-    fn workspaces(&self) -> Result<&Workspaces, Refusal> {
-        self.workspaces.as_ref().ok_or(Refusal::NotFound)
-    }
-
-    /// Returns the workflows routes, or the refusal of a path that the
-    /// server does not serve when it reads no board.
-    fn workflows(&self) -> Result<&Workflows, Refusal> {
-        self.workflows.as_ref().ok_or(Refusal::NotFound)
-    }
-
-    /// Returns the journeys routes, or the refusal of a path that the
-    /// server does not serve when it reads no board.
-    fn journeys(&self) -> Result<&Journeys, Refusal> {
-        self.journeys.as_ref().ok_or(Refusal::NotFound)
-    }
-
-    /// Returns the projects routes, or the refusal of a path that the
-    /// server does not serve when it reads no board.
-    fn projects(&self) -> Result<&Projects, Refusal> {
-        self.projects.as_ref().ok_or(Refusal::NotFound)
-    }
-
-    /// Returns the document of `GET /api/deck`: whether the server holds a
-    /// tool, and whether it reads a board with a Board program that
-    /// flightdeck found. It starts no process and waits for no query.
-    fn deck(&self) -> Vec<u8> {
-        let deck = DeckReply {
-            tool: self.model.is_some(),
-            board: self.workflows.as_ref().is_some_and(Workflows::found),
-        };
-        // serde_json fails only on a map key that is not a string, and the
-        // reply has none.
-        serde_json::to_vec(&deck).unwrap_or_default()
     }
 
     /// Accepts the request's token. A request that finds the session
